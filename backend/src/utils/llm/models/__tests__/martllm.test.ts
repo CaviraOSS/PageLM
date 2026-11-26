@@ -14,21 +14,21 @@ vi.mock('@langchain/openai', () => {
 })
 
 import { ChatOpenAI, OpenAIEmbeddings } from '@langchain/openai'
-import { makeLLM, makeEmbeddings } from '../uberllm'
+import { makeLLM, makeEmbeddings } from '../martllm'
 
-describe('UberLLM LLM provider', () => {
+describe('MartLLM LLM provider', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  it('should create a ChatOpenAI instance with UberLLM defaults', () => {
-    const llm = makeLLM({ uberllm: 'test-key' })
+  it('should create a ChatOpenAI instance with MartLLM defaults', () => {
+    const llm = makeLLM({ martllm: 'test-key' })
 
     expect(ChatOpenAI).toHaveBeenCalledWith(
       expect.objectContaining({
         model: 'deepseek/deepseek-v3.2',
         apiKey: 'test-key',
-        configuration: { baseURL: 'https://api.uberllm.dev/v1' },
+        configuration: { baseURL: 'https://api.martllm.com/v1' },
       }),
     )
     expect(typeof llm.invoke).toBe('function')
@@ -37,9 +37,9 @@ describe('UberLLM LLM provider', () => {
 
   it('should use configured model and base URL', () => {
     makeLLM({
-      uberllm: 'key',
-      uberllm_model: 'qwen/qwen3-235b-a22b-2507',
-      uberllm_base: 'https://gateway.example.test/v1',
+      martllm: 'key',
+      martllm_model: 'qwen/qwen3-235b-a22b-2507',
+      martllm_base: 'https://gateway.example.test/v1',
     })
 
     expect(ChatOpenAI).toHaveBeenCalledWith(
@@ -51,7 +51,7 @@ describe('UberLLM LLM provider', () => {
   })
 
   it('should pass temperature and max tokens through', () => {
-    makeLLM({ uberllm: 'key', temp: 0.2, max_tokens: 1024 })
+    makeLLM({ martllm: 'key', temp: 0.2, max_tokens: 1024 })
 
     expect(ChatOpenAI).toHaveBeenCalledWith(
       expect.objectContaining({ temperature: 0.2, maxTokens: 1024 }),
