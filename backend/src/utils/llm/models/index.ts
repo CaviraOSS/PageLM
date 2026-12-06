@@ -10,6 +10,7 @@ import * as cheaperinference from './cheaperinference'
 import * as atlascloud from './atlascloud'
 import * as opper from './opper'
 import * as runcrate from './runcrate'
+import * as llmtr from './llmtr'
 import * as martllm from './martllm'
 import * as cloudgpu from './cloudgpu'
 import * as minimax from './minimax'
@@ -34,6 +35,7 @@ function pick(p: string) {
     case 'atlascloud': return atlascloud
     case 'opper': return opper
     case 'runcrate': return runcrate
+    case 'llmtr': return llmtr
     case 'martllm': return martllm
     case 'cloudgpu': return cloudgpu
     case 'minimax': return minimax
