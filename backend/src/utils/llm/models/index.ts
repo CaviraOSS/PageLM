@@ -2,6 +2,7 @@ import * as ollama from './ollama'
 import * as gemini from './gemini'
 import * as openai from './openai'
 import * as grok from './grok'
+import * as groq from './groq'
 import * as claude from './claude'
 import * as openrouter from './openrouter'
 import * as requesty from './requesty'
@@ -10,6 +11,7 @@ import * as atlascloud from './atlascloud'
 import * as opper from './opper'
 import * as runcrate from './runcrate'
 import * as martllm from './martllm'
+import * as cloudgpu from './cloudgpu'
 import * as minimax from './minimax'
 import * as apiroute from './apiroute'
 import * as litellm from './litellm'
@@ -24,6 +26,7 @@ function pick(p: string) {
     case 'gemini': return gemini
     case 'openai': return openai
     case 'grok': return grok
+    case 'groq': return groq
     case 'claude': return claude
     case 'openrouter': return openrouter
     case 'requesty': return requesty
@@ -32,6 +35,7 @@ function pick(p: string) {
     case 'opper': return opper
     case 'runcrate': return runcrate
     case 'martllm': return martllm
+    case 'cloudgpu': return cloudgpu
     case 'minimax': return minimax
     case 'litellm': return litellm
     case 'apiroute':
