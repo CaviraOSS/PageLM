@@ -186,6 +186,8 @@ See `.env.example` for all options.
 
 For ModelBest VoxCPM podcasts, set `TTS_PROVIDER=voxcpm`, `VOXCPM_API_KEY`, and optionally `VOXCPM_MODEL` and `VOXCPM_BASE_URL`. The default model is `VoxCPM2`. This integration uses VoxCPM's default voice; reference-audio cloning is not included yet.
 
+For OpenRouter podcasts and voice transcription, set `OPENROUTER_API_KEY` with `TTS_PROVIDER=openrouter` (defaults to `hexgrad/kokoro-82m`, voices `af_heart` / `am_adam` via `OPENROUTER_TTS_MODEL`, `OPENROUTER_TTS_VOICE_A`, `OPENROUTER_TTS_VOICE_B`) and/or `TRANSCRIPTION_PROVIDER=openrouter` (defaults to `openai/whisper-large-v3-turbo` via `OPENROUTER_STT_MODEL`).
+
 ---
 
 ## 👥 Community
