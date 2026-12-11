@@ -16,6 +16,7 @@ import * as cloudgpu from './cloudgpu'
 import * as minimax from './minimax'
 import * as apiroute from './apiroute'
 import * as litellm from './litellm'
+import * as atlara from './atlara'
 import { config } from '../../../config/env'
 import type { EmbeddingsLike, LLM } from './types'
 
@@ -40,6 +41,7 @@ function pick(p: string) {
     case 'cloudgpu': return cloudgpu
     case 'minimax': return minimax
     case 'litellm': return litellm
+    case 'atlara': return atlara
     case 'apiroute':
     case 'api_route':
     case 'api-route':
