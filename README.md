@@ -79,7 +79,9 @@ The platform provides a modern interface for students, educators, and researcher
 
 ### Supported AI Models
 
-- Google Gemini • OpenAI GPT • Anthropic Claude • xAI Grok • [MiniMax](https://www.minimax.io/) • [API Route](https://www.api-route.com) • Ollama (local) • OpenRouter • [Requesty](https://requesty.ai) • [Cheaper Inference](https://cheaperinference.com) • [Atlas Cloud](https://atlascloud.ai) • [Opper](https://opper.ai) • [Runcrate](https://www.runcrate.ai) • [MartLLM](https://martllm.com) • [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) • [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) (self-hosted gateway) • [LLMTR](https://llmtr.com)
+- Google Gemini • OpenAI GPT • Anthropic Claude • xAI Grok • [MiniMax](https://www.minimax.io/) • [API Route](https://www.api-route.com) • Ollama (local) • OpenRouter • [Requesty](https://requesty.ai) • [Cheaper Inference](https://cheaperinference.com) • [Atlas Cloud](https://atlascloud.ai) • [Opper](https://opper.ai) • [Runcrate](https://www.runcrate.ai) • [MartLLM](https://martllm.com) • [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) • [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) (self-hosted gateway) • [LLMTR](https://llmtr.com) • [WorldRouter](https://www.worldrouter.ai/dashboard/api-keys)
+
+For WorldRouter chat, set `LLM_PROVIDER=worldrouter` and `WORLDROUTER_API_KEY`. The default chat model is `claude-sonnet-4-6:value-lite`. Embeddings use the existing OpenAI settings.
 
 ### Embedding Providers
 
