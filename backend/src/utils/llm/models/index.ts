@@ -10,6 +10,7 @@ import * as cheaperinference from './cheaperinference'
 import * as atlascloud from './atlascloud'
 import * as opper from './opper'
 import * as runcrate from './runcrate'
+import * as lunomi from './lunomi'
 import * as llmtr from './llmtr'
 import * as infer from './infer'
 import * as worldrouter from './worldrouter'
@@ -39,6 +40,7 @@ function pick(p: string) {
     case 'atlascloud': return atlascloud
     case 'opper': return opper
     case 'runcrate': return runcrate
+    case 'lunomi': return lunomi
     case 'llmtr': return llmtr
     case 'infer': return infer
     case 'worldrouter': return worldrouter
