@@ -12,11 +12,13 @@ import * as opper from './opper'
 import * as runcrate from './runcrate'
 import * as llmtr from './llmtr'
 import * as infer from './infer'
+import * as worldrouter from './worldrouter'
 import * as martllm from './martllm'
 import * as cloudgpu from './cloudgpu'
 import * as minimax from './minimax'
 import * as apiroute from './apiroute'
 import * as litellm from './litellm'
+import * as rapidmlx from './rapidmlx'
 import { config } from '../../../config/env'
 import type { EmbeddingsLike, LLM } from './types'
 
@@ -38,10 +40,14 @@ function pick(p: string) {
     case 'runcrate': return runcrate
     case 'llmtr': return llmtr
     case 'infer': return infer
+    case 'worldrouter': return worldrouter
     case 'martllm': return martllm
     case 'cloudgpu': return cloudgpu
     case 'minimax': return minimax
     case 'litellm': return litellm
+    case 'rapidmlx':
+    case 'rapid-mlx':
+      return rapidmlx
     case 'apiroute':
     case 'api_route':
     case 'api-route':
