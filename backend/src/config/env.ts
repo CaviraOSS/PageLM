@@ -71,6 +71,9 @@ export const config = {
   litellm_model: process.env.LITELLM_MODEL || '',
   litellm_embed_model: process.env.LITELLM_EMBED_MODEL || '',
   litellm_base: process.env.LITELLM_BASE_URL || 'http://localhost:4000',
+  rapidmlx: process.env.RAPID_MLX_API_KEY || '',
+  rapidmlx_model: process.env.RAPID_MLX_MODEL || 'default',
+  rapidmlx_base: process.env.RAPID_MLX_BASE_URL || 'http://localhost:8000/v1',
   ollama: {
     model: process.env.OLLAMA_MODEL || 'llama4',
     embedModel: process.env.OLLAMA_EMBED_MODEL || '',
