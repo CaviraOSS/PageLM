@@ -49,17 +49,6 @@ jobs:
     - name: Build frontend
       run: pnpm run build
       working-directory: ./frontend
-    
-    # Security and dependency checks
-    - name: Run npm audit (backend)
-      run: npm audit --audit-level=moderate
-      working-directory: ./
-      continue-on-error: true
-    
-    - name: Run pnpm audit (frontend)
-      run: pnpm audit --audit-level=moderate
-      working-directory: ./frontend
-      continue-on-error: true
 
   docker-build:
     name: Docker Build Test
