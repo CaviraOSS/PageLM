@@ -29,7 +29,7 @@ jobs:
     - name: Setup pnpm
       uses: pnpm/action-setup@v4
       with:
-        version: 8
+        version: 9
     
     - name: Install backend dependencies
       run: npm install
@@ -92,7 +92,7 @@ jobs:
     - name: Setup pnpm
       uses: pnpm/action-setup@v4
       with:
-        version: 8
+        version: 9
     
     - name: Check for backend updates
       run: |
