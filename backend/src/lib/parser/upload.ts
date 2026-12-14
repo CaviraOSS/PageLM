@@ -8,6 +8,7 @@ import { marked } from 'marked'
 import { embedTextFromFile } from '../ai/embed'
 import { OllamaEmbeddings } from '@langchain/ollama'
 import { OpenAIEmbeddings } from '@langchain/openai'
+import { OPENROUTER_BASE_URL, OPENROUTER_HEADERS } from '../../utils/llm/models/openrouter'
 
 const str = path.join(process.cwd(), 'storage', 'uploads')
 if (!fs.existsSync(str)) fs.mkdirSync(str, { recursive: true })
@@ -76,7 +77,14 @@ export async function handleUpload(a: { filePath: string; filename?: string; con
   const isO = process.env.LLM_PROVIDER === 'ollama'
   const _emb = isO
     ? new OllamaEmbeddings({ model: process.env.OLLAMA_MODEL || 'llama3' })
-    : new OpenAIEmbeddings({ model: 'text-embedding-3-small', openAIApiKey: process.env.OPENROUTER_API_KEY, configuration: { baseURL: 'https://openrouter.ai/api/v1' } })
+    : new OpenAIEmbeddings({
+        model: 'text-embedding-3-small',
+        openAIApiKey: process.env.OPENROUTER_API_KEY,
+        configuration: {
+          baseURL: OPENROUTER_BASE_URL,
+          defaultHeaders: { ...OPENROUTER_HEADERS },
+        },
+      })
   await embedTextFromFile(out, ns)
   return { stored: out }
 }

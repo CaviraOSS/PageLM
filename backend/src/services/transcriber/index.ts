@@ -1,8 +1,10 @@
 import { OpenAI } from 'openai';
 import fs from 'fs';
+import path from 'path';
 import { config } from '../../config/env';
+import { OPENROUTER_BASE_URL, OPENROUTER_HEADERS } from '../../utils/llm/models/openrouter';
 
-export type TranscriptionProvider = 'openai' | 'google' | 'assemblyai' | 'elevenlabs';
+export type TranscriptionProvider = 'openai' | 'google' | 'assemblyai' | 'elevenlabs' | 'openrouter';
 
 export type TranscriptionResult = {
     text: string;
@@ -27,9 +29,35 @@ export type StudyMaterials = {
     timestamps?: { time: number; content: string; topic: string; }[];
 };
 
-const openai = new OpenAI({
-    apiKey: config.openai,
-});
+let openaiClient: OpenAI | null = null;
+
+function getOpenAIClient(): OpenAI {
+    if (!openaiClient) {
+        openaiClient = new OpenAI({
+            apiKey: config.openai || process.env.OPENAI_API_KEY,
+        });
+    }
+    return openaiClient;
+}
+
+function getStudyOpenAIClient(): { client: OpenAI; model: string } {
+    const openaiKey = config.openai || process.env.OPENAI_API_KEY;
+    if (openaiKey) {
+        return { client: getOpenAIClient(), model: 'gpt-4o-mini' };
+    }
+    const openrouterKey = config.openrouter || process.env.OPENROUTER_API_KEY;
+    if (openrouterKey) {
+        return {
+            client: new OpenAI({
+                apiKey: openrouterKey,
+                baseURL: OPENROUTER_BASE_URL,
+                defaultHeaders: { ...OPENROUTER_HEADERS },
+            }),
+            model: config.openrouter_model || 'openai/gpt-4o-mini',
+        };
+    }
+    return { client: getOpenAIClient(), model: 'gpt-4o-mini' };
+}
 
 export async function transcribeAudio(filePath: string, provider: TranscriptionProvider = 'openai'): Promise<TranscriptionResult> {
     let result: TranscriptionResult;
@@ -47,6 +75,9 @@ export async function transcribeAudio(filePath: string, provider: TranscriptionP
         case 'elevenlabs':
             result = await transcribeWithElevenLabs(filePath);
             break;
+        case 'openrouter':
+            result = await transcribeWithOpenRouter(filePath);
+            break;
         default:
             throw new Error(`Unknown provider: ${provider}`);
     }
@@ -62,7 +93,7 @@ async function transcribeWithOpenAI(filePath: string): Promise<TranscriptionResu
     try {
         const audioFile = fs.createReadStream(filePath);
 
-        const transcription = await openai.audio.transcriptions.create({
+        const transcription = await getOpenAIClient().audio.transcriptions.create({
             file: audioFile,
             model: 'whisper-1',
         });
@@ -74,6 +105,57 @@ async function transcribeWithOpenAI(filePath: string): Promise<TranscriptionResu
     } catch (error: any) {
         console.error('OpenAI transcription error:', error);
         throw new Error(`OpenAI transcription failed: ${error.message}`);
+    }
+}
+
+export async function transcribeWithOpenRouter(
+    filePath: string,
+    opts?: { fetchImpl?: typeof fetch; apiKey?: string; model?: string; baseUrl?: string },
+): Promise<TranscriptionResult> {
+    try {
+        const apiKey = (opts?.apiKey || config.openrouter || process.env.OPENROUTER_API_KEY || '').trim();
+        if (!apiKey) {
+            throw new Error('OpenRouter API key not configured');
+        }
+        const baseUrl = (opts?.baseUrl || OPENROUTER_BASE_URL).replace(/\/$/, '');
+        const model = (opts?.model || config.openrouter_stt_model || 'openai/whisper-large-v3-turbo').trim() || 'openai/whisper-large-v3-turbo';
+        const audioData = await fs.promises.readFile(filePath);
+        const filename = path.basename(filePath) || 'audio.mp3';
+        const formData = new FormData();
+        formData.append('file', new Blob([audioData]), filename);
+        formData.append('model', model);
+
+        const fetchFn = opts?.fetchImpl ?? fetch;
+        const response = await fetchFn(`${baseUrl}/audio/transcriptions`, {
+            method: 'POST',
+            headers: {
+                Authorization: `Bearer ${apiKey}`,
+                ...OPENROUTER_HEADERS,
+            },
+            body: formData,
+            signal: AbortSignal.timeout(120_000),
+        });
+
+        if (!response.ok) {
+            let detail = '';
+            try {
+                detail = (await response.text()).trim().slice(0, 200);
+            } catch {
+                detail = '';
+            }
+            throw new Error(
+                `OpenRouter API error (${response.status})${detail ? `: ${detail}` : ''}`,
+            );
+        }
+
+        const result: any = await response.json();
+        return {
+            text: result.text || '',
+            provider: 'openrouter',
+        };
+    } catch (error: any) {
+        console.error('OpenRouter transcription error:', error);
+        throw new Error(`OpenRouter transcription failed: ${error.message}`);
     }
 }
 
@@ -266,8 +348,9 @@ Please provide a JSON response with the following structure:
 
 Make it educational and useful for studying. Focus on extracting the most important information for learning purposes.`;
 
-        const completion = await openai.chat.completions.create({
-            model: 'gpt-4o-mini',
+        const { client: studyClient, model: studyModel } = getStudyOpenAIClient();
+        const completion = await studyClient.chat.completions.create({
+            model: studyModel,
             messages: [
                 {
                     role: 'system',

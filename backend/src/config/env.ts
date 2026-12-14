@@ -1,6 +1,10 @@
 import path from 'path'
 
-process.loadEnvFile(path.resolve(process.cwd(), '.env'))
+try {
+  process.loadEnvFile(path.resolve(process.cwd(), '.env'))
+} catch (err: any) {
+  if (err?.code !== 'ENOENT') throw err
+}
 
 export const config = {
   db_mode: process.env.db_mode || 'json',
@@ -9,7 +13,11 @@ export const config = {
   provider: process.env.LLM_PROVIDER || 'ollama',
   embeddings_provider: process.env.EMB_PROVIDER || 'openai',
   openrouter: process.env.OPENROUTER_API_KEY || '',
-  openrouter_model: process.env.openrouter_model || '',
+  openrouter_model: process.env.OPENROUTER_MODEL || process.env.openrouter_model || '',
+  openrouter_tts_model: process.env.OPENROUTER_TTS_MODEL || 'hexgrad/kokoro-82m',
+  openrouter_tts_voice_a: process.env.OPENROUTER_TTS_VOICE_A || 'af_heart',
+  openrouter_tts_voice_b: process.env.OPENROUTER_TTS_VOICE_B || 'am_adam',
+  openrouter_stt_model: process.env.OPENROUTER_STT_MODEL || 'openai/whisper-large-v3-turbo',
   requesty: process.env.REQUESTY_API_KEY || '',
   requesty_model: process.env.REQUESTY_MODEL || 'openai/gpt-4o-mini',
   requesty_embed_model: process.env.REQUESTY_EMBED_MODEL || 'openai/text-embedding-3-large',
@@ -66,6 +74,9 @@ export const config = {
   litellm_model: process.env.LITELLM_MODEL || '',
   litellm_embed_model: process.env.LITELLM_EMBED_MODEL || '',
   litellm_base: process.env.LITELLM_BASE_URL || 'http://localhost:4000',
+  rapidmlx: process.env.RAPID_MLX_API_KEY || '',
+  rapidmlx_model: process.env.RAPID_MLX_MODEL || 'default',
+  rapidmlx_base: process.env.RAPID_MLX_BASE_URL || 'http://localhost:8000/v1',
   ollama: {
     model: process.env.OLLAMA_MODEL || 'llama4',
     embedModel: process.env.OLLAMA_EMBED_MODEL || '',

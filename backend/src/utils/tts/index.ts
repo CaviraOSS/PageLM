@@ -3,6 +3,12 @@ import path from 'path'
 import { spawn } from 'child_process'
 import { EdgeTTS } from 'node-edge-tts'
 import { config } from '../../config/env'
+import {
+  DEFAULT_OPENROUTER_TTS_MODEL,
+  DEFAULT_OPENROUTER_VOICE_A,
+  DEFAULT_OPENROUTER_VOICE_B,
+  requestOpenRouterTts,
+} from './openrouter'
 import { requestVoxCpm } from './voxcpm'
 
 export type TSeg = { text: string; voice?: string }
@@ -235,6 +241,30 @@ async function synth_speechsdk(segs: TSeg[], dir: string, base: string, emit?: (
   return out
 }
 
+async function synth_openrouter(segs: TSeg[], dir: string, base: string, emit?: (m: any) => void) {
+  const apiKey = config.openrouter || process.env.OPENROUTER_API_KEY || ''
+  if (!apiKey) throw new Error('openrouter_api_key_missing')
+  if (segs.length === 0) throw new Error('openrouter_segments_missing')
+
+  const model = config.openrouter_tts_model || DEFAULT_OPENROUTER_TTS_MODEL
+  const v0 = config.openrouter_tts_voice_a || DEFAULT_OPENROUTER_VOICE_A
+  const v1 = config.openrouter_tts_voice_b || DEFAULT_OPENROUTER_VOICE_B
+  const files: string[] = []
+
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i]
+    const v = s.voice || (i % 2 ? v1 : v0)
+    const audio = await requestOpenRouterTts(s.text, { apiKey, model, voice: v })
+    const f = path.join(dir, `${base}.${i}.mp3`)
+    await fs.promises.writeFile(f, audio)
+    files.push(f)
+    emit && emit({ type: 'audio_progress', i, len: segs.length })
+  }
+
+  const out = path.join(dir, `${base}.mp3`)
+  return ff(dir, files, out, emit)
+}
+
 export const tts: TSay = async (segs, dir, base, emit) => {
   const p = config.tts_provider || 'edge'
 
@@ -248,6 +278,8 @@ export const tts: TSay = async (segs, dir, base, emit) => {
     return synth_speechsdk(segs, dir, base, emit)
   } else if (p === 'voxcpm') {
     return synth_voxcpm(segs, dir, base, emit)
+  } else if (p === 'openrouter') {
+    return synth_openrouter(segs, dir, base, emit)
   } else {
     return synth_edge(segs, dir, base, emit)
   }

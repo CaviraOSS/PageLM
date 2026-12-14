@@ -79,9 +79,8 @@ The platform provides a modern interface for students, educators, and researcher
 
 ### Supported AI Models
 
-- Google Gemini • OpenAI GPT • Anthropic Claude • xAI Grok • [MiniMax](https://www.minimax.io/) • [API Route](https://www.api-route.com) • Ollama (local) • OpenRouter • [Requesty](https://requesty.ai) • [Cheaper Inference](https://cheaperinference.com) • [Atlas Cloud](https://atlascloud.ai) • [Opper](https://opper.ai) • [Runcrate](https://www.runcrate.ai) • [MartLLM](https://martllm.com) • [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) • [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) (self-hosted gateway) • [LLMTR](https://llmtr.com) • [WorldRouter](https://www.worldrouter.ai/dashboard/api-keys)
-
 For WorldRouter chat, set `LLM_PROVIDER=worldrouter` and `WORLDROUTER_API_KEY`. The default chat model is `claude-sonnet-4-6:value-lite`. Embeddings use the existing OpenAI settings.
+- Google Gemini • OpenAI GPT • Anthropic Claude • xAI Grok • [MiniMax](https://www.minimax.io/) • [API Route](https://www.api-route.com) • Ollama (local) • [Rapid-MLX](https://github.com/raullenchai/Rapid-MLX) (local, Apple Silicon) • OpenRouter • [Requesty](https://requesty.ai) • [Cheaper Inference](https://cheaperinference.com) • [Atlas Cloud](https://atlascloud.ai) • [Opper](https://opper.ai) • [Runcrate](https://www.runcrate.ai) • [MartLLM](https://martllm.com) • [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) • [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) (self-hosted gateway) • [LLMTR](https://llmtr.com)
 
 ### Embedding Providers
 
@@ -187,6 +186,8 @@ All configuration is handled via environment variables:
 See `.env.example` for all options.
 
 For ModelBest VoxCPM podcasts, set `TTS_PROVIDER=voxcpm`, `VOXCPM_API_KEY`, and optionally `VOXCPM_MODEL` and `VOXCPM_BASE_URL`. The default model is `VoxCPM2`. This integration uses VoxCPM's default voice; reference-audio cloning is not included yet.
+
+For OpenRouter podcasts and voice transcription, set `OPENROUTER_API_KEY` with `TTS_PROVIDER=openrouter` (defaults to `hexgrad/kokoro-82m`, voices `af_heart` / `am_adam` via `OPENROUTER_TTS_MODEL`, `OPENROUTER_TTS_VOICE_A`, `OPENROUTER_TTS_VOICE_B`) and/or `TRANSCRIPTION_PROVIDER=openrouter` (defaults to `openai/whisper-large-v3-turbo` via `OPENROUTER_STT_MODEL`).
 
 ---
 
