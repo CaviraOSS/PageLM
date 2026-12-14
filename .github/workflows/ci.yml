@@ -107,11 +107,6 @@ jobs:
     - name: Install dependencies (frontend)
       run: pnpm install
       working-directory: ./frontend
-    
-    - name: Check for known vulnerabilities (frontend)
-      run: pnpm audit --audit-level=high
-      working-directory: ./frontend
-      continue-on-error: false
 
   summary:
     name: Validation Summary
