@@ -11,6 +11,7 @@ import * as atlascloud from './atlascloud'
 import * as opper from './opper'
 import * as runcrate from './runcrate'
 import * as llmtr from './llmtr'
+import * as infer from './infer'
 import * as worldrouter from './worldrouter'
 import * as martllm from './martllm'
 import * as cloudgpu from './cloudgpu'
@@ -38,6 +39,7 @@ function pick(p: string) {
     case 'opper': return opper
     case 'runcrate': return runcrate
     case 'llmtr': return llmtr
+    case 'infer': return infer
     case 'worldrouter': return worldrouter
     case 'martllm': return martllm
     case 'cloudgpu': return cloudgpu
