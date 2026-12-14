@@ -20,6 +20,7 @@ import * as minimax from './minimax'
 import * as apiroute from './apiroute'
 import * as litellm from './litellm'
 import * as atlara from './atlara'
+import * as bf16 from './bf16'
 import * as rapidmlx from './rapidmlx'
 import { config } from '../../../config/env'
 import type { EmbeddingsLike, LLM } from './types'
@@ -49,6 +50,7 @@ function pick(p: string) {
     case 'minimax': return minimax
     case 'litellm': return litellm
     case 'atlara': return atlara
+    case 'bf16': return bf16
     case 'rapidmlx':
     case 'rapid-mlx':
       return rapidmlx
