@@ -7,14 +7,14 @@
 		{
 			name: "Understanding Large Language Models",
 			date: "2025-06-01",
-			desc: "Learned about the architecture, training process, and applications of Large Language Models (LLMs).",
+			text: "Learned about the architecture, training process, and applications of Large Language Models (LLMs).",
 			icon: "book",
 			uuid: 1,
 		},
 		{
 			name: "Svelte 5 Runes Deep Dive",
 			date: "2026-01-15",
-			desc: "Explored fine-grained reactivity using $state, $derived, and $effect across complex component trees.",
+			text: "Explored fine-grained reactivity using $state, $derived, and $effect across complex component trees.",
 			icon: "code",
 			uuid: 2,
 		},
@@ -62,7 +62,7 @@
 											{entry.name}
 										</h3>
 										<p class="text-xs text-zinc-400 line-clamp-1 mt-0.5">
-											{entry.desc}
+											{entry.text}
 										</p>
 									</div>
 								</div>
