@@ -6,3 +6,7 @@ notes.txt
 .env
 dist
 *.tmp
+tmp
+build
+storage/
+.next/

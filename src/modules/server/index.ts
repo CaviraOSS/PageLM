@@ -41,7 +41,7 @@ function server(options: any = {}) {
 	try {
 		const require = createRequire(import.meta.url);
 		const { WebSocketServer } = require('ws');
-		wss = new WebSocketServer({ noServer: true });
+		wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
 	} catch (error) {
 		//console.warn('[SERVER] WebSocket support unavailable: install the "ws" package');
 	}
@@ -324,12 +324,12 @@ function server(options: any = {}) {
 
 		if (HTTPS_SERVER && httpsPort) {
 			let running = 0;
-			HTTP_SERVER.listen(httpPort, '0.0.0.0', () => { if (++running === 2 && cb) cb(); });
+			HTTP_SERVER.listen(httpPort, '127.0.0.1', () => { if (++running === 2 && cb) cb(); });
 			HTTPS_SERVER.setTimeout(10000);
 			HTTPS_SERVER.on('error', errorHandler('HTTPS', httpsPort));
-			HTTPS_SERVER.listen(httpsPort, '0.0.0.0', () => { if (++running === 2 && cb) cb(); });
+			HTTPS_SERVER.listen(httpsPort, '127.0.0.1', () => { if (++running === 2 && cb) cb(); });
 		} else {
-			HTTP_SERVER.listen(httpPort, '0.0.0.0', cb);
+			HTTP_SERVER.listen(httpPort, '127.0.0.1', cb);
 		}
 
 		return HTTPS_SERVER || HTTP_SERVER;
@@ -341,6 +341,7 @@ function server(options: any = {}) {
 			console.error(`[STATIC] Directory not found: ${absDir}`);
 			return (req, res, next) => next();
 		}
+		const root = fs.realpathSync(absDir);
 
 		const prefix = endpoint.endsWith('/') ? endpoint : endpoint + '/';
 		/* I should probably create a more comprehensive MIME type mapping, but the current application doesn't require it. */
@@ -376,7 +377,11 @@ function server(options: any = {}) {
 				return res.status(403).end('Forbidden');
 			}
 
-			fs.stat(filePath, (err, stats) => {
+			fs.realpath(filePath, (err, real) => {
+				if (err) return next();
+				const rel = path.relative(root, real);
+				if (rel.startsWith('..') || path.isAbsolute(rel)) return res.status(403).end('Forbidden');
+				fs.stat(real, (err, stats) => {
 				if (err || !stats.isFile()) return next();
 
 				const ext = path.extname(filePath).toLowerCase();
@@ -412,14 +417,15 @@ function server(options: any = {}) {
 
 					if (req.method === 'HEAD') return res.end();
 
-					fs.createReadStream(filePath, { start, end }).pipe(res);
+					fs.createReadStream(real, { start, end }).pipe(res);
 				} else {
 					headers['Content-Length'] = stats.size;
 					res.writeHead(200, headers);
 
 					if (req.method === 'HEAD') return res.end();
-					fs.createReadStream(filePath).pipe(res);
+					fs.createReadStream(real).pipe(res);
 				}
+				});
 			});
 		};
 	};

@@ -1,11 +1,11 @@
 <script>
-	import { getIcon } from "$lib/icons/icons.js";
+	import { getIcon } from "#lib/icons/icons.js";
 
-	import Dropdown from "$lib/components/Dropdown.svelte";
-	import Aside from "$lib/includes/Aside.svelte";
-	import Footer from "$lib/includes/Footer.svelte";
-	import PromptBox from "$lib/components/PromptBox.svelte";
-	import Alerts from "$lib/components/Alerts.svelte";
+	import Dropdown from "#lib/components/Dropdown.svelte";
+	import Aside from "#lib/includes/Aside.svelte";
+	import Footer from "#lib/includes/Footer.svelte";
+	import PromptBox from "#lib/components/PromptBox.svelte";
+	import Alerts from "#lib/components/Alerts.svelte";
 
 	let prompts = [
 		{

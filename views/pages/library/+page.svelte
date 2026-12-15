@@ -1,7 +1,7 @@
 <script>
-	import { getIcon } from "$lib/icons/icons.js";
-	import Aside from "$lib/includes/Aside.svelte";
-	import Alerts from "$lib/components/Alerts.svelte";
+	import { getIcon } from "#lib/icons/icons.js";
+	import Aside from "#lib/includes/Aside.svelte";
+	import Alerts from "#lib/components/Alerts.svelte";
 
 	const notes = [
 		{

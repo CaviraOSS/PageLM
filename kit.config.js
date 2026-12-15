@@ -6,7 +6,6 @@ const config = {
 		// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
 		runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true)
 	},
-	kit: {
 		// adapter-static outputs prerendered HTML and assets.
 		// See https://svelte.dev/docs/kit/adapters for more information about adapters.
 		adapter: adapter({
@@ -22,10 +21,8 @@ const config = {
 		},
 		files: {
 			routes: './views/pages',
-			appTemplate: './views/app.html',
-			lib: './views'
+			appTemplate: './views/app.html'
 		}
-	}
 
 };
 

@@ -1,11 +1,11 @@
 <script>
-	import { getIcon } from "$lib/icons/icons.js";
+	import { getIcon } from "#lib/icons/icons.js";
 	import { fly, fade } from "svelte/transition";
 	import { onMount, onDestroy, tick } from "svelte";
 	import { page } from "$app/stores";
 	import { goto } from "$app/navigation";
-	import { showAlert } from "$lib/handlers/alerts.svelte.js";
-	import Dropdown from "$lib/components/Dropdown.svelte";
+	import { showAlert } from "#lib/handlers/alerts.svelte.js";
+	import Dropdown from "#lib/components/Dropdown.svelte";
 
 	let { cyclePrompts = false } = $props();
 

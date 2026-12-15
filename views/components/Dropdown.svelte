@@ -1,5 +1,5 @@
 <script>
-	import { getIcon } from "$lib/icons/icons.js";
+	import { getIcon } from "#lib/icons/icons.js";
 	import { fly } from "svelte/transition";
 
 	let { class: classes, options, selected = $bindable() } = $props();

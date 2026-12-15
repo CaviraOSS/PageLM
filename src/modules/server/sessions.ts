@@ -25,8 +25,10 @@ try {
 	fsSession = []
 }
 
-for (let index = 0; index < fsSession.length; index++) {
+for (let index = 0; Array.isArray(fsSession) && index < fsSession.length; index++) {
 	const i = fsSession[index];
+	if (!i?.session?.identifier || typeof i.session.identifier !== 'string') continue;
+	delete i.session.headers;
 	sessions.set(i.session.identifier, i)
 }
 
@@ -52,17 +54,13 @@ function syncSessions() {
 	isSyncing = true;
 	try {
 		let ss = Array.from(sessions.values());
-		const sessionsToSync = ss.filter(s => {
-			const keys = Object.keys(s);
-			return keys.length > 2 || (keys.length === 2 && !keys.includes('destroy'));
-		});
-
-		const dataString = JSON.stringify(sessionsToSync);
+		const dataString = JSON.stringify(ss);
 		const currentHash = crypto.createHash('sha256').update(dataString).digest('hex');
 
 		if (lastData !== currentHash) {
+			fs.writeFileSync(DB, dataString, { mode: 0o600 });
+			fs.chmodSync(DB, 0o600);
 			lastData = currentHash;
-			fs.writeFileSync(DB, dataString);
 		}
 	} catch (error) {
 		console.error('[Sync Sessions Error]', error);
@@ -75,29 +73,33 @@ export default async (req, res, next) => {
 	try {
 		manageMemoryUsage();
 		let sessionID = cookies.get(req, cookieToken);
+		const now = Date.now();
+		for (const [id, value] of sessions) {
+			if (!Number.isFinite(value.session.created) || now - value.session.created >= 30 * 86400000) sessions.delete(id);
+		}
 		if (sessionID && sessions.has(sessionID)) {
 			req.session = sessions.get(sessionID);
 		} else {
+			if (sessions.size >= 10000) return res.status(503).end('Service Unavailable');
 			sessionID = gen(62, 64);
 			req.session = {
 				session: {
 					created: Date.now(),
 					identifier: sessionID,
 					lastlogin: Date.now(),
-					headers: req.headers,
-				},
-				destroy: function () {
-					sessions.delete(sessionID);
-					cookies.set(res, cookieToken, '', { maxAge: 0 });
 				}
 			};
 			sessions.set(sessionID, req.session);
-			cookies.set(res, cookieToken, sessionID);
+			cookies.set(res, cookieToken, sessionID, !!req.socket?.encrypted);
 		}
+		req.session.destroy = () => {
+			sessions.delete(sessionID);
+			cookies.delete(res, cookieToken, !!req.socket?.encrypted);
+		};
 
 		const originalEnd = res.end;
 		res.end = function (...args) {
-			sessions.set(sessionID, req.session);
+			if (sessions.has(sessionID)) sessions.set(sessionID, req.session);
 			syncSessions()
 			return originalEnd.apply(res, args);
 		};
@@ -182,20 +184,22 @@ cookies = {
 		}
 		return "";
 	},
-	set: function (res, a, b) {
+	set: function (res, a, b, secure = false) {
 		let c = `${encodeURIComponent(a)}=${encodeURIComponent(b)}`;
 		c += `; Max-Age=${30 * 24 * 60 * 60}`;
 		c += `; Path=/`;
-		c += `; Secure`;
+		if (secure) c += `; Secure`;
 		c += `; SameSite=Strict`;
+		c += `; HttpOnly`;
 		res.setHeader('Set-Cookie', c);
 	},
-	delete: function (res, a) {
+	delete: function (res, a, secure = false) {
 		let c = `${encodeURIComponent(a)}=;`;
 		c += `; Max-Age=0`;
 		c += `; Path=/`;
-		c += `; Secure`;
+		if (secure) c += `; Secure`;
 		c += `; SameSite=Strict`;
+		c += `; HttpOnly`;
 		res.setHeader('Set-Cookie', c);
 	}
 }

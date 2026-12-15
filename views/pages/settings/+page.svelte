@@ -1,12 +1,12 @@
 <script>
 	import { page } from "$app/state";
-	import { getIcon } from "$lib/icons/icons.js";
-	import { PUBLIC_APP_NAME, PUBLIC_APP_HOST } from "$env/static/public";
+	import { getIcon } from "#lib/icons/icons.js";
+	import { PUBLIC_APP_NAME, PUBLIC_APP_HOST } from "$app/env/public";
 
-	import Dropdown from "$lib/components/Dropdown.svelte";
-	import Aside from "$lib/includes/Aside.svelte";
-	import Alerts from "$lib/components/Alerts.svelte";
-	import Switch from "$lib/components/Switch.svelte";
+	import Dropdown from "#lib/components/Dropdown.svelte";
+	import Aside from "#lib/includes/Aside.svelte";
+	import Alerts from "#lib/components/Alerts.svelte";
+	import Switch from "#lib/components/Switch.svelte";
 
 	const tabs = [
 		{ id: "general", label: "General", icon: "settings" },

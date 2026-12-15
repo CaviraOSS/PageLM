@@ -11,9 +11,9 @@
     "sourceMap": true,
 	"allowImportingTsExtensions": true,
 	"resolveJsonModule": true,
-	"types": ["node"]
+	"types": ["node", "$app/types"]
   },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist"],
-  "extends": "./.svelte-kit/tsconfig.json"
+  "extends": "$app/tsconfig"
 }

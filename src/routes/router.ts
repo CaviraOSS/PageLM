@@ -1,12 +1,13 @@
 import path from 'path';
-const fs = utils.fs;
-
 export default async () => {
+    const fs = utils.fs;
     app.use(async (req, res, next) => {
         if (req.method !== "GET") return next();
         try {
             if (req.path.startsWith('/api/')) return next();
             if (req.path.startsWith('/assets/')) return next();
+            if (req.path.startsWith('/chats/')) return next();
+            if (req.path.startsWith('/tasks/')) return next();
             if (app.routes.some(route => route.path === req.path)) return next();
 
             const indexExists = fs.existsSync('./public/index.html');

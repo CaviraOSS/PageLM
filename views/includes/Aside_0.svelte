@@ -1,5 +1,5 @@
 <script>
-	import { getIcon } from "$lib/icons/icons.js";
+	import { getIcon } from "#lib/icons/icons.js";
 	import { fly, fade } from "svelte/transition";
 	import { quintOut, backOut } from "svelte/easing";
 	import { tick } from "svelte";

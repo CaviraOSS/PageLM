@@ -1,6 +1,6 @@
 <script>
 	const { class: classes, warn = false } = $props();
-	import { getIcon } from "$lib/icons/icons.js";
+	import { getIcon } from "#lib/icons/icons.js";
 </script>
 
 <footer class="{classes} w-screen text-center flex flex-wrap items-center justify-between lg:justify-center text-zinc-500 z-20 gap-2 lg:gap-4 px-6 text-[10px] md:text-xs lg:text-sm font-medium">

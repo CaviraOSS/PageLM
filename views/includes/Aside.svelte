@@ -1,8 +1,8 @@
 <script>
 	import { page } from "$app/stores";
-	import { getIcon } from "$lib/icons/icons.js";
+	import { getIcon } from "#lib/icons/icons.js";
 
-	import { PUBLIC_APP_NAME, PUBLIC_APP_HOST } from "$env/static/public";
+	import { PUBLIC_APP_NAME, PUBLIC_APP_HOST } from "$app/env/public";
 
 	const appName = PUBLIC_APP_NAME;
 	const appHost = PUBLIC_APP_HOST;
