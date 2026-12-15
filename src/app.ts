@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { execSync } from 'node:child_process';
 import server from './modules/server/index.ts';
+import database from './modules/db/database.ts';
 import utils from './utils/index.ts';
 
 if (!fs.existsSync('.env') && fs.existsSync('.env.example')) {
@@ -25,8 +26,10 @@ async function main() {
         });
         global.app = app;
         app.use(app.static('/', './public'));
+        app.use(app.sessions);
+        await database.load({ path: './storage/database' });
 
-        const routes = utils.fs.listAllFiles('./dist/routes').filter(f => f.endsWith('.js'));
+        const routes = utils.fs.listAllFiles('./src/routes').filter(f => f.endsWith('.ts') || f.endsWith('.js'));
         await Promise.all(routes.map(f => import(pathToFileURL(f).href).then(m => m.default?.())));
 
         let isTerminating = false;

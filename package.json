@@ -8,6 +8,7 @@
 		"build": "tsc",
 		"start": "node ./dist/app.js",
 		"serve": "npm run build && nodemon ./dist/app.js",
+		"lines": "node src/scripts/lines.js",
 		"views:dev": "vite dev",
 		"views:build": "vite build",
 		"dev": "concurrently \"nodemon ./src/app.ts\" \"vite dev\"",

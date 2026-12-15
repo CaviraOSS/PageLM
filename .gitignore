@@ -4,3 +4,5 @@ node_modules
 sessions.json
 notes.txt
 .env
+dist
+*.tmp

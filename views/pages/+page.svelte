@@ -41,7 +41,7 @@
 	<h1 class="text-3xl lg:text-4xl text-zinc-500">{greeting}</h1>
 	<h1 class="text-2xl lg:text-4xl text-zinc-300 text-center">What are we studying today?</h1>
 
-	<div class="w-full lg:max-w-3xl flex flex-col gap-4 p-4 mt-24">
+	<div class="w-full lg:max-w-3xl flex flex-col gap-4 p-4 mt-10">
 		<PromptBox cyclePrompts="true" />
 
 		<div class="flex gap-2.5 overflow-x-auto lg:mx-auto [&::-webkit-scrollbar-thumb]:bg-transparent">

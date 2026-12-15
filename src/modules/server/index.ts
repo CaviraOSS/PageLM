@@ -25,7 +25,7 @@ import fs from 'fs';
 import path from 'path';
 import http from 'http';
 import https from 'https';
-//import { WebSocketServer } from 'ws';
+import { createRequire } from 'module';
 import sessions from './sessions.ts';
 
 const defHeaders = {
@@ -36,8 +36,15 @@ const defHeaders = {
 function server(options: any = {}) {
 	const ROUTES = [];
 	const WARES = [];
-	/* const WS_ROUTES = [];
-	const wss = new WebSocketServer({ noServer: true }); */
+	const WS_ROUTES = [];
+	let wss: any = null;
+	try {
+		const require = createRequire(import.meta.url);
+		const { WebSocketServer } = require('ws');
+		wss = new WebSocketServer({ noServer: true });
+	} catch (error) {
+		//console.warn('[SERVER] WebSocket support unavailable: install the "ws" package');
+	}
 
 	if (options.cors && options.cors.enabled === true) {
 		defHeaders['Access-Control-Allow-Origin'] = options?.cors?.origin || '*';
@@ -240,7 +247,11 @@ function server(options: any = {}) {
 		? https.createServer({ key: options.ssl.key, cert: options.ssl.cert }, handleRequest)
 		: null;
 
-	/* const handleUpgrade = (req, socket, head) => {
+	const handleUpgrade = (req, socket, head) => {
+		if (!wss) {
+			socket.destroy();
+			return;
+		}
 		const qIndex = req.url.indexOf('?');
 		const pathName = qIndex !== -1 ? req.url.substring(0, qIndex) : req.url;
 
@@ -269,10 +280,10 @@ function server(options: any = {}) {
 			}
 		}
 		if (!matched) socket.destroy();
-	}; */
+	};
 
-	/* HTTP_SERVER.on('upgrade', handleUpgrade);
-	if (HTTPS_SERVER) HTTPS_SERVER.on('upgrade', handleUpgrade); */
+	HTTP_SERVER.on('upgrade', handleUpgrade);
+	if (HTTPS_SERVER) HTTPS_SERVER.on('upgrade', handleUpgrade);
 
 	const add = (method, routePath, handler) => {
 		const segments = routePath.split('/').filter(Boolean);
@@ -483,7 +494,7 @@ function server(options: any = {}) {
 		options: (a, b) => add('OPTIONS', a, b),
 		head: (a, b) => add('HEAD', a, b),
 		all: (a, b) => add('ALL', a, b),
-		//ws: (a, b) => WS_ROUTES.push({ path: a, handler: b })
+		ws: (a, b) => WS_ROUTES.push({ path: a, handler: b })
 	};
 }
 
