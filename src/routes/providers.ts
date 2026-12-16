@@ -15,7 +15,7 @@ export default async () => {
 				return { provider, meta: null };
 			}));
 			const final = metas.filter(m => m.meta !== null);
-			res.json({ success: true, providers: final });
+			res.json({ success: true, data: final });
 		} catch (error) {
 			console.error(error);
 			res.status(500).json({ success: false, message: `Failed to retrieve keys: ${error.message}` });
@@ -26,7 +26,7 @@ export default async () => {
 		try {
 			const ids = await db.get("keys", "all") || [];
 			const keys = await Promise.all(ids.map(id => db.get("keys", id)));
-			res.json({ success: true, keys });
+			res.json({ success: true, data: keys });
 		} catch (error) {
 			console.error(error);
 			res.status(500).json({ success: false, message: `Failed to retrieve keys: ${error.message}` });
@@ -40,7 +40,7 @@ export default async () => {
 				return res.status(400).json({ success: false, message: 'Key ID is required' });
 			}
 			const key = await db.get("keys", id) || [];
-			res.json({ success: true, key });
+			res.json({ success: true, data: key });
 		} catch (error) {
 			console.error(error);
 			res.status(500).json({ success: false, message: `Failed to retrieve key: ${error.message}` });

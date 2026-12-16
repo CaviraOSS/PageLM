@@ -3,7 +3,7 @@ export default async () => {
 		try {
 			const ids = await db.get("chats", "all") || [];
 			const chats = await Promise.all(ids.map(id => db.get("chats", id)));
-			res.json({ success: true, chats });
+			res.json({ success: true, data: chats });
 		} catch (error) {
 			console.error(error);
 			res.status(500).json({ success: false, message: `Failed to retrieve chats: ${error.message}` });
@@ -17,7 +17,7 @@ export default async () => {
 				return res.status(400).json({ success: false, message: 'Chat ID is required' });
 			}
 			const chat = await db.get("chats", id) || [];
-			res.json({ success: true, chat });
+			res.json({ success: true, data: chat });
 		} catch (error) {
 			console.error(error);
 			res.status(500).json({ success: false, message: `Failed to retrieve chat: ${error.message}` });
@@ -43,7 +43,7 @@ export default async () => {
 			chats.push(chat.id);
 			await db.set("chats", chat.id, chat);
 			await db.set("chats", "all", chats);
-			res.json({ success: true, chat });
+			res.json({ success: true, data: chat });
 		} catch (error) {
 			console.error(error);
 			res.status(500).json({ success: false, message: `Failed to create chat: ${error.message}` });
