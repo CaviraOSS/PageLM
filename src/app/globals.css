@@ -1,0 +1,7 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #111114; color: #f0f0f2; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+.home { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 2rem; text-align: center; }
+.brand { color: #b6a7ff; font-size: .9rem; letter-spacing: .12em; text-transform: uppercase; }
+h1 { max-width: 16ch; margin: 1rem 0; font-size: clamp(2.25rem, 6vw, 4rem); letter-spacing: -.04em; }
+.subtitle { color: #a1a1aa; line-height: 1.6; }

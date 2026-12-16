@@ -1,0 +1,79 @@
+import { Readable } from 'node:stream';
+import { setTimeout as delay } from 'node:timers/promises';
+import busboy from 'busboy';
+import { z } from 'zod';
+
+export const providers = z.enum(['openai', 'google', 'assemblyai', 'elevenlabs']);
+type provider = z.infer<typeof providers>;
+type audio = { filename: string; mime: string; data: Buffer };
+
+export const parse_audio = (headers: Record<string, string>, stream: Readable): Promise<{ provider?: string; file: audio }> => new Promise((resolve, reject) => {
+  let parser: ReturnType<typeof busboy>;
+  try { parser = busboy({ headers, limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 1, parts: 2, fieldSize: 64 } }); }
+  catch { reject(new Error('invalid upload')); return; }
+  let provider: string | undefined, file: audio | undefined, invalid = false;
+  parser.on('field', (name, value, info) => { if (name !== 'provider' || provider !== undefined || info.valueTruncated) invalid = true; else provider = value; });
+  parser.on('file', (_name, input, info) => {
+    const chunks: Buffer[] = [], filename = (info.filename || '').replace(/[\x00-\x1f\x7f]/g, '').slice(0, 255);
+    if (!filename || !/^(audio|video)\//.test(info.mimeType)) invalid = true;
+    input.on('data', chunk => chunks.push(chunk));
+    input.on('limit', () => { invalid = true; });
+    input.on('error', () => { invalid = true; });
+    input.on('end', () => { file = { filename, mime: info.mimeType, data: Buffer.concat(chunks) }; });
+  });
+  for (const event of ['filesLimit', 'fieldsLimit', 'partsLimit'] as const) parser.on(event, () => { invalid = true; });
+  parser.on('error', () => reject(new Error('invalid upload')));
+  stream.on('error', () => { parser.destroy(); reject(new Error('upload interrupted')); });
+  stream.on('close', () => { if (!stream.readableEnded) { parser.destroy(); reject(new Error('upload interrupted')); } });
+  parser.on('close', () => invalid || !file?.data.length ? reject(new Error('invalid upload')) : resolve({ provider, file }));
+  stream.pipe(parser);
+});
+
+const json = async (response: Response): Promise<unknown> => {
+  if (!response.ok || !response.body) throw new Error('transcription service failed');
+  const reader = response.body.getReader(), chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const part = await reader.read(); if (part.done) break;
+      size += part.value.length; if (size > 1048576) throw new Error('response too large');
+      chunks.push(part.value);
+    }
+  } finally { await reader.cancel().catch(() => {}); }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+};
+
+export const transcribe = async (file: audio, provider: provider) => {
+  const signal = AbortSignal.timeout(120000), data = new Uint8Array(file.data);
+  if (provider === 'google') {
+    const { SpeechClient } = await import('@google-cloud/speech');
+    const client = new SpeechClient();
+    try {
+      const [response] = await client.recognize({ audio: { content: data }, config: { encoding: 'WEBM_OPUS', sampleRateHertz: 48000, languageCode: 'en-US', enableAutomaticPunctuation: true } }, { timeout: 120000 });
+      const alternatives = (response.results || []).map(result => result.alternatives?.[0]);
+      if (!alternatives.length) throw new Error('empty transcription');
+      return { text: alternatives.map(item => item?.transcript || '').join(' '), provider, confidence: alternatives[0]?.confidence ?? undefined };
+    } finally { await client.close(); }
+  }
+  if (provider === 'assemblyai') {
+    const key = process.env.ASSEMBLYAI_API_KEY;
+    if (!key) throw new Error('missing credentials');
+    const headers = { authorization: key };
+    const upload = z.object({ upload_url: z.url() }).parse(await json(await fetch('https://api.assemblyai.com/v2/upload', { method: 'POST', headers, body: data, signal, redirect: 'error' })));
+    const job = z.object({ id: z.string().regex(/^[a-zA-Z0-9-]{1,100}$/) }).parse(await json(await fetch('https://api.assemblyai.com/v2/transcript', { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ audio_url: upload.upload_url }), signal, redirect: 'error' })));
+    for (;;) {
+      await delay(3000, undefined, { signal });
+      const result = z.object({ status: z.enum(['queued', 'processing', 'completed', 'error']), text: z.string().max(1000000).nullable().optional(), confidence: z.number().nullable().optional() }).parse(await json(await fetch(`https://api.assemblyai.com/v2/transcript/${job.id}`, { headers, signal, redirect: 'error' })));
+      if (result.status === 'error') throw new Error('transcription failed');
+      if (result.status === 'completed') return { text: result.text || '', provider, confidence: result.confidence ?? undefined };
+    }
+  }
+  const key = provider === 'openai' ? process.env.OPENAI_API_KEY : process.env.ELEVENLABS_API_KEY || process.env.ELEVEN_API_KEY;
+  if (!key) throw new Error('missing credentials');
+  const form = new FormData();
+  form.set('file', new Blob([data], { type: file.mime }), file.filename);
+  form.set(provider === 'openai' ? 'model' : 'model_id', provider === 'openai' ? 'whisper-1' : 'scribe_v2');
+  const response = await fetch(provider === 'openai' ? 'https://api.openai.com/v1/audio/transcriptions' : 'https://api.elevenlabs.io/v1/speech-to-text', { method: 'POST', headers: provider === 'openai' ? { authorization: `Bearer ${key}` } : { 'xi-api-key': key }, body: form, signal, redirect: 'error' });
+  const result = z.object({ text: z.string().max(1000000) }).parse(await json(response));
+  return { text: result.text, provider };
+};

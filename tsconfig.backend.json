@@ -13,5 +13,5 @@
     "types": ["node"]
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["node_modules", "dist", "src/app", "src/modules/next_http.ts"]
+  "exclude": ["node_modules", "dist", "src/app", "src/modules/next/http.ts", "src/modules/next/planner.ts", "src/modules/next/debate.ts"]
 }

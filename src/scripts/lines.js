@@ -1,9 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 const t = Date.now();
-const exclude = new Set("node_modules .git dist build _app out .vscode .svelte-kit vendor logs cache data tmp fonts downloads subs".split(" "));
+const exclude = new Set("node_modules .git .next dist build _app out .vscode vendor logs cache data tmp fonts downloads subs".split(" "));
 const excludeExt = new Set("png jpg jpeg gif webp mp4 mp3 ogg wav flac m4a aac heic heif tiff bmp ico svg json m3u8 pem woff2".split(" "));
-const extMap = { js: "JavaScript", cpp: "C++", ts: "TypeScript", json: "JSON", css: "CSS", html: "HTML", svelte: "Svelte", md: "Markdown" };
+const extMap = { js: "JavaScript", cpp: "C++", ts: "TypeScript", tsx: "TypeScript", json: "JSON", css: "CSS", html: "HTML", md: "Markdown" };
 let byExt = {}, files = 0;
 
 scan(".");
