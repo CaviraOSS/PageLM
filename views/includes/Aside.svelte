@@ -38,7 +38,7 @@
 	<!-- I guess hide this too via settings menu. -->
 	<a href="https://github.com/CaviraOSS/PageLM" target="_blank" class="hidden lg:flex items-center duration-300 ease-in-out transition-all px-1.5 py-2 lg:group-hover:px-3 mb-24">
 		<img src={appLogo} alt="" class="size-8" />
-		<span class="font-funnel opacity-0 w-0 lg:group-hover:w-32 lg:group-hover:opacity-100 duration-300 transition-all text-left lg:group-hover:pl-3">{appName}</span>
+		<span class="opacity-0 w-0 lg:group-hover:w-32 lg:group-hover:opacity-100 duration-300 transition-all text-left lg:group-hover:pl-3">{appName}</span>
 	</a>
 
 	{#each links as link}

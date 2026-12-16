@@ -1,0 +1,38 @@
+{
+	"id": "google.gemini",
+	"name": "Gemini",
+	"vendor": "Google",
+	"version": "0.1.0",
+	"description": "Multimodal frontier foundation models by Google.",
+	"author": "caviraoss",
+	"homepage": "https://ai.google.dev",
+	"models": [
+		{
+			"id": "gemini-4",
+			"name": "Gemini 4",
+			"version": "4.0",
+			"description": "Flagship multimodal reasoning and generation model.",
+			"context": 2000000,
+			"output": 65536,
+			"capabilities": [
+				"gen:text",
+				"gen:image",
+				"gen:code",
+				"rec:image",
+				"rec:audio",
+				"rec:video",
+				"use:tools"
+			],
+			"default": true
+		}
+	],
+	"secrets": [
+		{
+			"name": "GEMINI_API_KEY",
+			"type": "string",
+			"required": true,
+			"pattern": "^AIza[0-9A-Za-z-_]{35}$",
+			"description": "API key for authenticating with the Google Gemini API."
+		}
+	]
+}

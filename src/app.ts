@@ -20,10 +20,11 @@ global.utils = utils;
 main();
 async function main() {
     try {
-        const HTTP_PORT = parseInt(process.env.APP_PORT, 10) || 80;
+        const HTTP_PORT = parseInt(process?.env?.APP_PORT, 10) || 80;
         const ssl = resolveSSL();
 
         const app = server({
+            cors: { enabled: true, origin: process?.env?.APP_CORS_ORIGIN || '*' },
             ...(ssl.enabled ? { ssl: ssl.options } : {})
         });
         global.app = app;
@@ -46,6 +47,7 @@ async function main() {
         const shutdown = (signal?: string) => {
             if (isTerminating) return;
             isTerminating = true;
+            console.log('Shutting down...');
             try { db?.flush?.(); } catch {}
             if (signal) process.exit(0);
         };
