@@ -6,8 +6,6 @@ export default async () => {
         try {
             if (req.path.startsWith('/api/')) return next();
             if (req.path.startsWith('/assets/')) return next();
-            if (req.path.startsWith('/chats/')) return next();
-            if (req.path.startsWith('/tasks/')) return next();
             if (app.routes.some(route => route.path === req.path)) return next();
 
             const indexExists = fs.existsSync('./public/index.html');

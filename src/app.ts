@@ -1,13 +1,12 @@
 import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import server from './modules/server/index.ts';
 import database from './modules/db/database.ts';
 import utils from './utils/index.ts';
-import flashcards from './modules/flashcards.ts';
+/* import flashcards from './modules/flashcards.ts';
 import quiz_routes from './modules/quiz_routes.ts';
 import chat_routes from './modules/chat_routes.ts';
-import planner from './modules/planner.ts';
-import guard from './modules/server/guard.ts';
-import router from './routes/router.ts';
+import planner from './modules/planner.ts'; */
 
 if (!fs.existsSync('.env') && fs.existsSync('.env.example')) {
     fs.copyFileSync('.env.example', '.env');
@@ -28,22 +27,26 @@ async function main() {
             ...(ssl.enabled ? { ssl: ssl.options } : {})
         });
         global.app = app;
-        app.use(app.static('/', './public'));
-        app.use(guard);
-        app.use(app.sessions);
-        await database.load({ path: './storage/database' });
+        global.db = database;
 
-        flashcards(app);
+        app.use(app.static('/', './public'));
+        app.use(app.sessions);
+        
+        await db.load({ path: './storage/database' });
+
+        /* flashcards(app);
         quiz_routes(app);
         chat_routes(app);
-        planner(app);
-        await router();
+        planner(app); */
+
+        const routes = utils.fs.listAllFiles('./src/routes').filter(f => f.endsWith('.ts') || f.endsWith('.js'));
+        await Promise.all(routes.map(f => import(pathToFileURL(f).href).then(m => m.default?.())));
 
         let isTerminating = false;
         const shutdown = (signal?: string) => {
             if (isTerminating) return;
             isTerminating = true;
-            try { wget?.cache?.flush?.(); } catch {}
+            try { db?.flush?.(); } catch {}
             if (signal) process.exit(0);
         };
 

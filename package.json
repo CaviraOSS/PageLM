@@ -18,10 +18,6 @@
 		"lines": "node src/scripts/lines.js",
 		"views:dev": "vite dev",
 		"views:build": "vite build",
-		"next:build": "next build",
-		"next:start": "next start -H 127.0.0.1",
-		"next:serve": "npm run build && node next-server.mjs",
-		"next:dev": "next dev -H 127.0.0.1",
 		"dev": "concurrently \"nodemon ./src/app.ts\" \"vite dev\"",
 		"devx": "concurrently \"tsc --watch\" \"nodemon --watch dist ./dist/app.js\" \"vite dev\""
 	},
@@ -44,10 +40,7 @@
 	"dependencies": {
 		"busboy": "^1.6.0",
 		"mammoth": "^1.13.1",
-		"next": "^16.5.1",
 		"pdf-parse": "^2.4.5",
-		"react": "^19.3.1",
-		"react-dom": "^19.3.1",
 		"ws": "^8.23.2",
 		"zod": "^4.6.7"
 	}

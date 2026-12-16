@@ -9,11 +9,20 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "sourceMap": true,
-	"allowImportingTsExtensions": true,
-	"resolveJsonModule": true,
-	"types": ["node", "$app/types"]
+    
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "types": [
+      "node"
+    ]
   },
-  "include": ["src/**/*.ts"],
-  "exclude": ["node_modules", "dist"],
-  "extends": "$app/tsconfig"
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist"
+  ],
+  "extends": "./.svelte-kit/tsconfig.json"
 }
