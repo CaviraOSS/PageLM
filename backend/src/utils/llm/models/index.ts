@@ -21,6 +21,7 @@ import * as apiroute from './apiroute'
 import * as litellm from './litellm'
 import * as atlara from './atlara'
 import * as bf16 from './bf16'
+import * as hopscotch from './hopscotch'
 import * as rapidmlx from './rapidmlx'
 import { config } from '../../../config/env'
 import type { EmbeddingsLike, LLM } from './types'
@@ -51,6 +52,7 @@ function pick(p: string) {
     case 'litellm': return litellm
     case 'atlara': return atlara
     case 'bf16': return bf16
+    case 'hopscotch': return hopscotch
     case 'rapidmlx':
     case 'rapid-mlx':
       return rapidmlx
