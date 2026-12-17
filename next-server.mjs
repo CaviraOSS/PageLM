@@ -1,20 +1,28 @@
 import { createServer } from 'node:http';
 import { EventEmitter } from 'node:events';
 import next from 'next';
+import next_env from '@next/env';
 import { WebSocketServer } from 'ws';
 import { allowed_origin } from './dist/modules/http/guard.js';
 import { session_store } from './dist/modules/db/sqlite.js';
 import { realtime_jobs } from './dist/modules/db/sqlite.js';
-import { planner_events } from './dist/modules/db/sqlite.js';
-import { debate_store } from './dist/modules/db/sqlite.js';
+import { planner_db } from './dist/modules/planner/index.js';
+import { owner_key } from './dist/modules/db/sqlite.js';
+import { debate_db } from './dist/modules/study/debate.js';
 
+const dev = process.argv.includes('--dev');
+next_env.loadEnvConfig(process.cwd(), dev);
 const port = Number(process.env.APP_PORT || 3000);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('invalid port');
-const dev = process.argv.includes('--dev');
 // Next installs its own upgrade listener; keep it off the public server.
 const app = next({ dev, hostname: '127.0.0.1', port, httpServer: new EventEmitter() });
 await app.prepare();
-const sessions = session_store(), jobs = realtime_jobs(), planner = planner_events(), debates = debate_store();
+const sessions = session_store(), jobs = realtime_jobs(), planner = planner_db(), debates = debate_db();
+const planner_latest = planner.prepare('select coalesce(max(seq), 0) as seq from planner_events where owner = ?');
+const planner_after = planner.prepare('select seq, data from planner_events where owner = ? and seq > ? order by seq limit 100');
+const debate_get = debates.prepare('select 1 from debates where owner = ? and id = ?');
+const debate_latest = debates.prepare('select coalesce(max(seq), 0) as seq from debate_events where owner = ? and debate = ? and channel = ?');
+const debate_after = debates.prepare('select seq, data from debate_events where owner = ? and debate = ? and channel = ? and seq > ? order by seq limit 100');
 const server = createServer(app.getRequestHandler());
 server.requestTimeout = 30000;
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 });
@@ -29,10 +37,10 @@ server.on('upgrade', (req, socket, head) => {
     const id = kind === 'planner' ? token : url.searchParams.get(kind === 'chat' ? 'jobId' : kind === 'quiz' ? 'quizId' : kind === 'exams' ? 'runId' : kind === 'podcast' ? 'pid' : kind === 'debate' || kind === 'analysis' ? 'debateId' : 'noteId') || '';
     const subject = url.searchParams.get('chatId');
     if (!sessions.valid(token) || (kind !== 'planner' && !/^[a-f0-9-]{36}$/.test(id))) return socket.destroy();
-    const live_debate = kind === 'debate' || kind === 'analysis';
+    const live_debate = kind === 'debate' || kind === 'analysis', owner = live_debate || kind === 'planner' ? owner_key(token) : '';
     const job = kind === 'planner' || live_debate ? null : jobs.get(token, kind, id);
-    if (live_debate ? !debates.get(token, id) : kind !== 'planner' && (!job || (kind === 'chat' && job.subject !== subject))) return socket.destroy();
-    let index = kind === 'planner' ? planner.latest(token) : live_debate ? debates.latest(token, id, kind) : 0;
+    if (live_debate ? !debate_get.get(owner, id) : kind !== 'planner' && (!job || (kind === 'chat' && job.subject !== subject))) return socket.destroy();
+    let index = kind === 'planner' ? Number(planner_latest.get(owner)?.seq || 0) : live_debate ? Number(debate_latest.get(owner, id, kind)?.seq || 0) : 0;
     let count = 0;
     for (const ws of sockets.clients) if (ws.job_id === id && ++count >= 3) return socket.destroy();
     sockets.handleUpgrade(req, socket, head, ws => {
@@ -44,14 +52,14 @@ server.on('upgrade', (req, socket, head) => {
         try {
           if (ws.bufferedAmount > 1048576) return ws.close(1009, 'consumer too slow');
           if (live_debate) {
-            if (!sessions.valid(token) || !debates.get(token, id)) return ws.close(1008, 'not available');
-            for (const event of debates.after(token, id, kind, index)) { ws.send(event.data); index = event.seq; }
+            if (!sessions.valid(token) || !debate_get.get(owner, id)) return ws.close(1008, 'not available');
+            for (const event of debate_after.all(owner, id, kind, index)) { ws.send(String(event.data)); index = Number(event.seq); }
             return;
           }
           if (kind === 'planner') {
             if (!sessions.valid(token)) return ws.close(1008, 'not available');
-            const events = planner.after(token, index);
-            for (const event of events) { ws.send(event.data); index = event.seq; }
+            const events = planner_after.all(owner, index);
+            for (const event of events) { ws.send(String(event.data)); index = Number(event.seq); }
             return;
           }
           const current = sessions.valid(token) && jobs.get(token, kind, id);

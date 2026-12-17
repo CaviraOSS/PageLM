@@ -27,6 +27,8 @@
 	"dependencies": {
 		"@google-cloud/speech": "^8.3.0",
 		"@google-cloud/text-to-speech": "^7.3.0",
+		"@next/env": "16.5.2",
+		"@pdf-lib/fontkit": "^1.1.1",
 		"@speech-sdk/core": "^0.39.0",
 		"busboy": "^1.6.0",
 		"js-yaml": "^5.6.0",

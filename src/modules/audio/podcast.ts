@@ -1,13 +1,26 @@
 import { spawn } from 'node:child_process';
+import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { model } from '../ai/model.ts';
-import { save_podcast, realtime_jobs } from '../db/sqlite.ts';
+import { output_format } from '../ai/schema.ts';
+import { open_db, owner_key, realtime_jobs } from '../db/sqlite.ts';
 import { voxcpm } from './voxcpm.ts';
-import { sdk_audio } from './speechsdk.ts';
+import { sdk_audio } from '../../providers/speechsdk/index.ts';
 
 const script = z.object({ title: z.string().trim().min(1).max(500), summary: z.string().max(4000), segments: z.array(z.object({ spk: z.enum(['A', 'B']), md: z.string().trim().min(1).max(1200) }).strip()).min(8).max(16) }).strict();
+const format = output_format(script);
 type segment = z.infer<typeof script>['segments'][number];
-let jobs: ReturnType<typeof realtime_jobs> | undefined;
+let jobs: ReturnType<typeof realtime_jobs> | undefined, database: DatabaseSync | undefined;
+const db = () => {
+  if (database) return database;
+  const store = open_db('podcasts.sqlite');
+  store.exec('create table if not exists podcasts (id text primary key, owner text not null, audio blob not null, created integer not null)');
+  return database = store;
+};
+export const podcast_audio = (token: string, id: string) => {
+  const row = db().prepare('select audio from podcasts where id = ? and owner = ?').get(id, owner_key(token));
+  return row?.audio instanceof Uint8Array ? row.audio : null;
+};
 
 const transcode = (input: Buffer, args: string[], limit: number) => new Promise<Buffer>((resolve, reject) => {
   const child = spawn('ffmpeg', ['-v', 'error', ...args], { stdio: ['pipe', 'pipe', 'ignore'] });
@@ -73,7 +86,8 @@ export const synthesize = async (segments: segment[], key: string, request: type
       body: JSON.stringify(provider === 'openai' ? { model: 'tts-1', voice: segment.spk === 'A' ? 'alloy' : 'nova', input: segment.md, response_format: 'pcm' } : { text: segment.md, model_id: 'eleven_multilingual_v2' }),
       redirect: 'error', signal: AbortSignal.timeout(60000)
     });
-    if (!response.ok || !response.body) throw new Error('speech failed');
+    if (!response.ok) { await response.body?.cancel().catch(() => {}); throw new Error('speech failed'); }
+    if (!response.body) throw new Error('speech failed');
     const reader = response.body.getReader();
     try {
       for (;;) {
@@ -98,12 +112,12 @@ export const start_podcast = (token: string, topic: string) => {
     if (provider !== 'openai' && provider !== 'eleven' && provider !== 'google' && provider !== 'voxcpm' && provider !== 'edge' && provider !== 'speechsdk') throw new Error('unsupported speech provider');
     const key = provider === 'openai' ? process.env.OPENAI_API_KEY : provider === 'eleven' ? process.env.ELEVEN_API_KEY || process.env.ELEVENLABS_API_KEY : provider === 'voxcpm' ? process.env.VOXCPM_API_KEY : '';
     if (provider !== 'google' && provider !== 'edge' && provider !== 'speechsdk' && !key) throw new Error('missing credentials');
-    const raw = await model('write a natural educational two-speaker podcast. Return JSON only: title, summary, segments of {spk: A or B, md: spoken text}. Use 8 to 16 alternating segments.', topic);
+    const raw = await model('write a natural educational two-speaker podcast. Return JSON only: title, summary, segments of {spk: A or B, md: spoken text}. Use 8 to 16 alternating segments.', topic, process.env, [], format);
     const data = script.parse(JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, '')));
     queue.emit(id, { type: 'script', data });
     const audio = provider === 'speechsdk' ? await sdk_audio(data.segments) : await synthesize(data.segments, key || '', fetch, index => queue.emit(id, { type: 'audio_progress', i: index, len: data.segments.length }), provider);
     if (provider === 'speechsdk') queue.emit(id, { type: 'audio_progress', i: data.segments.length - 1, len: data.segments.length });
-    save_podcast(token, id, audio);
+    db().prepare('insert into podcasts (id, owner, audio, created) values (?, ?, ?, ?)').run(id, owner_key(token), audio, Date.now());
     const file = `/podcast/download/${id}/podcast.mp3`;
     queue.emit(id, { type: 'audio', file, filename: 'podcast.mp3' });
     queue.emit(id, { type: 'done' });

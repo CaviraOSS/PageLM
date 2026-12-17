@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { podcast_audio } from '../../../../../modules/db/sqlite.ts';
+import { podcast_audio } from '../../../../../modules/audio/podcast.ts';
 import { allowed, get_session, reply } from '../../../../../modules/next/http.ts';
 
 export const runtime = 'nodejs';

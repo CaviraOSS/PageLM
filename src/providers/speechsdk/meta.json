@@ -1,0 +1,8 @@
+{
+  "id": "speechsdk",
+  "name": "Speech SDK",
+  "type": "speech",
+  "description": "Multi-provider speech synthesis for podcasts.",
+  "models": [],
+  "secrets": []
+}

@@ -1,0 +1,8 @@
+{
+  "id": "llm",
+  "name": "Text generation",
+  "type": "text",
+  "description": "Configured text generation through Ollama, Claude and compatible providers.",
+  "models": [],
+  "secrets": []
+}

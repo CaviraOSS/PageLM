@@ -5,12 +5,13 @@ import { z } from 'zod';
 import { extract } from '../../modules/documents/extract.ts';
 import { start_chat } from '../../modules/next/chat.ts';
 import { allowed, get_session, read_body, reply } from '../../modules/next/http.ts';
+import { realtime_jobs } from '../../modules/db/sqlite.ts';
 import { parse_upload } from '../../modules/documents/upload.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const input = z.object({ q: z.string().trim().min(1).max(10000), chatId: z.uuid().optional() }).strict();
-const uploads = new Set<string>();
+let jobs: ReturnType<typeof realtime_jobs> | undefined;
 
 export async function POST(req: NextRequest) {
   if (!allowed(req)) return reply({ error: 'forbidden' }, 403);
@@ -21,8 +22,8 @@ export async function POST(req: NextRequest) {
   const files: { filename: string; content: string }[] = [];
   if (req.headers.get('content-type')?.toLowerCase().startsWith('multipart/form-data')) {
     if (!req.body) return reply({ error: 'invalid upload' }, 400);
-    if (uploads.size >= 4 || uploads.has(session.token)) return reply({ error: 'upload limit reached' }, 429);
-    uploads.add(session.token);
+    const queue = jobs ||= realtime_jobs(), job = queue.create(session.token, 'upload');
+    if (!job) return reply({ error: 'upload limit reached' }, 429);
     try {
       const stream = Readable.fromWeb(req.body as Parameters<typeof Readable.fromWeb>[0]);
       const data = await parse_upload(Object.fromEntries(req.headers), stream);
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
         files.push({ filename: file.filename, content });
       }
     } catch { return reply({ error: 'invalid upload' }, 400); }
-    finally { uploads.delete(session.token); }
+    finally { queue.finish(job); }
   } else {
     try { body = await read_body(req); } catch { return reply({ error: 'invalid request' }, 400); }
   }

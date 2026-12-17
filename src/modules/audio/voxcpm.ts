@@ -34,7 +34,8 @@ export const voxcpm = async (text: string, key: string, request: typeof fetch = 
   if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash) throw new Error('invalid speech url');
   base.pathname = `${base.pathname.replace(/\/+$/, '')}/audio/speech`;
   const response = await request(base.toString(), { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', accept: 'text/event-stream' }, body: JSON.stringify({ model: process.env.VOXCPM_MODEL || 'VoxCPM2', input: text, voice: 'default', response_format: 'wav', stream: true }), redirect: 'error', signal: AbortSignal.timeout(120000) });
-  if (!response.ok || !response.body) throw new Error('speech failed');
+  if (!response.ok) { await response.body?.cancel().catch(() => {}); throw new Error('speech failed'); }
+  if (!response.body) throw new Error('speech failed');
   const reader = response.body.getReader(), chunks: Uint8Array[] = [];
   let size = 0;
   try {

@@ -7,5 +7,5 @@ dist
 *.tmp
 tmp
 build
-storage/
+/storage/
 .next/

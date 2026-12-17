@@ -30,7 +30,8 @@ export const parse_audio = (headers: Record<string, string>, stream: Readable): 
 });
 
 const json = async (response: Response): Promise<unknown> => {
-  if (!response.ok || !response.body) throw new Error('transcription service failed');
+  if (!response.ok) { await response.body?.cancel().catch(() => {}); throw new Error('transcription service failed'); }
+  if (!response.body) throw new Error('transcription service failed');
   const reader = response.body.getReader(), chunks: Uint8Array[] = [];
   let size = 0;
   try {

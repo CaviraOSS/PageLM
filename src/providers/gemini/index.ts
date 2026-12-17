@@ -1,219 +1,80 @@
-import fs from 'fs';
+const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models';
+const default_model = 'gemini-2.5-flash';
 
-const META = JSON.parse(fs.readFileSync('./meta.json', 'utf-8'));
-const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
-const DEFAULT = META.models.find((m: { default?: boolean; id: string }) => m.default)?.id || 'gemini-3.5_flash';
+export const settings = (env: Record<string, string | undefined>) => ({
+  protocol: 'openai' as const, address: 'https://generativelanguage.googleapis.com/v1beta/openai',
+  key: env.GEMINI_API_KEY || env.GOOGLE_API_KEY || env.gemini,
+  name: env.GEMINI_MODEL || env.gemini_model || default_model
+});
 
-export interface Options {
-	model?: string;
-	system?: string;
-	temperature?: number;
-	tokens?: number;
-}
+export interface Options { model?: string; system?: string; temperature?: number; tokens?: number }
+export interface Part { text?: string; inlineData?: { mimeType: string; data: string } }
+export interface Message { role: 'user' | 'model'; parts: Part[] }
 
-export interface Part {
-	text?: string;
-	inlineData?: {
-		mimeType: string;
-		data: string;
-	};
-}
+type payload = { candidates?: { content?: { parts?: { text?: unknown }[] } }[] };
+const extract = (data: payload) => data.candidates?.[0]?.content?.parts?.map(part => typeof part.text === 'string' ? part.text : '').join('') || '';
+const build = (contents: Message[], options: Options) => ({
+  contents,
+  ...(options.system && { systemInstruction: { parts: [{ text: options.system }] } }),
+  ...((options.temperature !== undefined || options.tokens !== undefined) && { generationConfig: { ...(options.temperature !== undefined && { temperature: options.temperature }), ...(options.tokens !== undefined && { maxOutputTokens: options.tokens }) } })
+});
+const request = async (secret: string, contents: Message[], options: Options, streaming = false) => {
+  if (!secret) throw new Error('missing API secret');
+  const name = options.model || default_model;
+  if (!/^[a-zA-Z0-9._-]{1,120}$/.test(name)) throw new Error('invalid model');
+  const url = `${endpoint}/${name}:${streaming ? 'streamGenerateContent?alt=sse' : 'generateContent'}`;
+  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': secret }, body: JSON.stringify(build(contents, options)), signal: AbortSignal.timeout(60000), redirect: 'error' });
+  if (!res.ok) { await res.body?.cancel().catch(() => {}); throw new Error(`Gemini request failed (${res.status})`); }
+  if (!res.body) throw new Error(`Gemini request failed (${res.status})`);
+  return res.body.getReader();
+};
+const read = async (reader: ReadableStreamDefaultReader<Uint8Array>) => {
+  const chunks: Uint8Array[] = []; let size = 0;
+  try {
+    for (;;) {
+      const part = await reader.read(); if (part.done) break;
+      size += part.value.length; if (size > 1048576) throw new Error('Gemini response too large');
+      chunks.push(part.value);
+    }
+  } finally { await reader.cancel().catch(() => {}); }
+  return Buffer.concat(chunks).toString('utf8');
+};
+const complete = async (secret: string, contents: Message[], options: Options) => {
+  const text = extract(JSON.parse(await read(await request(secret, contents, options))) as payload);
+  if (!text || text.length > 128000) throw new Error('invalid Gemini response');
+  return text;
+};
 
-export interface Message {
-	role: 'user' | 'model';
-	parts: Part[];
-}
+export const generate = (secret: string, prompt: string, options: Options = {}) => complete(secret, [{ role: 'user', parts: [{ text: prompt }] }], options);
+export const chat = async (secret: string, history: Message[], message: string, options: Options = {}) => {
+  const updated: Message[] = [...history, { role: 'user', parts: [{ text: message }] }];
+  const reply = await complete(secret, updated, options);
+  return { reply, history: [...updated, { role: 'model' as const, parts: [{ text: reply }] }] };
+};
+export const vision = (secret: string, image: string, mime: string, prompt: string, options: Options = {}) =>
+  complete(secret, [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType: mime, data: image } }] }], options);
 
-interface Payload {
-	candidates?: Array<{
-		content?: {
-			parts?: Array<{ text?: string }>;
-		};
-	}>;
-	error?: {
-		code: number;
-		message: string;
-		status: string;
-	};
-}
-
-function verify(secret: string): string {
-	if (!secret) {
-		throw new Error('Missing API secret.');
-	}
-	return secret;
-}
-
-function build(contents: Message[], options: Options) {
-	const body: Record<string, unknown> = { contents };
-
-	if (options.system) {
-		body.systemInstruction = {
-			parts: [{ text: options.system }],
-		};
-	}
-
-	const config: Record<string, unknown> = {};
-	if (options.temperature !== undefined) config.temperature = options.temperature;
-	if (options.tokens !== undefined) config.maxOutputTokens = options.tokens;
-
-	if (Object.keys(config).length > 0) {
-		body.generationConfig = config;
-	}
-
-	return body;
-}
-
-function extract(data: Payload): string {
-	return (
-		data.candidates?.[0]?.content?.parts
-			?.map((part) => part.text ?? '')
-			.join('') ?? ''
-	);
-}
-
-export async function generate(
-	secret: string,
-	prompt: string,
-	options: Options = {}
-): Promise<string> {
-	const key = verify(secret);
-	const model = options.model ?? DEFAULT;
-	const url = `${ENDPOINT}/${model}:generateContent?key=${encodeURIComponent(key)}`;
-
-	const res = await fetch(url, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(
-			build([{ role: 'user', parts: [{ text: prompt }] }], options)
-		),
-	});
-
-	const data = (await res.json()) as Payload;
-	if (!res.ok) {
-		throw new Error(`Gemini API error (${res.status}): ${data.error?.message ?? res.statusText}`);
-	}
-
-	return extract(data);
-}
-
-export async function stream(
-	secret: string,
-	prompt: string,
-	callback: (text: string) => void,
-	options: Options = {}
-): Promise<string> {
-	const key = verify(secret);
-	const model = options.model ?? DEFAULT;
-	const url = `${ENDPOINT}/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(key)}`;
-
-	const res = await fetch(url, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(
-			build([{ role: 'user', parts: [{ text: prompt }] }], options)
-		),
-	});
-
-	if (!res.ok || !res.body) {
-		const err = await res.text();
-		throw new Error(`Gemini stream error (${res.status}): ${err}`);
-	}
-
-	const reader = res.body.getReader();
-	const decoder = new TextDecoder();
-	let buffer = '';
-	let output = '';
-
-	while (true) {
-		const { done, value } = await reader.read();
-		if (done) break;
-
-		buffer += decoder.decode(value, { stream: true });
-		const lines = buffer.split('\n');
-		buffer = lines.pop() ?? '';
-
-		for (const line of lines) {
-			if (!line.startsWith('data: ')) continue;
-			const raw = line.slice(6).trim();
-			if (!raw) continue;
-
-			const parsed = JSON.parse(raw) as Payload;
-			const chunk = extract(parsed);
-			if (chunk) {
-				output += chunk;
-				callback(chunk);
-			}
-		}
-	}
-
-	return output;
-}
-
-export async function chat(
-	secret: string,
-	history: Message[],
-	message: string,
-	options: Options = {}
-): Promise<{ reply: string; history: Message[] }> {
-	const key = verify(secret);
-	const model = options.model ?? DEFAULT;
-	const url = `${ENDPOINT}/${model}:generateContent?key=${encodeURIComponent(key)}`;
-
-	const updated: Message[] = [
-		...history,
-		{ role: 'user', parts: [{ text: message }] },
-	];
-
-	const res = await fetch(url, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(build(updated, options)),
-	});
-
-	const data = (await res.json()) as Payload;
-	if (!res.ok) {
-		throw new Error(`Gemini API error (${res.status}): ${data.error?.message ?? res.statusText}`);
-	}
-
-	const reply = extract(data);
-	return {
-		reply,
-		history: [...updated, { role: 'model', parts: [{ text: reply }] }],
-	};
-}
-
-export async function vision(
-	secret: string,
-	image: string,
-	mime: string,
-	prompt: string,
-	options: Options = {}
-): Promise<string> {
-	const key = verify(secret);
-	const model = options.model ?? DEFAULT;
-	const url = `${ENDPOINT}/${model}:generateContent?key=${encodeURIComponent(key)}`;
-
-	const contents: Message[] = [
-		{
-			role: 'user',
-			parts: [
-				{ text: prompt },
-				{ inlineData: { mimeType: mime, data: image } },
-			],
-		},
-	];
-
-	const res = await fetch(url, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(build(contents, options)),
-	});
-
-	const data = (await res.json()) as Payload;
-	if (!res.ok) {
-		throw new Error(`Gemini API error (${res.status}): ${data.error?.message ?? res.statusText}`);
-	}
-
-	return extract(data);
-}
+export const stream = async (secret: string, prompt: string, callback: (text: string) => void, options: Options = {}) => {
+  const reader = await request(secret, [{ role: 'user', parts: [{ text: prompt }] }], options, true);
+  const decoder = new TextDecoder(); let buffer = '', output = '', size = 0;
+  const consume = (event: string) => {
+    const raw = event.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n');
+    if (!raw) return;
+    const text = extract(JSON.parse(raw) as payload);
+    if (output.length + text.length > 128000) throw new Error('Gemini response too large');
+    if (text) { output += text; callback(text); }
+  };
+  try {
+    for (;;) {
+      const part = await reader.read(); if (part.done) break;
+      size += part.value.length; if (size > 1048576) throw new Error('Gemini response too large');
+      buffer += decoder.decode(part.value, { stream: true });
+      const events = buffer.split(/\r?\n\r?\n/); buffer = events.pop() || '';
+      for (const event of events) consume(event);
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) consume(buffer);
+  } finally { await reader.cancel().catch(() => {}); }
+  if (!output) throw new Error('invalid Gemini response');
+  return output;
+};
