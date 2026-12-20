@@ -28,7 +28,7 @@ export default function Smartnotes() {
       const session = await fetch('/chats', { cache: 'no-store' });
       if (!session.ok) throw new Error('Could not start a session.');
       const res = await fetch('/smartnotes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) });
-      if (!res.ok) throw new Error('Could not start note generation. Try again.');
+      if (!res.ok) throw new Error(res.status === 409 ? 'Generated-file storage is full. Delete saved files in the workspace or contact the administrator.' : 'Could not start note generation. Try again.');
       const job = await res.json();
       if (!mounted.current) return;
       const url = new URL(job.stream, window.location.href); url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -41,7 +41,7 @@ export default function Smartnotes() {
             if (typeof value.file !== 'string' || value.file !== `/storage/smartnotes/${job.noteId}.pdf`) throw new Error('invalid file');
             received = true; set_file(value.file); set_status('Your notes are ready.');
           }
-          if (value.type === 'error') { failed = true; set_error(value.error === 'unsupported characters' ? 'The PDF font cannot display some characters in these notes. Try another source or language.' : 'Could not generate notes. Check your source and model settings.'); set_status(''); }
+          if (value.type === 'error') { failed = true; set_error(value.error === 'storage full' ? 'Generated-file storage is full. Delete saved files in the workspace or contact the administrator.' : value.error === 'unsupported characters' ? 'The PDF font cannot display some characters in these notes. Try another source or language.' : 'Could not generate notes. Check your source and model settings.'); set_status(''); }
         } catch { failed = true; set_error('Could not read the notes response.'); set_status(''); }
       };
       ws.onerror = () => { failed = true; if (mounted.current) { set_error('The connection was interrupted. Try again.'); set_status(''); } };

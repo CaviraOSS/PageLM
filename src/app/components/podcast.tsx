@@ -18,7 +18,7 @@ export default function Podcast() {
       const session = await fetch('/chats', { cache: 'no-store' });
       if (!session.ok) throw new Error('Could not start a session.');
       const res = await fetch('/podcast', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic }) });
-      if (!res.ok) throw new Error('Could not start the podcast. Try again.');
+      if (!res.ok) throw new Error(res.status === 409 ? 'Generated-file storage is full. Delete saved files in the workspace or contact the administrator.' : 'Could not start the podcast. Try again.');
       const job = await res.json();
       if (!mounted.current) return;
       const url = new URL(job.stream, window.location.href); url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -33,7 +33,7 @@ export default function Podcast() {
             if (typeof value.file !== 'string' || value.file !== `/podcast/download/${job.pid}/podcast.mp3`) throw new Error('invalid audio path');
             received = true; set_file(value.file); set_status('Ready to listen.');
           }
-          if (value.type === 'error') { failed = true; set_error('Could not generate the podcast. Check your model and speech settings.'); set_status(''); }
+          if (value.type === 'error') { failed = true; set_error(value.error === 'storage full' ? 'Generated-file storage is full. Delete saved files in the workspace or contact the administrator.' : 'Could not generate the podcast. Check your model and speech settings.'); set_status(''); }
         } catch { failed = true; set_error('Could not read the podcast response.'); set_status(''); }
       };
       ws.onerror = () => { failed = true; if (mounted.current) { set_error('The connection was interrupted. Try again.'); set_status(''); } };

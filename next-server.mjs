@@ -47,7 +47,7 @@ server.on('upgrade', (req, socket, head) => {
     for (const ws of sockets.clients) if (ws.job_id === id && ++count >= 3) return socket.destroy();
     sockets.handleUpgrade(req, socket, head, ws => {
       ws.job_id = id;
-      let next_reminders = 0, next_notices = 0;
+      let next_reminders = 0, next_notices = 0, revision = -1;
       ws.on('error', () => {});
       ws.on('message', () => ws.close(1008, 'read only'));
       ws.send(JSON.stringify(kind === 'chat' ? { type: 'ready', chatId: subject } : kind === 'quiz' ? { type: 'ready', quizId: id } : kind === 'smartnotes' ? { type: 'ready', noteId: id } : kind === 'exams' ? { type: 'ready', runId: id } : kind === 'podcast' ? { type: 'ready', pid: id } : live_debate ? { type: 'ready', debateId: id } : { type: 'ready', sid: 'default' }));
@@ -73,10 +73,14 @@ server.on('upgrade', (req, socket, head) => {
             }
             return;
           }
-          const current = sessions.valid(token) && jobs.get(token, kind, id);
+          const current = sessions.valid(token) && jobs.watch(token, kind, id, revision);
           if (!current) return ws.close(1008, 'not available');
+          if (!current.events) return;
           while (index < current.events.length && ws.bufferedAmount <= 1048576) ws.send(JSON.stringify(current.events[index++]));
-          if (!current.active && index === current.events.length) ws.close(1000, 'complete');
+          if (index === current.events.length) {
+            revision = current.revision;
+            if (!current.active) ws.close(1000, 'complete');
+          }
         } catch { ws.close(1011, 'stream unavailable'); }
       };
       const timer = setInterval(poll, 200);

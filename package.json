@@ -13,7 +13,8 @@
 		"test": "npm run build && node --test tests/*.test.mjs",
 		"start": "node next-server.mjs",
 		"dev": "npm run build:backend && node next-server.mjs --dev",
-		"lines": "node src/scripts/lines.js"
+		"lines": "node src/scripts/lines.js",
+		"storage:prune": "node src/scripts/prune-generated.mjs"
 	},
 	"devDependencies": {
 		"@types/busboy": "^1.5.5",

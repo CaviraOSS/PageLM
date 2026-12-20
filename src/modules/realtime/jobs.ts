@@ -40,18 +40,24 @@ export const realtime_jobs = () => {
     if (!columns.includes('pid')) db.exec('alter table jobs add column pid integer');
     if (!columns.includes('scope')) db.exec('alter table jobs add column scope text');
     if (!columns.includes('started')) db.exec('alter table jobs add column started text');
+    if (!columns.includes('revision')) db.exec('alter table jobs add column revision integer not null default 0');
+    // Older instances may still write jobs during a rolling restart.
+    db.exec(`create trigger if not exists jobs_revision after update of events, active on jobs
+      when new.revision = old.revision and (new.events is not old.events or new.active is not old.active)
+      begin update jobs set revision = old.revision + 1 where id = new.id; end`);
     db.exec('commit');
   } catch (err) { db.exec('rollback'); throw err; }
   const create = db.prepare('insert into jobs (id, kind, owner, subject, active, expires, events, pid, scope, started) values (?, ?, ?, ?, 1, null, ?, ?, ?, ?)');
   const get = db.prepare('select active, events, subject from jobs where id = ? and kind = ? and owner = ? and (active = 1 or expires > ?)');
-  const append = db.prepare("update jobs set events = json_insert(events, '$[#]', json(?)) where id = ? and active = 1");
-  const finish = db.prepare('update jobs set active = 0, expires = ? where id = ? and active = 1');
+  const watch = db.prepare('select active, revision, case when revision <> ? then events else null end as events from jobs where id = ? and kind = ? and owner = ? and (active = 1 or expires > ?)');
+  const append = db.prepare("update jobs set events = json_insert(events, '$[#]', json(?)), revision = revision + 1 where id = ? and active = 1");
+  const finish = db.prepare('update jobs set active = 0, expires = ?, revision = revision + 1 where id = ? and active = 1');
   const remove = db.prepare('delete from jobs where active = 0 and expires <= ?');
   const active = db.prepare('select count(*) as n from jobs where active = 1');
   const own = db.prepare('select count(*) as n from jobs where active = 1 and kind = ? and owner = ?');
   const active_kind = db.prepare('select count(*) as n from jobs where active = 1 and kind = ?');
   const running = db.prepare('select id, pid, started from jobs where active = 1 and pid is not null and scope = ?');
-  const fail = db.prepare("update jobs set active = 0, expires = ?, events = json_insert(events, '$[#]', json(?)) where id = ? and active = 1 and pid = ? and scope = ?");
+  const fail = db.prepare("update jobs set active = 0, expires = ?, events = json_insert(events, '$[#]', json(?)), revision = revision + 1 where id = ? and active = 1 and pid = ? and scope = ?");
   let checked = 0;
   const recover = () => {
     const processes = new Map<number, { dead: boolean; started: string | null }>();
@@ -78,7 +84,7 @@ export const realtime_jobs = () => {
         recover();
         remove.run(Date.now());
         const limited = kind === 'transcriber' || kind === 'companion' || kind === 'upload' || kind === 'planner_generation' || kind === 'mindmap';
-        if (Number(active.get()?.n) >= 100 || (limited && Number(active_kind.get(kind)?.n) >= 4) || (kind !== 'chat' && Number(own.get(kind, owner)?.n) >= (limited ? 1 : 2))) { db.exec('rollback'); return null; }
+        if (Number(active.get()?.n) >= 100 || (limited && Number(active_kind.get(kind)?.n) >= 4) || Number(own.get(kind, owner)?.n) >= (limited ? 1 : 2)) { db.exec('rollback'); return null; }
         if (subject && db.prepare("select 1 from jobs where subject = ? and active = 1 and (kind = ? or (kind in ('debate', 'debate_analysis') and ? in ('debate', 'debate_analysis')))").get(subject, kind, kind)) { db.exec('rollback'); return null; }
         create.run(id, kind, owner, subject || null, '[]', process.pid, process_scope, process_started);
         db.exec('commit');
@@ -89,6 +95,11 @@ export const realtime_jobs = () => {
       if (Date.now() - checked > 1000) recover();
       const row = get.get(id, kind, owner_key(token), Date.now());
       return row ? { active: !!row.active, subject: row.subject, events: JSON.parse(String(row.events)) as event[] } : null;
+    },
+    watch: (token: string, kind: kind, id: string, revision: number) => {
+      if (Date.now() - checked > 1000) recover();
+      const row = watch.get(revision, id, kind, owner_key(token), Date.now());
+      return row ? { active: !!row.active, revision: Number(row.revision), events: row.events === null ? null : JSON.parse(String(row.events)) as event[] } : null;
     },
     emit: (id: string, event: event) => append.run(JSON.stringify(event), id),
     finish: (id: string) => finish.run(Date.now() + 300000, id),

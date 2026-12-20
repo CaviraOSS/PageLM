@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "strict": false,
+    "strict": true,
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "rootDir": "src",

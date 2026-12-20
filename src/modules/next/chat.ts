@@ -61,7 +61,7 @@ export const start_chat = (token: string, q: string, requested: string | undefin
   const store = db(), owner = owner_key(token), queue = jobs ||= realtime_jobs(), id = requested || randomUUID();
   if (requested && !store.prepare('select 1 from chats where owner = ? and id = ?').get(owner, id)) return { error: 'not found', status: 404 } as const;
   const job = queue.create(token, 'chat', id);
-  if (!job) return { error: 'chat limit reached', status: 429 } as const;
+  if (!job) return { error: 'chat busy', status: 429 } as const;
   try {
     const rows = requested ? store.prepare('select role, content from (select m.seq, m.role, m.content from messages m join chats c on c.id = m.chat where c.owner = ? and c.id = ? order by m.seq desc limit 20) order by seq').all(owner, id) : [];
     const history = model_history(rows.map(row => ({ role: String(row.role), content: String(row.content) })));
@@ -86,14 +86,18 @@ export const start_chat = (token: string, q: string, requested: string | undefin
     chunks.sort((a, b) => b.score - a.score);
     const context = chunks.filter(chunk => chunk.score > 0).slice(0, 8).map(chunk => chunk.text).join('\n\n');
     const style = `${options.mode === 'Explain' ? ' Explain the reasoning step by step.' : options.mode === 'Summarize' ? ' Summarize the key points.' : ''}${options.length === 'Short' ? ' Keep the lesson brief.' : options.length === 'Detailed' ? ' Give a detailed lesson.' : ''}`;
-    void model(structured_prompt + style, context ? `reference material:\n${context}\n\nquestion:\n${q}` : q, process.env, history, answer_format).then(answer => {
-      if (answer.length > 100000) throw new Error('answer too large');
-      const structured = parse_answer(answer, false);
+    void (async () => {
+      const prompt = context ? `reference material:\n${context}\n\nquestion:\n${q}` : q;
+      let structured = null;
+      for (let attempt = 0; attempt < 2 && !structured; attempt++) {
+        const answer = await model(structured_prompt + style + (attempt ? ' The previous response was invalid. Use 1–8 sections, 1–12 blocks per section, at most 12 terms and 6 questions, and 2–4 columns with 1–12 equal-width rows per table. Keep all text concise.' : ''), prompt, process.env, history, answer_format);
+        if (answer.length <= 100000) structured = parse_answer(answer, false);
+      }
       if (!structured) throw new Error('invalid structured answer');
       const content = JSON.stringify(structured);
       if (!save_answer(owner, id, content)) throw new Error('chat not found');
       emit({ type: 'answer', answer: content, structured }); emit({ type: 'done' });
-    }).catch(() => emit({ type: 'error', error: 'chat generation failed' })).finally(() => queue.finish(job));
+    })().catch(() => emit({ type: 'error', error: 'chat generation failed' })).finally(() => queue.finish(job));
     return { id, job } as const;
   } catch (err) { queue.finish(job); throw err; }
 };

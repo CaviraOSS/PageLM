@@ -99,6 +99,7 @@ export const get_attachment = (token: string, reference: string) => {
   const [, , task_id, , file_id] = reference.split('/');
   const db = new DatabaseSync(join(process.cwd(), 'storage', 'planner.sqlite'), { readOnly: true });
   try {
+    db.exec('pragma busy_timeout = 5000');
     const row = db.prepare('select f.data, t.data as task from task_files f join tasks t on t.id = f.task where t.owner = ? and t.id = ? and f.id = ?').get(owner_key(token), task_id, file_id);
     if (!row || !(row.data instanceof Uint8Array)) throw new Error('file not found');
     const task: unknown = JSON.parse(String(row.task));

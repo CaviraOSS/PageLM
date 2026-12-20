@@ -2,6 +2,7 @@ import { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import busboy from 'busboy';
 import { z } from 'zod';
+import { transcode } from './ffmpeg.ts';
 
 export const providers = z.enum(['openai', 'google', 'assemblyai', 'elevenlabs']);
 type provider = z.infer<typeof providers>;
@@ -51,20 +52,31 @@ const json = async (response: Response): Promise<unknown> => {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 };
 
+export const google_audio = async (data: Buffer, signal?: AbortSignal) => {
+  try {
+    return await transcode(data, ['-nostdin', '-protocol_whitelist', 'pipe', '-i', 'pipe:0', '-vn', '-sn', '-dn', '-ac', '1', '-ar', '16000', '-f', 's16le', 'pipe:1'], 60 * 16000 * 2, signal);
+  } catch (err) {
+    if (err instanceof Error && err.message === 'audio too large') throw new Error('google audio exceeds 60 seconds');
+    if (err instanceof Error && err.message === 'audio encoding failed') throw new Error('invalid google audio');
+    throw err;
+  }
+};
+
 export const transcribe = async (file: audio, provider: provider, abort?: AbortSignal) => {
   const timeout = AbortSignal.timeout(120000), signal = abort ? AbortSignal.any([abort, timeout]) : timeout;
   signal.throwIfAborted();
-  const data = new Uint8Array(file.data);
   if (provider === 'google') {
+    const data = await google_audio(file.data, signal);
     const { SpeechClient } = await import('@google-cloud/speech');
     const client = new SpeechClient();
     try {
-      const [response] = await client.recognize({ audio: { content: data }, config: { encoding: 'WEBM_OPUS', sampleRateHertz: 48000, languageCode: 'en-US', enableAutomaticPunctuation: true } }, { timeout: 120000, signal });
+      const [response] = await client.recognize({ audio: { content: data }, config: { encoding: 'LINEAR16', sampleRateHertz: 16000, languageCode: 'en-US', enableAutomaticPunctuation: true } }, { timeout: 120000, signal });
       const alternatives = (response.results || []).map(result => result.alternatives?.[0]);
       if (!alternatives.length) throw new Error('empty transcription');
       return { text: alternatives.map(item => item?.transcript || '').join(' '), provider, confidence: alternatives[0]?.confidence ?? undefined };
     } finally { await client.close(); }
   }
+  const data = new Uint8Array(file.data);
   if (provider === 'assemblyai') {
     const key = process.env.ASSEMBLYAI_API_KEY;
     if (!key) throw new Error('missing credentials');

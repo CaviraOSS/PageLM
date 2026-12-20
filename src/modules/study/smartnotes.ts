@@ -5,7 +5,7 @@ import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument } from 'pdf-lib';
 import { z } from 'zod';
 import { extract } from '../documents/extract.ts';
-import { open_db, owner_key } from '../db/sqlite.ts';
+import { files_full, list_files, open_db, owner_key, save_file } from '../db/sqlite.ts';
 import { realtime_jobs } from '../realtime/jobs.ts';
 import { get_attachment } from '../planner/index.ts';
 import { model } from '../ai/model.ts';
@@ -33,6 +33,9 @@ export const get_notes = (token: string, id: string) => {
   const row = db().prepare('select pdf from notes where id = ? and owner = ?').get(id, owner_key(token));
   return row?.pdf instanceof Uint8Array ? row.pdf : null;
 };
+export const list_notes = (token: string, cursor: { at: number; id: string } | null) => list_files(db(), 'notes', owner_key(token), cursor);
+export const delete_notes = (token: string, id: string) => !!db().prepare('delete from notes where owner = ? and id = ?').run(owner_key(token), id).changes;
+export const notes_full = (token: string) => files_full(db(), 'notes', owner_key(token));
 
 export const read_task_file = async (token: string, reference: string, signal?: AbortSignal) => {
   const file = get_attachment(token, reference);
@@ -82,10 +85,10 @@ export const start_notes = (token: string, input: input) => {
     const raw = await model(prompt, source, process.env, [], format);
     const parsed = notes_result.parse(JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, '')));
     const bytes = await pdf(parsed);
-    db().prepare('insert into notes (id, owner, pdf, created) values (?, ?, ?, ?)').run(id, owner_key(token), bytes, Date.now());
+    if (!save_file(db(), 'notes', owner_key(token), id, bytes)) throw new Error('storage full');
     queue.emit(id, { type: 'file', file: `/storage/smartnotes/${id}.pdf` });
     queue.emit(id, { type: 'done' });
-  })().catch(err => queue.emit(id, { type: 'error', error: err instanceof Error && err.message === 'unsupported characters' ? 'unsupported characters' : 'notes generation failed' })).finally(() => queue.finish(id));
+  })().catch(err => queue.emit(id, { type: 'error', error: err instanceof Error && ['unsupported characters', 'storage full'].includes(err.message) ? err.message : 'notes generation failed' })).finally(() => queue.finish(id));
   return id;
 };
 

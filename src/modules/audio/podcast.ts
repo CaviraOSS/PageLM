@@ -1,12 +1,12 @@
-import { spawn } from 'node:child_process';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { model } from '../ai/model.ts';
 import { output_format } from '../ai/schema.ts';
-import { open_db, owner_key } from '../db/sqlite.ts';
+import { files_full, list_files, open_db, owner_key, save_file } from '../db/sqlite.ts';
 import { realtime_jobs } from '../realtime/jobs.ts';
 import { voxcpm } from './voxcpm.ts';
 import { sdk_audio } from '../../providers/speechsdk/index.ts';
+import { transcode } from './ffmpeg.ts';
 
 const script = z.object({ title: z.string().trim().min(1).max(500), summary: z.string().max(4000), segments: z.array(z.object({ spk: z.enum(['A', 'B']), md: z.string().trim().min(1).max(1200) }).strip()).min(8).max(16) }).strict();
 const format = output_format(script);
@@ -15,25 +15,16 @@ let jobs: ReturnType<typeof realtime_jobs> | undefined, database: DatabaseSync |
 const db = () => {
   if (database) return database;
   const store = open_db('podcasts.sqlite');
-  store.exec('create table if not exists podcasts (id text primary key, owner text not null, audio blob not null, created integer not null)');
+  store.exec('create table if not exists podcasts (id text primary key, owner text not null, audio blob not null, created integer not null); create index if not exists podcasts_owner on podcasts(owner, created)');
   return database = store;
 };
+export const list_podcasts = (token: string, cursor: { at: number; id: string } | null) => list_files(db(), 'podcasts', owner_key(token), cursor);
+export const delete_podcast = (token: string, id: string) => !!db().prepare('delete from podcasts where owner = ? and id = ?').run(owner_key(token), id).changes;
+export const podcasts_full = (token: string) => files_full(db(), 'podcasts', owner_key(token));
 export const podcast_audio = (token: string, id: string) => {
   const row = db().prepare('select audio from podcasts where id = ? and owner = ?').get(id, owner_key(token));
   return row?.audio instanceof Uint8Array ? row.audio : null;
 };
-
-const transcode = (input: Buffer, args: string[], limit: number) => new Promise<Buffer>((resolve, reject) => {
-  const child = spawn('ffmpeg', ['-v', 'error', ...args], { stdio: ['pipe', 'pipe', 'ignore'] });
-  const out: Buffer[] = [];
-  let size = 0, failed = false;
-  const timer = setTimeout(() => { failed = true; child.kill(); }, 30000);
-  child.stdout.on('data', (chunk: Buffer) => { size += chunk.length; if (size > limit) { failed = true; child.kill(); } else out.push(chunk); });
-  child.stdin.on('error', () => { failed = true; });
-  child.on('error', () => { failed = true; });
-  child.on('close', code => { clearTimeout(timer); if (failed || code !== 0 || !size) reject(new Error('audio encoding failed')); else resolve(Buffer.concat(out)); });
-  child.stdin.end(input);
-});
 
 export const synthesize = async (segments: segment[], key: string, request: typeof fetch = fetch, progress?: (index: number) => void, provider: 'openai' | 'eleven' | 'google' | 'voxcpm' | 'edge' = 'openai', google?: (text: string, voice: string) => Promise<Uint8Array>, edge?: (text: string, voice: string) => AsyncIterable<Uint8Array>) => {
   const chunks: Buffer[] = [];
@@ -118,11 +109,11 @@ export const start_podcast = (token: string, topic: string) => {
     queue.emit(id, { type: 'script', data });
     const audio = provider === 'speechsdk' ? await sdk_audio(data.segments) : await synthesize(data.segments, key || '', fetch, index => queue.emit(id, { type: 'audio_progress', i: index, len: data.segments.length }), provider);
     if (provider === 'speechsdk') queue.emit(id, { type: 'audio_progress', i: data.segments.length - 1, len: data.segments.length });
-    db().prepare('insert into podcasts (id, owner, audio, created) values (?, ?, ?, ?)').run(id, owner_key(token), audio, Date.now());
+    if (!save_file(db(), 'podcasts', owner_key(token), id, audio)) throw new Error('storage full');
     const file = `/podcast/download/${id}/podcast.mp3`;
     queue.emit(id, { type: 'audio', file, filename: 'podcast.mp3' });
     queue.emit(id, { type: 'done' });
-  })().catch(() => queue.emit(id, { type: 'error', error: 'podcast generation failed' })).finally(() => queue.finish(id));
+  })().catch(err => queue.emit(id, { type: 'error', error: err instanceof Error && err.message === 'storage full' ? err.message : 'podcast generation failed' })).finally(() => queue.finish(id));
   return id;
 };
 

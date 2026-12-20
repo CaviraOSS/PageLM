@@ -4,7 +4,7 @@ import { gzipSync } from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { owner_key } from '../db/sqlite.ts';
+import { owner_key, source_limit } from '../db/sqlite.ts';
 import { realtime_jobs } from '../realtime/jobs.ts';
 import { planner_db, planner_stats } from '../planner/index.ts';
 import { allowed, get_session, read_body, reply, set_session } from './http.ts';
@@ -42,6 +42,11 @@ const db = () => {
   return database = planner_db();
 };
 const get_task = (key: string, id: string) => db().prepare('select data from tasks where owner = ? and id = ?').get(key, id);
+const sources_full = (key: string, files: file[]) => {
+  if (!files.length) return false;
+  const used = db().prepare('select coalesce(sum(length(f.data)), 0) as n from task_files f join tasks t on t.id = f.task where t.owner = ?').get(key);
+  return Number(used?.n) + files.reduce((sum, file) => sum + file.data.length, 0) > source_limit();
+};
 const list_tasks = (key: string) => db().prepare('select data from tasks where owner = ? order by due limit 1000').all(key).map(row => JSON.parse(String(row.data)) as stored_task);
 const save_task = (key: string, value: stored_task) => db().prepare('update tasks set due = ?, data = ? where owner = ? and id = ?').run(value.dueAt, JSON.stringify(value), key, value.id);
 const replan = (key: string, current: stored_task, skip?: string) => {
@@ -140,6 +145,7 @@ export async function tasks(req: NextRequest, parts: string[]) {
     const parsed = create_input.safeParse(raw);
     if (!parsed.success) return invalid('invalid task');
     if (Number(db().prepare('select count(*) as n from tasks where owner = ?').get(key)?.n) >= 1000) return invalid('task limit reached', 409);
+    if (sources_full(key, files)) return invalid('source storage full', 409);
     const { text, ...data } = parsed.data;
     const suggested = await suggest(session.token, { text, ...data }, req.signal);
     if (!suggested) return invalid('planner busy', 429);
@@ -148,14 +154,15 @@ export async function tasks(req: NextRequest, parts: string[]) {
     const task = { ...suggested, ...data, title: data.title || suggested.title || text?.slice(0, 500), dueAt: due ? new Date(due).toISOString() : new Date(Date.now() + 7 * 86400000).toISOString(), estMins: data.estMins || suggested.estMins || 60, priority: data.priority || suggested.priority || 3, status: data.status || 'todo', steps: suggested.steps || ['start task', 'work on it', 'review', 'complete'], id: task_id, createdAt: now, updatedAt: now, files: files.map(file => file_info(task_id, file)) };
     const created = transact(() => {
       // Recheck under the write lock: planner views process at most 1,000 tasks.
-      if (Number(db().prepare('select count(*) as n from tasks where owner = ?').get(key)?.n) >= 1000) return false;
+      if (Number(db().prepare('select count(*) as n from tasks where owner = ?').get(key)?.n) >= 1000) return 'tasks';
+      if (sources_full(key, files)) return 'sources';
       db().prepare('insert into tasks (id, owner, due, data) values (?, ?, ?, ?)').run(task.id, key, task.dueAt, JSON.stringify(task));
       const insert = db().prepare('insert into task_files (id, task, data) values (?, ?, ?)');
       files.forEach((file, i) => insert.run(task.files[i].id, task_id, file.data));
       emit(key, { type: 'task.created', task });
-      return true;
+      return 'ok';
     });
-    return created ? respond({ ok: true, task }) : invalid('task limit reached', 409);
+    return created === 'ok' ? respond({ ok: true, task }) : invalid(created === 'sources' ? 'source storage full' : 'task limit reached', 409);
   }
   if (!id || !z.uuid().safeParse(id).success) return invalid('task not found', 404);
   if (req.method === 'GET' && resource === 'files' && parts.length === 3 && z.uuid().safeParse(file_id).success) {
@@ -260,6 +267,7 @@ export async function tasks(req: NextRequest, parts: string[]) {
       if (!row) return 'missing';
       const task = JSON.parse(String(row.data)) as stored_task;
       if ((task.files?.length || 0) + files.length > 8) return 'limit';
+      if (sources_full(key, files)) return 'storage';
       task.files = [...task.files || [], ...added];
       task.updatedAt = new Date().toISOString();
       const insert = db().prepare('insert into task_files (id, task, data) values (?, ?, ?)');
@@ -268,7 +276,7 @@ export async function tasks(req: NextRequest, parts: string[]) {
       emit(key, { type: 'task.files.added', taskId: id, files: added });
       return 'ok';
     });
-    return result === 'ok' ? respond({ ok: true, files: added }) : invalid(result === 'limit' ? 'file limit reached' : 'task not found', result === 'limit' ? 409 : 404);
+    return result === 'ok' ? respond({ ok: true, files: added }) : invalid(result === 'storage' ? 'source storage full' : result === 'limit' ? 'file limit reached' : 'task not found', result === 'missing' ? 404 : 409);
   }
   if (req.method === 'DELETE' && resource === 'files' && parts.length === 3 && z.uuid().safeParse(file_id).success) {
     const removed = transact(() => {

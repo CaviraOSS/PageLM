@@ -34,7 +34,11 @@ const render_answer = raw => {
   let value;
   try { value = JSON.parse(raw); } catch { return `<p>${esc(raw)}</p>`; }
   if (!value || typeof value.title !== 'string' || !Array.isArray(value.sections)) return `<p>${esc(raw)}</p>`;
-  const blocks = section => (Array.isArray(section.blocks) ? section.blocks : []).map(block => {
+  const legacy = typeof value.introduction !== 'string' && typeof value.summary === 'string';
+  const blocks = section => (Array.isArray(section.blocks) ? section.blocks : legacy ? [
+    ...(Array.isArray(section.paragraphs) ? section.paragraphs.filter(text => typeof text === 'string').map(text => ({ type: 'paragraph', text })) : []),
+    ...(Array.isArray(section.key_points) ? [{ type: 'list', items: section.key_points.filter(text => typeof text === 'string') }] : [])
+  ] : []).map(block => {
     if (!block || typeof block !== 'object') return '';
     if (block.type === 'paragraph') return `<p>${esc(block.text)}</p>`;
     if (block.type === 'callout') return `<div class="notice">${icon('info', 18)}<p><strong>${esc(block.label)}</strong><br>${esc(block.text)}</p></div>`;
@@ -46,7 +50,7 @@ const render_answer = raw => {
   const sections = value.sections.filter(section => section && typeof section === 'object').map(section => `<h3>${esc(section.heading)}</h3>${blocks(section)}`).join('');
   const terms = Array.isArray(value.terms) ? value.terms.filter(term => typeof term === 'string') : [];
   const questions = Array.isArray(value.questions) ? value.questions.filter(item => item && typeof item === 'object').map(item => `<details><summary>${esc(item.question)}</summary><p>${esc(item.answer)}</p></details>`).join('') : '';
-  return `<h2>${esc(value.title)}</h2><p>${esc(value.introduction)}</p>${sections}${terms.length ? `<h3>Important terms</h3><p>${terms.map(esc).join(' · ')}</p>` : ''}${questions ? `<h3>Test your understanding</h3>${questions}` : ''}`;
+  return `<h2>${esc(value.title)}</h2><p>${esc(legacy ? value.summary : value.introduction)}</p>${sections}${terms.length ? `<h3>Important terms</h3><p>${terms.map(esc).join(' · ')}</p>` : ''}${questions ? `<h3>Test your understanding</h3>${questions}` : ''}`;
 };
 
 messageView = (message, index) => {
@@ -140,7 +144,10 @@ send = async () => {
     if (saved) form.set('chatId', session.id);
     for (const item of attachments) form.append('files', item.file);
     const response = await fetch('/chat', attachments.length ? { method: 'POST', body: form } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q, mode, length, ...(saved ? { chatId: session.id } : {}) }) });
-    if (!response.ok) throw new Error('Could not start the answer. Check your files and model settings.');
+    if (!response.ok) {
+      const data = response.status === 429 ? await response.json().catch(() => ({})) : {};
+      throw new Error(data.error === 'chat busy' ? 'Chat generation is busy. Wait for a response and try again.' : data.error === 'chat limit reached' ? 'This session has reached its chat limit.' : 'Could not start the answer. Check your files and model settings.');
+    }
     const data = await response.json();
     const url = new URL(data.stream, location.href);
     if (url.origin !== location.origin || url.pathname !== '/ws/chat' || url.searchParams.get('chatId') !== data.chatId || !/^[a-f0-9-]{36}$/i.test(url.searchParams.get('jobId') || '')) throw new Error('Invalid answer stream.');
@@ -188,6 +195,18 @@ void ready.catch(() => {});
 render();
 
 let card_rows = [], cards_loaded = false, cards_loading = false, card_error = '';
+const stored_card_ratings = stored('card-ratings', {});
+let card_ratings = stored_card_ratings && typeof stored_card_ratings === 'object' && !Array.isArray(stored_card_ratings) ? stored_card_ratings : {};
+const save_card_ratings = () => {
+  const ratings = Object.create(null);
+  card_rows.forEach((card, index) => {
+    if (['Again', 'Hard', 'Good', 'Easy'].includes(state.ratings[index])) ratings[card.id] = state.ratings[index];
+  });
+  card_ratings = ratings;
+  try { localStorage.setItem('pagelm-access-card-ratings', JSON.stringify(ratings)); } catch {}
+};
+const save_before_card_ratings = save;
+save = () => { save_before_card_ratings(); if (cards_loaded) save_card_ratings(); };
 deck.splice(0);
 state.card = 0; state.ratings = {};
 const original_go = go;
@@ -203,7 +222,11 @@ const load_cards = async () => {
     card_rows = data.flashcards;
     deck.splice(0, deck.length, ...card_rows.map(card => [card.question, card.answer]));
     state.card = Math.min(state.card, Math.max(0, deck.length - 1));
-    state.ratings = {}; state.revealed = false; cards_loaded = true;
+    state.ratings = {};
+    card_rows.forEach((card, index) => {
+      if (Object.hasOwn(card_ratings, card.id) && ['Again', 'Hard', 'Good', 'Easy'].includes(card_ratings[card.id])) state.ratings[index] = card_ratings[card.id];
+    });
+    state.revealed = false; cards_loaded = true; save_card_ratings();
   } catch { card_error = 'Could not load your flashcards. Try again.'; }
   finally { cards_loading = false; if (state.route === 'cards') render({ keep: true }); }
 };
@@ -344,7 +367,8 @@ const update_tasks = async (url, method, body) => {
     else if (body) { options.headers = { 'content-type': 'application/json' }; options.body = JSON.stringify(body); }
     const response = await fetch(url, options);
     if (!response.ok) {
-      const conflict = url === '/tasks' && method === 'POST' ? 'The planner holds up to 1,000 tasks. Remove one to add another.' : url.endsWith('/files') && method === 'POST' ? 'This task cannot hold any more files.' : 'This task changed. Reload and try again.';
+      const data = response.status === 409 ? await response.json().catch(() => ({})) : {};
+      const conflict = data.error === 'source storage full' ? 'Source storage is full. Remove a source and try again.' : url === '/tasks' && method === 'POST' ? 'The planner holds up to 1,000 tasks. Remove one to add another.' : url.endsWith('/files') && method === 'POST' ? 'This task cannot hold any more files.' : 'This task changed. Reload and try again.';
       throw new Error(response.status === 409 ? conflict : 'Could not update tasks or sources.');
     }
     await load_tasks(); return true;
@@ -465,6 +489,63 @@ document.addEventListener('click', event => {
 if (['planner', 'library'].includes(state.route) && !tasks_loaded) void load_tasks().then(() => render({ keep: true })).catch(() => { tasks_error = 'Could not load tasks and sources.'; render({ keep: true }); });
 
 try { if (!localStorage.getItem('pagelm-access-notes')) state.notes = ''; } catch { state.notes = ''; }
+const saved_files = {
+  notes: { rows: [], next: null, loaded: false, busy: false, refresh: false, open: false, error: '' },
+  podcast: { rows: [], next: null, loaded: false, busy: false, refresh: false, open: false, error: '' }
+};
+const saved_path = (kind, id) => kind === 'notes' ? `/storage/smartnotes/${id}.pdf` : `/podcast/download/${id}/podcast.mp3`;
+const saved_view = kind => {
+  const saved = saved_files[kind], label = kind === 'notes' ? 'PDFs' : 'podcasts';
+  return `<details data-saved-files="${kind}" ${saved.open ? 'open' : ''}><summary>Saved ${label} (${saved.rows.length}${saved.next ? '+' : ''})</summary>${saved.error ? `<p role="alert">${esc(saved.error)}</p><button class="action secondary" data-retry-saved="${kind}">Try again</button>` : ''}${saved.rows.map(file => `<div class="row"><a class="grow" href="${saved_path(kind, file.id)}" download>${esc(new Date(file.created).toLocaleString())} · ${esc(Math.max(1, Math.ceil(file.size / 1024)))} KB</a><button class="action secondary" data-delete-saved="${kind}:${file.id}" ${saved.busy ? 'disabled' : ''}>Delete</button></div>`).join('') || '<p>No saved files.</p>'}${saved.next ? `<button class="action secondary" data-more-saved="${kind}" ${saved.busy ? 'disabled' : ''}>Load more</button>` : ''}</details>`;
+};
+const load_saved = async (kind, more = false) => {
+  const saved = saved_files[kind];
+  if (saved.busy) { if (!more) saved.refresh = true; return; }
+  if (more && !saved.next) return;
+  saved.busy = true;
+  try {
+    await ready.catch(() => refresh_sessions());
+    const path = kind === 'notes' ? '/smartnotes' : '/podcast';
+    const response = await fetch(path + (more ? `?after=${encodeURIComponent(saved.next)}` : ''), { cache: 'no-store' });
+    if (!response.ok) throw new Error('load failed');
+    const data = await response.json();
+    if (!Array.isArray(data.files) || !data.files.every(file => file && /^[a-f0-9-]{36}$/i.test(file.id) && Number.isFinite(file.created) && Number.isFinite(file.size)) || (data.next != null && typeof data.next !== 'string')) throw new Error('invalid files');
+    const known = new Set(saved.rows.map(file => file.id));
+    saved.rows = more ? [...saved.rows, ...data.files.filter(file => !known.has(file.id))] : data.files;
+    saved.next = data.next || null; saved.loaded = true; saved.error = '';
+  } catch { saved.error = 'Could not load saved files.'; }
+  finally {
+    saved.busy = false;
+    if (saved.refresh) { saved.refresh = false; void load_saved(kind); }
+    if (state.route === kind) render({ keep: true });
+  }
+};
+const before_saved_go = go;
+go = (route, options = {}) => {
+  before_saved_go(route, options);
+  if ((route === 'notes' || route === 'podcast') && !saved_files[route].loaded) void load_saved(route);
+};
+document.addEventListener('toggle', event => {
+  const kind = event.target.dataset?.savedFiles;
+  if (kind === 'notes' || kind === 'podcast') saved_files[kind].open = event.target.open;
+}, true);
+document.addEventListener('click', event => {
+  const button = event.target.closest('button'), retry = button?.dataset.retrySaved;
+  if (retry === 'notes' || retry === 'podcast') { void load_saved(retry); return; }
+  const more = button?.dataset.moreSaved;
+  if (more === 'notes' || more === 'podcast') { void load_saved(more, true); return; }
+  const value = button?.dataset.deleteSaved;
+  if (!value) return;
+  const [kind, id] = value.split(':'), saved = saved_files[kind];
+  if (!saved || saved.busy || !/^[a-f0-9-]{36}$/i.test(id) || !window.confirm('Delete this saved file?')) return;
+  saved.busy = true; saved.error = ''; render({ keep: true });
+  void fetch(saved_path(kind, id), { method: 'DELETE' }).then(response => {
+    if (!response.ok) throw new Error('delete failed');
+    if (kind === 'notes' && notes_file === saved_path(kind, id)) { notes_file = ''; notes_status = ''; }
+    if (kind === 'podcast' && podcast_file === saved_path(kind, id)) { podcast_file = ''; podcast_status = ''; }
+    saved.busy = false; return load_saved(kind);
+  }).catch(() => { saved.busy = false; saved.error = 'Could not delete the file.'; if (saved.refresh) { saved.refresh = false; void load_saved(kind); } if (state.route === kind) render({ keep: true }); });
+});
 let notes_mode = 'topic', notes_topic = '', notes_attachment = '', notes_busy = false, notes_file = '', notes_error = '', notes_status = '';
 const before_notes_go = go;
 go = (route, options = {}) => {
@@ -476,7 +557,7 @@ go = (route, options = {}) => {
 };
 views.notes = () => {
   const source = notes_mode === 'topic' ? `<label>Topic<input name="topic" maxlength="4000" value="${esc(notes_topic)}" placeholder="e.g. the water cycle" ${notes_busy ? 'disabled' : ''}></label>` : notes_mode === 'attachment' ? `<label>Planner attachment<select name="attachment" ${notes_busy ? 'disabled' : ''}><option value="">Choose a file</option>${state.sources.map(source => { const path = `/tasks/${source.task_id}/files/${source.id}`; return `<option value="${esc(path)}" ${notes_attachment === path ? 'selected' : ''}>${esc(source.task)} · ${esc(source.name)}</option>`; }).join('')}</select></label>${!state.sources.length ? `<p>${esc(tasks_error || 'Add a source to a planner task first.')}</p>` : ''}` : '<p>Generate from the notes in the editor below.</p>';
-  return page(back() + head('SmartNotes', 'Turn a topic or study material into structured notes', button('Export text', 'export-notes', 'download', 'secondary')) + `<form id="liveNotesForm" class="live-card-form"><label>Start with<select name="mode" ${notes_busy ? 'disabled' : ''}><option value="topic" ${notes_mode === 'topic' ? 'selected' : ''}>A topic</option><option value="notes" ${notes_mode === 'notes' ? 'selected' : ''}>My notes</option><option value="attachment" ${notes_mode === 'attachment' ? 'selected' : ''}>A planner attachment</option></select></label>${source}<button class="action primary" type="submit" ${notes_busy ? 'disabled' : ''}>${notes_busy ? 'Generating…' : 'Generate PDF'}</button><small>The PDF font supports Latin, Greek, Cyrillic and many symbols; other scripts may not be supported.</small></form>${notes_status ? `<p role="status">${esc(notes_status)}</p>` : ''}${notes_error ? `<p role="alert">${esc(notes_error)}</p>` : ''}${notes_file ? `<a class="action secondary" href="${esc(notes_file)}" download>Download PDF</a>` : ''}<div class="section-title">Notes editor</div><textarea id="notesEditor" class="editor" aria-label="Edit your notes" maxlength="50000" placeholder="Write or paste your notes…">${esc(state.notes)}</textarea>`);
+  return page(back() + head('SmartNotes', 'Turn a topic or study material into structured notes', button('Export text', 'export-notes', 'download', 'secondary')) + `<form id="liveNotesForm" class="live-card-form"><label>Start with<select name="mode" ${notes_busy ? 'disabled' : ''}><option value="topic" ${notes_mode === 'topic' ? 'selected' : ''}>A topic</option><option value="notes" ${notes_mode === 'notes' ? 'selected' : ''}>My notes</option><option value="attachment" ${notes_mode === 'attachment' ? 'selected' : ''}>A planner attachment</option></select></label>${source}<button class="action primary" type="submit" ${notes_busy ? 'disabled' : ''}>${notes_busy ? 'Generating…' : 'Generate PDF'}</button><small>The PDF font supports Latin, Greek, Cyrillic and many symbols; other scripts may not be supported.</small></form>${notes_status ? `<p role="status">${esc(notes_status)}</p>` : ''}${notes_error ? `<p role="alert">${esc(notes_error)}</p>` : ''}${notes_file ? `<a class="action secondary" href="${esc(notes_file)}" download>Download PDF</a>` : ''}${saved_view('notes')}<div class="section-title">Notes editor</div><textarea id="notesEditor" class="editor" aria-label="Edit your notes" maxlength="50000" placeholder="Write or paste your notes…">${esc(state.notes)}</textarea>`);
 };
 
 document.addEventListener('change', event => {
@@ -500,7 +581,7 @@ document.addEventListener('submit', event => {
     try {
       await ready.catch(() => refresh_sessions());
       const response = await fetch('/smartnotes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) });
-      if (!response.ok) throw new Error('Could not start note generation.');
+      if (!response.ok) throw new Error(response.status === 409 ? 'Generated-file storage is full. Delete saved files or contact the administrator.' : 'Could not start note generation.');
       const data = await response.json(), url = new URL(data.stream, location.href);
       if (url.origin !== location.origin || url.pathname !== '/ws/smartnotes' || url.searchParams.get('noteId') !== data.noteId || !/^[a-f0-9-]{36}$/i.test(data.noteId)) throw new Error('Invalid notes stream.');
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -510,9 +591,9 @@ document.addEventListener('submit', event => {
           const value = JSON.parse(event.data);
           if (value.type === 'file') {
             if (value.file !== `/storage/smartnotes/${data.noteId}.pdf`) throw new Error('invalid file');
-            received = true; notes_file = value.file; notes_status = 'Your notes are ready.';
+            received = true; notes_file = value.file; notes_status = 'Your notes are ready.'; void load_saved('notes');
           }
-          if (value.type === 'error') { failed = true; notes_status = ''; notes_error = value.error === 'unsupported characters' ? 'The PDF font cannot display some characters in these notes.' : 'Could not generate notes. Check your source and model settings.'; }
+          if (value.type === 'error') { failed = true; notes_status = ''; notes_error = value.error === 'storage full' ? 'Generated-file storage is full. Delete saved files or contact the administrator.' : value.error === 'unsupported characters' ? 'The PDF font cannot display some characters in these notes.' : 'Could not generate notes. Check your source and model settings.'; }
           if (state.route === 'notes') render({ keep: true });
         } catch { failed = true; notes_status = ''; notes_error = 'Could not read the notes response.'; socket.close(); }
       };
@@ -522,8 +603,21 @@ document.addEventListener('submit', event => {
   })();
 });
 
-let recording = null, transcript_text = '', transcript_busy = false, transcript_error = '', transcript_done = false;
-views.transcript = () => page(back() + head('Voice transcribe', 'Turn a lecture or recording into editable text', button('Export', 'export-transcript', 'download', 'secondary', transcript_text ? '' : 'disabled')) + `<form id="liveTranscriptForm" class="live-card-form"><label>Choose a recording<input name="recording" type="file" accept="audio/*,video/*" ${transcript_busy ? 'disabled' : ''}></label><small>${recording ? esc(recording.name) : 'Audio or video · up to 10 MB'}</small><button class="action primary" type="submit" ${transcript_busy || !recording ? 'disabled' : ''}>${transcript_busy ? 'Transcribing…' : 'Transcribe recording'}</button><small>Your recording is sent to the configured transcription provider.</small></form>${transcript_error ? `<p role="alert">${esc(transcript_error)}</p>` : ''}${transcript_busy ? '<p role="status">Transcribing your recording…</p>' : ''}<div class="section-title">Transcript</div><textarea id="liveTranscriptText" class="editor" aria-label="Edit transcript" ${transcript_busy ? 'disabled' : ''} placeholder="${transcript_done ? 'No speech was detected.' : 'Your transcript will appear here.'}">${esc(transcript_text)}</textarea>`);
+let recording = null, transcript_text = '', transcript_busy = false, transcript_error = '', transcript_done = false, transcript_materials = null, transcript_notice = '';
+const valid_transcript_materials = value => {
+  const list = items => Array.isArray(items) && items.length <= 12 && items.every(item => typeof item === 'string');
+  return value && typeof value.summary === 'string' && list(value.keyPoints) && list(value.topics) && list(value.categories) && list(value.searchableKeywords)
+    && value.studyGuide && list(value.studyGuide.mainConcepts) && list(value.studyGuide.questions) && list(value.studyGuide.takeaways)
+    && Array.isArray(value.studyGuide.importantTerms) && value.studyGuide.importantTerms.length <= 12
+    && value.studyGuide.importantTerms.every(item => item && typeof item.term === 'string' && typeof item.definition === 'string');
+};
+const transcript_materials_view = () => {
+  if (!transcript_materials) return transcript_notice ? `<p role="status">${esc(transcript_notice)}</p>` : '';
+  const value = transcript_materials, guide = value.studyGuide;
+  const list = (title, items) => items.length ? `<h3>${title}</h3><ul>${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : '';
+  return `<article class="lesson"><h2>Study materials</h2>${transcript_notice ? `<p role="status">${esc(transcript_notice)}</p>` : ''}<p>${esc(value.summary)}</p>${list('Key points', value.keyPoints)}${list('Topics', value.topics)}${list('Categories', value.categories)}${list('Search keywords', value.searchableKeywords)}${list('Main concepts', guide.mainConcepts)}${guide.importantTerms.length ? `<h3>Important terms</h3><dl>${guide.importantTerms.map(item => `<dt>${esc(item.term)}</dt><dd>${esc(item.definition)}</dd>`).join('')}</dl>` : ''}${list('Questions', guide.questions)}${list('Takeaways', guide.takeaways)}</article>`;
+};
+views.transcript = () => page(back() + head('Voice transcribe', 'Turn a lecture or recording into editable text', button('Export', 'export-transcript', 'download', 'secondary', transcript_text ? '' : 'disabled')) + `<form id="liveTranscriptForm" class="live-card-form"><label>Choose a recording<input name="recording" type="file" accept="audio/*,video/*" ${transcript_busy ? 'disabled' : ''}></label><small>${recording ? esc(recording.name) : 'Audio or video · up to 10 MB'}</small><button class="action primary" type="submit" ${transcript_busy || !recording ? 'disabled' : ''}>${transcript_busy ? 'Transcribing…' : 'Transcribe recording'}</button><small>Your recording is sent to the transcription provider. For longer transcripts, the first 50,000 characters are also sent to the configured model for study materials.</small></form>${transcript_error ? `<p role="alert">${esc(transcript_error)}</p>` : ''}${transcript_busy ? '<p role="status">Transcribing your recording…</p>' : ''}<div class="section-title">Transcript</div><textarea id="liveTranscriptText" class="editor" aria-label="Edit transcript" ${transcript_busy ? 'disabled' : ''} placeholder="${transcript_done ? 'No speech was detected.' : 'Your transcript will appear here.'}">${esc(transcript_text)}</textarea>${transcript_materials_view()}`);
 const before_transcript_action = action;
 action = name => {
   if (name === 'export-transcript') { if (transcript_text) exportFile('pagelm-transcript.txt', transcript_text); return; }
@@ -549,10 +643,15 @@ document.addEventListener('submit', event => {
       await ready.catch(() => refresh_sessions());
       const form = new FormData(); form.set('file', file);
       const response = await fetch('/transcriber', { method: 'POST', body: form });
-      if (!response.ok) throw new Error(response.status === 429 ? 'Transcription is busy. Try again shortly.' : 'Could not transcribe this recording. Check the format and provider.');
+      if (!response.ok) {
+        const data = response.status === 400 ? await response.json().catch(() => ({})) : {};
+        throw new Error(data.error === 'google audio exceeds 60 seconds' ? 'Google transcription supports recordings up to 60 seconds.' : data.error === 'invalid google audio' ? 'Google transcription could not read this recording.' : response.status === 429 ? 'Transcription is busy. Try again shortly.' : 'Could not transcribe this recording. Check the format and provider.');
+      }
       const data = await response.json();
       if (typeof data.transcription !== 'string') throw new Error('Could not read the transcription response.');
       transcript_text = data.transcription; transcript_done = true;
+      transcript_materials = valid_transcript_materials(data.studyMaterials) ? data.studyMaterials : null;
+      transcript_notice = data.studyMaterialsError || (data.studyMaterials && !transcript_materials) ? 'Study materials could not be generated; your transcript is available.' : data.studyMaterialsTruncated ? 'Study materials use the first 50,000 characters of the transcript.' : '';
     } catch (error) { transcript_error = error instanceof Error ? error.message : 'Could not transcribe this recording.'; }
     finally { transcript_busy = false; if (state.route === 'transcript') render({ keep: true }); }
   })();
@@ -585,7 +684,7 @@ document.addEventListener('submit', event => {
 });
 
 let podcast_topic = '', podcast_data = null, podcast_file = '', podcast_busy = false, podcast_error = '', podcast_status = '';
-views.podcast = () => page(back() + head('Podcast', 'Turn a topic into a conversation you can listen to') + `<form id="livePodcastForm" class="inline-form"><input name="topic" aria-label="Podcast topic" placeholder="What would you like to explore?" maxlength="4000" value="${esc(podcast_topic)}" required ${podcast_busy ? 'disabled' : ''}><button class="action primary" type="submit" ${podcast_busy ? 'disabled' : ''}>${podcast_busy ? 'Generating…' : 'Generate podcast'}</button></form>${podcast_status ? `<p role="status">${esc(podcast_status)}</p>` : ''}${podcast_error ? `<p role="alert">${esc(podcast_error)}</p>` : ''}${podcast_data ? `<div class="audio-player"><div class="audio-art texture-surface">${asciiArt('wave', 'wave-art')}${icon('audio', 30)}</div><div class="audio-info"><h2>${esc(podcast_data.title)}</h2><p>${esc(podcast_data.summary)}</p>${podcast_file ? `<audio controls preload="metadata" src="${esc(podcast_file)}">Your browser does not support audio playback.</audio><a class="action secondary" href="${esc(podcast_file)}" download>Download audio</a>` : ''}</div></div><div class="section-title">Transcript</div><div class="list">${podcast_data.segments.map(segment => `<div class="row"><span class="grow"><h3>Speaker ${esc(segment.spk)}</h3><p>${esc(segment.md)}</p></span></div>`).join('')}</div>` : ''}`);
+views.podcast = () => page(back() + head('Podcast', 'Turn a topic into a conversation you can listen to') + `<form id="livePodcastForm" class="inline-form"><input name="topic" aria-label="Podcast topic" placeholder="What would you like to explore?" maxlength="4000" value="${esc(podcast_topic)}" required ${podcast_busy ? 'disabled' : ''}><button class="action primary" type="submit" ${podcast_busy ? 'disabled' : ''}>${podcast_busy ? 'Generating…' : 'Generate podcast'}</button></form>${podcast_status ? `<p role="status">${esc(podcast_status)}</p>` : ''}${podcast_error ? `<p role="alert">${esc(podcast_error)}</p>` : ''}${podcast_data ? `<div class="audio-player"><div class="audio-art texture-surface">${asciiArt('wave', 'wave-art')}${icon('audio', 30)}</div><div class="audio-info"><h2>${esc(podcast_data.title)}</h2><p>${esc(podcast_data.summary)}</p>${podcast_file ? `<audio controls preload="metadata" src="${esc(podcast_file)}">Your browser does not support audio playback.</audio><a class="action secondary" href="${esc(podcast_file)}" download>Download audio</a>` : ''}</div></div><div class="section-title">Transcript</div><div class="list">${podcast_data.segments.map(segment => `<div class="row"><span class="grow"><h3>Speaker ${esc(segment.spk)}</h3><p>${esc(segment.md)}</p></span></div>`).join('')}</div>` : ''}${saved_view('podcast')}`);
 document.addEventListener('input', event => { if (event.target.form?.id === 'livePodcastForm' && event.target.name === 'topic') podcast_topic = event.target.value; });
 document.addEventListener('submit', event => {
   if (event.target.id !== 'livePodcastForm') return;
@@ -597,7 +696,7 @@ document.addEventListener('submit', event => {
     try {
       await ready.catch(() => refresh_sessions());
       const response = await fetch('/podcast', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic }) });
-      if (!response.ok) throw new Error('Could not start the podcast.');
+      if (!response.ok) throw new Error(response.status === 409 ? 'Generated-file storage is full. Delete saved files or contact the administrator.' : 'Could not start the podcast.');
       const job = await response.json(), url = new URL(job.stream, location.href);
       if (url.origin !== location.origin || url.pathname !== '/ws/podcast' || url.searchParams.get('pid') !== job.pid || !/^[a-f0-9-]{36}$/i.test(job.pid)) throw new Error('Invalid podcast stream.');
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -613,9 +712,9 @@ document.addEventListener('submit', event => {
           if (value.type === 'audio_progress' && Number.isInteger(value.i) && Number.isInteger(value.len) && value.len > 0) podcast_status = `Recording part ${value.i + 1} of ${value.len}…`;
           if (value.type === 'audio') {
             if (value.file !== `/podcast/download/${job.pid}/podcast.mp3`) throw new Error('invalid audio');
-            received = true; podcast_file = value.file; podcast_status = 'Ready to listen.';
+            received = true; podcast_file = value.file; podcast_status = 'Ready to listen.'; void load_saved('podcast');
           }
-          if (value.type === 'error') { failed = true; podcast_error = 'Could not generate the podcast. Check your model and speech settings.'; podcast_status = ''; }
+          if (value.type === 'error') { failed = true; podcast_error = value.error === 'storage full' ? 'Generated-file storage is full. Delete saved files or contact the administrator.' : 'Could not generate the podcast. Check your model and speech settings.'; podcast_status = ''; }
           if (state.route === 'podcast') render({ keep: true });
         } catch { failed = true; podcast_error = 'Could not read the podcast response.'; podcast_status = ''; socket.close(); }
       };
@@ -624,6 +723,14 @@ document.addEventListener('submit', event => {
     } catch (error) { podcast_busy = false; podcast_status = ''; podcast_error = error instanceof Error ? error.message : 'Could not start the podcast.'; if (state.route === 'podcast') render({ keep: true }); }
   })();
 });
+
+const load_current_saved = () => {
+  const route = state.route;
+  if ((route === 'notes' || route === 'podcast') && !saved_files[route].loaded) void load_saved(route);
+};
+window.addEventListener('popstate', load_current_saved);
+window.addEventListener('hashchange', load_current_saved);
+load_current_saved();
 
 let companion_mode = 'text', companion_file = '', companion_question = '', companion_turns = [], companion_busy = false, companion_error = '';
 state.companion = '';

@@ -1,0 +1,24 @@
+import { spawn } from 'node:child_process';
+
+export const transcode = (input: Buffer, args: string[], limit: number, signal?: AbortSignal) => new Promise<Buffer>((resolve, reject) => {
+  if (signal?.aborted) { reject(signal.reason); return; }
+  const child = spawn('ffmpeg', ['-v', 'error', ...args], { stdio: ['pipe', 'pipe', 'ignore'] });
+  const out: Buffer[] = [];
+  let size = 0, failure = '';
+  const stop = (reason: string) => { failure ||= reason; child.kill(); };
+  const abort = () => stop('audio encoding aborted');
+  signal?.addEventListener('abort', abort, { once: true });
+  if (signal?.aborted) abort();
+  const timer = setTimeout(() => stop('audio encoding timed out'), 30000);
+  child.stdout.on('data', (chunk: Buffer) => { size += chunk.length; if (size > limit) stop('audio too large'); else out.push(chunk); });
+  child.stdin.on('error', () => stop('audio encoding failed'));
+  child.on('error', () => { failure ||= 'audio encoder unavailable'; });
+  child.on('close', code => {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
+    if (signal?.aborted) return reject(signal.reason);
+    if (failure || code !== 0 || !size) return reject(new Error(failure || 'audio encoding failed'));
+    resolve(Buffer.concat(out));
+  });
+  child.stdin.end(input);
+});

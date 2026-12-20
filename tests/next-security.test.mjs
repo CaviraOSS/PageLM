@@ -5,17 +5,18 @@ import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { createServer as create_http, request as http_request } from 'node:http';
 import { Readable } from 'node:stream';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { getEventListeners, once } from 'node:events';
 import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
-import { parse_audio, transcribe } from '../dist/modules/audio/transcriber.js';
+import { google_audio, parse_audio, transcribe } from '../dist/modules/audio/transcriber.js';
+import { transcript_study } from '../dist/modules/audio/study.js';
 import { parse_upload } from '../dist/modules/documents/upload.js';
 import { extract } from '../dist/modules/documents/extract.js';
 import { synthesize, podcast_audio } from '../dist/modules/audio/podcast.js';
 import { sdk_audio } from '../dist/providers/speechsdk/index.js';
 import { parse_voxcpm } from '../dist/modules/audio/voxcpm.js';
-import { open_db } from '../dist/modules/db/sqlite.js';
+import { open_db, save_file } from '../dist/modules/db/sqlite.js';
 import { realtime_jobs } from '../dist/modules/realtime/jobs.js';
 import { session_store } from '../dist/modules/auth/sessions.js';
 import { planner_db, planner_notices } from '../dist/modules/planner/index.js';
@@ -29,8 +30,25 @@ import { model_history } from '../dist/modules/ai/history.js';
 import { generate as gemini_generate, stream as gemini_stream } from '../dist/providers/gemini/index.js';
 
 const root = process.cwd(), dir = mkdtempSync(join(tmpdir(), 'pagelm-next-'));
+process.env.PAGELM_FILES_PER_KIND = '100';
+process.env.PAGELM_FILE_BYTES_PER_KIND = '134217728';
+process.env.PAGELM_GENERATED_DB_BYTES = '2147483648';
+process.env.PAGELM_SOURCE_BYTES_PER_SESSION = '1048576';
 for (const name of ['.next', 'node_modules', 'src', 'public']) symlinkSync(join(root, name), join(dir, name));
 const token = 'a'.repeat(62), owner = createHash('sha256').update(token).digest('hex');
+const wave = seconds => {
+  const bytes = Buffer.alloc(44 + seconds * 32000);
+  bytes.write('RIFF', 0); bytes.writeUInt32LE(bytes.length - 8, 4); bytes.write('WAVEfmt ', 8);
+  bytes.writeUInt32LE(16, 16); bytes.writeUInt16LE(1, 20); bytes.writeUInt16LE(1, 22);
+  bytes.writeUInt32LE(16000, 24); bytes.writeUInt32LE(32000, 28); bytes.writeUInt16LE(2, 32); bytes.writeUInt16LE(16, 34);
+  bytes.write('data', 36); bytes.writeUInt32LE(bytes.length - 44, 40);
+  return bytes;
+};
+assert.equal((await google_audio(wave(1))).length, 32000);
+await assert.rejects(google_audio(Buffer.from('not audio')), /invalid google audio/);
+await assert.rejects(google_audio(wave(61)), /exceeds 60 seconds/);
+const cancelled_audio = new AbortController(); cancelled_audio.abort();
+await assert.rejects(google_audio(wave(1), cancelled_audio.signal), { name: 'AbortError' });
 for (const [parse, field, chunks] of [[parse_upload, 'q', 80], [parse_audio, 'provider', 180]]) {
   const stream = Readable.from((function* () {
     yield Buffer.from(`--boundary\r\nContent-Disposition: form-data; name="${field}"\r\n\r\n`);
@@ -50,6 +68,51 @@ docx.file('word/expanded.bin', Buffer.alloc(9 * 1048576));
 const compressed = await docx.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 assert.ok(compressed.length < 1048576);
 await assert.rejects(extract({ mime: docx_type, data: compressed }), /extraction failed/);
+const prune_dir = mkdtempSync(join(tmpdir(), 'pagelm-prune-'));
+try {
+  mkdirSync(join(prune_dir, 'storage'));
+  const sessions = new DatabaseSync(join(prune_dir, 'storage', 'sessions.sqlite'));
+  sessions.exec('create table sessions (id text primary key, expires integer not null); create table migrations (name text primary key); insert into migrations values (\'legacy_sessions\')');
+  sessions.prepare('insert into sessions values (?, ?)').run('active', Date.now() + 60000);
+  sessions.prepare('insert into sessions values (?, ?)').run('expired', Date.now() - 1);
+  sessions.close();
+  const notes = new DatabaseSync(join(prune_dir, 'storage', 'smartnotes.sqlite'));
+  const podcasts = new DatabaseSync(join(prune_dir, 'storage', 'podcasts.sqlite'));
+  try {
+    notes.exec('create table notes (id text primary key, owner text not null, pdf blob not null, created integer not null)');
+    podcasts.exec('create table podcasts (id text primary key, owner text not null, audio blob not null, created integer not null)');
+    for (const owner of ['active', 'expired', 'missing']) {
+      notes.prepare('insert into notes values (?, ?, ?, ?)').run(`note-${owner}`, owner, Buffer.from('pdf'), 0);
+      podcasts.prepare('insert into podcasts values (?, ?, ?, ?)').run(`podcast-${owner}`, owner, Buffer.from('audio'), 0);
+    }
+    const run = (...args) => spawnSync(process.execPath, [join(root, 'src', 'scripts', 'prune-generated.mjs'), ...args], { cwd: prune_dir, encoding: 'utf8' });
+    const dry = run();
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.match(dry.stdout, /dry run; no files deleted/);
+    assert.match(dry.stdout, /notes: expired 1 files, 3 bytes; missing 1 files, 3 bytes/);
+    assert.equal(Number(notes.prepare('select count(*) as n from notes').get().n), 3);
+    podcasts.exec("create trigger reject_prune before delete on podcasts begin select raise(abort, 'test failure'); end");
+    assert.equal(run('--apply', '--include-missing').status, 1);
+    assert.equal(Number(notes.prepare('select count(*) as n from notes').get().n), 3);
+    assert.equal(Number(podcasts.prepare('select count(*) as n from podcasts').get().n), 3);
+    podcasts.exec('drop trigger reject_prune');
+    const applied = run('--apply');
+    assert.equal(applied.status, 0, applied.stderr);
+    assert.deepEqual(notes.prepare('select id from notes order by id').all().map(row => row.id), ['note-active', 'note-missing']);
+    assert.deepEqual(podcasts.prepare('select id from podcasts order by id').all().map(row => row.id), ['podcast-active', 'podcast-missing']);
+    const missing_applied = run('--apply', '--include-missing');
+    assert.equal(missing_applied.status, 0, missing_applied.stderr);
+    assert.deepEqual(notes.prepare('select id from notes').all().map(row => row.id), ['note-active']);
+    assert.deepEqual(podcasts.prepare('select id from podcasts').all().map(row => row.id), ['podcast-active']);
+    assert.equal(run('--unknown').status, 2);
+    assert.equal(run('--include-missing').status, 2);
+    notes.prepare('insert into notes values (?, ?, ?, ?)').run('note-unmigrated', 'missing', Buffer.from('pdf'), 0);
+    const reset_sessions = new DatabaseSync(join(prune_dir, 'storage', 'sessions.sqlite'));
+    reset_sessions.exec('delete from migrations'); reset_sessions.close();
+    assert.equal(run('--apply').status, 1);
+    assert.equal(Number(notes.prepare('select count(*) as n from notes').get().n), 2);
+  } finally { notes.close(); podcasts.close(); }
+} finally { rmSync(prune_dir, { recursive: true, force: true }); }
 const migration_dir = mkdtempSync(join(tmpdir(), 'pagelm-sessions-'));
 try {
   process.chdir(migration_dir);
@@ -75,6 +138,44 @@ try {
   symlinkSync(join(migration_dir, 'target'), join('storage', 'linked.sqlite'));
   assert.throws(() => open_db('linked.sqlite'));
   assert.equal(readFileSync('target', 'utf8'), 'untouched');
+  const saved_a = open_db('saved-test.sqlite'), saved_b = open_db('saved-test.sqlite');
+  try {
+    saved_a.exec('create table notes (id text primary key, owner text not null, pdf blob not null, created integer not null)');
+    const insert = saved_a.prepare('insert into notes values (?, ?, ?, ?)');
+    for (let i = 0; i < 99; i++) insert.run(`saved-${i}`, 'a', Buffer.from('x'), 0);
+    assert.equal(save_file(saved_a, 'notes', 'a', 'last', Buffer.from('x')), true);
+    assert.equal(save_file(saved_b, 'notes', 'a', 'extra', Buffer.from('x')), false);
+    assert.equal(save_file(saved_b, 'notes', 'b', 'other', Buffer.from('x')), true);
+    assert.equal(save_file(saved_b, 'notes', 'b', 'oversized', Buffer.allocUnsafe(128 * 1048576 + 1)), false);
+    saved_a.prepare('delete from notes where id = ?').run('last');
+    assert.equal(save_file(saved_b, 'notes', 'a', 'replacement', Buffer.from('x')), true);
+    process.env.PAGELM_FILES_PER_KIND = '2'; process.env.PAGELM_FILE_BYTES_PER_KIND = '4';
+    assert.equal(save_file(saved_a, 'notes', 'c', 'small', Buffer.from('abc')), true);
+    assert.equal(save_file(saved_b, 'notes', 'c', 'too-many-bytes', Buffer.from('de')), false);
+    assert.equal(save_file(saved_b, 'notes', 'c', 'exact', Buffer.from('d')), true);
+    assert.equal(save_file(saved_b, 'notes', 'c', 'too-many-files', Buffer.from('')), false);
+    process.env.PAGELM_FILES_PER_KIND = 'invalid';
+    assert.throws(() => save_file(saved_a, 'notes', 'd', 'invalid', Buffer.from('x')), /invalid PAGELM_FILES_PER_KIND/);
+    process.env.PAGELM_FILES_PER_KIND = '100'; process.env.PAGELM_FILE_BYTES_PER_KIND = '134217728';
+    assert.equal(save_file(saved_a, 'notes', 'd', 'after-error', Buffer.from('x')), true);
+  } finally { saved_a.close(); saved_b.close(); }
+  process.env.PAGELM_GENERATED_DB_BYTES = '65536';
+  const disk_a = open_db('smartnotes.sqlite'), disk_b = open_db('smartnotes.sqlite');
+  try {
+    disk_a.exec('create table notes (id text primary key, owner text not null, pdf blob not null, created integer not null)');
+    assert.equal(Number(disk_a.prepare('pragma max_page_count').get().max_page_count), 16);
+    assert.equal(Number(disk_b.prepare('pragma max_page_count').get().max_page_count), 16);
+    let full = false;
+    for (let i = 0; i < 100 && !full; i++) {
+      try { save_file(disk_a, 'notes', 'owner', `file-${i}`, Buffer.alloc(8192)); }
+      catch (err) { assert.match(err.message, /storage full/); full = true; }
+    }
+    assert.equal(full, true);
+    assert.equal(disk_a.isTransaction, false);
+    assert.ok(Number(disk_b.prepare('select count(*) as n from notes').get().n) > 0);
+    disk_b.prepare('delete from notes where id = ?').run('file-0');
+    assert.equal(save_file(disk_a, 'notes', 'owner', 'recovered', Buffer.alloc(8192)), true);
+  } finally { disk_a.close(); disk_b.close(); process.env.PAGELM_GENERATED_DB_BYTES = '2147483648'; }
   const worker_path = join(migration_dir, 'hanging-worker.mjs');
   writeFileSync(worker_path, 'setInterval(() => {}, 1000)');
   const previous_worker = globalThis.__pagelm_extract_worker, abort = new AbortController();
@@ -133,7 +234,9 @@ await new Promise(resolve => server.close(resolve));
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const port2 = server.address().port;
 await new Promise(resolve => server.close(resolve));
-let companion_started, map_format, recent_history, chat_style, pdf_context, cancelled_map_started, cancelled_map_closed;
+let companion_started, map_format, recent_history, chat_style, pdf_context, cancelled_map_started, cancelled_map_closed, retry_count = 0, transcript_format;
+let release_fair;
+const fair_gate = new Promise(resolve => { release_fair = resolve; });
 const formats = new Map();
 const model = create_http((req, res) => {
   let body = '';
@@ -141,6 +244,18 @@ const model = create_http((req, res) => {
   req.on('end', () => {
     const request = JSON.parse(body);
     const messages = request.messages;
+    if (messages[0].content.startsWith('Create concise study materials grounded in the transcript')) {
+      transcript_format = request.format;
+      const content = messages.at(-1).content.includes('force malformed') ? '{"summary":"incomplete"}' : JSON.stringify({ summary: 'A grounded summary', keyPoints: ['A point'], topics: [], categories: [], searchableKeywords: [], studyGuide: { mainConcepts: [], importantTerms: [], questions: [], takeaways: [] } });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ message: { content } }));
+      return;
+    }
+    if (messages.at(-1).content === 'retry structured topic' && ++retry_count === 1) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ message: { content: JSON.stringify({ title: 'Incomplete' }) } }));
+      return;
+    }
     if (messages.at(-1).content === 'cancel mindmap' || (messages[0].content.startsWith('extract assignment details') && messages.at(-1).content.includes('"title":"cancel planner"'))) {
       res.on('close', () => cancelled_map_closed?.());
       cancelled_map_started?.();
@@ -159,15 +274,21 @@ const model = create_http((req, res) => {
     if (is_quiz || is_notes || is_judge || is_planner || is_cards || messages[0].content.startsWith('answer using only the supplied document') || messages[0].content.startsWith('write a natural educational two-speaker podcast')) formats.set(messages[0].content.split(' ').slice(0, 3).join(' '), request.format);
     const quiz = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, question: `question ${i}`, options: ['a', 'b', 'c', 'd'], correct: 1, hint: 'hint', explanation: 'explanation' }));
     const content = messages[0].content.startsWith('Create an accurate study mind map') && messages.at(-1).content === 'invalid map' ? '{}' : messages[0].content.startsWith('Create an accurate study mind map') ? JSON.stringify({ topic: 'Bonding', summary: 'Atoms interact.', branches: [{ title: 'Ionic', description: 'Ion attraction.' }, { title: 'Covalent', description: 'Shared electrons.' }, { title: 'Metallic', description: 'Delocalized electrons.' }] }) : messages.at(-1).content === 'invalid structured topic' ? 'not json' : messages[0].content.startsWith('Return only a JSON object for a study lesson') && request.format?.properties?.sections ? JSON.stringify({ title: 'A topic', introduction: 'The main idea', sections: [{ heading: 'How it works', blocks: [{ type: 'callout', label: 'Key idea', text: 'An explanation', tone: 'idea' }, { type: 'table', columns: ['Type', 'Example'], rows: [['One', 'A']] }, { type: 'example', question: 'Why?', explanation: 'Because.' }] }], terms: ['Topic'], questions: [{ question: 'Why?', answer: 'Because.' }] }) : messages[0].content.startsWith('answer using only the supplied document') && messages.at(-1).content.includes('invalid companion') ? 'not json' : messages[0].content.startsWith('answer using only the supplied document') ? JSON.stringify({ topic: 'Study', answer: messages.at(-1).content.includes('private source text') ? 'source matched' : 'answer', flashcards: [] }) : is_notes ? JSON.stringify({ title: 'Notes', notes: messages.at(-1).content === 'unsupported test' ? '漢字' : 'Café κόσμος ∑', summary: 'Summary', questions: ['Why?'], answers: ['Because.'] }) : is_quiz ? JSON.stringify({ items: quiz }) : is_planner ? JSON.stringify({ title: null, course: null, type: null, notes: null, dueAt: null, estMins: null, priority: null, steps: ['Review the material'] }) : is_cards ? JSON.stringify({ cards: [{ front: 'Question', back: 'Answer' }] }) : is_judge ? JSON.stringify({ winner: 'draw', reason: 'balanced', userStrengths: [], aiStrengths: [], userWeaknesses: [], aiWeaknesses: [], keyMoments: [], overallAssessment: 'balanced' }) : messages[0].content.startsWith('debate the topic') && messages.at(-1).content.includes('Concession topic') ? '[CONCEDE] Your evidence is convincing.' : 'answer';
+    if (messages.at(-1).content === 'fairness test') {
+      void fair_gate.then(() => { if (!res.destroyed) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ message: { content } })); } });
+      return;
+    }
     const timer = setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ message: { content } })); }, messages.at(-1).content === 'crash' ? 15000 : 500);
     res.on('close', () => clearTimeout(timer));
   });
 });
 await new Promise(resolve => model.listen(0, '127.0.0.1', resolve));
 const model_port = model.address().port;
+const speech_stub = join(dir, 'speech-stub.mjs');
+writeFileSync(speech_stub, "const original = globalThis.fetch; globalThis.fetch = (url, options) => String(url) === 'https://api.elevenlabs.io/v1/speech-to-text' ? Promise.resolve(Response.json({ text: (options.body.get('file').name === 'invalid.webm' ? 'force malformed ' : 'grounded transcript ') + 'word '.repeat(20) })) : original(url, options);");
 writeFileSync(join(dir, '.env'), 'APP_PORT=not-a-port\n');
-const child = spawn(process.execPath, [join(root, 'next-server.mjs')], { cwd: dir, env: { ...process.env, APP_PORT: String(port), PUBLIC_APP_HOST: '', LLM_PROVIDER: 'ollama', OLLAMA_BASE_URL: `http://127.0.0.1:${model_port}`, TTS_PROVIDER: 'edge' }, stdio: 'ignore' });
-const child2 = spawn(process.execPath, [join(root, 'next-server.mjs')], { cwd: dir, env: { ...process.env, APP_PORT: String(port2), PUBLIC_APP_HOST: '', LLM_PROVIDER: 'ollama', OLLAMA_BASE_URL: `http://127.0.0.1:${model_port}`, TTS_PROVIDER: 'edge' }, stdio: 'ignore' });
+const child = spawn(process.execPath, ['--import', speech_stub, join(root, 'next-server.mjs')], { cwd: dir, env: { ...process.env, APP_PORT: String(port), PUBLIC_APP_HOST: '', LLM_PROVIDER: 'ollama', OLLAMA_BASE_URL: `http://127.0.0.1:${model_port}`, TTS_PROVIDER: 'edge', TRANSCRIPTION_PROVIDER: 'elevenlabs', ELEVENLABS_API_KEY: 'test-key' }, stdio: 'ignore' });
+const child2 = spawn(process.execPath, ['--import', speech_stub, join(root, 'next-server.mjs')], { cwd: dir, env: { ...process.env, APP_PORT: String(port2), PUBLIC_APP_HOST: '', LLM_PROVIDER: 'ollama', OLLAMA_BASE_URL: `http://127.0.0.1:${model_port}`, TTS_PROVIDER: 'edge', TRANSCRIPTION_PROVIDER: 'elevenlabs', ELEVENLABS_API_KEY: 'test-key' }, stdio: 'ignore' });
 const url = `http://127.0.0.1:${port}`;
 const url2 = `http://127.0.0.1:${port2}`;
 try {
@@ -263,6 +384,17 @@ try {
     await assert.rejects(transcribe({ filename: 'voice.webm', mime: 'audio/webm', data: Buffer.from('audio') }, 'elevenlabs', abort.signal), { name: 'AbortError' });
     assert.equal(started, false);
   } finally { globalThis.fetch = original_fetch; if (old_key === undefined) delete process.env.ELEVENLABS_API_KEY; else process.env.ELEVENLABS_API_KEY = old_key; }
+  const transcript_materials = { summary: 'Summary', keyPoints: ['Point'], topics: [], categories: [], searchableKeywords: [], studyGuide: { mainConcepts: [], importantTerms: [{ term: 'Term', definition: 'Definition' }], questions: [], takeaways: [] } };
+  const transcript_abort = new AbortController();
+  const analysed = await transcript_study('a'.repeat(49999) + '🌱tail', transcript_abort.signal, async (_prompt, text, _env, _history, schema, signal) => {
+    assert.equal(text.length, 49999);
+    assert.equal(signal, transcript_abort.signal);
+    assert.equal(schema.properties.studyGuide.type, 'object');
+    return JSON.stringify(transcript_materials);
+  });
+  assert.equal(analysed.studyMaterialsTruncated, true);
+  assert.deepEqual(analysed.studyMaterials, transcript_materials);
+  await assert.rejects(transcript_study('long transcript', undefined, async () => '{"summary":"incomplete"}'));
   const audio = await synthesize([{ spk: 'A', md: 'hello' }, { spk: 'B', md: 'world' }], 'test-key', async (_url, options) => {
     assert.equal(options.headers.authorization, 'Bearer test-key');
     return new Response(new Uint8Array(4800));
@@ -345,6 +477,16 @@ try {
   assert.equal(second?.status, 200);
   assert.equal(first.status, 200);
   const cookie = first.headers.get('set-cookie').split(';')[0];
+  const fair_request = { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ q: 'fairness test' }) };
+  const fair_attempts = await Promise.all([fetch(url + '/chat', fair_request), fetch(url2 + '/chat', fair_request), fetch(url + '/chat', fair_request)]);
+  assert.deepEqual(fair_attempts.map(response => response.status).sort(), [202, 202, 429]);
+  assert.equal((await fair_attempts.find(response => response.status === 429).json()).error, 'chat busy');
+  const fair_streams = await Promise.all(fair_attempts.filter(response => response.status === 202).map(response => response.json()));
+  release_fair();
+  await Promise.all(fair_streams.map(async job => {
+    const socket = new WebSocket(`ws://127.0.0.1:${port2}${job.stream}`, { headers: { cookie, origin: url2 } });
+    await once(socket, 'close');
+  }));
   const model_started = new Promise(resolve => { cancelled_map_started = resolve; });
   const model_closed = new Promise(resolve => { cancelled_map_closed = resolve; });
   const map_abort = new AbortController();
@@ -454,6 +596,26 @@ try {
   bad_provider.set('file', new Blob(['audio'], { type: 'audio/webm' }), 'voice.webm');
   bad_provider.set('provider', 'unknown');
   assert.equal((await fetch(url + '/transcriber', { method: 'POST', headers: { cookie }, body: bad_provider })).status, 400);
+  const too_long_audio = new FormData();
+  too_long_audio.set('provider', 'google'); too_long_audio.set('file', new Blob([wave(61)], { type: 'audio/wav' }), 'long.wav');
+  const too_long = await fetch(url + '/transcriber', { method: 'POST', headers: { cookie }, body: too_long_audio });
+  assert.equal(too_long.status, 400);
+  assert.equal((await too_long.json()).error, 'google audio exceeds 60 seconds');
+  for (const filename of ['voice.webm', 'invalid.webm']) {
+    const form = new FormData(); form.set('file', new Blob(['audio'], { type: 'audio/webm' }), filename);
+    const response = await fetch(url + '/transcriber', { method: 'POST', headers: { cookie }, body: form });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.ok(data.transcription.length > 50);
+    if (filename === 'voice.webm') {
+      assert.equal(data.studyMaterials.summary, 'A grounded summary');
+      assert.equal(data.studyMaterialsTruncated, false);
+      assert.equal(transcript_format.properties.studyGuide.type, 'object');
+    } else {
+      assert.equal(data.studyMaterialsError, 'unavailable');
+      assert.equal(data.studyMaterials, undefined);
+    }
+  }
   const created = await fetch(url + '/flashcards', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ question: 'q', answer: 'a', tag: 't' }) });
   assert.equal(created.status, 200);
   const card = (await created.json()).flashcard;
@@ -622,6 +784,17 @@ try {
   assert.ok(invalid_events.some(event => event.type === 'error'));
   assert.ok(!invalid_events.some(event => event.type === 'answer'));
   assert.equal((await (await fetch(url + '/chats/' + invalid_job.chatId, { headers: { cookie } })).json()).messages.length, 1);
+  const retry_res = await fetch(url + '/chat', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ q: 'retry structured topic' }) });
+  const retry_job = await retry_res.json();
+  const retry_ws = new WebSocket(`ws://127.0.0.1:${port2}${retry_job.stream}`, { headers: { cookie, origin: url2 } });
+  const retry_events = [];
+  retry_ws.on('message', data => retry_events.push(JSON.parse(String(data))));
+  await once(retry_ws, 'close');
+  assert.equal(retry_count, 2);
+  assert.ok(retry_events.some(event => event.type === 'answer' && event.structured.title === 'A topic'));
+  const retry_saved = await (await fetch(url + '/chats/' + retry_job.chatId, { headers: { cookie } })).json();
+  assert.equal(retry_saved.messages.length, 2);
+  assert.equal(JSON.parse(retry_saved.messages[1].content).title, 'A topic');
   const foreign = new WebSocket(`ws://127.0.0.1:${port2}${stream}`, { headers: { cookie: other_cookie, origin: url2 } });
   await assert.rejects(once(foreign, 'open'));
   const map_req = await fetch(url + '/mindmap', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ topic: 'Bonding' }) });
@@ -723,6 +896,56 @@ try {
   const parser = new PDFParse({ data: pdf_bytes, isEvalSupported: false, useSystemFonts: false });
   try { const text = (await parser.getText()).text; assert.match(text, /Café κόσμος ∑/); } finally { await parser.destroy(); }
   assert.equal((await fetch(url + note_file, { headers: { cookie: other_cookie } })).status, 404);
+  assert.ok((await (await fetch(url + '/smartnotes', { headers: { cookie } })).json()).files.some(file => note_file.includes(file.id)));
+  assert.ok(!(await (await fetch(url + '/smartnotes', { headers: { cookie: other_cookie } })).json()).files.some(file => note_file.includes(file.id)));
+  assert.equal((await fetch(url + note_file, { method: 'DELETE', headers: { cookie: other_cookie } })).status, 404);
+  assert.equal((await fetch(url + note_file, { method: 'DELETE', headers: { cookie } })).status, 200);
+  assert.equal((await fetch(url + note_file, { headers: { cookie } })).status, 404);
+  const saved_podcast_id = randomUUID(), saved_podcast_file = `/podcast/download/${saved_podcast_id}/podcast.mp3`;
+  const saved_podcasts = new DatabaseSync(join(dir, 'storage', 'podcasts.sqlite'));
+  saved_podcasts.prepare('insert into podcasts values (?, ?, ?, ?)').run(saved_podcast_id, createHash('sha256').update(cookie.slice(cookie.indexOf('=') + 1)).digest('hex'), Buffer.from('audio'), Date.now());
+  saved_podcasts.close();
+  assert.ok((await (await fetch(url + '/podcast', { headers: { cookie } })).json()).files.some(file => file.id === saved_podcast_id));
+  assert.equal((await fetch(url + saved_podcast_file, { method: 'DELETE', headers: { cookie: other_cookie } })).status, 404);
+  assert.equal((await fetch(url + saved_podcast_file, { method: 'DELETE', headers: { cookie } })).status, 200);
+  assert.equal((await fetch(url + saved_podcast_file, { headers: { cookie } })).status, 404);
+  const quota_notes = new DatabaseSync(join(dir, 'storage', 'smartnotes.sqlite'));
+  const quota_podcasts = new DatabaseSync(join(dir, 'storage', 'podcasts.sqlite'));
+  const note_ids = Array.from({ length: 101 }, () => randomUUID()), podcast_ids = Array.from({ length: 101 }, () => randomUUID());
+  try {
+    quota_notes.exec('pragma busy_timeout = 5000'); quota_podcasts.exec('pragma busy_timeout = 5000');
+    const add_note = quota_notes.prepare('insert into notes values (?, ?, ?, ?)'), add_podcast = quota_podcasts.prepare('insert into podcasts values (?, ?, ?, ?)');
+    const created = Date.now();
+    for (const id of note_ids) add_note.run(id, quota_owner, Buffer.from('x'), created);
+    for (const id of podcast_ids) add_podcast.run(id, quota_owner, Buffer.from('x'), created);
+    for (const path of ['/smartnotes', '/podcast']) {
+      const first_page = await (await fetch(url + path, { headers: { cookie: quota_cookie } })).json();
+      assert.equal(first_page.files.length, 100);
+      assert.ok(first_page.next);
+      const last_page = await (await fetch(url + `${path}?after=${encodeURIComponent(first_page.next)}`, { headers: { cookie: quota_cookie } })).json();
+      assert.equal(last_page.files.length, 1);
+      assert.equal(last_page.next, null);
+      assert.equal(new Set([...first_page.files, ...last_page.files].map(file => file.id)).size, 101);
+      assert.equal((await fetch(url + `${path}?after=bad`, { headers: { cookie: quota_cookie } })).status, 400);
+      assert.equal((await (await fetch(url + `${path}?after=${encodeURIComponent(first_page.next)}`, { headers: { cookie: other_cookie } })).json()).files.length, 0);
+    }
+    const note_options = { method: 'POST', headers: { cookie: quota_cookie, 'content-type': 'application/json' }, body: JSON.stringify({ notes: 'quota test' }) };
+    const podcast_options = { method: 'POST', headers: { cookie: quota_cookie, 'content-type': 'application/json' }, body: JSON.stringify({ topic: 'quota test' }) };
+    assert.equal((await fetch(url + '/smartnotes', note_options)).status, 409);
+    assert.equal((await fetch(url2 + '/podcast', podcast_options)).status, 409);
+    assert.equal((await fetch(url + `/storage/smartnotes/${note_ids[0]}.pdf`, { method: 'DELETE', headers: { cookie: quota_cookie } })).status, 200);
+    assert.equal((await fetch(url + `/storage/smartnotes/${note_ids[1]}.pdf`, { method: 'DELETE', headers: { cookie: quota_cookie } })).status, 200);
+    assert.equal((await fetch(url + `/podcast/download/${podcast_ids[0]}/podcast.mp3`, { method: 'DELETE', headers: { cookie: quota_cookie } })).status, 200);
+    assert.equal((await (await fetch(url + '/podcast', { headers: { cookie: quota_cookie } })).json()).files.length, 100);
+    const recovered = await fetch(url + '/smartnotes', note_options);
+    assert.equal(recovered.status, 202);
+    const recovered_job = await recovered.json();
+    const recovered_ws = new WebSocket(`ws://127.0.0.1:${port2}${recovered_job.stream}`, { headers: { cookie: quota_cookie, origin: url2 } });
+    const recovered_events = [];
+    recovered_ws.on('message', raw => recovered_events.push(JSON.parse(String(raw))));
+    await once(recovered_ws, 'close');
+    assert.ok(recovered_events.some(event => event.type === 'file'));
+  } finally { quota_notes.close(); quota_podcasts.close(); }
   assert.equal((await fetch(url + '/smartnotes', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ filePath: '/etc/passwd' }) })).status, 400);
   const unsupported_req = await fetch(url + '/smartnotes', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ notes: 'unsupported test' }) });
   const unsupported_job = await unsupported_req.json();
@@ -769,11 +992,38 @@ try {
   process.chdir(dir);
   try {
     const first_jobs = realtime_jobs(), second_jobs = realtime_jobs();
+    const first_chat = first_jobs.create('chat-owner', 'chat', randomUUID());
+    const second_chat = second_jobs.create('chat-owner', 'chat', randomUUID());
+    assert.ok(first_chat && second_chat);
+    assert.equal(first_jobs.create('chat-owner', 'chat', randomUUID()), null);
+    const other_chat = second_jobs.create('other-chat-owner', 'chat', randomUUID());
+    assert.ok(other_chat);
+    first_jobs.finish(first_chat);
+    const replacement_chat = second_jobs.create('chat-owner', 'chat', randomUUID());
+    assert.ok(replacement_chat, 'completed jobs must not consume active capacity');
+    for (const id of [second_chat, other_chat, replacement_chat]) first_jobs.finish(id);
     const ids = ['a', 'b', 'c', 'd'].map(owner => first_jobs.create(owner, 'transcriber'));
     assert.ok(ids.every(Boolean));
     assert.equal(second_jobs.create('a', 'transcriber'), null);
     assert.equal(second_jobs.create('e', 'transcriber'), null);
     const connection = new DatabaseSync(join(dir, 'storage', 'jobs.sqlite'));
+    connection.exec('pragma busy_timeout = 5000');
+    const watched = first_jobs.create('watch-owner', 'quiz');
+    assert.ok(watched);
+    const initial = second_jobs.watch('watch-owner', 'quiz', watched, -1);
+    assert.deepEqual(initial.events, []);
+    assert.equal(second_jobs.watch('watch-owner', 'quiz', watched, initial.revision).events, null);
+    assert.equal(second_jobs.watch('other-owner', 'quiz', watched, -1), null);
+    first_jobs.emit(watched, { type: 'phase', value: 'working' });
+    const changed = second_jobs.watch('watch-owner', 'quiz', watched, initial.revision);
+    assert.deepEqual(changed.events, [{ type: 'phase', value: 'working' }]);
+    connection.prepare("update jobs set events = json_insert(events, '$[#]', json(?)) where id = ?").run(JSON.stringify({ type: 'legacy' }), watched);
+    const legacy_write = second_jobs.watch('watch-owner', 'quiz', watched, changed.revision);
+    assert.deepEqual(legacy_write.events.at(-1), { type: 'legacy' });
+    connection.prepare('update jobs set active = 0, expires = ? where id = ?').run(Date.now() + 300000, watched);
+    const legacy_finish = second_jobs.watch('watch-owner', 'quiz', watched, legacy_write.revision);
+    assert.equal(legacy_finish.active, false);
+    assert.equal(legacy_finish.events.length, 2);
     connection.prepare('update jobs set pid = ?, scope = ? where id = ?').run(2147483647, 'different namespace', ids[0]);
     const started = connection.prepare('select started from jobs where id = ?').get(ids[1]).started;
     if (typeof started === 'string') connection.prepare('update jobs set started = ? where id = ?').run('-1', ids[1]);
@@ -794,6 +1044,51 @@ try {
     for (const id of [...ids.slice(1), next]) second_jobs.finish(id);
     first_jobs.close(); second_jobs.close();
   } finally { process.chdir(root); }
+  process.chdir(dir);
+  const slow_jobs = realtime_jobs();
+  process.chdir(root);
+  const slow_token = cookie.slice(cookie.indexOf('=') + 1), slow_job = slow_jobs.create(slow_token, 'exams');
+  assert.ok(slow_job);
+  const slow_socket = new WebSocket(`ws://127.0.0.1:${port2}/ws/exams?runId=${slow_job}`, { headers: { cookie, origin: url2 } });
+  const slow_messages = [];
+  slow_socket.on('message', raw => {
+    const event = JSON.parse(String(raw));
+    if (event.type === 'exam.chunk') slow_messages.push(event.idx);
+  });
+  const slow_closed = once(slow_socket, 'close');
+  void slow_closed.catch(() => {});
+  try {
+    await once(slow_socket, 'open');
+    slow_socket.pause();
+    const store = new DatabaseSync(join(dir, 'storage', 'jobs.sqlite'));
+    try {
+      store.exec('pragma busy_timeout = 5000');
+      const payload = 'x'.repeat(131072);
+      const events = Array.from({ length: 128 }, (_, idx) => ({ type: 'exam.chunk', idx, data: payload }));
+      store.prepare('update jobs set events = ?, revision = revision + 1 where id = ?').run(JSON.stringify(events), slow_job);
+    } finally { store.close(); }
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    slow_socket.resume();
+    const [code] = await Promise.race([slow_closed, new Promise((_, reject) => setTimeout(() => reject(new Error('slow socket timeout')), 10000))]);
+    assert.equal(code, 1009);
+    assert.ok(slow_messages.length < 128);
+    assert.ok(slow_messages.every((value, i) => value === i));
+    const replay = new WebSocket(`ws://127.0.0.1:${port2}/ws/exams?runId=${slow_job}`, { headers: { cookie, origin: url2 } });
+    const replay_messages = [];
+    replay.on('message', raw => {
+      const event = JSON.parse(String(raw));
+      if (event.type === 'exam.chunk') {
+        replay_messages.push(event.idx);
+        if (replay_messages.length === 128) slow_jobs.finish(slow_job);
+      }
+    });
+    try {
+      const [replay_code] = await Promise.race([once(replay, 'close'), new Promise((_, reject) => setTimeout(() => reject(new Error('replay timeout')), 15000))]);
+      assert.equal(replay_code, 1000);
+      assert.equal(replay_messages.length, 128);
+      assert.ok(replay_messages.every((value, i) => value === i));
+    } finally { replay.terminate(); }
+  } finally { slow_socket.terminate(); slow_jobs.finish(slow_job); slow_jobs.close(); }
   const unsafe_companion = await fetch(url + '/api/companion/ask', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ question: 'read this', filePath: '/etc/passwd' }) });
   assert.equal(unsafe_companion.status, 400);
   const planner_ws = new WebSocket(`ws://127.0.0.1:${port2}/ws/planner`, { headers: { cookie, origin: url2 } });
@@ -890,6 +1185,19 @@ try {
   assert.equal((await fetch(url2 + source_path, { headers: { cookie: other_cookie } })).status, 404);
   assert.equal((await fetch(url2 + source_path, { method: 'DELETE', headers: { cookie: other_cookie } })).status, 404);
   const source_question = { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ question: 'Explain this', filePath: source_path }) };
+  const locker = spawn(process.execPath, ['-e', "const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(process.argv[1]); db.exec('begin exclusive'); process.stdout.write('locked'); process.stdin.once('data', () => { db.exec('commit'); db.close(); });", join(dir, 'storage', 'planner.sqlite')], { stdio: ['pipe', 'pipe', 'ignore'] });
+  try {
+    await once(locker.stdout, 'data');
+    let finished = false;
+    const waiting = fetch(url + '/api/companion/ask', source_question);
+    void waiting.then(() => { finished = true; }, () => { finished = true; });
+    await new Promise(resolve => setTimeout(resolve, 150));
+    assert.equal(finished, false, 'attachment read should wait for the write lock');
+    locker.stdin.end('release');
+    const unlocked = await waiting;
+    assert.equal(unlocked.status, 200);
+    assert.equal((await unlocked.json()).companion.answer, 'source matched');
+  } finally { locker.kill(); }
   const source_answer = await fetch(url + '/api/companion/ask', source_question);
   assert.equal(source_answer.status, 200);
   assert.equal((await source_answer.json()).companion.answer, 'source matched');
@@ -905,7 +1213,36 @@ try {
     assert.equal(notes_events.some(event => event.type === 'file'), allowed);
     if (!allowed) assert.ok(notes_events.some(event => event.type === 'error'));
   }
-
+  const quota_tasks = [];
+  for (const title of ['first quota task', 'second quota task']) {
+    const response = await fetch(url + '/tasks', { method: 'POST', headers: { cookie: quota_cookie, 'content-type': 'application/json' }, body: JSON.stringify({ title }) });
+    assert.equal(response.status, 200);
+    quota_tasks.push((await response.json()).task.id);
+  }
+  const large_source = () => {
+    const form = new FormData();
+    form.append('files', new Blob([Buffer.alloc(600 * 1024)], { type: 'text/plain' }), 'large.txt');
+    return form;
+  };
+  const upload_source = (task, session_cookie = quota_cookie) => fetch(url + `/tasks/${task}/files`, { method: 'POST', headers: { cookie: session_cookie }, body: large_source() });
+  const quota_uploads = await Promise.all(quota_tasks.map(task => upload_source(task)));
+  assert.equal(quota_uploads.filter(response => response.status === 200).length, 1);
+  assert.ok(quota_uploads.every(response => [200, 409, 429].includes(response.status)));
+  const accepted_index = quota_uploads.findIndex(response => response.status === 200);
+  const quota_file = (await quota_uploads[accepted_index].json()).files[0];
+  const overflow = await upload_source(quota_tasks[1 - accepted_index]);
+  assert.equal(overflow.status, 409);
+  assert.equal((await overflow.json()).error, 'source storage full');
+  const ingest = large_source(); ingest.set('q', 'task over source quota');
+  const rejected_task = await fetch(url + '/tasks/ingest', { method: 'POST', headers: { cookie: quota_cookie }, body: ingest });
+  assert.equal(rejected_task.status, 409);
+  assert.equal((await (await fetch(url + '/tasks', { headers: { cookie: quota_cookie } })).json()).tasks.length, 2);
+  const other_upload = await upload_source(task_id, cookie);
+  assert.equal(other_upload.status, 200);
+  const other_file = (await other_upload.json()).files[0];
+  assert.equal((await fetch(url + `/tasks/${task_id}/files/${other_file.id}`, { method: 'DELETE', headers: { cookie } })).status, 200);
+  assert.equal((await fetch(url + `/tasks/${quota_tasks[accepted_index]}/files/${quota_file.id}`, { method: 'DELETE', headers: { cookie: quota_cookie } })).status, 200);
+  assert.equal((await upload_source(quota_tasks[1 - accepted_index])).status, 200);
 
   assert.equal((await fetch(url + source_path, { method: 'DELETE', headers: { cookie } })).status, 200);
   assert.equal((await fetch(url2 + source_path, { headers: { cookie } })).status, 404);

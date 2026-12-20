@@ -35,7 +35,10 @@ export default function Sources() {
     try {
       const form = new FormData(); for (const file of files) form.append('files', file);
       const res = await fetch(`/tasks/${task_id}/files`, { method: 'POST', body: form });
-      if (!res.ok) throw new Error(res.status === 409 ? 'A task can hold up to eight files.' : 'Could not upload sources.');
+      if (!res.ok) {
+        const data = res.status === 409 ? await res.json().catch(() => ({})) : {};
+        throw new Error(data.error === 'source storage full' ? 'Source storage is full. Remove a source and try again.' : res.status === 409 ? 'A task can hold up to eight files.' : 'Could not upload sources.');
+      }
       await load();
     } catch (err) { set_error(err instanceof Error ? err.message : 'Could not upload sources.'); }
     finally { set_busy(false); }
