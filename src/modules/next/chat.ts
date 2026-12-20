@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { open_db, owner_key, realtime_jobs } from '../db/sqlite.ts';
+import { open_db, owner_key } from '../db/sqlite.ts';
+import { realtime_jobs } from '../realtime/jobs.ts';
 import { model } from '../ai/model.ts';
 import { answer_format, parse_answer, structured_prompt } from '../ai/answer.ts';
 import { model_history } from '../ai/history.ts';
@@ -18,14 +19,14 @@ const db = () => {
     create index if not exists documents_chat on documents(chat);`);
   return database = store;
 };
-export const list_chats = (token: string) => db().prepare('select id, title, at from chats where owner = ? order by at desc limit 50').all(owner_key(token));
+export const list_chats = (token: string) => db().prepare('select id, title, at from chats where owner = ? order by at desc limit 1000').all(owner_key(token));
 export const get_chat = (token: string, id: string, before?: number) => {
   const store = db(), owner = owner_key(token);
   const chat = store.prepare('select id, title, at from chats where owner = ? and id = ?').get(owner, id);
   if (!chat) return null;
   const rows = store.prepare('select m.seq, m.role, m.content, m.at from messages m join chats c on c.id = m.chat where c.owner = ? and c.id = ? and (? is null or m.seq < ?) order by m.seq desc limit 21').all(owner, id, before ?? null, before ?? null);
-  const more = rows.length > 20, page = rows.slice(0, 20).reverse();
-  return { chat, messages: page.map(({ seq, ...message }) => message), before: more ? Number(page[0].seq) : null };
+  const page = rows.slice(0, 20).reverse();
+  return { chat, messages: page.map(({ seq, ...message }) => message), before: rows.length > 20 ? Number(page[0].seq) : null };
 };
 
 const begin_turn = (owner: string, id: string, requested: boolean, question: string, files: file[]) => {
@@ -56,7 +57,7 @@ const save_answer = (owner: string, id: string, content: string) => {
   } catch (err) { store.exec('rollback'); throw err; }
 };
 
-export const start_chat = (token: string, q: string, requested: string | undefined, files: file[]) => {
+export const start_chat = (token: string, q: string, requested: string | undefined, files: file[], options: { mode?: 'Chat' | 'Explain' | 'Summarize'; length?: 'Short' | 'Medium' | 'Detailed' } = {}) => {
   const store = db(), owner = owner_key(token), queue = jobs ||= realtime_jobs(), id = requested || randomUUID();
   if (requested && !store.prepare('select 1 from chats where owner = ? and id = ?').get(owner, id)) return { error: 'not found', status: 404 } as const;
   const job = queue.create(token, 'chat', id);
@@ -84,7 +85,8 @@ export const start_chat = (token: string, q: string, requested: string | undefin
     }));
     chunks.sort((a, b) => b.score - a.score);
     const context = chunks.filter(chunk => chunk.score > 0).slice(0, 8).map(chunk => chunk.text).join('\n\n');
-    void model(structured_prompt, context ? `reference material:\n${context}\n\nquestion:\n${q}` : q, process.env, history, answer_format).then(answer => {
+    const style = `${options.mode === 'Explain' ? ' Explain the reasoning step by step.' : options.mode === 'Summarize' ? ' Summarize the key points.' : ''}${options.length === 'Short' ? ' Keep the lesson brief.' : options.length === 'Detailed' ? ' Give a detailed lesson.' : ''}`;
+    void model(structured_prompt + style, context ? `reference material:\n${context}\n\nquestion:\n${q}` : q, process.env, history, answer_format).then(answer => {
       if (answer.length > 100000) throw new Error('answer too large');
       const structured = parse_answer(answer, false);
       if (!structured) throw new Error('invalid structured answer');

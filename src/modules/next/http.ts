@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { session_store } from '../db/sqlite.ts';
+import { session_store } from '../auth/sessions.ts';
 
 declare global { var __pagelm_realtime: boolean | undefined; }
 let sessions: ReturnType<typeof session_store> | undefined;

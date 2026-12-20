@@ -5,7 +5,10 @@ type message = { role: string; content: string };
 const readable = (content: string) => {
   const answer = parse_answer(content);
   if (!answer) return content;
-  return [answer.title, answer.introduction, ...answer.sections.flatMap(section => [section.heading, ...section.blocks.map(block => {
+  return [answer.title, answer.introduction,
+    ...(answer.terms.length ? [`Important terms: ${answer.terms.join(', ')}`] : []),
+    ...answer.questions.map(item => `Recall question: ${item.question}\nAnswer: ${item.answer}`),
+    ...answer.sections.flatMap(section => [section.heading, ...section.blocks.map(block => {
     switch (block.type) {
       case 'paragraph': case 'callout': return block.text;
       case 'list': return block.items.join('\n');

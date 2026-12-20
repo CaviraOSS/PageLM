@@ -1,20 +1,28 @@
-import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync, statSync, chmodSync, readFileSync, existsSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
-import { createServer as create_http } from 'node:http';
+import { createServer as create_http, request as http_request } from 'node:http';
+import { Readable } from 'node:stream';
 import { spawn } from 'node:child_process';
-import { once } from 'node:events';
+import { getEventListeners, once } from 'node:events';
 import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
-import { transcribe } from '../dist/modules/audio/transcriber.js';
+import { parse_audio, transcribe } from '../dist/modules/audio/transcriber.js';
+import { parse_upload } from '../dist/modules/documents/upload.js';
+import { extract } from '../dist/modules/documents/extract.js';
 import { synthesize, podcast_audio } from '../dist/modules/audio/podcast.js';
 import { sdk_audio } from '../dist/providers/speechsdk/index.js';
 import { parse_voxcpm } from '../dist/modules/audio/voxcpm.js';
-import { realtime_jobs, session_store } from '../dist/modules/db/sqlite.js';
+import { open_db } from '../dist/modules/db/sqlite.js';
+import { realtime_jobs } from '../dist/modules/realtime/jobs.js';
+import { session_store } from '../dist/modules/auth/sessions.js';
+import { planner_db, planner_notices } from '../dist/modules/planner/index.js';
 import { DatabaseSync } from 'node:sqlite';
 import { PDFParse } from 'pdf-parse';
+import { PDFDocument } from 'pdf-lib';
+import JSZip from 'jszip';
 import { answer_format, parse_answer } from '../dist/modules/ai/answer.js';
 import { model as generate_model } from '../dist/modules/ai/model.js';
 import { model_history } from '../dist/modules/ai/history.js';
@@ -23,6 +31,25 @@ import { generate as gemini_generate, stream as gemini_stream } from '../dist/pr
 const root = process.cwd(), dir = mkdtempSync(join(tmpdir(), 'pagelm-next-'));
 for (const name of ['.next', 'node_modules', 'src', 'public']) symlinkSync(join(root, name), join(dir, name));
 const token = 'a'.repeat(62), owner = createHash('sha256').update(token).digest('hex');
+for (const [parse, field, chunks] of [[parse_upload, 'q', 80], [parse_audio, 'provider', 180]]) {
+  const stream = Readable.from((function* () {
+    yield Buffer.from(`--boundary\r\nContent-Disposition: form-data; name="${field}"\r\n\r\n`);
+    for (let i = 0; i < chunks; i++) yield Buffer.alloc(65536, 'x');
+    yield Buffer.from('\r\n--boundary--\r\n');
+  })());
+  await assert.rejects(parse({ 'content-type': 'multipart/form-data; boundary=boundary' }, stream), /upload too large/);
+  assert.equal(stream.destroyed, true);
+}
+const docx_type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const docx = new JSZip();
+docx.file('[Content_Types].xml', '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+docx.file('_rels/.rels', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+docx.file('word/document.xml', '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Study material</w:t></w:r></w:p></w:body></w:document>');
+assert.match(await extract({ mime: docx_type, data: await docx.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }) }), /Study material/);
+docx.file('word/expanded.bin', Buffer.alloc(9 * 1048576));
+const compressed = await docx.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+assert.ok(compressed.length < 1048576);
+await assert.rejects(extract({ mime: docx_type, data: compressed }), /extraction failed/);
 const migration_dir = mkdtempSync(join(tmpdir(), 'pagelm-sessions-'));
 try {
   process.chdir(migration_dir);
@@ -38,12 +65,64 @@ try {
   const second = session_store();
   assert.equal(second.valid(token), false);
   second.close();
+  const old_umask = process.umask(0);
+  try { open_db('private.sqlite').close(); } finally { process.umask(old_umask); }
+  assert.equal(statSync(join('storage', 'private.sqlite')).mode & 0o777, 0o600);
+  chmodSync(join('storage', 'private.sqlite'), 0o666);
+  open_db('private.sqlite').close();
+  assert.equal(statSync(join('storage', 'private.sqlite')).mode & 0o777, 0o600);
+  writeFileSync('target', 'untouched');
+  symlinkSync(join(migration_dir, 'target'), join('storage', 'linked.sqlite'));
+  assert.throws(() => open_db('linked.sqlite'));
+  assert.equal(readFileSync('target', 'utf8'), 'untouched');
+  const worker_path = join(migration_dir, 'hanging-worker.mjs');
+  writeFileSync(worker_path, 'setInterval(() => {}, 1000)');
+  const previous_worker = globalThis.__pagelm_extract_worker, abort = new AbortController();
+  try {
+    globalThis.__pagelm_extract_worker = worker_path;
+    const pending = extract({ mime: 'application/pdf', data: Buffer.from('%PDF-test') }, abort.signal);
+    abort.abort();
+    await assert.rejects(pending, /extraction aborted/);
+    assert.equal(getEventListeners(abort.signal, 'abort').length, 0);
+  } finally { globalThis.__pagelm_extract_worker = previous_worker; }
+  const planner_a = planner_db(), planner_b = planner_db();
+  try {
+    const morning = new Date(2030, 0, 15, 8, 1), task_due = new Date(2030, 0, 15, 15).toISOString();
+    const slot = { start: new Date(2030, 0, 15, 9).toISOString() };
+    const task = { title: 'Own task', status: 'todo', estMins: 60, plan: { slots: [slot] } };
+    const add = planner_a.prepare('insert into tasks (id, owner, due, data) values (?, ?, ?, ?)');
+    add.run('own', 'owner-a', task_due, JSON.stringify(task));
+    add.run('tomorrow', 'owner-a', new Date(2030, 0, 16, 15).toISOString(), JSON.stringify({ ...task, title: 'Tomorrow task', plan: { slots: [] } }));
+    add.run('other', 'owner-b', task_due, JSON.stringify({ ...task, title: 'Other task' }));
+    const dispatch_a = planner_notices(planner_a), dispatch_b = planner_notices(planner_b);
+    dispatch_a('owner-a', morning.getTime()); dispatch_b('owner-a', morning.getTime());
+    dispatch_b('owner-b', morning.getTime());
+    const events = planner_a.prepare('select data from planner_events where owner = ? order by seq');
+    const digest = events.all('owner-a').map(row => JSON.parse(String(row.data)));
+    assert.equal(digest.length, 1);
+    assert.deepEqual(digest[0].due.map(item => item.title), ['Own task']);
+    assert.equal(digest[0].sessions, 1);
+    dispatch_a('owner-a', new Date(2030, 0, 15, 9, 1).getTime());
+    dispatch_b('owner-a', new Date(2030, 0, 15, 10, 1).getTime());
+    assert.equal(planner_a.prepare("select count(*) as n from planner_events where owner = ? and json_extract(data, '$.type') = 'break.reminder'").get('owner-a').n, 1);
+    dispatch_b('owner-a', new Date(2030, 0, 15, 11, 2).getTime());
+    assert.equal(planner_a.prepare("select at from planner_notices where owner = ? and kind = 'break.reminder'").get('owner-a').at, new Date(2030, 0, 15, 11, 2).getTime());
+    dispatch_a('owner-a', new Date(2030, 0, 15, 20, 1).getTime());
+    dispatch_b('owner-a', new Date(2030, 0, 15, 20, 2).getTime());
+    const review = events.all('owner-a').map(row => JSON.parse(String(row.data))).filter(event => event.type === 'evening.review');
+    assert.equal(review.length, 1);
+    assert.equal(review[0].stats.totalTasks, 2);
+    assert.deepEqual(review[0].tomorrowTasks.map(item => item.title), ['Tomorrow task']);
+  } finally { planner_a.close(); planner_b.close(); }
 } finally {
   process.chdir(root);
   rmSync(migration_dir, { recursive: true, force: true });
 }
 mkdirSync(join(dir, 'storage', 'database'), { recursive: true });
 mkdirSync(join(dir, 'modules'));
+mkdirSync(join(dir, 'dist', 'modules', 'documents'), { recursive: true });
+const test_worker = join(dir, 'dist', 'modules', 'documents', 'extract_worker.js');
+writeFileSync(test_worker, "const fs = require('node:fs'); process.on('SIGTERM', () => { fs.writeFileSync('extract-stopped', 'yes'); process.exit(0); }); fs.writeFileSync('extract-started', String(process.pid)); setTimeout(() => process.exit(2), 12000); setInterval(() => {}, 1000);");
 writeFileSync(join(dir, 'modules', 'sample.yml'), 'id: sample\nname: Sample\nsections:\n  - id: basics\n    title: Basics\n    durationSec: 300\n    gen:\n      type: mcq\n      count: 5\n      prompt: test topic\n');
 writeFileSync(join(dir, 'sessions.json'), JSON.stringify([{ session: { identifier: token, created: Date.now() } }]));
 writeFileSync(join(dir, 'storage', 'database', 'chats.json'), JSON.stringify({ all: ['old', 'unowned'], old: { id: 'old', user: owner }, unowned: { id: 'unowned', user: '0' } }));
@@ -54,7 +133,7 @@ await new Promise(resolve => server.close(resolve));
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const port2 = server.address().port;
 await new Promise(resolve => server.close(resolve));
-let companion_started, map_format, recent_history;
+let companion_started, map_format, recent_history, chat_style, pdf_context, cancelled_map_started, cancelled_map_closed;
 const formats = new Map();
 const model = create_http((req, res) => {
   let body = '';
@@ -62,6 +141,13 @@ const model = create_http((req, res) => {
   req.on('end', () => {
     const request = JSON.parse(body);
     const messages = request.messages;
+    if (messages.at(-1).content === 'cancel mindmap' || (messages[0].content.startsWith('extract assignment details') && messages.at(-1).content.includes('"title":"cancel planner"'))) {
+      res.on('close', () => cancelled_map_closed?.());
+      cancelled_map_started?.();
+      return;
+    }
+    if (messages.at(-1).content.includes('How does ionic bonding work?')) pdf_context = messages.at(-1).content;
+    if (messages.at(-1).content.endsWith('question:\nquestion')) chat_style = messages[0].content;
     if (messages.at(-1).content === 'Last turn') recent_history = messages;
     if (messages[0].content.startsWith('answer using only the supplied document')) companion_started?.();
     if (messages[0].content.startsWith('Create an accurate study mind map')) map_format = request.format;
@@ -95,7 +181,7 @@ try {
   const configured_exit = once(configured, 'exit');
   try {
     let response;
-    for (let i = 0; i < 150 && !response && configured.exitCode === null; i++) {
+    for (let i = 0; i < 1200 && !response && configured.exitCode === null; i++) {
       try { response = await fetch(`http://127.0.0.1:${file_port}/api/v1/providers`); } catch { await new Promise(resolve => setTimeout(resolve, 25)); }
     }
     assert.equal(response?.status, 200, 'server should listen on the port from .env');
@@ -163,6 +249,19 @@ try {
       return Response.json({ text: 'transcribed' });
     };
     assert.equal((await transcribe({ filename: 'voice.webm', mime: 'audio/webm', data: Buffer.from('audio') }, 'elevenlabs')).text, 'transcribed');
+    const abort = new AbortController();
+    let started = false;
+    globalThis.fetch = async (_address, options) => {
+      started = true;
+      return await new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true }));
+    };
+    const pending = transcribe({ filename: 'voice.webm', mime: 'audio/webm', data: Buffer.from('audio') }, 'elevenlabs', abort.signal);
+    assert.equal(started, true);
+    abort.abort();
+    await assert.rejects(pending, { name: 'AbortError' });
+    started = false;
+    await assert.rejects(transcribe({ filename: 'voice.webm', mime: 'audio/webm', data: Buffer.from('audio') }, 'elevenlabs', abort.signal), { name: 'AbortError' });
+    assert.equal(started, false);
   } finally { globalThis.fetch = original_fetch; if (old_key === undefined) delete process.env.ELEVENLABS_API_KEY; else process.env.ELEVENLABS_API_KEY = old_key; }
   const audio = await synthesize([{ spk: 'A', md: 'hello' }, { spk: 'B', md: 'world' }], 'test-key', async (_url, options) => {
     assert.equal(options.headers.authorization, 'Bearer test-key');
@@ -232,20 +331,122 @@ try {
     assert.equal(podcast_audio('other-token', 'test-id'), null);
   } finally { process.chdir(root); }
   let first;
-  for (let i = 0; i < 150 && !first; i++) {
+  for (let i = 0; i < 1200 && !first; i++) {
     try { first = await fetch(url + '/flashcards'); } catch { await new Promise(resolve => setTimeout(resolve, 25)); }
   }
   assert.ok(first);
   const homepage = await fetch(url + '/');
   assert.equal(homepage.status, 200);
-  assert.match(await homepage.text(), /What are we studying today/);
+  assert.match(await homepage.text(), /id="workspaceBar"/);
   let second;
-  for (let i = 0; i < 150 && !second; i++) {
+  for (let i = 0; i < 1200 && !second; i++) {
     try { second = await fetch(url2 + '/api/v1/providers'); } catch { await new Promise(resolve => setTimeout(resolve, 25)); }
   }
   assert.equal(second?.status, 200);
   assert.equal(first.status, 200);
   const cookie = first.headers.get('set-cookie').split(';')[0];
+  const model_started = new Promise(resolve => { cancelled_map_started = resolve; });
+  const model_closed = new Promise(resolve => { cancelled_map_closed = resolve; });
+  const map_abort = new AbortController();
+  const pending_map = fetch(url + '/mindmap', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ topic: 'cancel mindmap' }), signal: map_abort.signal });
+  void pending_map.catch(() => {});
+  await Promise.race([model_started, new Promise((_, reject) => setTimeout(() => reject(new Error('mind map model did not start')), 5000))]);
+  map_abort.abort();
+  await assert.rejects(pending_map, { name: 'AbortError' });
+  await Promise.race([model_closed, new Promise((_, reject) => setTimeout(() => reject(new Error('mind map model was not cancelled')), 5000))]);
+  const map_owner = createHash('sha256').update(cookie.slice(cookie.indexOf('=') + 1)).digest('hex');
+  const map_jobs = new DatabaseSync(join(dir, 'storage', 'jobs.sqlite'));
+  try {
+    map_jobs.exec('pragma busy_timeout = 5000');
+    const running = map_jobs.prepare("select count(*) as n from jobs where owner = ? and kind = 'mindmap' and active = 1");
+    for (let i = 0; i < 200 && Number(running.get(map_owner).n); i++) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(Number(running.get(map_owner).n), 0);
+  } finally { map_jobs.close(); }
+  const tasks_before = (await (await fetch(url + '/tasks', { headers: { cookie } })).json()).tasks.length;
+  const planner_started = new Promise(resolve => { cancelled_map_started = resolve; });
+  const planner_closed = new Promise(resolve => { cancelled_map_closed = resolve; });
+  const planner_abort = new AbortController();
+  const pending_planner = fetch(url + '/tasks', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ title: 'cancel planner' }), signal: planner_abort.signal });
+  void pending_planner.catch(() => {});
+  await Promise.race([planner_started, new Promise((_, reject) => setTimeout(() => reject(new Error('planner model did not start')), 5000))]);
+  planner_abort.abort();
+  await assert.rejects(pending_planner, { name: 'AbortError' });
+  await Promise.race([planner_closed, new Promise((_, reject) => setTimeout(() => reject(new Error('planner model was not cancelled')), 5000))]);
+  const planner_jobs = new DatabaseSync(join(dir, 'storage', 'jobs.sqlite'));
+  try {
+    planner_jobs.exec('pragma busy_timeout = 5000');
+    const running = planner_jobs.prepare("select count(*) as n from jobs where owner = ? and kind = 'planner_generation' and active = 1");
+    for (let i = 0; i < 200 && Number(running.get(map_owner).n); i++) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(Number(running.get(map_owner).n), 0);
+  } finally { planner_jobs.close(); }
+  assert.equal((await (await fetch(url + '/tasks', { headers: { cookie } })).json()).tasks.length, tasks_before);
+  const upload_owner = createHash('sha256').update(cookie.slice(cookie.indexOf('=') + 1)).digest('hex');
+  const jobs_db = new DatabaseSync(join(dir, 'storage', 'jobs.sqlite'));
+  try {
+    jobs_db.exec('pragma busy_timeout = 5000');
+    const uploads = jobs_db.prepare("select active from jobs where kind = 'upload' and owner = ?");
+    const previous = uploads.all(upload_owner).length;
+    const before = (await (await fetch(url + '/chats', { headers: { cookie } })).json()).chats.length;
+    let finished = false;
+    const req = http_request(url + '/chat', { method: 'POST', headers: { cookie, 'content-type': 'multipart/form-data; boundary=boundary' } });
+    const result = new Promise(resolve => {
+      req.on('response', res => { res.resume(); finished = true; resolve(res.statusCode); });
+      req.on('error', err => { finished = true; resolve(err.code); });
+      req.setTimeout(10000, () => req.destroy(new Error('upload timed out')));
+    });
+    req.write('--boundary\r\nContent-Disposition: form-data; name="q"\r\n\r\n');
+    const chunk = Buffer.alloc(65536, 'x');
+    for (let i = 0; i < 80 && !finished; i++) await Promise.race([new Promise(resolve => req.write(chunk, resolve)), result]);
+    if (!finished) req.end('\r\n--boundary--\r\n');
+    const status = await result;
+    assert.ok(status === 400 || status === 'ECONNRESET', `unexpected upload result: ${status}`);
+    let rows;
+    for (let i = 0; i < 200; i++) {
+      rows = uploads.all(upload_owner);
+      if (rows.length > previous && rows.every(row => !row.active)) break;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    assert.ok(rows.length > previous, 'upload job should have been created');
+    assert.ok(rows.every(row => !row.active), 'upload job should be released');
+    assert.equal((await (await fetch(url + '/chats', { headers: { cookie } })).json()).chats.length, before);
+  } finally { jobs_db.close(); }
+  const interrupted_upload = new FormData();
+  interrupted_upload.set('q', 'cancel extraction');
+  interrupted_upload.set('file', new Blob(['%PDF-test'], { type: 'application/pdf' }), 'test.pdf');
+  const cancellation = new AbortController();
+  const before_cancel = (await (await fetch(url + '/chats', { headers: { cookie } })).json()).chats.length;
+  const pending_upload = fetch(url + '/chat', { method: 'POST', headers: { cookie }, body: interrupted_upload, signal: cancellation.signal });
+  void pending_upload.catch(() => {});
+  try {
+    for (let i = 0; i < 500 && !existsSync(join(dir, 'extract-started')); i++) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.ok(existsSync(join(dir, 'extract-started')), 'extraction worker should start');
+    cancellation.abort();
+    await assert.rejects(pending_upload, { name: 'AbortError' });
+    for (let i = 0; i < 400 && !existsSync(join(dir, 'extract-stopped')); i++) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.ok(existsSync(join(dir, 'extract-stopped')), 'disconnect should stop extraction');
+    assert.equal((await (await fetch(url + '/chats', { headers: { cookie } })).json()).chats.length, before_cancel);
+  } finally {
+    cancellation.abort();
+    if (existsSync(join(dir, 'extract-started')) && !existsSync(join(dir, 'extract-stopped'))) {
+      try { process.kill(Number(readFileSync(join(dir, 'extract-started'), 'utf8')), 'SIGTERM'); } catch {}
+    }
+    rmSync(test_worker, { force: true });
+    symlinkSync(join(root, 'dist', 'modules', 'documents', 'extract_worker.js'), test_worker);
+  }
+  const pdf = await PDFDocument.create();
+  pdf.addPage().drawText('Ionic bonding is attraction between oppositely charged ions.', { x: 40, size: 12 });
+  const pdf_form = new FormData();
+  pdf_form.set('q', 'How does ionic bonding work?');
+  pdf_form.set('file', new Blob([await pdf.save()], { type: 'application/pdf' }), 'study.pdf');
+  const pdf_request = await fetch(url + '/chat', { method: 'POST', headers: { cookie }, body: pdf_form });
+  assert.equal(pdf_request.status, 202);
+  const pdf_job = await pdf_request.json();
+  const pdf_ws = new WebSocket(`ws://127.0.0.1:${port}${pdf_job.stream}`, { headers: { cookie, origin: url } });
+  const pdf_events = [];
+  pdf_ws.on('message', data => pdf_events.push(JSON.parse(String(data))));
+  await once(pdf_ws, 'close');
+  assert.ok(pdf_events.some(event => event.type === 'answer'));
+  assert.ok(pdf_context.includes('Ionic bonding is attraction between oppositely charged ions.'), pdf_context);
   const bad_audio = new FormData();
   bad_audio.set('file', new Blob(['not audio'], { type: 'text/plain' }), 'bad.txt');
   assert.equal((await fetch(url + '/transcriber', { method: 'POST', headers: { cookie }, body: bad_audio })).status, 400);
@@ -314,6 +515,7 @@ try {
   api_quota_db.close();
   const form = new FormData();
   form.set('q', 'question');
+  form.set('mode', 'Explain'); form.set('length', 'Short');
   form.set('file', new Blob(['question reference text'], { type: 'text/plain' }), 'notes.txt');
   const started = await fetch(url + '/chat', { method: 'POST', headers: { cookie }, body: form });
   assert.equal(started.status, 202);
@@ -324,6 +526,7 @@ try {
   const events = [];
   ws.on('message', data => events.push(JSON.parse(String(data))));
   const closed = await once(ws, 'close');
+  assert.ok(chat_style.includes('Explain the reasoning step by step.') && chat_style.includes('Keep the lesson brief.'));
   assert.ok(events.some(event => event.type === 'answer' && JSON.parse(event.answer).title === 'A topic'), JSON.stringify({ events, closed: [closed[0], String(closed[1])] }));
   assert.ok(events.some(event => event.type === 'done'));
   const limit_session = await fetch(url + '/chats');
@@ -349,12 +552,25 @@ try {
   const accepted_ws = new WebSocket(`ws://127.0.0.1:${port2}${accepted.stream}`, { headers: { cookie: limit_cookie, origin: url2 } });
   await once(accepted_ws, 'close');
   assert.equal(Number(chat_db.prepare('select count(*) as n from chats where owner = ?').get(limit_owner).n), 1000);
+  const all_sessions = (await (await fetch(url + '/chats', { headers: { cookie: limit_cookie } })).json()).chats;
+  assert.equal(all_sessions.length, 1000);
+  assert.ok(all_sessions.some(item => item.id === existing_id));
+  assert.ok(!(await (await fetch(url + '/chats', { headers: { cookie: other_cookie } })).json()).chats.some(item => item.id === existing_id));
   const last_turn = await fetch(url + '/chat', { method: 'POST', headers: { cookie: limit_cookie, 'content-type': 'application/json' }, body: JSON.stringify({ q: 'Last turn', chatId: existing_id }) });
   assert.equal(last_turn.status, 202);
   const last_job = await last_turn.json();
   const last_ws = new WebSocket(`ws://127.0.0.1:${port2}${last_job.stream}`, { headers: { cookie: limit_cookie, origin: url2 } });
   await once(last_ws, 'close');
   assert.equal(Number(chat_db.prepare('select count(*) as n from messages where chat = ?').get(existing_id).n), 1000);
+  const first_history = await (await fetch(url + '/chats/' + existing_id, { headers: { cookie: limit_cookie } })).json();
+  assert.equal(first_history.messages.length, 20);
+  assert.equal(first_history.messages.at(-2).content, 'Last turn');
+  assert.equal(first_history.before, Number(chat_db.prepare('select seq from messages where chat = ? order by seq desc limit 1 offset 19').get(existing_id).seq));
+  const earlier = await (await fetch(url + `/chats/${existing_id}?before=${first_history.before}`, { headers: { cookie: limit_cookie } })).json();
+  assert.equal(earlier.messages.length, 20);
+  assert.equal(earlier.before, Number(chat_db.prepare('select seq from messages where chat = ? order by seq desc limit 1 offset 39').get(existing_id).seq));
+  assert.equal((await fetch(url + `/chats/${existing_id}?before=-1`, { headers: { cookie: limit_cookie } })).status, 400);
+  assert.equal((await fetch(url + `/chats/${existing_id}?before=${first_history.before}`, { headers: { cookie: other_cookie } })).status, 404);
   const history = recent_history.slice(1, -1);
   assert.ok(history.length < 20);
   assert.ok(history.reduce((sum, item) => sum + item.content.length, 0) <= 24000);
@@ -363,6 +579,10 @@ try {
   assert.equal(history[0].role, 'user');
   const boundary = model_history([{ role: 'user', content: 'x'.repeat(10000) }, { role: 'assistant', content: 'y'.repeat(8000) }, { role: 'user', content: 'z'.repeat(10000) }]);
   assert.deepEqual(boundary.map(item => item.role), ['user']);
+  const lesson_history = model_history([{ role: 'user', content: 'Explain bonding' }, { role: 'assistant', content: JSON.stringify({ title: 'Bonding', introduction: 'Introduction', sections: [{ heading: 'Details', blocks: Array.from({ length: 3 }, () => ({ type: 'paragraph', text: 'x'.repeat(4000) })) }], terms: ['valence'], questions: [{ question: 'Why bond?', answer: 'Lower energy.' }] }) }]);
+  assert.match(lesson_history[1].content, /Important terms: valence/);
+  assert.match(lesson_history[1].content, /Recall question: Why bond\?\nAnswer: Lower energy\./);
+  assert.ok(lesson_history[1].content.length <= 8000);
   assert.ok(history.every(item => !/\p{Surrogate}/u.test(item.content)));
   assert.equal((await fetch(url2 + '/chat', { method: 'POST', headers: { cookie: limit_cookie, 'content-type': 'application/json' }, body: JSON.stringify({ q: 'Too many', chatId: existing_id }) })).status, 429);
   assert.equal(Number(chat_db.prepare('select count(*) as n from messages where chat = ?').get(existing_id).n), 1000);
@@ -555,8 +775,17 @@ try {
     assert.equal(second_jobs.create('e', 'transcriber'), null);
     const connection = new DatabaseSync(join(dir, 'storage', 'jobs.sqlite'));
     connection.prepare('update jobs set pid = ?, scope = ? where id = ?').run(2147483647, 'different namespace', ids[0]);
+    const started = connection.prepare('select started from jobs where id = ?').get(ids[1]).started;
+    if (typeof started === 'string') connection.prepare('update jobs set started = ? where id = ?').run('-1', ids[1]);
+    connection.prepare('update jobs set started = null where id = ?').run(ids[2]);
     const checker = realtime_jobs();
     assert.equal(checker.get('a', 'transcriber', ids[0]).active, true);
+    assert.equal(checker.get('c', 'transcriber', ids[2]).active, true);
+    if (typeof started === 'string') {
+      const reused = checker.get('b', 'transcriber', ids[1]);
+      assert.equal(reused.active, false);
+      assert.ok(reused.events.some(event => event.type === 'error' && event.error === 'generation interrupted'));
+    }
     checker.close();
     first_jobs.finish(ids[0]);
     connection.close();
@@ -589,6 +818,47 @@ try {
   assert.ok(formats.get('extract assignment details').required.includes('dueAt'));
   assert.equal((await Promise.race([created_notice, new Promise((_, reject) => setTimeout(() => reject(new Error('planner event timeout')), 3000))])).task.id, task_id);
   assert.equal((await fetch(url2 + '/tasks/' + task_id, { headers: { cookie: other_cookie } })).status, 404);
+  const planner_cookie = (await fetch(url + '/flashcards')).headers.get('set-cookie').split(';')[0];
+  const planner_owner = createHash('sha256').update(planner_cookie.slice(planner_cookie.indexOf('=') + 1)).digest('hex');
+  const planner_quota = new DatabaseSync(join(dir, 'storage', 'planner.sqlite'));
+  try {
+    const add = planner_quota.prepare('insert into tasks (id, owner, due, data) values (?, ?, ?, ?)');
+    planner_quota.exec('begin');
+    for (let i = 0; i < 999; i++) add.run(randomUUID(), planner_owner, due, JSON.stringify({ title: 'existing', dueAt: due, status: 'todo' }));
+    planner_quota.exec('commit');
+    const request = { method: 'POST', headers: { cookie: planner_cookie, 'content-type': 'application/json' }, body: JSON.stringify({ title: 'last task', dueAt: due, estMins: 60, priority: 3, status: 'todo' }) };
+    const attempts = await Promise.all([fetch(url + '/tasks', request), fetch(url2 + '/tasks', request)]);
+    assert.equal(attempts.filter(response => response.status === 200).length, 1);
+    assert.ok(attempts.every(response => [200, 409, 429].includes(response.status)));
+    assert.equal((await fetch(url + '/tasks', request)).status, 409);
+    assert.equal(Number(planner_quota.prepare('select count(*) as n from tasks where owner = ?').get(planner_owner).n), 1000);
+    assert.equal((await (await fetch(url + '/tasks', { headers: { cookie: planner_cookie } })).json()).tasks.length, 1000);
+  } finally { planner_quota.close(); }
+  const peer = new WebSocket(`ws://127.0.0.1:${port}/ws/planner`, { headers: { cookie, origin: url } });
+  await once(peer, 'open');
+  const reminder_events = [planner_ws, peer].map(socket => new Promise(resolve => socket.on('message', raw => {
+    const event = JSON.parse(String(raw)); if (event.type === 'reminder' && event.text === 'review now') resolve(event);
+  })));
+  const reminder_body = { text: 'review now', taskId: task_id, scheduledFor: new Date(Date.now() - 1000).toISOString() };
+  const schedule = { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(reminder_body) };
+  assert.equal((await fetch(url2 + '/reminders/schedule', { ...schedule, headers: { ...schedule.headers, cookie: other_cookie } })).status, 404);
+  const scheduled = await fetch(url + '/reminders/schedule', schedule);
+  assert.equal(scheduled.status, 200);
+  const reminder = (await scheduled.json()).reminder;
+  const received = await Promise.race([Promise.all(reminder_events), new Promise((_, reject) => setTimeout(() => reject(new Error('reminder timeout')), 5000))]);
+  assert.ok(received.every(event => event.id === reminder.id && event.taskId === task_id));
+  const reminder_db = new DatabaseSync(join(dir, 'storage', 'planner.sqlite'));
+  assert.equal(Number(reminder_db.prepare("select count(*) as n from planner_events where json_extract(data, '$.id') = ? and json_extract(data, '$.type') = 'reminder'").get(reminder.id).n), 1);
+  assert.equal(Number(reminder_db.prepare('select count(*) as n from reminders where id = ?').get(reminder.id).n), 0);
+  reminder_db.close(); peer.close();
+  const offline_cookie = (await fetch(url + '/flashcards')).headers.get('set-cookie').split(';')[0];
+  const offline_schedule = await fetch(url + '/reminders/schedule', { method: 'POST', headers: { cookie: offline_cookie, 'content-type': 'application/json' }, body: JSON.stringify({ text: 'offline reminder', scheduledFor: reminder_body.scheduledFor }) });
+  assert.equal(offline_schedule.status, 200);
+  const offline_id = (await offline_schedule.json()).reminder.id;
+  const offline_ws = new WebSocket(`ws://127.0.0.1:${port2}/ws/planner`, { headers: { cookie: offline_cookie, origin: url2 } });
+  const offline_event = new Promise(resolve => offline_ws.on('message', raw => { const event = JSON.parse(String(raw)); if (event.type === 'reminder') resolve(event); }));
+  assert.equal((await Promise.race([offline_event, new Promise((_, reject) => setTimeout(() => reject(new Error('offline reminder timeout')), 5000))])).id, offline_id);
+  offline_ws.close();
   process.chdir(dir);
   const shared_jobs = realtime_jobs();
   process.chdir(root);
@@ -662,7 +932,7 @@ try {
   const updated = await (await fetch(url + '/tasks/' + task_id, { headers: { cookie } })).json();
   assert.equal(updated.task.metrics.minutesSpent, 20);
   assert.equal(updated.task.plan.slots[0].done, true);
-  assert.ok(other_events.every(event => event.type === 'ready'));
+  assert.ok(other_events.every(event => ['ready', 'daily.digest', 'break.reminder', 'evening.review'].includes(event.type)));
   planner_ws.close();
   other_planner.close();
   const crash_req = await fetch(url + '/chat', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ q: 'crash' }) });

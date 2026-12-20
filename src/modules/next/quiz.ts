@@ -1,5 +1,5 @@
 import { quiz } from '../study/quiz.ts';
-import { realtime_jobs } from '../db/sqlite.ts';
+import { realtime_jobs } from '../realtime/jobs.ts';
 
 let jobs: ReturnType<typeof realtime_jobs> | undefined;
 

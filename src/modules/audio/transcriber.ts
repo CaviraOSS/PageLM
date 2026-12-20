@@ -11,7 +11,14 @@ export const parse_audio = (headers: Record<string, string>, stream: Readable): 
   let parser: ReturnType<typeof busboy>;
   try { parser = busboy({ headers, limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 1, parts: 2, fieldSize: 64 } }); }
   catch { reject(new Error('invalid upload')); return; }
-  let provider: string | undefined, file: audio | undefined, invalid = false;
+  let provider: string | undefined, file: audio | undefined, invalid = false, size = 0;
+  // Include multipart overhead beyond the 10 MiB recording limit.
+  stream.on('data', chunk => {
+    size += chunk.length;
+    if (size > 10 * 1048576 + 262144) {
+      invalid = true; stream.unpipe(parser); parser.destroy(); stream.destroy(); reject(new Error('upload too large'));
+    }
+  });
   parser.on('field', (name, value, info) => { if (name !== 'provider' || provider !== undefined || info.valueTruncated) invalid = true; else provider = value; });
   parser.on('file', (_name, input, info) => {
     const chunks: Buffer[] = [], filename = (info.filename || '').replace(/[\x00-\x1f\x7f]/g, '').slice(0, 255);
@@ -44,13 +51,15 @@ const json = async (response: Response): Promise<unknown> => {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 };
 
-export const transcribe = async (file: audio, provider: provider) => {
-  const signal = AbortSignal.timeout(120000), data = new Uint8Array(file.data);
+export const transcribe = async (file: audio, provider: provider, abort?: AbortSignal) => {
+  const timeout = AbortSignal.timeout(120000), signal = abort ? AbortSignal.any([abort, timeout]) : timeout;
+  signal.throwIfAborted();
+  const data = new Uint8Array(file.data);
   if (provider === 'google') {
     const { SpeechClient } = await import('@google-cloud/speech');
     const client = new SpeechClient();
     try {
-      const [response] = await client.recognize({ audio: { content: data }, config: { encoding: 'WEBM_OPUS', sampleRateHertz: 48000, languageCode: 'en-US', enableAutomaticPunctuation: true } }, { timeout: 120000 });
+      const [response] = await client.recognize({ audio: { content: data }, config: { encoding: 'WEBM_OPUS', sampleRateHertz: 48000, languageCode: 'en-US', enableAutomaticPunctuation: true } }, { timeout: 120000, signal });
       const alternatives = (response.results || []).map(result => result.alternatives?.[0]);
       if (!alternatives.length) throw new Error('empty transcription');
       return { text: alternatives.map(item => item?.transcript || '').join(' '), provider, confidence: alternatives[0]?.confidence ?? undefined };

@@ -1,7 +1,7 @@
 import { Readable } from 'node:stream';
 import { NextRequest } from 'next/server';
 import { allowed, get_session, reply } from '../../modules/next/http.ts';
-import { realtime_jobs } from '../../modules/db/sqlite.ts';
+import { realtime_jobs } from '../../modules/realtime/jobs.ts';
 import { parse_audio, providers, transcribe } from '../../modules/audio/transcriber.ts';
 
 export const runtime = 'nodejs';
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
     catch { return reply({ ok: false, error: 'invalid upload' }, 400); }
     const provider = providers.safeParse(input.provider || process.env.TRANSCRIPTION_PROVIDER || 'openai');
     if (!provider.success) return reply({ ok: false, error: 'invalid provider' }, 400);
-    const result = await transcribe(input.file, provider.data);
+    const result = await transcribe(input.file, provider.data, req.signal);
     return reply({ ok: true, transcription: result.text, provider: result.provider, ...('confidence' in result && result.confidence != null ? { confidence: result.confidence } : {}) });
   } catch { return reply({ ok: false, error: 'transcription failed' }, 502); }
   finally { queue.finish(job); }

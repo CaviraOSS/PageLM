@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { owner_key, realtime_jobs } from '../db/sqlite.ts';
+import { owner_key } from '../db/sqlite.ts';
+import { realtime_jobs } from '../realtime/jobs.ts';
 import { debate_db, type debate } from '../study/debate.ts';
 import { allowed, get_session, read_body, reply, set_session } from './http.ts';
 import { model } from '../ai/model.ts';

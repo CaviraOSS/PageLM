@@ -4,9 +4,9 @@ import next from 'next';
 import next_env from '@next/env';
 import { WebSocketServer } from 'ws';
 import { allowed_origin } from './dist/modules/http/guard.js';
-import { session_store } from './dist/modules/db/sqlite.js';
-import { realtime_jobs } from './dist/modules/db/sqlite.js';
-import { planner_db } from './dist/modules/planner/index.js';
+import { session_store } from './dist/modules/auth/sessions.js';
+import { realtime_jobs } from './dist/modules/realtime/jobs.js';
+import { planner_db, planner_notices, reminder_dispatch } from './dist/modules/planner/index.js';
 import { owner_key } from './dist/modules/db/sqlite.js';
 import { debate_db } from './dist/modules/study/debate.js';
 
@@ -18,6 +18,8 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('invali
 const app = next({ dev, hostname: '127.0.0.1', port, httpServer: new EventEmitter() });
 await app.prepare();
 const sessions = session_store(), jobs = realtime_jobs(), planner = planner_db(), debates = debate_db();
+const dispatch_reminders = reminder_dispatch(planner);
+const dispatch_notices = planner_notices(planner);
 const planner_latest = planner.prepare('select coalesce(max(seq), 0) as seq from planner_events where owner = ?');
 const planner_after = planner.prepare('select seq, data from planner_events where owner = ? and seq > ? order by seq limit 100');
 const debate_get = debates.prepare('select 1 from debates where owner = ? and id = ?');
@@ -45,6 +47,7 @@ server.on('upgrade', (req, socket, head) => {
     for (const ws of sockets.clients) if (ws.job_id === id && ++count >= 3) return socket.destroy();
     sockets.handleUpgrade(req, socket, head, ws => {
       ws.job_id = id;
+      let next_reminders = 0, next_notices = 0;
       ws.on('error', () => {});
       ws.on('message', () => ws.close(1008, 'read only'));
       ws.send(JSON.stringify(kind === 'chat' ? { type: 'ready', chatId: subject } : kind === 'quiz' ? { type: 'ready', quizId: id } : kind === 'smartnotes' ? { type: 'ready', noteId: id } : kind === 'exams' ? { type: 'ready', runId: id } : kind === 'podcast' ? { type: 'ready', pid: id } : live_debate ? { type: 'ready', debateId: id } : { type: 'ready', sid: 'default' }));
@@ -53,19 +56,27 @@ server.on('upgrade', (req, socket, head) => {
           if (ws.bufferedAmount > 1048576) return ws.close(1009, 'consumer too slow');
           if (live_debate) {
             if (!sessions.valid(token) || !debate_get.get(owner, id)) return ws.close(1008, 'not available');
-            for (const event of debate_after.all(owner, id, kind, index)) { ws.send(String(event.data)); index = Number(event.seq); }
+            for (const event of debate_after.all(owner, id, kind, index)) {
+              if (ws.bufferedAmount > 1048576) break;
+              ws.send(String(event.data)); index = Number(event.seq);
+            }
             return;
           }
           if (kind === 'planner') {
             if (!sessions.valid(token)) return ws.close(1008, 'not available');
+            if (Date.now() >= next_reminders) { dispatch_reminders(owner); next_reminders = Date.now() + 1000; }
+            if (Date.now() >= next_notices) { dispatch_notices(owner); next_notices = Date.now() + 60000; }
             const events = planner_after.all(owner, index);
-            for (const event of events) { ws.send(String(event.data)); index = Number(event.seq); }
+            for (const event of events) {
+              if (ws.bufferedAmount > 1048576) break;
+              ws.send(String(event.data)); index = Number(event.seq);
+            }
             return;
           }
           const current = sessions.valid(token) && jobs.get(token, kind, id);
           if (!current) return ws.close(1008, 'not available');
-          while (index < current.events.length) ws.send(JSON.stringify(current.events[index++]));
-          if (!current.active) ws.close(1000, 'complete');
+          while (index < current.events.length && ws.bufferedAmount <= 1048576) ws.send(JSON.stringify(current.events[index++]));
+          if (!current.active && index === current.events.length) ws.close(1000, 'complete');
         } catch { ws.close(1011, 'stream unavailable'); }
       };
       const timer = setInterval(poll, 200);

@@ -16,7 +16,9 @@ const providers: Record<string, (env: env) => settings> = {
   apiroute: env => ({ protocol: 'openai', address: env.API_ROUTE_BASE_URL || 'https://www.api-route.com/v1', key: env.API_ROUTE_API_KEY || env.APIROUTE_API_KEY, name: env.API_ROUTE_MODEL || env.APIROUTE_MODEL || 'gpt-5.4-mini' })
 };
 
-export const generate = async (prompt: string, topic: string, env: env = process.env, history: { role: string; content: string }[] = [], schema?: Record<string, unknown>) => {
+export const generate = async (prompt: string, topic: string, env: env = process.env, history: { role: string; content: string }[] = [], schema?: Record<string, unknown>, abort?: AbortSignal) => {
+  const timeout = AbortSignal.timeout(60000), signal = abort ? AbortSignal.any([abort, timeout]) : timeout;
+  signal.throwIfAborted();
   const requested = env.LLM_PROVIDER || 'ollama';
   const provider = requested === 'api_route' || requested === 'api-route' ? 'apiroute' : requested;
   if (!Object.hasOwn(providers, provider)) throw new Error('unsupported model provider');
@@ -31,7 +33,7 @@ export const generate = async (prompt: string, topic: string, env: env = process
     ? { model: name, system: prompt, messages: messages.slice(1), max_tokens: 16384, ...(schema && { output_config: { format: { type: 'json_schema', schema } } }) }
     : { model: name, messages, stream: false, ...(schema && (local ? { format: schema } : { response_format: { type: 'json_schema', json_schema: { name: 'lesson', strict: true, schema } }, ...(routing && { provider: { require_parameters: true } }) })) };
   const response = await fetch(url, {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60000),
+    method: 'POST', redirect: 'error', signal,
     headers: { 'content-type': 'application/json', ...(protocol === 'claude' ? { 'x-api-key': key!, 'anthropic-version': '2023-06-01' } : !local ? { authorization: `Bearer ${key}` } : {}) },
     body: JSON.stringify(body)
   });

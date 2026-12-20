@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import mammoth from 'mammoth';
 import { PDFParse } from 'pdf-parse';
+import JSZip from 'jszip';
 
 const data = fs.readFileSync(0);
 
@@ -11,6 +12,19 @@ try {
     try { text = (await parser.getText()).text; }
     finally { await parser.destroy(); }
   } else if (process.argv[2] === 'docx') {
+    const archive = await JSZip.loadAsync(data);
+    const entries = Object.values(archive.files).filter(entry => !entry.dir);
+    if (entries.length > 1024) throw new Error('too many document entries');
+    let expanded = 0;
+    for (const entry of entries) await new Promise<void>((resolve, reject) => {
+      const stream = entry.nodeStream();
+      stream.on('data', (chunk: Buffer) => {
+        expanded += chunk.length;
+        if (expanded > 8 * 1048576) { stream.pause(); reject(new Error('document expands too far')); }
+      });
+      stream.on('end', resolve);
+      stream.on('error', reject);
+    });
     text = (await mammoth.extractRawText({ buffer: data })).value;
   } else throw new Error('unsupported format');
   if (!text.trim() || text.length > 200000) throw new Error('invalid document');

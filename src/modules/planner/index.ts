@@ -13,8 +13,86 @@ export const planner_db = () => {
     create table if not exists study_sessions (id text primary key, owner text not null, task text not null references tasks(id) on delete cascade, data text not null, status text not null);
     create table if not exists planner_events (seq integer primary key autoincrement, owner text not null, at integer not null, data text not null);
     create index if not exists planner_events_owner on planner_events(owner, seq);
-    create index if not exists planner_events_at on planner_events(at)`);
+    create index if not exists planner_events_at on planner_events(at);
+    create table if not exists reminders (id text primary key, owner text not null, task text references tasks(id) on delete cascade, due integer not null, data text not null);
+    create index if not exists reminders_due on reminders(owner, due);
+    create table if not exists planner_notices (owner text not null, kind text not null, day text not null, at integer not null, primary key(owner, kind))`);
   return db;
+};
+
+export const planner_stats = (db: DatabaseSync, owner: string) => {
+  const row = db.prepare(`select count(*) as total, sum(json_extract(data, '$.status') = 'done') as completed,
+    sum(case when json_extract(data, '$.status') = 'done' and json_extract(data, '$.updatedAt') <= due then 1 else 0 end) as on_time,
+    sum(coalesce(json_array_length(data, '$.plan.slots'), 0) * coalesce(json_extract(data, '$.plan.policy.pomodoroMins'), 25)) as planned,
+    sum(case when json_extract(data, '$.status') = 'done' then (select count(*) from json_each(tasks.data, '$.plan.slots') where json_extract(value, '$.done') = 1) * coalesce(json_extract(data, '$.plan.policy.pomodoroMins'), 25) else 0 end) as minutes,
+    avg(case when json_extract(data, '$.status') = 'done' and json_extract(data, '$.metrics.minutesSpent') > 0 then min(json_extract(data, '$.estMins') / cast(json_extract(data, '$.metrics.minutesSpent') as real), 2) end) as accuracy from tasks where owner = ?`).get(owner);
+  const completed = Number(row?.completed || 0);
+  return { totalTasks: Number(row?.total || 0), completedTasks: completed, totalPlannedMinutes: Number(row?.planned || 0), completedMinutes: Number(row?.minutes || 0), onTimeRatio: completed ? Number(row?.on_time || 0) / completed : 0, averageEstimateAccuracy: row?.accuracy ?? 1 };
+};
+
+export const planner_notices = (db: DatabaseSync) => {
+  const mark = db.prepare('select day, at from planner_notices where owner = ? and kind = ?');
+  const save = db.prepare('insert into planner_notices (owner, kind, day, at) values (?, ?, ?, ?) on conflict(owner, kind) do update set day = excluded.day, at = excluded.at');
+  const insert = db.prepare('insert into planner_events (owner, at, data) values (?, ?, ?)');
+  const prune = db.prepare('delete from planner_events where at < ?');
+  const due = db.prepare("select id, json_extract(data, '$.title') as title, due as dueAt from tasks where owner = ? and due >= ? and due < ? order by due limit 1000");
+  const tomorrow = db.prepare("select id, json_extract(data, '$.title') as title from tasks where owner = ? and json_extract(data, '$.status') = 'todo' and due >= ? and due < ? order by due limit 3");
+  const tomorrow_count = db.prepare("select count(*) as n from tasks where owner = ? and json_extract(data, '$.status') = 'todo' and due >= ? and due < ?");
+  const sessions = db.prepare("select count(distinct tasks.id) as n from tasks, json_each(tasks.data, '$.plan.slots') as slot where owner = ? and json_extract(tasks.data, '$.status') = 'todo' and json_extract(slot.value, '$.start') >= ? and json_extract(slot.value, '$.start') < ?");
+  return (owner: string, now = Date.now()) => {
+    const clock = new Date(now), hour = clock.getHours();
+    if (clock.getMinutes() >= 5) return;
+    const kind = hour === 8 ? 'daily.digest' : hour === 20 ? 'evening.review' : hour >= 9 && hour <= 18 ? 'break.reminder' : '';
+    if (!kind) return;
+    const day = [clock.getFullYear(), String(clock.getMonth() + 1).padStart(2, '0'), String(clock.getDate()).padStart(2, '0')].join('-');
+    const seen = () => {
+      const row = mark.get(owner, kind);
+      return row && (kind === 'break.reminder' ? now - Number(row.at) <= 7200000 : row.day === day);
+    };
+    if (seen()) return;
+    db.exec('begin immediate');
+    try {
+      if (seen()) { db.exec('commit'); return; }
+      const start = new Date(clock); start.setHours(0, 0, 0, 0);
+      const end = new Date(start); end.setDate(end.getDate() + 1);
+      const after = new Date(end); after.setDate(after.getDate() + 1);
+      let event: object;
+      if (kind === 'daily.digest') {
+        const tasks = due.all(owner, start.toISOString(), end.toISOString());
+        const count = Number(sessions.get(owner, start.toISOString(), end.toISOString())?.n || 0);
+        event = { type: kind, date: day, due: tasks, sessions: count, message: `Good morning! You have ${tasks.length} tasks due today and ${count} sessions planned.` };
+      } else if (kind === 'evening.review') {
+        const stats = planner_stats(db, owner), tasks = tomorrow.all(owner, end.toISOString(), after.toISOString());
+        const total = Number(tomorrow_count.get(owner, end.toISOString(), after.toISOString())?.n || 0);
+        event = { type: kind, date: day, stats, tomorrowTasks: tasks, message: `Today's recap: ${stats.completedTasks} tasks completed. Tomorrow you have ${total} tasks planned.` };
+      } else event = { type: kind, text: 'Time for a break! Consider taking 5–10 minutes to rest your eyes and stretch.', at: clock.toISOString() };
+      prune.run(now - 3600000);
+      insert.run(owner, now, JSON.stringify(event));
+      save.run(owner, kind, day, now);
+      db.exec('commit');
+    } catch (err) { db.exec('rollback'); throw err; }
+  };
+};
+
+export const reminder_dispatch = (db: DatabaseSync) => {
+  const check = db.prepare('select 1 from reminders where owner = ? and due <= ? limit 1');
+  const due = db.prepare('select id, data from reminders where owner = ? and due <= ? order by due limit 100');
+  const insert = db.prepare('insert into planner_events (owner, at, data) values (?, ?, ?)');
+  const remove = db.prepare('delete from reminders where owner = ? and id = ?');
+  const prune = db.prepare('delete from planner_events where at < ?');
+  return (owner: string) => {
+    const now = Date.now();
+    if (!check.get(owner, now)) return;
+    db.exec('begin immediate');
+    try {
+      prune.run(now - 3600000);
+      for (const row of due.all(owner, now)) {
+        insert.run(owner, now, JSON.stringify({ type: 'reminder', ...JSON.parse(String(row.data)) }));
+        remove.run(owner, String(row.id));
+      }
+      db.exec('commit');
+    } catch (err) { db.exec('rollback'); throw err; }
+  };
 };
 
 export const get_attachment = (token: string, reference: string) => {

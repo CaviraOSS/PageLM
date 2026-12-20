@@ -5,7 +5,7 @@ import { load } from 'js-yaml';
 import { z } from 'zod';
 import { model } from '../ai/model.ts';
 import { output_format } from '../ai/schema.ts';
-import { realtime_jobs } from '../db/sqlite.ts';
+import { realtime_jobs } from '../realtime/jobs.ts';
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const section = z.object({

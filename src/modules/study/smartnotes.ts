@@ -5,7 +5,8 @@ import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument } from 'pdf-lib';
 import { z } from 'zod';
 import { extract } from '../documents/extract.ts';
-import { open_db, owner_key, realtime_jobs } from '../db/sqlite.ts';
+import { open_db, owner_key } from '../db/sqlite.ts';
+import { realtime_jobs } from '../realtime/jobs.ts';
 import { get_attachment } from '../planner/index.ts';
 import { model } from '../ai/model.ts';
 import { output_format } from '../ai/schema.ts';
@@ -33,10 +34,10 @@ export const get_notes = (token: string, id: string) => {
   return row?.pdf instanceof Uint8Array ? row.pdf : null;
 };
 
-export const read_task_file = async (token: string, reference: string) => {
+export const read_task_file = async (token: string, reference: string, signal?: AbortSignal) => {
   const file = get_attachment(token, reference);
   globalThis.__pagelm_extract_worker = join(process.cwd(), 'dist', 'modules', 'documents', 'extract_worker.js');
-  return await extract(file);
+  return await extract(file, signal);
 };
 
 const pdf = async (notes: z.infer<typeof notes_result>) => {

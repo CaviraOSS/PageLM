@@ -3,7 +3,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { model } from '../ai/model.ts';
 import { output_format } from '../ai/schema.ts';
-import { open_db, owner_key, realtime_jobs } from '../db/sqlite.ts';
+import { open_db, owner_key } from '../db/sqlite.ts';
+import { realtime_jobs } from '../realtime/jobs.ts';
 import { voxcpm } from './voxcpm.ts';
 import { sdk_audio } from '../../providers/speechsdk/index.ts';
 
