@@ -1,7 +1,7 @@
 import fs from "fs"
 import { ToolIO } from "../types"
 import llm from "../../utils/llm/llm"
-import { tts, type TSeg } from "../../utils/tts"
+import { speakerIndex, tts, type TSeg } from "../../utils/tts"
 
 function extractFirstJsonObject(s: string) {
     let depth = 0, start = -1
@@ -98,7 +98,8 @@ export const podcastTtsTool: ToolIO = {
 
         const segs: TSeg[] = segsIn.map((x: any) => ({
             text: String(x?.md ?? ""),
-            voice: x?.voice ? String(x.voice) : undefined
+            voice: x?.voice ? String(x.voice) : undefined,
+            speaker: speakerIndex(x?.spk)
         }))
 
         const emit = typeof ctx?.emit === "function" ? ctx.emit : undefined

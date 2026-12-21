@@ -6,6 +6,16 @@ try {
   if (err?.code !== 'ENOENT') throw err
 }
 
+// A number setting: unset or empty uses the default. Anything else must be a plain decimal number
+// such as 5, -0.75 or 600000, with no spaces; otherwise it reads as NaN and is refused where it is used.
+export function envNumber(name: string): number | undefined
+export function envNumber(name: string, def: number): number
+export function envNumber(name: string, def?: number): number | undefined {
+  const v = process.env[name]
+  if (v === undefined || v === '') return def
+  return /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : NaN
+}
+
 export const config = {
   db_mode: process.env.db_mode || 'json',
   url: process.env.VITE_BACKEND_URL || '',
@@ -107,6 +117,18 @@ export const config = {
   voxcpm_api_key: process.env.VOXCPM_API_KEY || '',
   voxcpm_model: process.env.VOXCPM_MODEL || 'VoxCPM2',
   voxcpm_base_url: process.env.VOXCPM_BASE_URL || 'https://api.modelbest.cn/v1',
+  gradium_api_key: process.env.GRADIUM_API_KEY || '',
+  gradium_host: process.env.GRADIUM_HOST || 'api.gradium.ai',
+  gradium_voice_a: process.env.GRADIUM_VOICE_A || '',
+  gradium_voice_b: process.env.GRADIUM_VOICE_B || '',
+  // -0.75 is Gradium's recommended starting point for dialogue: it trims pauses within a turn
+  // (a 50-word line goes from about 14.0 s to 13.0 s), which is closer to real conversation
+  gradium_padding_bonus: envNumber('GRADIUM_PADDING_BONUS', -0.75),
+  gradium_timeout_ms: envNumber('GRADIUM_TIMEOUT_MS', 600_000),
+  gradium_retries: envNumber('GRADIUM_RETRIES', 5),
+  gradium_retry_delay_ms: envNumber('GRADIUM_RETRY_DELAY_MS', 5000),
+  gradium_turn_gap: envNumber('GRADIUM_TURN_GAP'),
+  gradium_rewrite_rules: process.env.GRADIUM_REWRITE_RULES || '',
   tts_voice_edge: process.env.TTS_VOICE_EDGE || 'en-US-AvaNeural',
   tts_voice_alt_edge: process.env.TTS_VOICE_ALT_EDGE || 'en-US-AndrewNeural',
   eleven_api_key: process.env.ELEVEN_API_KEY || '',

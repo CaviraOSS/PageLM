@@ -103,7 +103,7 @@ The platform provides a modern interface for students, educators, and researcher
 | **Frontend**   | Vite, React, TailwindCSS                 |
 | **Database**   | JSON (default), optional vector DB       |
 | **AI/ML**      | Multiple LLM providers, embeddings       |
-| **Audio**      | Edge TTS, ElevenLabs, Google TTS, Speech SDK (OpenAI, Cartesia, Hume, MiniMax + 10 more), ModelBest VoxCPM |
+| **Audio**      | Edge TTS, ElevenLabs, Google TTS, Gradium, Speech SDK (OpenAI, Cartesia, Hume, MiniMax + 10 more), ModelBest VoxCPM |
 | **Deployment** | Docker, Docker Compose                   |
 | **Docs**       | pdf-lib, mammoth, pdf-parse              |
 
@@ -185,6 +185,8 @@ All configuration is handled via environment variables:
 See `.env.example` for all options.
 
 For ModelBest VoxCPM podcasts, set `TTS_PROVIDER=voxcpm`, `VOXCPM_API_KEY`, and optionally `VOXCPM_MODEL` and `VOXCPM_BASE_URL`. The default model is `VoxCPM2`. This integration uses VoxCPM's default voice; reference-audio cloning is not included yet.
+
+For Gradium Full-Duplex TTS podcasts, set `TTS_PROVIDER=gradium` and `GRADIUM_API_KEY`. Both hosts are generated together in one session, so they react to each other (backchannels, natural turn-taking) instead of being stitched together line by line. Pick the hosts with `GRADIUM_VOICE_A` / `GRADIUM_VOICE_B` (any voice id from your Gradium library), and optionally tune `GRADIUM_PADDING_BONUS`, `GRADIUM_TURN_GAP` and `GRADIUM_REWRITE_RULES` (how numbers and dates are read: `en`, `fr`, `de`, `es`, `pt` and more).
 
 For OpenRouter podcasts and voice transcription, set `OPENROUTER_API_KEY` with `TTS_PROVIDER=openrouter` (defaults to `hexgrad/kokoro-82m`, voices `af_heart` / `am_adam` via `OPENROUTER_TTS_MODEL`, `OPENROUTER_TTS_VOICE_A`, `OPENROUTER_TTS_VOICE_B`) and/or `TRANSCRIPTION_PROVIDER=openrouter` (defaults to `openai/whisper-large-v3-turbo` via `OPENROUTER_STT_MODEL`).
 
