@@ -10,8 +10,26 @@ import {
   requestOpenRouterTts,
 } from './openrouter'
 import { requestVoxCpm } from './voxcpm'
+import {
+  gradiumTtsUrl,
+  pcmToWav,
+  requestGradiumDuplex,
+  toGradiumText,
+} from './gradium'
 
-export type TSeg = { text: string; voice?: string }
+// speaker: 0 for the first host (A), 1 for the second (B); unset when the script names neither.
+// For full-duplex models, which voice every host in one session and take the speaker of each
+// line from it rather than from turns alternating.
+export type TSeg = { text: string; voice?: string; speaker?: number }
+// podcast scripts name their hosts "A" and "B"
+export function speakerIndex(spk: unknown): number | undefined {
+  if (typeof spk !== 'string') return undefined
+  const k = spk.trim().toUpperCase()
+  if (k === 'A') return 0
+  if (k === 'B') return 1
+  return undefined
+}
+
 export type TSay = (segs: TSeg[], dir: string, base: string, emit?: (m: any) => void) => Promise<string>
 
 // @speech-sdk/core is ESM-only and this backend compiles to CJS, so the import() must survive tsc transpilation
@@ -265,6 +283,39 @@ async function synth_openrouter(segs: TSeg[], dir: string, base: string, emit?: 
   return ff(dir, files, out, emit)
 }
 
+async function synth_gradium(segs: TSeg[], dir: string, base: string, emit?: (m: any) => void) {
+  // one session voices the whole conversation, so each host's voice is fixed for the session and must be chosen explicitly
+  if (!config.gradium_voice_a) throw new Error('gradium_voice_a_missing: set GRADIUM_VOICE_A')
+  if (!config.gradium_voice_b) throw new Error('gradium_voice_b_missing: set GRADIUM_VOICE_B')
+  const url = gradiumTtsUrl(config.gradium_host)
+
+  // both hosts are voiced together, so a line read by the wrong host would break the conversation
+  const unknown = segs.findIndex((s) => s.speaker === undefined)
+  if (unknown >= 0) throw new Error(`gradium_speaker_missing: segment ${unknown + 1} needs spk "A" or "B"`)
+
+  const turns = segs
+    .map((s) => ({ speaker: s.speaker!, text: toGradiumText(s.text) }))
+    .filter((t) => t.text)
+
+  const pcm = await requestGradiumDuplex(turns, {
+    apiKey: config.gradium_api_key,
+    voices: [config.gradium_voice_a, config.gradium_voice_b],
+    url,
+    paddingBonus: config.gradium_padding_bonus,
+    timeoutMs: config.gradium_timeout_ms,
+    retries: config.gradium_retries,
+    retryDelayMs: config.gradium_retry_delay_ms,
+    turnGap: config.gradium_turn_gap,
+    rewriteRules: config.gradium_rewrite_rules || undefined,
+    onProgress: (i, len) => emit && emit({ type: 'audio_progress', i: Math.min(i, len - 1), len }),
+  })
+
+  const wav = path.join(dir, `${base}.wav`)
+  await fs.promises.writeFile(wav, pcmToWav(pcm))
+  const out = path.join(dir, `${base}.mp3`)
+  return ff(dir, [wav], out, emit)
+}
+
 export const tts: TSay = async (segs, dir, base, emit) => {
   const p = config.tts_provider || 'edge'
 
@@ -274,12 +325,14 @@ export const tts: TSay = async (segs, dir, base, emit) => {
     return synth_eleven(segs, dir, base, emit)
   } else if (p === 'google') {
     return synth_google(segs, dir, base, emit)
+  } else if (p === 'gradium') {
+    return synth_gradium(segs, dir, base, emit)
+  } else if (p === 'openrouter') {
+    return synth_openrouter(segs, dir, base, emit)
   } else if (p === 'speechsdk') {
     return synth_speechsdk(segs, dir, base, emit)
   } else if (p === 'voxcpm') {
     return synth_voxcpm(segs, dir, base, emit)
-  } else if (p === 'openrouter') {
-    return synth_openrouter(segs, dir, base, emit)
   } else {
     return synth_edge(segs, dir, base, emit)
   }
