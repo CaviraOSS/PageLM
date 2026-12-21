@@ -4,18 +4,10 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 import fontkit from "@pdf-lib/fontkit"
 import llm from "../../utils/llm/llm"
 import { normalizeTopic } from "../../utils/text/normalize"
+import { sanitizeText } from "./sanitize"
 
 export type SmartNotesOptions = { topic?: any; notes?: string; filePath?: string }
 export type SmartNotesResult = { ok: boolean; file: string }
-
-function sanitizeText(s: string) {
-  if (!s) return ""
-  return s
-    .replace(/\u2192/g, "->")
-    .replace(/\u00b2/g, "^2")
-    .replace(/\u00b3/g, "^3")
-    .replace(/[^\x00-\x7F]/g, "")
-}
 
 function wrap(s: string, max = 90) {
   return s
