@@ -20,6 +20,7 @@ import { open_db, save_file } from '../dist/modules/db/sqlite.js';
 import { realtime_jobs } from '../dist/modules/realtime/jobs.js';
 import { session_store } from '../dist/modules/auth/sessions.js';
 import { planner_db, planner_notices } from '../dist/modules/planner/index.js';
+import { schedule } from '../dist/modules/planner/scheduler.js';
 import { DatabaseSync } from 'node:sqlite';
 import { PDFParse } from 'pdf-parse';
 import { PDFDocument } from 'pdf-lib';
@@ -36,6 +37,14 @@ process.env.PAGELM_GENERATED_DB_BYTES = '2147483648';
 process.env.PAGELM_SOURCE_BYTES_PER_SESSION = '1048576';
 for (const name of ['.next', 'node_modules', 'src', 'public']) symlinkSync(join(root, name), join(dir, name));
 const token = 'a'.repeat(62), owner = createHash('sha256').update(token).digest('hex');
+const plan_now = new Date(2030, 0, 15, 8);
+const plan_occupied = [
+  { id: 'overnight', taskId: 'other', start: new Date(2030, 0, 14, 23).toISOString(), end: new Date(2030, 0, 15, 8, 15).toISOString(), kind: 'focus' },
+  { id: 'meeting', taskId: 'other', start: new Date(2030, 0, 15, 8, 30).toISOString(), end: new Date(2030, 0, 15, 8, 45).toISOString(), kind: 'focus' }
+];
+const [planned_task] = schedule([{ id: 'task', dueAt: new Date(2030, 0, 18, 18).toISOString(), estMins: 50, priority: 3, status: 'todo' }], { pomodoroMins: 25, breakMins: 5, maxDailyMins: 60 }, plan_occupied, plan_now);
+assert.equal(planned_task.plan.slots[0].start, new Date(2030, 0, 15, 8, 50).toISOString());
+assert.deepEqual(planned_task.plan.slots.map(slot => (Date.parse(slot.end) - Date.parse(slot.start)) / 60000), [25, 20, 5]);
 const wave = seconds => {
   const bytes = Buffer.alloc(44 + seconds * 32000);
   bytes.write('RIFF', 0); bytes.writeUInt32LE(bytes.length - 8, 4); bytes.write('WAVEfmt ', 8);
@@ -49,6 +58,22 @@ await assert.rejects(google_audio(Buffer.from('not audio')), /invalid google aud
 await assert.rejects(google_audio(wave(61)), /exceeds 60 seconds/);
 const cancelled_audio = new AbortController(); cancelled_audio.abort();
 await assert.rejects(google_audio(wave(1), cancelled_audio.signal), { name: 'AbortError' });
+const old_metadata_detection = process.env.METADATA_SERVER_DETECTION;
+process.env.METADATA_SERVER_DETECTION = 'none';
+const { SpeechClient } = await import('@google-cloud/speech');
+const recognize = SpeechClient.prototype.recognize, close_speech = SpeechClient.prototype.close;
+try {
+  let closed = false;
+  SpeechClient.prototype.recognize = async () => [{ results: [] }];
+  SpeechClient.prototype.close = async () => { closed = true; };
+  const silent = await transcribe({ filename: 'silent.wav', mime: 'audio/wav', data: wave(1) }, 'google');
+  assert.equal(silent.text, '');
+  assert.equal(closed, true);
+  await new Promise(resolve => setImmediate(resolve));
+} finally {
+  SpeechClient.prototype.recognize = recognize; SpeechClient.prototype.close = close_speech;
+  if (old_metadata_detection === undefined) delete process.env.METADATA_SERVER_DETECTION; else process.env.METADATA_SERVER_DETECTION = old_metadata_detection;
+}
 for (const [parse, field, chunks] of [[parse_upload, 'q', 80], [parse_audio, 'provider', 180]]) {
   const stream = Readable.from((function* () {
     yield Buffer.from(`--boundary\r\nContent-Disposition: form-data; name="${field}"\r\n\r\n`);
@@ -58,6 +83,22 @@ for (const [parse, field, chunks] of [[parse_upload, 'q', 80], [parse_audio, 'pr
   await assert.rejects(parse({ 'content-type': 'multipart/form-data; boundary=boundary' }, stream), /upload too large/);
   assert.equal(stream.destroyed, true);
 }
+const parse_form = async (parse, form) => {
+  const request = new Request('http://localhost', { method: 'POST', body: form });
+  return await parse(Object.fromEntries(request.headers), Readable.fromWeb(request.body));
+};
+const max_documents = new FormData();
+max_documents.set('q', '漢'.repeat(10000)); max_documents.set('chatId', randomUUID()); max_documents.set('mode', 'Chat'); max_documents.set('length', 'Short');
+for (let i = 0; i < 4; i++) max_documents.append('files', new Blob([Buffer.alloc(1048576)], { type: 'text/plain' }), `${i}.txt`);
+const parsed_documents = await parse_form(parse_upload, max_documents);
+assert.equal(parsed_documents.q.length, 10000);
+assert.deepEqual(parsed_documents.files.map(file => file.data.length), [1048576, 1048576, 1048576, 1048576]);
+const oversized_document = new FormData(); oversized_document.set('q', 'question'); oversized_document.set('file', new Blob([Buffer.alloc(1048577)], { type: 'text/plain' }), 'large.txt');
+await assert.rejects(parse_form(parse_upload, oversized_document), /invalid multipart/);
+const max_audio = new FormData(); max_audio.set('provider', 'google'); max_audio.set('file', new Blob([Buffer.alloc(10 * 1048576)], { type: 'audio/wav' }), 'audio.wav');
+assert.equal((await parse_form(parse_audio, max_audio)).file.data.length, 10 * 1048576);
+const oversized_audio = new FormData(); oversized_audio.set('file', new Blob([Buffer.alloc(10 * 1048576 + 1)], { type: 'audio/wav' }), 'large.wav');
+await assert.rejects(parse_form(parse_audio, oversized_audio), /invalid upload/);
 const docx_type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const docx = new JSZip();
 docx.file('[Content_Types].xml', '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
@@ -91,6 +132,13 @@ try {
     assert.match(dry.stdout, /dry run; no files deleted/);
     assert.match(dry.stdout, /notes: expired 1 files, 3 bytes; missing 1 files, 3 bytes/);
     assert.equal(Number(notes.prepare('select count(*) as n from notes').get().n), 3);
+    assert.equal(notes.prepare('pragma journal_mode = wal').get().journal_mode, 'wal');
+    assert.equal(run().status, 0);
+    const unsafe_prune = run('--apply');
+    assert.equal(unsafe_prune.status, 1);
+    assert.match(unsafe_prune.stderr, /rollback journals/);
+    assert.equal(Number(notes.prepare('select count(*) as n from notes').get().n), 3);
+    assert.equal(notes.prepare('pragma journal_mode = delete').get().journal_mode, 'delete');
     podcasts.exec("create trigger reject_prune before delete on podcasts begin select raise(abort, 'test failure'); end");
     assert.equal(run('--apply', '--include-missing').status, 1);
     assert.equal(Number(notes.prepare('select count(*) as n from notes').get().n), 3);
@@ -113,6 +161,38 @@ try {
     assert.equal(Number(notes.prepare('select count(*) as n from notes').get().n), 2);
   } finally { notes.close(); podcasts.close(); }
 } finally { rmSync(prune_dir, { recursive: true, force: true }); }
+const journal_script = `
+  import assert from 'node:assert/strict';
+  import { join } from 'node:path';
+  import { pathToFileURL } from 'node:url';
+  const load = name => import(pathToFileURL(join(process.argv[1], 'dist/modules', name)).href);
+  const { open_db, owner_key } = await load('db/sqlite.js');
+  const { realtime_jobs } = await load('realtime/jobs.js');
+  const { delete_chat } = await load('next/chat.js');
+  const token = 'test-token', id = '12345678-1234-4123-8123-123456789abc';
+  const chats = open_db('chats.sqlite');
+  chats.exec('create table chats (id text primary key, owner text not null, title text not null, at integer not null); create table messages (seq integer primary key, chat text not null, role text not null, content text not null, at integer not null); create table documents (chat text not null, filename text not null, content text not null)');
+  chats.prepare('insert into chats values (?, ?, ?, ?)').run(id, owner_key(token), 'chat', 1);
+  chats.prepare('insert into messages (chat, role, content, at) values (?, ?, ?, ?)').run(id, 'user', 'text', 1);
+  chats.close();
+  const jobs = realtime_jobs(), job = jobs.create(token, 'chat', id); jobs.finish(job); jobs.close();
+  const selected = open_db(process.argv[2]);
+  assert.equal(selected.prepare('pragma journal_mode = wal').get().journal_mode, 'wal');
+  selected.close();
+  assert.equal(delete_chat(token, id), 'unsafe storage mode');
+  const verify_chat = open_db('chats.sqlite'), verify_job = open_db('jobs.sqlite');
+  assert.ok(verify_chat.prepare('select 1 from chats where id = ?').get(id));
+  assert.ok(verify_chat.prepare('select 1 from messages where chat = ?').get(id));
+  assert.ok(verify_job.prepare('select 1 from jobs where id = ?').get(job));
+  verify_chat.close(); verify_job.close();
+`;
+for (const name of ['chats.sqlite', 'jobs.sqlite']) {
+  const journal_dir = mkdtempSync(join(tmpdir(), 'pagelm-journal-'));
+  try {
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', journal_script, root, name], { cwd: journal_dir, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  } finally { rmSync(journal_dir, { recursive: true, force: true }); }
+}
 const migration_dir = mkdtempSync(join(tmpdir(), 'pagelm-sessions-'));
 try {
   process.chdir(migration_dir);
@@ -234,7 +314,7 @@ await new Promise(resolve => server.close(resolve));
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const port2 = server.address().port;
 await new Promise(resolve => server.close(resolve));
-let companion_started, map_format, recent_history, chat_style, pdf_context, cancelled_map_started, cancelled_map_closed, retry_count = 0, transcript_format;
+let companion_started, map_format, recent_history, chat_style, pdf_context, attachment_context, cancelled_map_started, cancelled_map_closed, retry_count = 0, transcript_format;
 let release_fair;
 const fair_gate = new Promise(resolve => { release_fair = resolve; });
 const formats = new Map();
@@ -262,6 +342,7 @@ const model = create_http((req, res) => {
       return;
     }
     if (messages.at(-1).content.includes('How does ionic bonding work?')) pdf_context = messages.at(-1).content;
+    if (messages.at(-1).content.endsWith('question:\nReview the attached material')) attachment_context = messages.at(-1).content;
     if (messages.at(-1).content.endsWith('question:\nquestion')) chat_style = messages[0].content;
     if (messages.at(-1).content === 'Last turn') recent_history = messages;
     if (messages[0].content.startsWith('answer using only the supplied document')) companion_started?.();
@@ -313,18 +394,40 @@ try {
   }
   const original_model_fetch = globalThis.fetch;
   try {
-    for (const provider of ['ollama', 'openai', 'gemini', 'claude', 'openrouter']) {
+    const model_defaults = { gemini: 'gemini-3.5-flash-lite', claude: 'claude-sonnet-5-5', openrouter: 'google/gemini-3.5-flash-lite', grok: 'grok-4.7' };
+    for (const provider of ['ollama', 'openai', 'gemini', 'claude', 'openrouter', 'grok', 'requesty', 'cheaperinference', 'minimax', 'apiroute']) {
       globalThis.fetch = async (_address, options) => {
         const body = JSON.parse(options.body);
+        assert.equal(provider === 'ollama' ? body.options.num_predict : provider === 'claude' || provider === 'apiroute' ? body.max_tokens : body.max_completion_tokens, 16384);
+        if (model_defaults[provider]) assert.equal(body.model, model_defaults[provider]);
+        if (provider === 'grok') assert.equal(String(_address), 'https://api.grok.com/v1/chat/completions');
         const schema = provider === 'ollama' ? body.format : provider === 'claude' ? body.output_config.format.schema : body.response_format.json_schema.schema;
         assert.deepEqual(schema, answer_format);
         if (provider !== 'ollama' && provider !== 'claude') assert.equal(body.response_format.json_schema.strict, true);
         if (provider === 'openrouter') assert.equal(body.provider.require_parameters, true);
         return Response.json(provider === 'ollama' ? { message: { content: '{}' } } : provider === 'claude' ? { content: [{ type: 'text', text: '{}' }] } : { choices: [{ message: { content: '{}' }, finish_reason: 'stop' }] });
       };
-      const env = { LLM_PROVIDER: provider, OPENAI_API_KEY: 'test', GEMINI_API_KEY: 'test', ANTHROPIC_API_KEY: 'test', OPENROUTER_API_KEY: 'test' };
+      const env = { LLM_PROVIDER: provider, OPENAI_API_KEY: 'test', GEMINI_API_KEY: 'test', ANTHROPIC_API_KEY: 'test', OPENROUTER_API_KEY: 'test', XAI_API_KEY: 'test', REQUESTY_API_KEY: 'test', CHEAPER_INFERENCE_API_KEY: 'test', MINIMAX_API_KEY: 'test', API_ROUTE_API_KEY: 'test' };
       assert.equal(await generate_model('prompt', 'topic', env, [], answer_format), '{}');
     }
+    globalThis.fetch = async (_address, options) => {
+      assert.equal(JSON.parse(options.body).model, 'custom/model');
+      return Response.json({ choices: [{ message: { content: '{}' }, finish_reason: 'stop' }] });
+    };
+    for (const name of ['OPENROUTER_MODEL', 'openrouter_model']) assert.equal(await generate_model('prompt', 'topic', { LLM_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test', [name]: 'custom/model' }, [], answer_format), '{}');
+    globalThis.fetch = async (_address, options) => {
+      const body = JSON.parse(options.body);
+      assert.equal(body.max_completion_tokens, 16384);
+      assert.equal(body.provider.require_parameters, true);
+      return Response.json({ choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] });
+    };
+    assert.equal(await generate_model('prompt', 'topic', { LLM_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test' }), 'ok');
+    globalThis.fetch = async (_address, options) => {
+      assert.equal(JSON.parse(options.body).max_completion_tokens, 2048);
+      return Response.json({ choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] });
+    };
+    assert.equal(await generate_model('prompt', 'topic', { LLM_PROVIDER: 'openai', OPENAI_API_KEY: 'test', LLM_MAX_OUTPUT_TOKENS: '2048' }), 'ok');
+    for (const value of ['0', '-1', '1.5', '9007199254740992']) await assert.rejects(generate_model('prompt', 'topic', { LLM_PROVIDER: 'openai', OPENAI_API_KEY: 'test', LLM_MAX_OUTPUT_TOKENS: value }), /invalid LLM_MAX_OUTPUT_TOKENS/);
     await assert.rejects(generate_model('prompt', 'topic', { LLM_PROVIDER: 'constructor' }), /unsupported/);
     await assert.rejects(generate_model('prompt', 'topic', { LLM_PROVIDER: 'ollama', OLLAMA_BASE_URL: 'http://example.com:11434' }), /invalid model url/);
     globalThis.fetch = async (address, options) => {
@@ -333,11 +436,14 @@ try {
       return Response.json({ choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] });
     };
     assert.equal(await generate_model('prompt', 'topic', { LLM_PROVIDER: 'api-route', API_ROUTE_API_KEY: 'test' }), 'ok');
+    let gemini_tokens = 16384;
     globalThis.fetch = async (address, options) => {
       const url = new URL(address);
+      assert.equal(url.pathname, `/v1beta/models/gemini-3.5-flash-lite:${url.searchParams.has('alt') ? 'streamGenerateContent' : 'generateContent'}`);
       assert.equal(url.searchParams.has('key'), false);
       assert.equal(options.headers['x-goog-api-key'], 'test');
       assert.equal(options.redirect, 'error');
+      assert.equal(JSON.parse(options.body).generationConfig.maxOutputTokens, gemini_tokens);
       if (!url.searchParams.has('alt')) return Response.json({ candidates: [{ content: { parts: [{ text: 'hello' }] } }] });
       const data = new TextEncoder().encode('data: {"candidates":[{"content":{"parts":[{"text":"hé"}]}}]}\r\n\r\ndata: {"candidates":[{"content":{"parts":[{"text":"llo"}]}}]}');
       return new Response(new ReadableStream({ start(controller) { for (let i = 0; i < data.length; i += 3) controller.enqueue(data.slice(i, i + 3)); controller.close(); } }));
@@ -346,11 +452,19 @@ try {
     const chunks = [];
     assert.equal(await gemini_stream('test', 'prompt', chunk => chunks.push(chunk)), 'héllo');
     assert.deepEqual(chunks, ['hé', 'llo']);
+    gemini_tokens = 257;
+    assert.equal(await gemini_generate('test', 'prompt', { tokens: 257 }), 'hello');
+    await assert.rejects(gemini_generate('test', 'prompt', { tokens: 0 }), /invalid token limit/);
     await assert.rejects(gemini_generate('test', 'prompt', { model: '../escape' }), /invalid model/);
+    globalThis.fetch = async () => Response.json({ candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: 'partial' }] } }] });
+    await assert.rejects(gemini_generate('test', 'prompt'), /incomplete/);
+    globalThis.fetch = async () => new Response('data: {"candidates":[{"finishReason":"MAX_TOKENS"}]}\n\n');
+    await assert.rejects(gemini_stream('test', 'prompt', () => {}), /incomplete/);
     globalThis.fetch = async () => new Response(new Uint8Array(1048577));
     await assert.rejects(gemini_generate('test', 'prompt'), /too large/);
     globalThis.fetch = async () => Response.json({ choices: [{ message: { content: '{}' }, finish_reason: 'length' }] });
     await assert.rejects(generate_model('prompt', 'topic', { LLM_PROVIDER: 'openai', OPENAI_API_KEY: 'test' }, [], answer_format), /incomplete/);
+    await assert.rejects(generate_model('prompt', 'topic', { LLM_PROVIDER: 'openai', OPENAI_API_KEY: 'test' }), /incomplete/);
     globalThis.fetch = async () => new Response('', { status: 400 });
     await assert.rejects(generate_model('prompt', 'topic', { LLM_PROVIDER: 'openai', OPENAI_API_KEY: 'test' }, [], answer_format), /failed/);
     let cancelled = 0;
@@ -400,6 +514,12 @@ try {
     return new Response(new Uint8Array(4800));
   });
   assert.ok(audio.length > 0);
+  for (const length of [0, 3]) {
+    let calls = 0;
+    await assert.rejects(synthesize([{ spk: 'A', md: 'hello' }, { spk: 'B', md: 'world' }], 'test-key', async () => new Response(new Uint8Array(++calls === 1 ? 4800 : length))), /invalid audio/);
+    assert.equal(calls, 2);
+  }
+  await assert.rejects(synthesize([{ spk: 'A', md: 'hello' }], '', fetch, undefined, 'google', async () => new Uint8Array(3)), /invalid audio/);
   const old_openai = process.env.OPENAI_API_KEY, old_sdk_model = process.env.SPEECH_SDK_MODEL;
   const old_speechbase = process.env.SPEECHBASE_API_KEY;
   process.env.OPENAI_API_KEY = 'test-key'; process.env.SPEECH_SDK_MODEL = 'openai/tts-1'; delete process.env.SPEECHBASE_API_KEY;
@@ -470,6 +590,8 @@ try {
   const homepage = await fetch(url + '/');
   assert.equal(homepage.status, 200);
   assert.match(await homepage.text(), /id="workspaceBar"/);
+  assert.equal((await fetch(url + '/legacy')).status, 404);
+  assert.equal((await fetch(url + '/workspace-preview/index.html')).status, 404);
   let second;
   for (let i = 0; i < 1200 && !second; i++) {
     try { second = await fetch(url2 + '/api/v1/providers'); } catch { await new Promise(resolve => setTimeout(resolve, 25)); }
@@ -482,11 +604,32 @@ try {
   assert.deepEqual(fair_attempts.map(response => response.status).sort(), [202, 202, 429]);
   assert.equal((await fair_attempts.find(response => response.status === 429).json()).error, 'chat busy');
   const fair_streams = await Promise.all(fair_attempts.filter(response => response.status === 202).map(response => response.json()));
+  const fair_chat = fair_streams[0].chatId;
+  assert.equal((await fetch(url2 + `/chats/${fair_chat}`, { method: 'DELETE', headers: { cookie } })).status, 409);
+  assert.equal((await fetch(url + `/chats/${fair_chat}`, { method: 'DELETE' })).status, 401);
+  const foreign_cookie = (await fetch(url + '/flashcards')).headers.get('set-cookie').split(';')[0];
+  assert.equal((await fetch(url + `/chats/${fair_chat}`, { method: 'DELETE', headers: { cookie: foreign_cookie } })).status, 404);
   release_fair();
   await Promise.all(fair_streams.map(async job => {
     const socket = new WebSocket(`ws://127.0.0.1:${port2}${job.stream}`, { headers: { cookie, origin: url2 } });
     await once(socket, 'close');
   }));
+  const deletion_chats = new DatabaseSync(join(dir, 'storage', 'chats.sqlite'));
+  const deletion_jobs = new DatabaseSync(join(dir, 'storage', 'jobs.sqlite'));
+  try {
+    deletion_chats.exec('pragma busy_timeout = 5000'); deletion_jobs.exec('pragma busy_timeout = 5000');
+    deletion_chats.prepare('insert into documents (chat, filename, content) values (?, ?, ?)').run(fair_chat, 'example.txt', 'private content');
+    deletion_chats.exec("create trigger reject_chat_delete before delete on messages begin select raise(abort, 'test delete failure'); end");
+    assert.equal((await fetch(url + `/chats/${fair_chat}`, { method: 'DELETE', headers: { cookie } })).status, 500);
+    assert.ok(deletion_chats.prepare('select 1 from chats where id = ?').get(fair_chat));
+    assert.ok(deletion_jobs.prepare("select 1 from jobs where kind = 'chat' and subject = ?").get(fair_chat));
+    deletion_chats.exec('drop trigger reject_chat_delete');
+    assert.equal((await fetch(url2 + `/chats/${fair_chat}`, { method: 'DELETE', headers: { cookie } })).status, 200);
+    assert.equal((await fetch(url + `/chats/${fair_chat}`, { headers: { cookie } })).status, 404);
+    assert.equal(deletion_chats.prepare('select count(*) as n from messages where chat = ?').get(fair_chat).n, 0);
+    assert.equal(deletion_chats.prepare('select count(*) as n from documents where chat = ?').get(fair_chat).n, 0);
+    assert.equal(deletion_jobs.prepare("select count(*) as n from jobs where kind = 'chat' and subject = ?").get(fair_chat).n, 0);
+  } finally { deletion_chats.exec('drop trigger if exists reject_chat_delete'); deletion_chats.close(); deletion_jobs.close(); }
   const model_started = new Promise(resolve => { cancelled_map_started = resolve; });
   const model_closed = new Promise(resolve => { cancelled_map_closed = resolve; });
   const map_abort = new AbortController();
@@ -589,6 +732,19 @@ try {
   await once(pdf_ws, 'close');
   assert.ok(pdf_events.some(event => event.type === 'answer'));
   assert.ok(pdf_context.includes('Ionic bonding is attraction between oppositely charged ions.'), pdf_context);
+  const attachment_form = new FormData();
+  attachment_form.set('q', 'Review the attached material');
+  for (const marker of ['alpha', 'bravo', 'charlie', 'delta']) attachment_form.append('files', new Blob([marker + 'x'.repeat(12000 - marker.length * 2) + marker], { type: 'text/plain' }), `${marker}.txt`);
+  const attachment_request = await fetch(url + '/chat', { method: 'POST', headers: { cookie }, body: attachment_form });
+  assert.equal(attachment_request.status, 202);
+  const attachment_job = await attachment_request.json();
+  const attachment_ws = new WebSocket(`ws://127.0.0.1:${port}${attachment_job.stream}`, { headers: { cookie, origin: url } });
+  const attachment_events = [];
+  attachment_ws.on('message', data => attachment_events.push(JSON.parse(String(data))));
+  await once(attachment_ws, 'close');
+  assert.ok(attachment_events.some(event => event.type === 'answer'));
+  for (const marker of ['alpha', 'bravo', 'charlie', 'delta']) assert.equal(attachment_context.split(marker).length - 1, 2);
+  assert.ok(attachment_context.length < 16500);
   const bad_audio = new FormData();
   bad_audio.set('file', new Blob(['not audio'], { type: 'text/plain' }), 'bad.txt');
   assert.equal((await fetch(url + '/transcriber', { method: 'POST', headers: { cookie }, body: bad_audio })).status, 400);
@@ -815,6 +971,32 @@ try {
   await once(quiz_ws, 'close');
   assert.equal(quiz_events.find(event => event.type === 'quiz')?.quiz.length, 5);
   assert.equal(formats.get('create exactly five').properties.items.type, 'array');
+  const failed_jobs = new DatabaseSync(join(dir, 'storage', 'jobs.sqlite'));
+  failed_jobs.exec('pragma busy_timeout = 5000');
+  try {
+    failed_jobs.exec("create trigger reject_quiz_event before update of events on jobs when new.kind = 'quiz' begin select raise(abort, 'test event failure'); end");
+    const failed = await fetch(url + '/quiz', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ topic: 'quiz topic' }) });
+    assert.equal(failed.status, 202);
+    const failed_id = (await failed.json()).quizId;
+    assert.ok(failed_id);
+    const lookup = failed_jobs.prepare('select active from jobs where id = ?');
+    for (let i = 0; i < 100 && lookup.get(failed_id)?.active; i++) await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(lookup.get(failed_id)?.active, 0);
+    assert.equal((await fetch(url + '/flashcards', { headers: { cookie } })).status, 200);
+    failed_jobs.exec('drop trigger reject_quiz_event');
+    failed_jobs.exec("create trigger reject_quiz_finish before update of active on jobs when new.kind = 'quiz' begin select raise(abort, 'test finish failure'); end");
+    const unfinished = await fetch(url + '/quiz', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ topic: 'quiz topic' }) });
+    assert.equal(unfinished.status, 202);
+    const unfinished_id = (await unfinished.json()).quizId;
+    const events = failed_jobs.prepare('select active, events from jobs where id = ?');
+    for (let i = 0; i < 100 && !JSON.parse(events.get(unfinished_id).events).some(event => event.type === 'done'); i++) await new Promise(resolve => setTimeout(resolve, 20));
+    assert.ok(JSON.parse(events.get(unfinished_id).events).some(event => event.type === 'done'));
+    assert.equal((await fetch(url + '/flashcards', { headers: { cookie } })).status, 200);
+    assert.equal(events.get(unfinished_id).active, 1);
+    failed_jobs.exec('drop trigger reject_quiz_finish');
+    for (let i = 0; i < 200 && events.get(unfinished_id).active; i++) await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(events.get(unfinished_id).active, 0, 'job should finish when the database accepts writes again');
+  } finally { failed_jobs.exec('drop trigger if exists reject_quiz_event; drop trigger if exists reject_quiz_finish'); failed_jobs.close(); }
   const exams = await (await fetch(url + '/exams', { headers: { cookie } })).json();
   assert.ok(exams.exams.some(exam => exam.id === 'sample'));
   assert.ok(exams.exams.some(exam => exam.id === 'chemical-bonding'));
@@ -878,7 +1060,33 @@ try {
   assert.equal((await fetch(url + `/debate/${conceded.debateId}`, { headers: { cookie } })).status, 404);
   const debates_db = new DatabaseSync(join(dir, 'storage', 'debates.sqlite'));
   assert.equal(Number(debates_db.prepare('select count(*) as n from debate_events where debate = ?').get(conceded.debateId).n), 0);
-  debates_db.close();
+  try {
+    debates_db.exec('pragma busy_timeout = 5000');
+    const quota_cookie = (await fetch(url + '/debates')).headers.get('set-cookie').split(';')[0];
+    const debate_owner = createHash('sha256').update(quota_cookie.slice(quota_cookie.indexOf('=') + 1)).digest('hex');
+    const ids = Array.from({ length: 1001 }, () => randomUUID()), created = Date.now();
+    const insert = debates_db.prepare('insert into debates values (?, ?, ?, ?)');
+    debates_db.exec('begin');
+    try {
+      for (const id of ids) insert.run(id, debate_owner, JSON.stringify({ id, topic: 'Saved debate', position: 'for', messages: [], createdAt: created, status: 'active' }), created);
+      debates_db.exec('commit');
+    } catch (err) { debates_db.exec('rollback'); throw err; }
+    const first_page = await (await fetch(url + '/debates', { headers: { cookie: quota_cookie } })).json();
+    assert.equal(first_page.debates.length, 1000);
+    assert.ok(first_page.next);
+    const last_page = await (await fetch(url2 + `/debates?before=${encodeURIComponent(first_page.next)}`, { headers: { cookie: quota_cookie } })).json();
+    assert.equal(last_page.debates.length, 1);
+    assert.equal(last_page.next, null);
+    assert.equal(new Set([...first_page.debates, ...last_page.debates].map(item => item.id)).size, 1001);
+    assert.equal((await fetch(url + '/debates?before=invalid', { headers: { cookie: quota_cookie } })).status, 400);
+    assert.equal((await fetch(url + `/debate/${ids[0]}`, { method: 'DELETE', headers: { cookie: other_cookie } })).status, 404);
+    const start = { method: 'POST', headers: { cookie: quota_cookie, 'content-type': 'application/json' }, body: JSON.stringify({ topic: 'New debate', position: 'for' }) };
+    assert.equal((await fetch(url + '/debate/start', start)).status, 409);
+    for (const id of ids.slice(0, 2)) assert.equal((await fetch(url + `/debate/${id}`, { method: 'DELETE', headers: { cookie: quota_cookie } })).status, 200);
+    const starts = await Promise.all([fetch(url + '/debate/start', start), fetch(url2 + '/debate/start', start)]);
+    assert.deepEqual(starts.map(response => response.status).sort(), [200, 409]);
+    assert.equal(Number(debates_db.prepare('select count(*) as n from debates where owner = ?').get(debate_owner).n), 1000);
+  } finally { debates_db.close(); }
   const note_req = await fetch(url + '/smartnotes', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ notes: 'private notes' }) });
   assert.equal(note_req.status, 202);
   const note = await note_req.json();
@@ -1142,6 +1350,11 @@ try {
   const reminder = (await scheduled.json()).reminder;
   const received = await Promise.race([Promise.all(reminder_events), new Promise((_, reject) => setTimeout(() => reject(new Error('reminder timeout')), 5000))]);
   assert.ok(received.every(event => event.id === reminder.id && event.taskId === task_id));
+  assert.ok(Number.isSafeInteger(received[0].seq) && received[0].seq > 0);
+  const resumed = new WebSocket(`ws://127.0.0.1:${port2}/ws/planner?after=${received[0].seq - 1}`, { headers: { cookie, origin: url2 } });
+  const replayed = new Promise(resolve => resumed.on('message', raw => { const event = JSON.parse(String(raw)); if (event.id === reminder.id) resolve(event); }));
+  assert.equal((await Promise.race([replayed, new Promise((_, reject) => setTimeout(() => reject(new Error('reminder replay timeout')), 5000))])).seq, received[0].seq);
+  resumed.close();
   const reminder_db = new DatabaseSync(join(dir, 'storage', 'planner.sqlite'));
   assert.equal(Number(reminder_db.prepare("select count(*) as n from planner_events where json_extract(data, '$.id') = ? and json_extract(data, '$.type') = 'reminder'").get(reminder.id).n), 1);
   assert.equal(Number(reminder_db.prepare('select count(*) as n from reminders where id = ?').get(reminder.id).n), 0);
@@ -1269,6 +1482,63 @@ try {
   const updated = await (await fetch(url + '/tasks/' + task_id, { headers: { cookie } })).json();
   assert.equal(updated.task.metrics.minutesSpent, 20);
   assert.equal(updated.task.plan.slots[0].done, true);
+  const week_cookie = (await fetch(url + '/tasks')).headers.get('set-cookie').split(';')[0];
+  const week_owner = createHash('sha256').update(week_cookie.slice(week_cookie.indexOf('=') + 1)).digest('hex');
+  const week_task = randomUUID(), doing_task = randomUUID();
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1); tomorrow.setHours(9, 0, 0, 0);
+  const week_slot = (taskId, offset, done = false) => ({ id: randomUUID(), taskId, start: new Date(tomorrow.getTime() + offset * 60000).toISOString(), end: new Date(tomorrow.getTime() + (offset + 25) * 60000).toISOString(), kind: 'focus', ...(done ? { done } : {}) });
+  const completed_slot = week_slot(week_task, 0, true), active_slot = week_slot(week_task, -48 * 60 + 60), doing_slot = week_slot(doing_task, 30);
+  const week_due = new Date(tomorrow.getTime() + 7 * 86400000).toISOString();
+  const task_plan = slots => ({ slots, policy: { pomodoroMins: 25, breakMins: 5, maxDailyMins: 240 }, lastPlannedAt: new Date().toISOString() });
+  const week_db = new DatabaseSync(join(dir, 'storage', 'planner.sqlite'));
+  try {
+    week_db.exec('pragma busy_timeout = 5000');
+    const insert = week_db.prepare('insert into tasks (id, owner, due, data) values (?, ?, ?, ?)');
+    const skip_cookie = (await fetch(url + '/tasks')).headers.get('set-cookie').split(';')[0];
+    const skip_owner = createHash('sha256').update(skip_cookie.slice(skip_cookie.indexOf('=') + 1)).digest('hex');
+    const skip_id = randomUUID(), skip_start = new Date();
+    if (skip_start.getHours() < 8) skip_start.setHours(8, 0, 0, 0);
+    else if (skip_start.getHours() >= 22 || (skip_start.getHours() === 21 && skip_start.getMinutes() >= 34)) { skip_start.setDate(skip_start.getDate() + 1); skip_start.setHours(8, 0, 0, 0); }
+    else skip_start.setMinutes(skip_start.getMinutes() + 1);
+    const skipped = { id: randomUUID(), taskId: skip_id, start: skip_start.toISOString(), end: new Date(skip_start.getTime() + 25 * 60000).toISOString(), kind: 'focus' };
+    const skip_due = new Date(skip_start.getTime() + 7 * 86400000).toISOString();
+    const skip_task = { id: skip_id, title: 'Reschedule', dueAt: skip_due, estMins: 25, priority: 3, status: 'todo', plan: task_plan([skipped]) };
+    insert.run(skip_id, skip_owner, skip_due, JSON.stringify(skip_task));
+    const skipped_response = await fetch(url + `/slots/${skip_id}/${skipped.id}`, { method: 'PATCH', headers: { cookie: skip_cookie, 'content-type': 'application/json' }, body: JSON.stringify({ skip: true }) });
+    assert.equal(skipped_response.status, 200);
+    const rescheduled = (await skipped_response.json()).task.plan.slots;
+    assert.ok(rescheduled.length);
+    assert.ok(rescheduled.every(slot => slot.id !== skipped.id && (Date.parse(slot.end) <= Date.parse(skipped.start) || Date.parse(slot.start) >= Date.parse(skipped.end))));
+    for (const task of [
+      { id: week_task, title: 'Weekly task', dueAt: week_due, estMins: 100, priority: 3, status: 'todo', plan: task_plan([completed_slot, active_slot]) },
+      { id: doing_task, title: 'In progress', dueAt: week_due, estMins: 25, priority: 3, status: 'doing', plan: task_plan([doing_slot]) }
+    ]) insert.run(task.id, week_owner, week_due, JSON.stringify(task));
+    const started = await fetch(url + '/sessions/start', { method: 'POST', headers: { cookie: week_cookie, 'content-type': 'application/json' }, body: JSON.stringify({ taskId: week_task, slotId: active_slot.id }) });
+    assert.equal(started.status, 200);
+    const active_session = (await started.json()).session.id;
+    const weekly = await fetch(url2 + '/planner/weekly', { method: 'POST', headers: { cookie: week_cookie, 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(weekly.status, 200);
+    const replanned = (await weekly.json()).tasks.find(task => task.id === week_task);
+    assert.equal(replanned.estMins, 100);
+    assert.deepEqual(replanned.plan.slots.find(slot => slot.id === completed_slot.id), completed_slot);
+    assert.deepEqual(replanned.plan.slots.find(slot => slot.id === active_slot.id), active_slot);
+    const fresh = replanned.plan.slots.filter(slot => ![completed_slot.id, active_slot.id].includes(slot.id));
+    assert.equal(fresh.reduce((sum, slot) => sum + (Date.parse(slot.end) - Date.parse(slot.start)) / 60000, 0), 50);
+    assert.ok(fresh.every(slot => Date.parse(slot.end) <= Date.parse(doing_slot.start) || Date.parse(slot.start) >= Date.parse(doing_slot.end)));
+    const single = await fetch(url + `/tasks/${week_task}/plan`, { method: 'POST', headers: { cookie: week_cookie } });
+    assert.equal(single.status, 200);
+    const single_plan = (await single.json()).task.plan.slots;
+    assert.deepEqual(single_plan.find(slot => slot.id === completed_slot.id), completed_slot);
+    assert.deepEqual(single_plan.find(slot => slot.id === active_slot.id), active_slot);
+    assert.equal((await fetch(url + `/slots/${week_task}/${active_slot.id}`, { method: 'PATCH', headers: { cookie: week_cookie, 'content-type': 'application/json' }, body: JSON.stringify({ skip: true }) })).status, 409);
+    assert.equal((await fetch(url + `/slots/${week_task}/${completed_slot.id}`, { method: 'PATCH', headers: { cookie: week_cookie, 'content-type': 'application/json' }, body: JSON.stringify({ skip: true }) })).status, 409);
+    const again = await fetch(url + `/tasks/${week_task}/replan`, { method: 'POST', headers: { cookie: week_cookie } });
+    assert.equal(again.status, 200);
+    assert.deepEqual((await again.json()).task.plan.slots.find(slot => slot.id === active_slot.id), active_slot);
+    assert.equal((await fetch(url + `/sessions/${active_session}/stop`, { method: 'POST', headers: { cookie: week_cookie, 'content-type': 'application/json' }, body: JSON.stringify({ minutesWorked: 25, completed: true }) })).status, 200);
+    const saved = (await (await fetch(url + `/tasks/${week_task}`, { headers: { cookie: week_cookie } })).json()).task;
+    assert.equal(saved.plan.slots.find(slot => slot.id === active_slot.id)?.done, true);
+  } finally { week_db.close(); }
   assert.ok(other_events.every(event => ['ready', 'daily.digest', 'break.reminder', 'evening.review'].includes(event.type)));
   planner_ws.close();
   other_planner.close();

@@ -11,6 +11,7 @@ export const planner_db = () => {
     create table if not exists task_files (id text primary key, task text not null references tasks(id) on delete cascade, data blob not null);
     create index if not exists task_files_task on task_files(task);
     create table if not exists study_sessions (id text primary key, owner text not null, task text not null references tasks(id) on delete cascade, data text not null, status text not null);
+    create index if not exists study_sessions_owner_status on study_sessions(owner, status);
     create table if not exists planner_events (seq integer primary key autoincrement, owner text not null, at integer not null, data text not null);
     create index if not exists planner_events_owner on planner_events(owner, seq);
     create index if not exists planner_events_at on planner_events(at);

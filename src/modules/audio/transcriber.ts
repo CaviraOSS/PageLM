@@ -10,7 +10,8 @@ type audio = { filename: string; mime: string; data: Buffer };
 
 export const parse_audio = (headers: Record<string, string>, stream: Readable): Promise<{ provider?: string; file: audio }> => new Promise((resolve, reject) => {
   let parser: ReturnType<typeof busboy>;
-  try { parser = busboy({ headers, limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 1, parts: 2, fieldSize: 64 } }); }
+  // Busboy signals size and part limits when reached, so allow one extra byte or part.
+  try { parser = busboy({ headers, limits: { fileSize: 10 * 1024 * 1024 + 1, files: 1, fields: 1, parts: 3, fieldSize: 65 } }); }
   catch { reject(new Error('invalid upload')); return; }
   let provider: string | undefined, file: audio | undefined, invalid = false, size = 0;
   // Include multipart overhead beyond the 10 MiB recording limit.
@@ -72,7 +73,6 @@ export const transcribe = async (file: audio, provider: provider, abort?: AbortS
     try {
       const [response] = await client.recognize({ audio: { content: data }, config: { encoding: 'LINEAR16', sampleRateHertz: 16000, languageCode: 'en-US', enableAutomaticPunctuation: true } }, { timeout: 120000, signal });
       const alternatives = (response.results || []).map(result => result.alternatives?.[0]);
-      if (!alternatives.length) throw new Error('empty transcription');
       return { text: alternatives.map(item => item?.transcript || '').join(' '), provider, confidence: alternatives[0]?.confidence ?? undefined };
     } finally { await client.close(); }
   }

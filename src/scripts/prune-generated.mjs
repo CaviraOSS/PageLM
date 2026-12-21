@@ -28,9 +28,17 @@ if (args.some(arg => !['--apply', '--include-missing'].includes(arg)) || new Set
     try {
       db.exec('pragma busy_timeout = 5000');
       for (const file of files) db.prepare(`attach database ? as ${file.name}`).run(file.path);
+      if (apply) for (const name of ['main', ...files.map(file => file.name)]) db.exec(`pragma ${name}.synchronous = full`);
       db.exec(apply ? 'begin immediate' : 'begin');
       try {
         if (!db.prepare("select 1 from main.migrations where name = 'legacy_sessions'").get()) throw new Error('session migration has not completed');
+        if (apply && files.length > 1) {
+          const safe = ['delete', 'truncate', 'persist'];
+          for (const name of ['main', ...files.map(file => file.name)]) {
+            const mode = db.prepare(`pragma ${name}.journal_mode`).get()?.journal_mode;
+            if (typeof mode !== 'string' || !safe.includes(mode.toLowerCase())) throw new Error('cleanup requires rollback journals for crash-atomic deletion');
+          }
+        }
         const now = Date.now(), result = [];
         for (const file of files) {
           const expired = 'exists (select 1 from main.sessions s where s.id = f.owner and s.expires <= ?)';

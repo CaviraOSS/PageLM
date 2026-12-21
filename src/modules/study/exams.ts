@@ -68,6 +68,6 @@ export const start_exams = (token: string, exams: spec[], batch: boolean) => {
       } catch { queue.emit(id, { type: 'error', examId: exam.id, error: 'exam generation failed' }); }
     }
     queue.emit(id, { type: 'done' });
-  })().catch(() => queue.emit(id, { type: 'error', error: 'exam generation failed' })).finally(() => queue.finish(id));
+  })().catch(() => queue.emit(id, { type: 'error', error: 'exam generation failed' })).finally(() => queue.finish(id)).catch(err => console.error('job persistence failed', err));
   return id;
 };

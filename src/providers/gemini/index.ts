@@ -1,5 +1,5 @@
 const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models';
-const default_model = 'gemini-2.5-flash';
+const default_model = 'gemini-3.5-flash-lite';
 
 export const settings = (env: Record<string, string | undefined>) => ({
   protocol: 'openai' as const, address: 'https://generativelanguage.googleapis.com/v1beta/openai',
@@ -11,15 +11,20 @@ export interface Options { model?: string; system?: string; temperature?: number
 export interface Part { text?: string; inlineData?: { mimeType: string; data: string } }
 export interface Message { role: 'user' | 'model'; parts: Part[] }
 
-type payload = { candidates?: { content?: { parts?: { text?: unknown }[] } }[] };
-const extract = (data: payload) => data.candidates?.[0]?.content?.parts?.map(part => typeof part.text === 'string' ? part.text : '').join('') || '';
+type payload = { candidates?: { finishReason?: string; content?: { parts?: { text?: unknown }[] } }[] };
+const extract = (data: payload) => {
+  const candidate = data.candidates?.[0];
+  if (candidate?.finishReason && candidate.finishReason !== 'STOP') throw new Error('incomplete Gemini response');
+  return candidate?.content?.parts?.map(part => typeof part.text === 'string' ? part.text : '').join('') || '';
+};
 const build = (contents: Message[], options: Options) => ({
   contents,
   ...(options.system && { systemInstruction: { parts: [{ text: options.system }] } }),
-  ...((options.temperature !== undefined || options.tokens !== undefined) && { generationConfig: { ...(options.temperature !== undefined && { temperature: options.temperature }), ...(options.tokens !== undefined && { maxOutputTokens: options.tokens }) } })
+  generationConfig: { ...(options.temperature !== undefined && { temperature: options.temperature }), maxOutputTokens: options.tokens ?? 16384 }
 });
 const request = async (secret: string, contents: Message[], options: Options, streaming = false) => {
   if (!secret) throw new Error('missing API secret');
+  if (options.tokens !== undefined && (!Number.isSafeInteger(options.tokens) || options.tokens < 1)) throw new Error('invalid token limit');
   const name = options.model || default_model;
   if (!/^[a-zA-Z0-9._-]{1,120}$/.test(name)) throw new Error('invalid model');
   const url = `${endpoint}/${name}:${streaming ? 'streamGenerateContent?alt=sse' : 'generateContent'}`;

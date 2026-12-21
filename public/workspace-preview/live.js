@@ -10,6 +10,8 @@ const original_render = render;
 const original_add_files = addFiles;
 const original_new_session = newSession;
 let opening = 0;
+let session_revision = 0;
+const deleting_chats = new Set();
 
 // Chat history belongs in the server database, not browser storage.
 save = () => {
@@ -24,7 +26,7 @@ composer = () => original_composer().replace('Offline design preview · sample l
 render = (options = {}) => {
   original_render(options);
   if (state.route !== 'learn') return;
-  const pending = !!active().pending;
+  const pending = !!active().pending || deleting_chats.has(active().id);
   const prompt = $('prompt'), send_button = $('sendButton');
   if (prompt) prompt.disabled = pending;
   if (send_button && pending) send_button.disabled = true;
@@ -60,25 +62,58 @@ messageView = (message, index) => {
   return `<article class="message assistant"><div class="assistant-id"><span class="mini-mark">${mark(22)}</span>PageLM</div><div class="lesson">${render_answer(message.text)}</div><div class="msg-actions"><button data-copy-answer="${index}">${icon('copy', 15)} Copy</button><button data-save-answer="${index}">${icon('notes', 15)} Save to notes</button><button data-route="cards">${icon('card', 15)} Flashcards</button><button data-route="quiz">${icon('quiz', 15)} Quiz</button></div></article>`;
 };
 answerText = message => {
-  const node = document.createElement('div');
-  node.innerHTML = render_answer(message.text);
-  return node.innerText || node.textContent || '';
+  let value;
+  try { value = JSON.parse(message.text); } catch { return message.text; }
+  if (!value || typeof value.title !== 'string' || !Array.isArray(value.sections)) return message.text;
+  const text = value => typeof value === 'string' ? value : '';
+  const list = value => Array.isArray(value) ? value.filter(item => typeof item === 'string') : [];
+  const lines = [value.title, text(value.introduction) || text(value.summary)];
+  for (const section of value.sections) {
+    if (!section || typeof section !== 'object') continue;
+    lines.push(text(section.heading));
+    if (!Array.isArray(section.blocks)) {
+      lines.push(...list(section.paragraphs), ...list(section.key_points).map(item => `- ${item}`));
+      continue;
+    }
+    for (const block of section.blocks) {
+      if (!block || typeof block !== 'object') continue;
+      if (block.type === 'paragraph') lines.push(text(block.text));
+      if (block.type === 'callout') lines.push(`${text(block.label)}: ${text(block.text)}`);
+      if (block.type === 'list') lines.push(list(block.items).map(item => `- ${item}`).join('\n'));
+      if (block.type === 'example') lines.push([text(block.question), text(block.explanation)].filter(Boolean).join('\n'));
+      if (block.type === 'table' && Array.isArray(block.rows)) lines.push([list(block.columns), ...block.rows.filter(Array.isArray).map(list)].map(row => row.join(' | ')).join('\n'));
+    }
+  }
+  const terms = list(value.terms);
+  if (terms.length) lines.push(`Important terms: ${terms.join(' · ')}`);
+  if (Array.isArray(value.questions) && value.questions.length) {
+    lines.push('Test your understanding');
+    for (const item of value.questions) if (item && typeof item === 'object') lines.push([text(item.question), text(item.answer)].filter(Boolean).join('\n'));
+  }
+  return lines.filter(Boolean).join('\n\n');
 };
 
-historyList = (filter = '') => state.sessions.filter(session => session.messages.length && session.title.toLowerCase().includes(filter.toLowerCase())).map(session => `<button class="row" data-session="${esc(session.id)}"><span class="row-icon">${icon('learn', 20)}</span><span class="grow"><h3>${esc(session.title)}</h3><p>Learning session</p></span><span class="stamp">${esc(session.when)}</span>${icon('chevron', 17)}</button>`).join('') || '<p style="color:#aaa;padding:14px 0">No matching sessions.</p>';
+historyList = (filter = '') => state.sessions.filter(session => session.messages.length && session.title.toLowerCase().includes(filter.toLowerCase())).map(session => `<div class="library-row history-row"><button class="row" data-session="${esc(session.id)}"><span class="row-icon">${icon('learn', 20)}</span><span class="grow"><h3>${esc(session.title)}</h3><p>Learning session</p></span><span class="stamp">${esc(session.when)}</span>${icon('chevron', 17)}</button><button class="icon-button" data-delete-chat="${esc(session.id)}" aria-label="Delete ${esc(session.title)}" title="Delete session" ${session.pending || deleting_chats.has(session.id) ? 'disabled' : ''}>${icon('trash', 17)}</button></div>`).join('') || '<p style="color:#aaa;padding:14px 0">No matching sessions.</p>';
 
 const refresh_sessions = async () => {
-  const response = await fetch('/chats', { cache: 'no-store' });
-  if (!response.ok) throw new Error('Could not load sessions.');
-  const data = await response.json();
-  if (!Array.isArray(data.chats)) throw new Error('Could not load sessions.');
-  const existing = new Map(state.sessions.map(session => [session.id, session]));
-  const saved = data.chats.map(chat => existing.get(chat.id) || { id: chat.id, title: chat.title, when: new Date(chat.at).toLocaleDateString(), messages: [{ who: 'status', text: 'Loading session…' }], unloaded: true });
-  const local = state.sessions.filter(session => session.pending || !session.messages.length);
-  state.sessions = [...local.filter(session => !saved.some(item => item.id === session.id)), ...saved];
+  const revision = ++session_revision;
+  try {
+    const response = await fetch('/chats', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Could not load sessions.');
+    const data = await response.json();
+    if (revision !== session_revision) return;
+    if (!Array.isArray(data.chats)) throw new Error('Could not load sessions.');
+    const existing = new Map(state.sessions.map(session => [session.id, session]));
+    const saved = data.chats.map(chat => existing.get(chat.id) || { id: chat.id, title: chat.title, when: new Date(chat.at).toLocaleDateString(), messages: [{ who: 'status', text: 'Loading session…' }], unloaded: true });
+    const local = state.sessions.filter(session => session.pending || !session.messages.length);
+    state.sessions = [...local.filter(session => !saved.some(item => item.id === session.id)), ...saved];
+  } catch (error) {
+    if (revision === session_revision) throw error;
+  }
 };
 
 openSession = async session_id => {
+  if (deleting_chats.has(session_id)) return;
   if (state.sessions.some(session => session.pending)) return toast('Wait for the answer before switching sessions.');
   const session = state.sessions.find(item => item.id === session_id);
   if (!session) return;
@@ -130,13 +165,13 @@ addFiles = (files, target) => {
 
 send = async () => {
   const session = active(), question = state.draft.trim();
-  if (session.pending || (!question && !state.attachments.length)) return;
+  if (session.pending || deleting_chats.has(session.id) || (!question && !state.attachments.length)) return;
   opening++;
   const q = question || 'Review the attached material';
   const attachments = [...state.attachments], mode = state.mode, length = state.length;
   session.pending = true; render({ keep: true });
   try {
-    await ready.catch(() => refresh_sessions());
+    await ensure_session();
     const saved = /^[a-f0-9-]{36}$/i.test(session.id);
     const form = new FormData();
     form.set('q', q);
@@ -192,9 +227,15 @@ const ready = refresh_sessions().then(() => {
   if (destination.route === 'learn' && destination.session) void openSession(destination.session);
 }).catch(error => { toast(error.message); throw error; });
 void ready.catch(() => {});
+let session_retry = null;
+const ensure_session = () => ready.catch(() => {
+  if (!session_retry) session_retry = refresh_sessions().catch(error => { session_retry = null; throw error; });
+  return session_retry;
+});
 render();
 
 let card_rows = [], cards_loaded = false, cards_loading = false, card_error = '';
+let card_draft = { question: '', answer: '', tag: '' };
 const stored_card_ratings = stored('card-ratings', {});
 let card_ratings = stored_card_ratings && typeof stored_card_ratings === 'object' && !Array.isArray(stored_card_ratings) ? stored_card_ratings : {};
 const save_card_ratings = () => {
@@ -215,6 +256,7 @@ const load_cards = async () => {
   cards_loading = true; card_error = '';
   if (state.route === 'cards') render({ keep: true });
   try {
+    await ensure_session();
     const response = await fetch('/flashcards', { cache: 'no-store' });
     if (!response.ok) throw new Error('Could not load flashcards.');
     const data = await response.json();
@@ -239,7 +281,7 @@ go = (route, options = {}) => {
 cards = () => {
   const card = card_rows[state.card], reviewed = Object.keys(state.ratings).length;
   const review = cards_loading ? '<p role="status">Loading flashcards…</p>' : card ? `${ledProgress(deck.length, deck.map((_, i) => Object.hasOwn(state.ratings, i)), 'Cards reviewed')}<div class="quiz-counters"><span>${reviewed} / ${deck.length} reviewed</span><span>Card ${state.card + 1} · ${esc(card.tag)}</span></div><button class="recall-card texture-surface ${state.revealed ? 'revealed' : ''}" data-action="flip" aria-label="${state.revealed ? 'Show question' : 'Reveal answer'}"><span class="recall-top"><span class="card-index">${String(state.card + 1).padStart(2, '0')} / ${String(deck.length).padStart(2, '0')} · ${state.revealed ? 'ANSWER' : 'QUESTION'}</span>${asciiArt('cards', 'recall-art')}</span><strong>${esc(state.revealed ? card.answer : card.question)}</strong><small>${state.revealed ? 'Tap to see question' : 'Tap to reveal answer'}</small></button><div class="rating-set">${['Again', 'Hard', 'Good', 'Easy'].map(label => `<button data-rate="${label}" ${state.revealed ? '' : 'disabled'}>${label}</button>`).join('')}</div><div class="bottom-actions">${button('Previous', 'card-prev', 'left', 'secondary')}${button('Delete card', 'delete-live-card', 'trash', 'secondary')}${button('Next', 'card-next', 'right', 'primary')}</div>` : '<p>No flashcards yet. Add one below to start reviewing.</p>';
-  return page(back() + `<div class="practice-shell">${head('Flashcards', 'Active recall')}${card_error ? `<p role="alert">${esc(card_error)}</p>${button('Try again', 'reload-live-cards', '', 'secondary')}` : ''}${review}<div class="section-title">Add a card</div><form id="liveCardForm" class="live-card-form"><label>Question<textarea class="editor" name="question" maxlength="10000" required></textarea></label><label>Answer<textarea class="editor" name="answer" maxlength="10000" required></textarea></label><label>Tag<input name="tag" maxlength="200" required></label><button class="action primary" type="submit" ${cards_loading ? 'disabled' : ''}>Save card</button></form></div>`);
+  return page(back() + `<div class="practice-shell">${head('Flashcards', 'Active recall')}${card_error ? `<p role="alert">${esc(card_error)}</p>${button('Try again', 'reload-live-cards', '', 'secondary')}` : ''}${review}<div class="section-title">Add a card</div><form id="liveCardForm" class="live-card-form"><label>Question<textarea class="editor" name="question" maxlength="10000" required>${esc(card_draft.question)}</textarea></label><label>Answer<textarea class="editor" name="answer" maxlength="10000" required>${esc(card_draft.answer)}</textarea></label><label>Tag<input name="tag" maxlength="200" value="${esc(card_draft.tag)}" required></label><button class="action primary" type="submit" ${cards_loading ? 'disabled' : ''}>Save card</button></form></div>`);
 };
 views.cards = cards;
 const original_context = contextBody;
@@ -252,7 +294,7 @@ action = name => {
   if (name === 'reload-live-cards') { void load_cards(); return; }
   if (name === 'delete-live-card') {
     const card = card_rows[state.card];
-    if (!card || cards_loading) return;
+    if (!card || cards_loading || !window.confirm('Delete this flashcard?')) return;
     cards_loading = true; render({ keep: true });
     void fetch(`/flashcards/${encodeURIComponent(card.id)}`, { method: 'DELETE' }).then(response => {
       if (!response.ok) throw new Error('delete failed');
@@ -263,17 +305,25 @@ action = name => {
   original_action(name);
 };
 
+document.addEventListener('input', event => {
+  const target = event.target;
+  if (target.form?.id === 'liveCardForm' && Object.hasOwn(card_draft, target.name)) card_draft[target.name] = target.value;
+});
 document.addEventListener('submit', event => {
   if (event.target.id !== 'liveCardForm') return;
   event.preventDefault();
   if (cards_loading) return;
-  const form = new FormData(event.target), question = String(form.get('question') || '').trim(), answer = String(form.get('answer') || '').trim(), tag = String(form.get('tag') || '').trim();
+  const form = new FormData(event.target);
+  card_draft = { question: String(form.get('question') || ''), answer: String(form.get('answer') || ''), tag: String(form.get('tag') || '') };
+  const submitted = { ...card_draft };
+  const question = submitted.question.trim(), answer = submitted.answer.trim(), tag = submitted.tag.trim();
   if (!question || !answer || !tag) return;
   const submit = event.target.querySelector('button[type="submit"]');
   if (submit) submit.disabled = true;
   cards_loading = true;
-  void fetch('/flashcards', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, answer, tag }) }).then(response => {
+  void ensure_session().then(() => fetch('/flashcards', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, answer, tag }) })).then(response => {
     if (!response.ok) throw new Error('save failed');
+    if (Object.keys(submitted).every(key => card_draft[key] === submitted[key])) card_draft = { question: '', answer: '', tag: '' };
     cards_loading = false; state.card = 0; return load_cards();
   }).catch(() => { cards_loading = false; if (submit) submit.disabled = false; toast('Could not save the card. Check the fields and try again.'); });
 });
@@ -317,7 +367,7 @@ document.addEventListener('submit', event => {
   quiz_topic = topic; quiz_busy = true; quiz_error = ''; render({ keep: true });
   void (async () => {
     try {
-      await ready.catch(() => refresh_sessions());
+      await ensure_session();
       const response = await fetch('/quiz', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic }) });
       if (!response.ok) throw new Error('Could not start the quiz.');
       const data = await response.json(), url = new URL(data.stream, location.href);
@@ -349,6 +399,7 @@ let server_tasks = [], tasks_loaded = false, tasks_busy = false, tasks_error = '
 let task_draft = { title: '', due: '', minutes: '60' };
 state.tasks = [];
 const load_tasks = async () => {
+  await ensure_session();
   const response = await fetch('/tasks', { cache: 'no-store' });
   if (!response.ok) throw new Error('Could not load tasks and sources.');
   const data = await response.json();
@@ -362,13 +413,14 @@ const update_tasks = async (url, method, body) => {
   if (tasks_busy) return false;
   tasks_busy = true; tasks_error = '';
   try {
+    await ensure_session();
     const options = { method };
     if (body instanceof FormData) options.body = body;
     else if (body) { options.headers = { 'content-type': 'application/json' }; options.body = JSON.stringify(body); }
-    const response = await fetch(url, options);
+    const response = await fetch(url, options).catch(() => { throw new Error('Could not update tasks or sources.'); });
     if (!response.ok) {
       const data = response.status === 409 ? await response.json().catch(() => ({})) : {};
-      const conflict = data.error === 'source storage full' ? 'Source storage is full. Remove a source and try again.' : url === '/tasks' && method === 'POST' ? 'The planner holds up to 1,000 tasks. Remove one to add another.' : url.endsWith('/files') && method === 'POST' ? 'This task cannot hold any more files.' : 'This task changed. Reload and try again.';
+      const conflict = data.error === 'source storage full' ? 'Source storage is full. Remove a source and try again.' : data.error === 'slot has an active session' ? 'Stop the active study session before skipping this slot.' : data.error === 'slot is completed' ? 'Completed slots cannot be skipped.' : url === '/tasks' && method === 'POST' ? 'The planner holds up to 1,000 tasks. Remove one to add another.' : url.endsWith('/files') && method === 'POST' ? 'This task cannot hold any more files.' : 'This task changed. Reload and try again.';
       throw new Error(response.status === 409 ? conflict : 'Could not update tasks or sources.');
     }
     await load_tasks(); return true;
@@ -386,7 +438,7 @@ go = (route, options = {}) => {
 
 views.planner = () => {
   const complete = server_tasks.filter(task => task.status === 'done').length;
-  const rows = server_tasks.map(task => `<div class="task ${task.status === 'done' ? 'done' : ''}"><button class="check" role="checkbox" aria-checked="${task.status === 'done'}" aria-label="${esc(task.title)}" data-live-task-check="${esc(task.id)}" ${tasks_busy ? 'disabled' : ''}>${icon('check', 15)}</button><span class="task-text">${esc(task.title)}<small class="live-task-meta">Due ${esc(new Date(task.dueAt).toLocaleString())} · ${esc(task.estMins)} min</small>${Array.isArray(task.plan?.slots) ? task.plan.slots.map(slot => `<label class="live-slot"><input type="checkbox" data-live-slot-task="${esc(task.id)}" data-live-slot="${esc(slot.id)}" ${slot.done ? 'checked' : ''} ${tasks_busy ? 'disabled' : ''}> ${esc(new Date(slot.start).toLocaleString())} – ${esc(new Date(slot.end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</label>`).join('') : ''}${task.plan?.unscheduledMins ? `<small class="live-task-meta">${esc(task.plan.unscheduledMins)} min not scheduled</small>` : ''}</span><button class="icon-button" data-live-task-plan="${esc(task.id)}" aria-label="Plan ${esc(task.title)}" title="Plan task" ${tasks_busy || task.status === 'done' ? 'disabled' : ''}>${icon('clock', 16)}</button><button class="icon-button" data-live-task-delete="${esc(task.id)}" aria-label="Remove ${esc(task.title)}" title="Remove assignment" ${tasks_busy ? 'disabled' : ''}>${icon('trash', 16)}</button></div>`).join('');
+  const rows = server_tasks.map(task => `<div class="task ${task.status === 'done' ? 'done' : ''}"><button class="check" role="checkbox" aria-checked="${task.status === 'done'}" aria-label="${esc(task.title)}" data-live-task-check="${esc(task.id)}" ${tasks_busy ? 'disabled' : ''}>${icon('check', 15)}</button><span class="task-text">${esc(task.title)}<small class="live-task-meta">Due ${esc(new Date(task.dueAt).toLocaleString())} · ${esc(task.estMins)} min</small>${Array.isArray(task.plan?.slots) ? task.plan.slots.map(slot => `<span class="live-slot"><label><input type="checkbox" data-live-slot-task="${esc(task.id)}" data-live-slot="${esc(slot.id)}" ${slot.done ? 'checked' : ''} ${tasks_busy ? 'disabled' : ''}> ${esc(new Date(slot.start).toLocaleString())} – ${esc(new Date(slot.end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</label> <button class="live-slot-skip" data-live-slot-skip="${esc(slot.id)}" data-live-task="${esc(task.id)}" ${tasks_busy || slot.done ? 'disabled' : ''}>Skip and reschedule</button></span>`).join('') : ''}${task.plan?.unscheduledMins ? `<small class="live-task-meta">${esc(task.plan.unscheduledMins)} min not scheduled</small>` : ''}</span><button class="icon-button" data-live-task-edit="${esc(task.id)}" aria-label="Edit ${esc(task.title)}" title="Edit task" ${tasks_busy ? 'disabled' : ''}>${icon('edit', 16)}</button><button class="icon-button" data-live-task-plan="${esc(task.id)}" aria-label="Plan ${esc(task.title)}" title="Plan task" ${tasks_busy || task.status === 'done' ? 'disabled' : ''}>${icon('clock', 16)}</button><button class="icon-button" data-live-task-delete="${esc(task.id)}" aria-label="Remove ${esc(task.title)}" title="Remove assignment" ${tasks_busy ? 'disabled' : ''}>${icon('trash', 16)}</button></div>`).join('');
   return page(back() + head('Homework planner', `${complete} of ${server_tasks.length} completed`, button('Plan the week', 'live-weekly', 'clock', 'secondary', tasks_busy || !server_tasks.length ? 'disabled' : '')) + `${tasks_error ? `<p role="alert">${esc(tasks_error)}</p>` : ''}<form id="taskForm" class="live-task-form"><label>Assignment<input id="taskText" name="title" maxlength="500" value="${esc(task_draft.title)}" required></label><label>Due date<input name="due" type="datetime-local" value="${esc(task_draft.due)}" required></label><label>Estimated minutes<input name="minutes" type="number" min="1" max="100000" value="${esc(task_draft.minutes)}" required></label><button class="action primary" type="submit" ${tasks_busy ? 'disabled' : ''}>${icon('plus', 18)} Add</button></form><div class="list">${tasks_busy && !tasks_loaded ? '<p role="status">Loading tasks…</p>' : rows || '<p>No tasks yet. Add one to begin.</p>'}</div>`);
 };
 const before_planner_render = render;
@@ -395,10 +447,12 @@ render = (options = {}) => {
   if (state.route !== 'planner') return;
   $('taskForm').onsubmit = event => {
     event.preventDefault();
-    const form = new FormData(event.target), title = String(form.get('title') || '').trim(), date = new Date(String(form.get('due') || '')), estimate = Number(form.get('minutes'));
+    const form = new FormData(event.target);
+    task_draft = { title: String(form.get('title') || ''), due: String(form.get('due') || ''), minutes: String(form.get('minutes') || '') };
+    const submitted = { ...task_draft }, title = submitted.title.trim(), date = new Date(submitted.due), estimate = Number(submitted.minutes);
     if (!title || !Number.isFinite(date.getTime()) || !Number.isInteger(estimate) || estimate < 1 || estimate > 100000) return toast('Enter a title, due date and estimate.');
     void update_tasks('/tasks', 'POST', { title, dueAt: date.toISOString(), estMins: estimate, priority: 3, status: 'todo' }).then(ok => {
-      if (ok) { task_draft = { title: '', due: '', minutes: '60' }; if (state.route === 'planner') render({ keep: true }); }
+      if (ok && Object.keys(submitted).every(key => task_draft[key] === submitted[key])) { task_draft = { title: '', due: '', minutes: '60' }; if (state.route === 'planner') render({ keep: true }); }
     });
   };
 };
@@ -413,8 +467,17 @@ views.library = () => original_library()
   .replace('<button class="drop-area', `<label class="live-source-task">Attach to a planner task<select id="sourceTask" ${tasks_busy ? 'disabled' : ''}><option value="">Choose a task</option>${server_tasks.map(task => `<option value="${esc(task.id)}" ${source_task === task.id ? 'selected' : ''}>${esc(task.title)}</option>`).join('')}</select></label>${tasks_error ? `<p role="alert">${esc(tasks_error)}</p>` : ''}<button class="drop-area`)
   .replace('Files are recorded by name and size in this demo; their content is not uploaded or indexed.', 'Attach PDF, DOCX, TXT or Markdown files to a task. Files are available to your study tools.');
 const prior_dialog = openDialog;
+let task_edit = null;
 openDialog = (type, data) => {
   prior_dialog(type, data);
+  if (type === 'task-edit') {
+    const date = new Date(data.dueAt);
+    task_edit = { id: data.id, title: data.title, due: new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16), minutes: data.estMins };
+    $('dialog').setAttribute('aria-label', 'Edit task');
+    $('dialog').innerHTML = dialogHead('Edit task') + `<form id="liveTaskEdit" class="live-card-form"><label>Assignment<input name="title" maxlength="500" value="${esc(task_edit.title)}" required></label><label>Due date<input type="datetime-local" name="due" value="${esc(task_edit.due)}" required></label><label>Estimated minutes<input type="number" name="minutes" min="1" max="100000" value="${esc(task_edit.minutes)}" required></label><small>Changing the title may refresh suggested steps. After changing the deadline or estimate, plan the task again to update its study slots.</small><p id="liveTaskEditError" role="alert"></p><button class="action primary" type="submit">Save changes</button></form>`;
+    $('dialog').querySelector('input')?.focus({ preventScroll: true });
+    return;
+  }
   if (type !== 'source') return;
   const path = `/tasks/${encodeURIComponent(data.task_id)}/files/${encodeURIComponent(data.id)}`;
   $('dialog').innerHTML = dialogHead(data.name) + `<div class="source"><span class="file-icon">${esc(data.name.split('.').pop().toUpperCase().slice(0, 5))}</span><span class="file-text"><b>${esc(data.name)}</b><small>${esc(data.size)}</small></span></div><div class="bottom-actions"><a class="action secondary" href="${path}">Download</a><button class="action primary" data-live-source-ask="${esc(data.id)}">${icon('learn', 18)} Ask about this source</button></div>`;
@@ -455,34 +518,91 @@ document.addEventListener('input', event => {
   const target = event.target;
   if (target.form?.id === 'taskForm' && Object.hasOwn(task_draft, target.name)) task_draft[target.name] = target.value;
 });
+document.addEventListener('submit', event => {
+  if (event.target.id !== 'liveTaskEdit') return;
+  event.preventDefault();
+  if (!task_edit || tasks_busy) return;
+  const form = new FormData(event.target), title = String(form.get('title') || '').trim(), due = String(form.get('due') || ''), minutes = Number(form.get('minutes'));
+  const date = new Date(due), error = $('liveTaskEditError');
+  if (!title || !Number.isFinite(date.getTime()) || !Number.isInteger(minutes) || minutes < 1 || minutes > 100000) { error.textContent = 'Enter a title, due date and estimate.'; return; }
+  const edit = task_edit, changes = {};
+  if (title !== edit.title) changes.title = title;
+  if (due !== edit.due) changes.dueAt = date.toISOString();
+  if (minutes !== edit.minutes) changes.estMins = minutes;
+  if (!Object.keys(changes).length) { closeDialog(); return; }
+  const submit = event.target.querySelector('button[type="submit"]');
+  if (submit) submit.disabled = true;
+  void update_tasks(`/tasks/${encodeURIComponent(edit.id)}`, 'PATCH', changes).then(ok => {
+    if (state.dialog !== 'task-edit' || task_edit !== edit) return;
+    if (ok) closeDialog();
+    else { error.textContent = tasks_error || 'Could not update the task.'; if (submit) submit.disabled = false; }
+  });
+});
 document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   const data = button.dataset;
+  if (data.deleteChat) {
+    const session = state.sessions.find(item => item.id === data.deleteChat);
+    if (!session || session.pending || deleting_chats.has(session.id)) return;
+    if (!window.confirm(`Delete "${session.title}" and its messages, uploaded text and unsent draft?`)) return;
+    const id = session.id;
+    deleting_chats.add(id); opening++; session_revision++; render({ keep: true });
+    void fetch(`/chats/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(response => {
+      if (!response.ok) throw new Error(response.status === 409 ? 'Wait for this answer to finish before deleting the session.' : response.status === 503 ? 'Chat deletion is unavailable because of the database configuration. Contact the administrator.' : 'Could not delete the session.');
+      session_revision++;
+      state.sessions = state.sessions.filter(item => item.id !== id);
+      if (state.active === id) {
+        let blank = state.sessions.find(item => !item.messages.length);
+        if (!blank) { blank = { id: 'draft', title: 'New chat', when: 'Now', messages: [] }; state.sessions.unshift(blank); }
+        activateSession(blank.id);
+        if (state.route === 'learn') historyPush('learn');
+      }
+      drafts.delete(id);
+    }).catch(error => toast(error instanceof Error ? error.message : 'Could not delete the session.'))
+      .finally(() => { deleting_chats.delete(id); render({ keep: true }); });
+    return;
+  }
   if (data.liveTaskCheck) {
     const task = server_tasks.find(item => item.id === data.liveTaskCheck);
     if (task) void update_tasks(`/tasks/${encodeURIComponent(task.id)}`, 'PATCH', { status: task.status === 'done' ? 'todo' : 'done' });
   }
-  if (data.liveTaskDelete) void update_tasks(`/tasks/${encodeURIComponent(data.liveTaskDelete)}`, 'DELETE');
+  if (data.liveTaskEdit && !tasks_busy) {
+    const task = server_tasks.find(item => item.id === data.liveTaskEdit);
+    if (task) openDialog('task-edit', task);
+  }
+  if (data.liveSlotSkip && !tasks_busy) {
+    const task = server_tasks.find(item => item.id === data.liveTask), slot = task?.plan?.slots?.find(item => item.id === data.liveSlotSkip);
+    if (slot && !slot.done && window.confirm('Skip this study slot and reschedule the remaining time?')) void update_tasks(`/slots/${encodeURIComponent(task.id)}/${encodeURIComponent(slot.id)}`, 'PATCH', { skip: true });
+  }
+  if (data.liveTaskDelete) {
+    const task = server_tasks.find(item => item.id === data.liveTaskDelete);
+    if (task && !tasks_busy && window.confirm(`Delete "${task.title}"? Its attached sources, study sessions and reminders will also be deleted.`)) void update_tasks(`/tasks/${encodeURIComponent(task.id)}`, 'DELETE');
+  }
   if (data.liveTaskPlan) void update_tasks(`/tasks/${encodeURIComponent(data.liveTaskPlan)}/plan`, 'POST');
   if (data.liveSourceDelete) {
     const source = state.sources.find(item => item.id === data.liveSourceDelete);
-    if (source) void update_tasks(`/tasks/${encodeURIComponent(source.task_id)}/files/${encodeURIComponent(source.id)}`, 'DELETE');
+    if (source && !tasks_busy && window.confirm(`Delete "${source.name}" from this task?`)) void update_tasks(`/tasks/${encodeURIComponent(source.task_id)}/files/${encodeURIComponent(source.id)}`, 'DELETE');
   }
   if (data.liveSourceAsk) {
     const source = state.sources.find(item => item.id === data.liveSourceAsk);
     if (!source || state.sessions.some(session => session.pending)) return toast('Wait for the current answer first.');
+    const request = opening;
     void (async () => {
       try {
         const response = await fetch(`/tasks/${encodeURIComponent(source.task_id)}/files/${encodeURIComponent(source.id)}`);
         if (!response.ok) throw new Error('download failed');
         const blob = await response.blob();
         if (!blob.size || blob.size > 1048576) throw new Error('invalid source');
+        if (request !== opening || state.sessions.some(session => session.pending)) return;
+        const blank = state.sessions.find(session => !session.messages.length);
+        const draft = blank?.id === state.active ? { draft: state.draft, attachments: state.attachments } : drafts.get(blank?.id);
+        if (draft && (draft.draft.trim() || draft.attachments.length)) return toast('Send or clear your new-chat draft before adding this source.');
         closeDialog(); newSession();
         state.draft = `Explain the key concepts from ${source.name}`;
         addFiles([new File([blob], source.name, { type: source.mime })], 'attach');
         render({ focus: innerWidth > 740 });
-      } catch { toast('Could not open this source.'); }
+      } catch { if (request === opening) toast('Could not open this source.'); }
     })();
   }
 });
@@ -504,7 +624,7 @@ const load_saved = async (kind, more = false) => {
   if (more && !saved.next) return;
   saved.busy = true;
   try {
-    await ready.catch(() => refresh_sessions());
+    await ensure_session();
     const path = kind === 'notes' ? '/smartnotes' : '/podcast';
     const response = await fetch(path + (more ? `?after=${encodeURIComponent(saved.next)}` : ''), { cache: 'no-store' });
     if (!response.ok) throw new Error('load failed');
@@ -579,7 +699,7 @@ document.addEventListener('submit', event => {
   notes_busy = true; notes_error = ''; notes_file = ''; notes_status = 'Creating notes…'; render({ keep: true });
   void (async () => {
     try {
-      await ready.catch(() => refresh_sessions());
+      await ensure_session();
       const response = await fetch('/smartnotes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) });
       if (!response.ok) throw new Error(response.status === 409 ? 'Generated-file storage is full. Delete saved files or contact the administrator.' : 'Could not start note generation.');
       const data = await response.json(), url = new URL(data.stream, location.href);
@@ -640,7 +760,7 @@ document.addEventListener('submit', event => {
   const file = recording; transcript_busy = true; transcript_error = ''; render({ keep: true });
   void (async () => {
     try {
-      await ready.catch(() => refresh_sessions());
+      await ensure_session();
       const form = new FormData(); form.set('file', file);
       const response = await fetch('/transcriber', { method: 'POST', body: form });
       if (!response.ok) {
@@ -672,7 +792,7 @@ document.addEventListener('submit', event => {
   map_topic = topic; map_busy = true; map_error = ''; render({ keep: true });
   void (async () => {
     try {
-      await ready.catch(() => refresh_sessions());
+      await ensure_session();
       const response = await fetch('/mindmap', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic }) });
       if (!response.ok) throw new Error(response.status === 429 ? 'Mind map generation is busy. Try again shortly.' : 'Could not create the mind map. Check your model settings.');
       const data = await response.json(), map = data.map;
@@ -694,7 +814,7 @@ document.addEventListener('submit', event => {
   podcast_topic = topic; podcast_busy = true; podcast_data = null; podcast_file = ''; podcast_error = ''; podcast_status = 'Preparing your script…'; render({ keep: true });
   void (async () => {
     try {
-      await ready.catch(() => refresh_sessions());
+      await ensure_session();
       const response = await fetch('/podcast', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic }) });
       if (!response.ok) throw new Error(response.status === 409 ? 'Generated-file storage is full. Delete saved files or contact the administrator.' : 'Could not start the podcast.');
       const job = await response.json(), url = new URL(job.stream, location.href);
@@ -772,7 +892,7 @@ document.addEventListener('submit', event => {
   companion_busy = true; companion_error = ''; render({ keep: true });
   void (async () => {
     try {
-      await ready.catch(() => refresh_sessions());
+      await ensure_session();
       const response = await fetch('/api/companion/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       if (!response.ok) throw new Error(response.status === 429 ? 'The companion is busy. Try again shortly.' : response.status === 404 ? 'The source is no longer available.' : 'Could not answer from this material.');
       const data = await response.json(), result = data.companion;
@@ -806,6 +926,7 @@ const load_exam_definitions = async () => {
   if (exam_loading) return;
   exam_loading = true; exam_error = '';
   try {
+    await ensure_session();
     const response = await fetch('/exams', { cache: 'no-store' });
     if (!response.ok) throw new Error('Could not load exams.');
     const data = await response.json();
@@ -848,7 +969,7 @@ document.addEventListener('submit', event => {
   const selected = exam_selected; exam_busy = true; exam_error = ''; render({ keep: true });
   void (async () => {
     try {
-      await ready.catch(() => refresh_sessions());
+      await ensure_session();
       const response = await fetch('/exam', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ examId: selected }) });
       if (!response.ok) throw new Error('Could not start the exam.');
       const data = await response.json(), url = new URL(data.stream, location.href);
@@ -880,14 +1001,19 @@ document.addEventListener('submit', event => {
 });
 if (state.route === 'exam') void load_exam_definitions();
 
-let debate_list = [], debate_current = null, debate_topic = '', debate_position = 'for', debate_busy = false, debate_error = '', debates_loaded = false;
+let debate_list = [], debate_next = null, debate_current = null, debate_topic = '', debate_position = 'for', debate_busy = false, debate_error = '', debates_loaded = false;
 state.debate = '';
-const load_debates = async () => {
-  const response = await fetch('/debates', { cache: 'no-store' });
+const load_debates = async (more = false) => {
+  if (more && !debate_next) return;
+  await ensure_session();
+  const response = await fetch('/debates' + (more ? `?before=${encodeURIComponent(debate_next)}` : ''), { cache: 'no-store' });
   if (!response.ok) throw new Error('Could not load debates.');
   const data = await response.json();
-  if (!Array.isArray(data.debates)) throw new Error('Could not load debates.');
-  debate_list = data.debates; debates_loaded = true;
+  const next = data.next ?? null;
+  if (!Array.isArray(data.debates) || (next !== null && (typeof next !== 'string' || !/^(0|[1-9]\d{0,15}):[a-f0-9-]{36}$/i.test(next)))) throw new Error('Could not load debates.');
+  const known = new Set(more ? debate_list.map(item => item.id) : []);
+  debate_list = [...(more ? debate_list : []), ...data.debates.filter(item => !known.has(item.id))];
+  debate_next = next; debates_loaded = true;
 };
 const load_debate = async id => {
   const response = await fetch(`/debate/${encodeURIComponent(id)}`, { cache: 'no-store' });
@@ -906,7 +1032,7 @@ go = (route, options = {}) => {
 };
 views.debate = () => {
   const current = debate_current, review = current?.analysis;
-  const history = debate_list.length ? `<div class="section-title">Recent debates</div><div class="list">${debate_list.map(item => `<button class="row" data-live-debate-open="${esc(item.id)}" ${debate_busy ? 'disabled' : ''}><span class="grow"><h3>${esc(item.topic)}</h3><p>${esc(item.position)}</p></span>${icon('chevron', 15)}</button>`).join('')}</div>` : '';
+  const history = debate_list.length || debate_next ? `<div class="section-title">Recent debates</div><div class="list">${debate_list.map(item => `<div class="library-row history-row"><button class="row" data-live-debate-open="${esc(item.id)}" ${debate_busy ? 'disabled' : ''}><span class="grow"><h3>${esc(item.topic)}</h3><p>${esc(item.position)}</p></span>${icon('chevron', 15)}</button><button class="icon-button" data-live-debate-delete="${esc(item.id)}" aria-label="Delete ${esc(item.topic)}" title="Delete debate" ${debate_busy ? 'disabled' : ''}>${icon('trash', 17)}</button></div>`).join('')}</div>${debate_next ? `<button class="action secondary" data-live-debate-more ${debate_busy ? 'disabled' : ''}>Load more</button>` : ''}` : '';
   const review_groups = review ? [['Your strengths', review.userStrengths], ['Ways to improve', review.userWeaknesses], ['Opponent strengths', review.aiStrengths], ['Opponent weaknesses', review.aiWeaknesses], ['Key moments', review.keyMoments]].filter(([, items]) => Array.isArray(items) && items.length).map(([heading, items]) => `<h3>${heading}</h3><ul>${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul>`).join('') : '';
   const discussion = current ? `<div class="lesson"><h2>${esc(current.topic)}</h2><p>Your position: ${esc(current.position)}</p>${current.messages.length ? current.messages.map(message => `<article><h3>${message.role === 'user' ? 'You' : 'Opponent'}</h3><p>${esc(message.content)}</p></article>`).join('') : '<p>Make the opening argument.</p>'}${current.status && current.status !== 'active' ? `<p>Debate ended${current.winner ? ` · ${esc(current.winner === 'draw' ? 'Draw' : current.winner === 'user' ? 'You won' : 'Opponent won')}` : ''}.</p>` : ''}${review ? `<h2>Review</h2><p>${esc(review.reason)}</p>${review_groups}<p>${esc(review.overallAssessment)}</p>` : ''}</div>` : '<p>Start a debate or open a previous one.</p>';
   const active = current && (!current.status || current.status === 'active');
@@ -964,9 +1090,9 @@ document.addEventListener('submit', event => {
   debate_busy = true; debate_error = ''; render({ keep: true });
   void (async () => {
     try {
-      await ready.catch(() => refresh_sessions());
+      await ensure_session();
       const response = await fetch('/debate/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic, position: debate_position }) });
-      if (!response.ok) throw new Error('Could not start debate.');
+      if (!response.ok) throw new Error(response.status === 409 ? 'The debate limit is reached. Delete a debate before starting another.' : 'Could not start debate.');
       const data = await response.json();
       if (!/^[a-f0-9-]{36}$/i.test(data.debateId)) throw new Error('Invalid debate.');
       const [current] = await Promise.all([load_debate(data.debateId), load_debates()]);
@@ -976,8 +1102,25 @@ document.addEventListener('submit', event => {
   })();
 });
 document.addEventListener('click', event => {
-  const button = event.target.closest('button'), id = button?.dataset.liveDebateOpen;
-  if (!id || debate_busy) return;
+  const button = event.target.closest('button'), id = button?.dataset.liveDebateOpen, remove = button?.dataset.liveDebateDelete;
+  if (debate_busy) return;
+  if (button && Object.hasOwn(button.dataset, 'liveDebateMore')) {
+    debate_busy = true; debate_error = ''; render({ keep: true });
+    void load_debates(true).catch(() => { debate_error = 'Could not load more debates.'; }).finally(() => { debate_busy = false; if (state.route === 'debate') render({ keep: true }); });
+    return;
+  }
+  if (remove) {
+    const item = debate_list.find(value => value.id === remove);
+    if (!item || !window.confirm(`Delete "${item.topic}", its arguments and review, and any unsent argument?`)) return;
+    debate_busy = true; debate_error = ''; render({ keep: true });
+    void fetch(`/debate/${encodeURIComponent(remove)}`, { method: 'DELETE' }).then(response => {
+      if (!response.ok) throw new Error('delete failed');
+      debate_list = debate_list.filter(value => value.id !== remove);
+      if (debate_current?.id === remove) { debate_current = null; state.debate = ''; }
+    }).catch(() => { debate_error = 'Could not delete the debate.'; }).finally(() => { debate_busy = false; if (state.route === 'debate') render({ keep: true }); });
+    return;
+  }
+  if (!id) return;
   debate_busy = true; debate_error = '';
   void load_debate(id).then(session => { debate_current = session; state.debate = ''; }).catch(() => { debate_error = 'Could not open debate.'; }).finally(() => { debate_busy = false; if (state.route === 'debate') render({ keep: true }); });
 });
@@ -1026,6 +1169,7 @@ void ready.then(() => {
 
 let reminder_socket = null, reminder_timer = null, reminder_attempt = 0, reminder_paused = false, reminder_connecting = false;
 let reminder_connected = false, reminder_busy = false, reminder_expanded = false;
+let reminder_cursor = null;
 let reminder_draft = { text: '', due: '', task: '' };
 const reminder_queue = [];
 let reminder_skipped = 0;
@@ -1056,19 +1200,24 @@ const connect_reminders = async () => {
   if (reminder_paused || reminder_socket || reminder_connecting) return;
   reminder_connecting = true;
   try {
-    await ready.catch(() => refresh_sessions());
+    await ensure_session();
     if (reminder_paused) return;
     const url = new URL('/ws/planner', location.href); url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    if (reminder_cursor !== null) url.searchParams.set('after', String(reminder_cursor));
     const socket = new WebSocket(url); reminder_socket = socket;
     socket.onopen = () => { if (reminder_socket !== socket) return; reminder_connected = true; reminder_attempt = 0; reminder_status(); };
     socket.onmessage = event => {
+      if (reminder_socket !== socket) return;
       try {
         const value = JSON.parse(event.data);
+        if (value.type === 'ready' && Number.isSafeInteger(value.cursor) && value.cursor >= 0) { reminder_cursor = value.cursor; return; }
+        if (Number.isSafeInteger(value.seq) && value.seq >= 0 && reminder_cursor !== null && value.seq <= reminder_cursor) return;
         const notice = value.type === 'reminder' || value.type === 'break.reminder' ? value.text : ['daily.digest', 'evening.review'].includes(value.type) ? value.message : '';
         if (typeof notice === 'string' && notice.trim()) {
           if (reminder_queue.length < 1000) reminder_queue.push(notice); else reminder_skipped++;
           show_reminder();
         }
+        if (Number.isSafeInteger(value.seq) && value.seq >= 0) reminder_cursor = value.seq;
       } catch { /* ignore malformed events */ }
     };
     socket.onerror = () => socket.close();
@@ -1096,15 +1245,18 @@ document.addEventListener('submit', event => {
   if (event.target.id !== 'liveReminderForm') return;
   event.preventDefault();
   if (reminder_busy) return;
-  const form = new FormData(event.target), text = String(form.get('text') || '').trim(), date = new Date(String(form.get('due') || '')), task = String(form.get('task') || '');
+  const form = new FormData(event.target);
+  reminder_draft = { text: String(form.get('text') || ''), due: String(form.get('due') || ''), task: String(form.get('task') || '') };
+  const submitted = { ...reminder_draft }, text = submitted.text.trim(), date = new Date(submitted.due), task = submitted.task;
   if (!text || !Number.isFinite(date.getTime())) return toast('Enter a reminder and a valid time.');
   reminder_busy = true; reminder_expanded = true; render({ keep: true });
   void (async () => {
     try {
-      await ready.catch(() => refresh_sessions());
+      await ensure_session();
       const response = await fetch('/reminders/schedule', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, scheduledFor: date.toISOString(), ...(task ? { taskId: task } : {}) }) });
       if (!response.ok) throw new Error(response.status === 404 ? 'That task is no longer available.' : 'Could not schedule the reminder.');
-      reminder_draft = { text: '', due: '', task: '' }; toast('Reminder scheduled.');
+      if (Object.keys(submitted).every(key => reminder_draft[key] === submitted[key])) reminder_draft = { text: '', due: '', task: '' };
+      toast('Reminder scheduled.');
     } catch (error) { toast(error instanceof Error ? error.message : 'Could not schedule the reminder.'); }
     finally { reminder_busy = false; if (state.route === 'planner') render({ keep: true }); }
   })();

@@ -49,13 +49,15 @@ const sources_full = (key: string, files: file[]) => {
 };
 const list_tasks = (key: string) => db().prepare('select data from tasks where owner = ? order by due limit 1000').all(key).map(row => JSON.parse(String(row.data)) as stored_task);
 const save_task = (key: string, value: stored_task) => db().prepare('update tasks set due = ?, data = ? where owner = ? and id = ?').run(value.dueAt, JSON.stringify(value), key, value.id);
+const active_slots = (key: string, id: string) => new Set(db().prepare("select json_extract(data, '$.slotId') as slot from study_sessions where owner = ? and task = ? and status = 'active'").all(key, id).map(row => row.slot).filter((slot): slot is string => typeof slot === 'string'));
 const replan = (key: string, current: stored_task, skip?: string) => {
   if (!current.plan) return null;
-  const now = Date.now();
-  const preserved = current.plan.slots.filter(slot => slot.id !== skip && (slot.done || Date.parse(slot.start) >= now));
+  const now = Date.now(), active = active_slots(key, current.id);
+  const preserved = current.plan.slots.filter(slot => slot.id !== skip && (slot.done || active.has(slot.id) || Date.parse(slot.start) >= now));
   const occupied = list_tasks(key).filter(task => task.id !== current.id).flatMap(task => task.plan?.slots || []);
+  const skipped = current.plan.slots.find(slot => slot.id === skip);
   const used = preserved.reduce((total, slot) => total + (Date.parse(slot.end) - Date.parse(slot.start)) / 60000, 0);
-  const [next] = schedule([{ ...current, estMins: Math.max(0, current.estMins - used) }], current.plan.policy, [...occupied, ...preserved]);
+  const [next] = schedule([{ ...current, estMins: Math.max(0, current.estMins - used) }], current.plan.policy, [...occupied, ...preserved, ...(skipped ? [skipped] : [])]);
   return { ...current, plan: { ...next.plan, slots: [...preserved, ...next.plan.slots].sort((a, b) => a.start.localeCompare(b.start)) }, updatedAt: new Date().toISOString() };
 };
 const days_for = (tasks: (stored_task & { plan: NonNullable<stored_task['plan']> })[]) => {
@@ -246,8 +248,15 @@ export async function tasks(req: NextRequest, parts: string[]) {
       const row = get_task(key, id);
       if (!row) return 'task';
       const current = JSON.parse(String(row.data)) as stored_task;
-      const occupied = list_tasks(key).filter(task => task.id !== id).flatMap(task => task.plan?.slots || []);
-      const planned = resource === 'replan' ? replan(key, current) : { ...schedule([current], { pomodoroMins: 25, breakMins: 5, maxDailyMins: 240 }, occupied)[0], updatedAt: new Date().toISOString() };
+      let planned;
+      if (resource === 'replan') planned = replan(key, current);
+      else {
+        const occupied = list_tasks(key).filter(task => task.id !== id).flatMap(task => task.plan?.slots || []);
+        const active = active_slots(key, id), pinned = (current.plan?.slots || []).filter(slot => slot.done || active.has(slot.id));
+        const remaining = Math.max(0, current.estMins - pinned.reduce((sum, slot) => sum + (Date.parse(slot.end) - Date.parse(slot.start)) / 60000, 0));
+        const fresh = schedule([{ ...current, estMins: remaining }], { pomodoroMins: 25, breakMins: 5, maxDailyMins: 240 }, [...occupied, ...pinned])[0];
+        planned = { ...fresh, estMins: current.estMins, plan: { ...fresh.plan, slots: [...pinned, ...fresh.plan.slots].sort((a, b) => a.start.localeCompare(b.start)) }, updatedAt: new Date().toISOString() };
+      }
       if (!planned) return 'plan';
       save_task(key, planned);
       emit(key, { type: 'plan.update', taskId: id, slots: planned.plan.slots });
@@ -358,6 +367,8 @@ export async function slots(req: NextRequest, parts: string[]) {
     const current = JSON.parse(String(row.data)) as stored_task;
     const found = current.plan?.slots.find(slot => slot.id === parts[1]);
     if (!found || !current.plan) return null;
+    if (parsed.data.skip && found.done) return 'completed';
+    if (parsed.data.skip && active_slots(key, current.id).has(found.id)) return 'active';
     if (parsed.data.done !== undefined) found.done = parsed.data.done;
     const planned = parsed.data.skip ? replan(key, current, found.id) : { ...current, updatedAt: new Date().toISOString() };
     if (!planned) return null;
@@ -365,7 +376,7 @@ export async function slots(req: NextRequest, parts: string[]) {
     emit(key, { type: 'slot.update', taskId: current.id, slotId: found.id, ...parsed.data });
     return planned;
   });
-  return result ? reply({ ok: true, task: result }) : invalid('task or slot not found', 404);
+  return result === 'active' ? invalid('slot has an active session', 409) : result === 'completed' ? invalid('slot is completed', 409) : result ? reply({ ok: true, task: result }) : invalid('task or slot not found', 404);
 }
 
 export async function planner(req: NextRequest, parts: string[]) {
@@ -381,8 +392,17 @@ export async function planner(req: NextRequest, parts: string[]) {
     const settings = parsed.data.policy || { pomodoroMins: 25, breakMins: 5 };
     const policy = { ...settings, maxDailyMins: settings.maxDailyMins ?? (settings.cram ? 360 : 240) };
     const result = transact(() => {
-      const tasks = list_tasks(key).filter(task => task.status === 'todo');
-      const next = schedule(tasks, policy).map(task => ({ ...task, updatedAt: new Date().toISOString() }));
+      const all = list_tasks(key), tasks = all.filter(task => task.status === 'todo');
+      const active = new Map<string, Set<string>>();
+      for (const row of db().prepare("select task, json_extract(data, '$.slotId') as slot from study_sessions where owner = ? and status = 'active'").all(key)) {
+        if (typeof row.task !== 'string' || typeof row.slot !== 'string') continue;
+        if (!active.has(row.task)) active.set(row.task, new Set());
+        active.get(row.task)?.add(row.slot);
+      }
+      const pinned = new Map(tasks.map(task => [task.id, (task.plan?.slots || []).filter(slot => slot.done || active.get(task.id)?.has(slot.id))]));
+      const occupied = all.flatMap(task => task.status === 'todo' ? pinned.get(task.id) || [] : (task.plan?.slots || []).filter(slot => task.status !== 'done' || slot.done));
+      const inputs = tasks.map(task => ({ ...task, estMins: Math.max(0, task.estMins - (pinned.get(task.id) || []).reduce((sum, slot) => sum + (Date.parse(slot.end) - Date.parse(slot.start)) / 60000, 0)) }));
+      const next = schedule(inputs, policy, occupied).map((task, index) => ({ ...task, estMins: tasks[index].estMins, plan: { ...task.plan, slots: [...pinned.get(task.id) || [], ...task.plan.slots].sort((a, b) => a.start.localeCompare(b.start)) }, updatedAt: new Date().toISOString() }));
       for (const task of next) save_task(key, task);
       const plan = { days: days_for(next) };
       emit(key, { type: 'weekly.update', plan });

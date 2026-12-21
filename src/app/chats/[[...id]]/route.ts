@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { get_chat, list_chats } from '../../../modules/next/chat.ts';
+import { delete_chat, get_chat, list_chats } from '../../../modules/next/chat.ts';
 import { allowed, get_session, reply, set_session } from '../../../modules/next/http.ts';
 
 export const runtime = 'nodejs';
@@ -18,4 +18,14 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id?: string
   const res = id.length ? data ? reply({ ok: true, ...data }) : reply({ error: 'not found' }, 404)
     : reply({ ok: true, chats: list_chats(session.token) });
   return set_session(res, req, session);
+}
+
+export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id?: string[] }> }) {
+  if (!allowed(req)) return reply({ error: 'forbidden' }, 403);
+  const id = (await ctx.params).id || [];
+  if (id.length !== 1 || !z.uuid().safeParse(id[0]).success) return reply({ error: 'not found' }, 404);
+  const session = get_session(req);
+  if (!session) return reply({ error: 'unauthorized' }, 401);
+  const result = delete_chat(session.token, id[0]);
+  return result === 'ok' ? reply({ ok: true }) : reply({ error: result }, result === 'chat busy' ? 409 : result === 'unsafe storage mode' ? 503 : 404);
 }

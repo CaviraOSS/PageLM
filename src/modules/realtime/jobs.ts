@@ -58,6 +58,19 @@ export const realtime_jobs = () => {
   const active_kind = db.prepare('select count(*) as n from jobs where active = 1 and kind = ?');
   const running = db.prepare('select id, pid, started from jobs where active = 1 and pid is not null and scope = ?');
   const fail = db.prepare("update jobs set active = 0, expires = ?, events = json_insert(events, '$[#]', json(?)), revision = revision + 1 where id = ? and active = 1 and pid = ? and scope = ?");
+  const pending = new Set<string>();
+  let timer: NodeJS.Timeout | undefined, delay = 1000;
+  // Retry one completion per tick so a failing database cannot block the whole queue repeatedly.
+  const retry = () => {
+    timer = undefined;
+    const id = pending.values().next().value;
+    if (!id) return;
+    pending.delete(id);
+    let wait = 0;
+    try { finish.run(Date.now() + 300000, id); delay = 1000; }
+    catch { pending.add(id); delay = Math.min(delay * 2, 30000); wait = delay; }
+    if (pending.size) timer = setTimeout(retry, wait).unref();
+  };
   let checked = 0;
   const recover = () => {
     const processes = new Map<number, { dead: boolean; started: string | null }>();
@@ -77,6 +90,7 @@ export const realtime_jobs = () => {
     checked = Date.now();
   };
   return {
+    recover,
     create: (token: string, kind: kind, subject?: string) => {
       const owner = owner_key(token), id = randomUUID();
       db.exec('begin immediate');
@@ -102,8 +116,20 @@ export const realtime_jobs = () => {
       return row ? { active: !!row.active, revision: Number(row.revision), events: row.events === null ? null : JSON.parse(String(row.events)) as event[] } : null;
     },
     emit: (id: string, event: event) => append.run(JSON.stringify(event), id),
-    finish: (id: string) => finish.run(Date.now() + 300000, id),
-    close: () => db.close()
+    finish: (id: string) => {
+      try {
+        const result = finish.run(Date.now() + 300000, id);
+        pending.delete(id);
+        if (!pending.size) { clearTimeout(timer); timer = undefined; delay = 1000; }
+        return result;
+      }
+      catch (err) {
+        pending.add(id);
+        if (!timer) timer = setTimeout(retry, delay).unref();
+        throw err;
+      }
+    },
+    close: () => { clearTimeout(timer); pending.clear(); db.close(); }
   };
 };
 

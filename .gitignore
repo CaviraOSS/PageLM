@@ -3,6 +3,9 @@ node_modules
 sessions.json
 notes.txt
 .env
+.env.*
+!.env.example
+.longmemory/
 dist
 *.tmp
 tmp

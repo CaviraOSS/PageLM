@@ -153,6 +153,7 @@ svg{display:block;flex-shrink:0}
 .row-icon{height:42px;width:42px;border-radius:12px;display:grid;place-items:center;background:#ffffff07;color:#d6d6d6;flex-shrink:0}
 .library-row{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line)}
 .library-row>.source{border:0;flex:1;padding:16px 6px}
+.history-row>.row{border:0;flex:1}
 .library-row .source b{font-size:14px}
 .library-row .icon-button{color:#8e8e8e}
 .drop-area{position:relative;width:100%;min-height:155px;border:1px dashed #ffffff39;border-radius:19px;background:#ffffff04;display:flex;gap:21px;align-items:center;justify-content:center;margin-bottom:25px;padding:25px;cursor:pointer}
@@ -1617,3 +1618,4 @@ html,body{font-variant-numeric:tabular-nums}
 .live-exam-nav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.inline-form select{padding:11px;border:1px solid var(--line);background:#0d0d0d;border-radius:9px}
 #workspaceLoading{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:24px;background:#050505;color:#f4f4f2;text-align:center}
 .live-reminder-details{margin:20px 0;padding:15px;border:1px solid var(--line);border-radius:10px}.live-reminder-details summary{cursor:pointer}.live-reminder-details small{color:var(--muted);line-height:1.5}.live-task-form select{padding:11px;border:1px solid var(--line);background:#0d0d0d;border-radius:9px}.live-reminder-notice{position:fixed;z-index:35;top:16px;right:16px;width:min(360px,calc(100% - 32px));max-height:40vh;overflow:auto;padding:16px;background:#101010;border:1px solid #ffffff38;border-radius:12px;box-shadow:0 10px 40px #0009}.live-reminder-notice p{margin:0 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}.live-reminder-notice button{padding:8px 12px;border:1px solid #ffffff38;border-radius:8px}
+.live-slot-skip{color:var(--muted);text-decoration:underline;text-underline-offset:2px}.live-slot-skip:disabled{opacity:.45}

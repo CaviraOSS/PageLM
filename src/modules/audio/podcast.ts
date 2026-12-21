@@ -66,7 +66,7 @@ export const synthesize = async (segments: segment[], key: string, request: type
         audio = typeof response.audioContent === 'string' ? Buffer.from(response.audioContent, 'base64') : response.audioContent;
       }
       total += audio.length;
-      if (!audio.length || total > 32 * 1024 * 1024) throw new Error('invalid audio');
+      if (!audio.length || audio.length % 2 || total > 32 * 1024 * 1024) throw new Error('invalid audio');
       chunks.push(Buffer.from(audio)); progress?.(index);
       continue;
     }
@@ -80,7 +80,7 @@ export const synthesize = async (segments: segment[], key: string, request: type
     });
     if (!response.ok) { await response.body?.cancel().catch(() => {}); throw new Error('speech failed'); }
     if (!response.body) throw new Error('speech failed');
-    const reader = response.body.getReader();
+    const reader = response.body.getReader(), before = total;
     try {
       for (;;) {
         const part = await reader.read(); if (part.done) break;
@@ -89,6 +89,7 @@ export const synthesize = async (segments: segment[], key: string, request: type
         chunks.push(Buffer.from(part.value));
       }
     } finally { await reader.cancel().catch(() => {}); }
+    if (total === before || (total - before) % 2) throw new Error('invalid audio');
     progress?.(index);
   }
   } finally { if (client) await client.close(); }
@@ -113,7 +114,7 @@ export const start_podcast = (token: string, topic: string) => {
     const file = `/podcast/download/${id}/podcast.mp3`;
     queue.emit(id, { type: 'audio', file, filename: 'podcast.mp3' });
     queue.emit(id, { type: 'done' });
-  })().catch(err => queue.emit(id, { type: 'error', error: err instanceof Error && err.message === 'storage full' ? err.message : 'podcast generation failed' })).finally(() => queue.finish(id));
+  })().catch(err => queue.emit(id, { type: 'error', error: err instanceof Error && err.message === 'storage full' ? err.message : 'podcast generation failed' })).finally(() => queue.finish(id)).catch(err => console.error('job persistence failed', err));
   return id;
 };
 

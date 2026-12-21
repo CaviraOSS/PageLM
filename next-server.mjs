@@ -43,6 +43,10 @@ server.on('upgrade', (req, socket, head) => {
     const job = kind === 'planner' || live_debate ? null : jobs.get(token, kind, id);
     if (live_debate ? !debate_get.get(owner, id) : kind !== 'planner' && (!job || (kind === 'chat' && job.subject !== subject))) return socket.destroy();
     let index = kind === 'planner' ? Number(planner_latest.get(owner)?.seq || 0) : live_debate ? Number(debate_latest.get(owner, id, kind)?.seq || 0) : 0;
+    if (kind === 'planner') {
+      const after = url.searchParams.get('after');
+      if (after && /^\d+$/.test(after) && Number.isSafeInteger(Number(after))) index = Math.min(index, Number(after));
+    }
     let count = 0;
     for (const ws of sockets.clients) if (ws.job_id === id && ++count >= 3) return socket.destroy();
     sockets.handleUpgrade(req, socket, head, ws => {
@@ -50,7 +54,7 @@ server.on('upgrade', (req, socket, head) => {
       let next_reminders = 0, next_notices = 0, revision = -1;
       ws.on('error', () => {});
       ws.on('message', () => ws.close(1008, 'read only'));
-      ws.send(JSON.stringify(kind === 'chat' ? { type: 'ready', chatId: subject } : kind === 'quiz' ? { type: 'ready', quizId: id } : kind === 'smartnotes' ? { type: 'ready', noteId: id } : kind === 'exams' ? { type: 'ready', runId: id } : kind === 'podcast' ? { type: 'ready', pid: id } : live_debate ? { type: 'ready', debateId: id } : { type: 'ready', sid: 'default' }));
+      ws.send(JSON.stringify(kind === 'chat' ? { type: 'ready', chatId: subject } : kind === 'quiz' ? { type: 'ready', quizId: id } : kind === 'smartnotes' ? { type: 'ready', noteId: id } : kind === 'exams' ? { type: 'ready', runId: id } : kind === 'podcast' ? { type: 'ready', pid: id } : live_debate ? { type: 'ready', debateId: id } : { type: 'ready', sid: 'default', cursor: index }));
       const poll = () => {
         try {
           if (ws.bufferedAmount > 1048576) return ws.close(1009, 'consumer too slow');
@@ -69,7 +73,7 @@ server.on('upgrade', (req, socket, head) => {
             const events = planner_after.all(owner, index);
             for (const event of events) {
               if (ws.bufferedAmount > 1048576) break;
-              ws.send(String(event.data)); index = Number(event.seq);
+              ws.send(JSON.stringify({ ...JSON.parse(String(event.data)), seq: Number(event.seq) })); index = Number(event.seq);
             }
             return;
           }

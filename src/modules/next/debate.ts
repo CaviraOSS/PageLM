@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { owner_key } from '../db/sqlite.ts';
+import { file_cursor, owner_key } from '../db/sqlite.ts';
 import { realtime_jobs } from '../realtime/jobs.ts';
 import { debate_db, type debate } from '../study/debate.ts';
 import { allowed, get_session, read_body, reply, set_session } from './http.ts';
@@ -24,15 +24,23 @@ export async function debates(req: NextRequest, parts: string[], listing = false
   if (!session) return reply({ ok: false, error: 'unauthorized' }, 401);
   const token = session.token, owner = owner_key(token), respond = (data: unknown, status = 200) => set_session(reply(data, status), req, session);
   if (listing && req.method === 'GET' && !parts.length) {
-    const rows = debate_db().prepare('select data from debates where owner = ? order by created desc limit 1000').all(owner);
-    const debates = rows.map(row => JSON.parse(String(row.data)) as debate).map(value => ({ id: value.id, topic: value.topic, position: value.position, messageCount: value.messages.length, createdAt: value.createdAt }));
-    return respond({ ok: true, debates });
+    const cursor = file_cursor(req.nextUrl.searchParams.get('before'));
+    if (cursor === false) return respond({ ok: false, error: 'invalid cursor' }, 400);
+    const rows = debate_db().prepare("select id, created, json_extract(data, '$.topic') as topic, json_extract(data, '$.position') as position, coalesce(json_array_length(data, '$.messages'), 0) as messageCount from debates where owner = ? and (? is null or created < ? or (created = ? and id < ?)) order by created desc, id desc limit 1001").all(owner, cursor?.at ?? null, cursor?.at ?? null, cursor?.at ?? null, cursor?.id ?? '');
+    const page = rows.slice(0, 1000), last = page.at(-1);
+    const debates = page.map(row => ({ id: row.id, topic: row.topic, position: row.position, messageCount: Number(row.messageCount), createdAt: Number(row.created) }));
+    return respond({ ok: true, debates, next: rows.length > 1000 && last ? `${last.created}:${last.id}` : null });
   }
   if (req.method === 'POST' && parts.length === 1 && parts[0] === 'start') {
     const parsed = start_input.safeParse(await body(req));
     if (!parsed.success) return respond({ ok: false, error: 'invalid debate' }, 400);
     const value: debate = { id: randomUUID(), topic: parsed.data.topic, position: parsed.data.position, messages: [], createdAt: Date.now(), status: 'active' };
-    debate_db().prepare('insert into debates values (?, ?, ?, ?)').run(value.id, owner, JSON.stringify(value), value.createdAt);
+    const db = debate_db(); db.exec('begin immediate');
+    try {
+      if (Number(db.prepare('select count(*) as n from debates where owner = ?').get(owner)?.n) >= 1000) { db.exec('rollback'); return respond({ ok: false, error: 'debate limit reached' }, 409); }
+      db.prepare('insert into debates values (?, ?, ?, ?)').run(value.id, owner, JSON.stringify(value), value.createdAt);
+      db.exec('commit');
+    } catch (err) { db.exec('rollback'); throw err; }
     return respond({ ok: true, debateId: value.id, session: { id: value.id, topic: value.topic, position: value.position, createdAt: value.createdAt }, stream: `/ws/debate?debateId=${value.id}` });
   }
   const [id, action] = parts;
@@ -108,6 +116,6 @@ export async function debates(req: NextRequest, parts: string[], listing = false
       if (!update(owner, value, current)) throw new Error('debate changed');
       emit({ type: 'complete', analysis: result, session: value });
     }
-  })().catch(() => emit({ type: 'error', error: 'debate generation failed' })).finally(() => queue.finish(job));
+  })().catch(() => emit({ type: 'error', error: 'debate generation failed' })).finally(() => queue.finish(job)).catch(err => console.error('job persistence failed', err));
   return respond(action === 'argue' ? { ok: true, message: 'Argument received, streaming response' } : { ok: true, message: 'Analysis started', stream: `/ws/debate/analyze?debateId=${id}` }, 202);
 }

@@ -6,7 +6,8 @@ type file = { filename: string; mime: string; data: Buffer };
 
 export const parse_upload = (headers: IncomingHttpHeaders, stream: Readable): Promise<{ q: string; chatId?: string; mode?: string; length?: string; files: file[] }> => new Promise((resolve, reject) => {
   let parser: ReturnType<typeof busboy>;
-  try { parser = busboy({ headers, limits: { fileSize: 1048576, files: 4, fields: 4, parts: 8, fieldSize: 10000, fieldNameSize: 32 } }); }
+  // Busboy signals size and part limits when reached, so allow one extra byte or part.
+  try { parser = busboy({ headers, limits: { fileSize: 1048577, files: 4, fields: 4, parts: 9, fieldSize: 40001, fieldNameSize: 32 } }); }
   catch { reject(new Error('invalid multipart request')); return; }
   const fields: Record<string, string> = Object.create(null), files: file[] = [];
   let invalid = false, size = 0;
