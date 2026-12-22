@@ -14,8 +14,10 @@ export const makeLLM: MkLLM = (cfg: any) => {
   return wrapChat(m)
 }
 
-// Hopscotch serves chat completions only (no embeddings endpoint); keep
-// PageLM embeddings on the separately configured OpenAI embedding settings.
+// Embeddings use the separately configured OpenAI embedding settings. To embed
+// through Hopscotch as well, set OPENAI_EMBED_BASE_URL and OPENAI_EMBED_API_KEY to
+// the Hopscotch base URL and key, and OPENAI_EMBED_MODEL to a Hopscotch embedding
+// model such as cohere/embed-english-v3.0.
 export const makeEmbeddings: MkEmb = (cfg: any): EmbeddingsLike => {
   const baseURL = process.env.OPENAI_EMBED_BASE_URL
   return new OpenAIEmbeddings({
