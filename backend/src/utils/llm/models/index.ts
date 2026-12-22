@@ -23,6 +23,7 @@ import * as atlara from './atlara'
 import * as bf16 from './bf16'
 import * as hopscotch from './hopscotch'
 import * as fluence from './fluence'
+import * as straitly from './straitly'
 import * as rapidmlx from './rapidmlx'
 import { config } from '../../../config/env'
 import type { EmbeddingsLike, LLM } from './types'
@@ -55,6 +56,7 @@ function pick(p: string) {
     case 'bf16': return bf16
     case 'hopscotch': return hopscotch
     case 'fluence': return fluence
+    case 'straitly': return straitly
     case 'rapidmlx':
     case 'rapid-mlx':
       return rapidmlx
