@@ -10,7 +10,7 @@ import { parse_upload } from '../../modules/documents/upload.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-const input = z.object({ q: z.string().trim().min(1).max(10000), chatId: z.uuid().optional(), mode: z.enum(['Chat', 'Explain', 'Summarize']).optional(), length: z.enum(['Short', 'Medium', 'Detailed']).optional() }).strict();
+const input = z.object({ q: z.string().trim().min(1).max(10000), chatId: z.uuid().optional(), mode: z.enum(['Chat', 'Explain', 'Summarize']).optional(), length: z.enum(['Short', 'Medium', 'Detailed']).optional(), memory: z.boolean().optional() }).strict();
 let jobs: ReturnType<typeof realtime_jobs> | undefined;
 
 export async function POST(req: NextRequest) {
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     try {
       const stream = Readable.fromWeb(req.body as Parameters<typeof Readable.fromWeb>[0]);
       const data = await parse_upload(Object.fromEntries(req.headers), stream);
-      body = { q: data.q, ...(data.chatId ? { chatId: data.chatId } : {}), ...(data.mode ? { mode: data.mode } : {}), ...(data.length ? { length: data.length } : {}) };
+      body = { q: data.q, ...(data.chatId ? { chatId: data.chatId } : {}), ...(data.mode ? { mode: data.mode } : {}), ...(data.length ? { length: data.length } : {}), ...(data.memory ? { memory: data.memory === 'true' } : {}) };
       if (!input.safeParse(body).success) return reply({ error: 'invalid request' }, 400);
       globalThis.__pagelm_extract_worker = join(process.cwd(), 'dist', 'modules', 'documents', 'extract_worker.js');
       let total = 0;
@@ -47,5 +47,5 @@ export async function POST(req: NextRequest) {
   if (req.signal.aborted) return reply({ error: 'request aborted' }, 400);
   const result = start_chat(session.token, parsed.data.q, parsed.data.chatId, files, parsed.data);
   if ('error' in result) return reply({ error: result.error }, result.status);
-  return reply({ ok: true, chatId: result.id, stream: `/ws/chat?chatId=${result.id}&jobId=${result.job}` }, 202);
+  return reply({ ok: true, chatId: result.id, documents: result.documents, stream: `/ws/chat?chatId=${result.id}&jobId=${result.job}` }, 202);
 }

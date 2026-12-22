@@ -55,6 +55,9 @@ const file_limit = (name: string, fallback: number) => {
   return value;
 };
 export const source_limit = () => file_limit('PAGELM_SOURCE_BYTES_PER_SESSION', 128 * 1048576);
+export const chat_document_limit = () => file_limit('PAGELM_CHAT_DOCUMENT_BYTES', 1600000);
+export const embedding_limit = () => file_limit('PAGELM_EMBEDDING_BYTES_PER_SESSION', 128 * 1048576);
+export const memory_limit = () => file_limit('PAGELM_MEMORY_BYTES_PER_SESSION', 16 * 1048576);
 export const files_full = (db: DatabaseSync, kind: 'notes' | 'podcasts', owner: string) => {
   const usage = file_usage(db, kind, owner);
   return Number(usage?.count) >= file_limit('PAGELM_FILES_PER_KIND', 100) || Number(usage?.bytes) >= file_limit('PAGELM_FILE_BYTES_PER_KIND', 128 * 1048576);

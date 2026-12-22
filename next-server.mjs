@@ -9,6 +9,7 @@ import { realtime_jobs } from './dist/modules/realtime/jobs.js';
 import { planner_db, planner_notices, reminder_dispatch } from './dist/modules/planner/index.js';
 import { owner_key } from './dist/modules/db/sqlite.js';
 import { debate_db } from './dist/modules/study/debate.js';
+import { prune_memory } from './dist/modules/ai/memory.js';
 
 const dev = process.argv.includes('--dev');
 next_env.loadEnvConfig(process.cwd(), dev);
@@ -18,6 +19,9 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('invali
 const app = next({ dev, hostname: '127.0.0.1', port, httpServer: new EventEmitter() });
 await app.prepare();
 const sessions = session_store(), jobs = realtime_jobs(), planner = planner_db(), debates = debate_db();
+const clean_memory = () => { void prune_memory().catch(err => console.error('memory cleanup failed', err)); };
+clean_memory();
+setInterval(clean_memory, 60 * 60 * 1000).unref();
 const dispatch_reminders = reminder_dispatch(planner);
 const dispatch_notices = planner_notices(planner);
 const planner_latest = planner.prepare('select coalesce(max(seq), 0) as seq from planner_events where owner = ?');

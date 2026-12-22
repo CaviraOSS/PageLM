@@ -6,6 +6,7 @@ import { files_full, list_files, open_db, owner_key, save_file } from '../db/sql
 import { realtime_jobs } from '../realtime/jobs.ts';
 import { voxcpm } from './voxcpm.ts';
 import { sdk_audio } from '../../providers/speechsdk/index.ts';
+import { gradium_audio } from '../../providers/gradium/index.ts';
 import { transcode } from './ffmpeg.ts';
 
 const script = z.object({ title: z.string().trim().min(1).max(500), summary: z.string().max(4000), segments: z.array(z.object({ spk: z.enum(['A', 'B']), md: z.string().trim().min(1).max(1200) }).strip()).min(8).max(16) }).strict();
@@ -26,7 +27,7 @@ export const podcast_audio = (token: string, id: string) => {
   return row?.audio instanceof Uint8Array ? row.audio : null;
 };
 
-export const synthesize = async (segments: segment[], key: string, request: typeof fetch = fetch, progress?: (index: number) => void, provider: 'openai' | 'eleven' | 'google' | 'voxcpm' | 'edge' = 'openai', google?: (text: string, voice: string) => Promise<Uint8Array>, edge?: (text: string, voice: string) => AsyncIterable<Uint8Array>) => {
+export const synthesize = async (segments: segment[], key: string, request: typeof fetch = fetch, progress?: (index: number) => void, provider: 'openai' | 'openrouter' | 'eleven' | 'google' | 'voxcpm' | 'edge' = 'openai', google?: (text: string, voice: string) => Promise<Uint8Array>, edge?: (text: string, voice: string) => AsyncIterable<Uint8Array>) => {
   const chunks: Buffer[] = [];
   let total = 0;
   const client = provider === 'google' && !google ? new (await import('@google-cloud/text-to-speech')).v1beta1.TextToSpeechClient() : null;
@@ -51,6 +52,28 @@ export const synthesize = async (segments: segment[], key: string, request: type
     if (provider === 'voxcpm') {
       const wav = await voxcpm(segment.md, key, request);
       const audio = await transcode(wav, ['-f', 'wav', '-i', 'pipe:0', '-f', 's16le', '-ar', '24000', '-ac', '1', 'pipe:1'], 32 * 1024 * 1024 - total);
+      total += audio.length; chunks.push(audio); progress?.(index);
+      continue;
+    }
+    if (provider === 'openrouter') {
+      const voice = segment.spk === 'A' ? process.env.OPENROUTER_TTS_VOICE_A || 'af_heart' : process.env.OPENROUTER_TTS_VOICE_B || 'am_adam';
+      const response = await request('https://openrouter.ai/api/v1/audio/speech', {
+        method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ model: process.env.OPENROUTER_TTS_MODEL || 'hexgrad/kokoro-82m', input: segment.md, voice, response_format: 'mp3' }),
+        redirect: 'error', signal: AbortSignal.timeout(120000)
+      });
+      if (!response.ok || !response.body) { await response.body?.cancel().catch(() => {}); throw new Error('speech failed'); }
+      const reader = response.body.getReader(), parts: Buffer[] = [];
+      let size = 0;
+      try {
+        for (;;) {
+          const part = await reader.read(); if (part.done) break;
+          size += part.value.length; if (size > 8 * 1024 * 1024) throw new Error('audio too large');
+          parts.push(Buffer.from(part.value));
+        }
+      } finally { await reader.cancel().catch(() => {}); }
+      if (!size) throw new Error('empty audio');
+      const audio = await transcode(Buffer.concat(parts), ['-f', 'mp3', '-i', 'pipe:0', '-f', 's16le', '-ar', '24000', '-ac', '1', 'pipe:1'], 32 * 1024 * 1024 - total);
       total += audio.length; chunks.push(audio); progress?.(index);
       continue;
     }
@@ -102,14 +125,15 @@ export const start_podcast = (token: string, topic: string) => {
   if (!id) return null;
   void (async () => {
     const provider = process.env.TTS_PROVIDER || 'edge';
-    if (provider !== 'openai' && provider !== 'eleven' && provider !== 'google' && provider !== 'voxcpm' && provider !== 'edge' && provider !== 'speechsdk') throw new Error('unsupported speech provider');
-    const key = provider === 'openai' ? process.env.OPENAI_API_KEY : provider === 'eleven' ? process.env.ELEVEN_API_KEY || process.env.ELEVENLABS_API_KEY : provider === 'voxcpm' ? process.env.VOXCPM_API_KEY : '';
-    if (provider !== 'google' && provider !== 'edge' && provider !== 'speechsdk' && !key) throw new Error('missing credentials');
+    if (provider !== 'openai' && provider !== 'openrouter' && provider !== 'eleven' && provider !== 'google' && provider !== 'voxcpm' && provider !== 'edge' && provider !== 'speechsdk' && provider !== 'gradium') throw new Error('unsupported speech provider');
+    const key = provider === 'openai' ? process.env.OPENAI_API_KEY : provider === 'openrouter' ? process.env.OPENROUTER_API_KEY : provider === 'eleven' ? process.env.ELEVEN_API_KEY || process.env.ELEVENLABS_API_KEY : provider === 'voxcpm' ? process.env.VOXCPM_API_KEY : '';
+    if (provider !== 'google' && provider !== 'edge' && provider !== 'speechsdk' && provider !== 'gradium' && !key) throw new Error('missing credentials');
     const raw = await model('write a natural educational two-speaker podcast. Return JSON only: title, summary, segments of {spk: A or B, md: spoken text}. Use 8 to 16 alternating segments.', topic, process.env, [], format);
     const data = script.parse(JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, '')));
     queue.emit(id, { type: 'script', data });
-    const audio = provider === 'speechsdk' ? await sdk_audio(data.segments) : await synthesize(data.segments, key || '', fetch, index => queue.emit(id, { type: 'audio_progress', i: index, len: data.segments.length }), provider);
-    if (provider === 'speechsdk') queue.emit(id, { type: 'audio_progress', i: data.segments.length - 1, len: data.segments.length });
+    const progress = (index: number) => queue.emit(id, { type: 'audio_progress', i: index, len: data.segments.length });
+    const audio = provider === 'speechsdk' ? await sdk_audio(data.segments) : provider === 'gradium' ? await gradium_audio(data.segments, progress) : await synthesize(data.segments, key || '', fetch, progress, provider);
+    if (provider === 'speechsdk') progress(data.segments.length - 1);
     if (!save_file(db(), 'podcasts', owner_key(token), id, audio)) throw new Error('storage full');
     const file = `/podcast/download/${id}/podcast.mp3`;
     queue.emit(id, { type: 'audio', file, filename: 'podcast.mp3' });

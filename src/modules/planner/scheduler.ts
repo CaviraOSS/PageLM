@@ -4,7 +4,7 @@ export type policy = { pomodoroMins: number; breakMins: number; maxDailyMins: nu
 export type slot = { id: string; taskId: string; start: string; end: string; kind: 'focus' | 'review'; done?: boolean };
 export type task = { id: string; dueAt: string; estMins: number; priority: number; status: string; plan?: { slots: slot[]; policy: policy; lastPlannedAt: string } };
 
-export const schedule = (tasks: task[], policy: policy, occupied: slot[] = [], now = new Date()) => {
+export const schedule = (tasks: task[], policy: policy, occupied: slot[] = [], now = new Date(), blocked: slot[] = []) => {
   const first = new Date(now); first.setHours(0, 0, 0, 0);
   const days = Array.from({ length: 14 }, (_, i) => {
     const start = new Date(first); start.setDate(start.getDate() + i);
@@ -13,10 +13,10 @@ export const schedule = (tasks: task[], policy: policy, occupied: slot[] = [], n
     const end = new Date(start); end.setHours(22, 0, 0, 0);
     return { start: start.getTime(), next: next.getTime(), work: work.getTime(), end: end.getTime(), used: 0, slots: [] as { start: number; end: number }[] };
   });
-  for (const slot of occupied) {
+  for (const [index, slot] of [...occupied, ...blocked].entries()) {
     const start = Date.parse(slot.start), end = Date.parse(slot.end);
     for (const day of days) {
-      if (start >= day.start && start < day.next) day.used += (end - start) / 60000;
+      if (index < occupied.length && start >= day.start && start < day.next) day.used += (end - start) / 60000;
       if (start < day.next && end > day.start) day.slots.push({ start, end });
     }
   }

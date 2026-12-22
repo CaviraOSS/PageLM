@@ -24,9 +24,11 @@ const fields = z.object({
   priority: z.number().int().min(1).max(5), status: z.enum(['todo', 'doing', 'done', 'blocked'])
 }).strict();
 const create_input = fields.partial().extend({ text: z.string().trim().min(1).max(10000).optional() }).strict().refine(data => data.title || data.text);
-const update_input = fields.partial().strict().refine(data => Object.keys(data).length > 0);
+const expected_input = fields.pick({ title: true, dueAt: true, estMins: true }).partial().strict().refine(data => Object.keys(data).length > 0);
+const update_input = fields.partial().extend({ expected: expected_input.optional() }).strict().refine(({ expected: _expected, ...changes }) => Object.keys(changes).length > 0);
 const filter_input = z.object({ status: fields.shape.status.optional(), course: z.string().max(200).optional(), dueBefore: z.iso.datetime({ offset: true }).optional() }).strict();
 const session_input = z.object({ taskId: z.uuid(), slotId: z.string().min(1).max(200).optional() }).strict();
+const session_filter = z.object({ taskId: z.uuid(), after: z.uuid().optional() }).strict();
 const stop_input = z.object({ minutesWorked: z.number().int().min(0).max(1440).default(0), completed: z.boolean().default(false) }).strict();
 const policy_input = z.object({ policy: z.object({ pomodoroMins: z.number().int().min(1).max(240).default(25), breakMins: z.number().int().min(0).max(240).default(5), maxDailyMins: z.number().int().min(1).max(840).optional(), cram: z.boolean().optional() }).strict().optional() }).strict();
 const slot_input = z.object({ done: z.boolean().optional(), skip: z.boolean().optional() }).strict().refine(data => data.done !== undefined || data.skip !== undefined).refine(data => !(data.done && data.skip));
@@ -57,7 +59,7 @@ const replan = (key: string, current: stored_task, skip?: string) => {
   const occupied = list_tasks(key).filter(task => task.id !== current.id).flatMap(task => task.plan?.slots || []);
   const skipped = current.plan.slots.find(slot => slot.id === skip);
   const used = preserved.reduce((total, slot) => total + (Date.parse(slot.end) - Date.parse(slot.start)) / 60000, 0);
-  const [next] = schedule([{ ...current, estMins: Math.max(0, current.estMins - used) }], current.plan.policy, [...occupied, ...preserved, ...(skipped ? [skipped] : [])]);
+  const [next] = schedule([{ ...current, estMins: Math.max(0, current.estMins - used) }], current.plan.policy, [...occupied, ...preserved], undefined, skipped ? [skipped] : []);
   return { ...current, plan: { ...next.plan, slots: [...preserved, ...next.plan.slots].sort((a, b) => a.start.localeCompare(b.start)) }, updatedAt: new Date().toISOString() };
 };
 const days_for = (tasks: (stored_task & { plan: NonNullable<stored_task['plan']> })[]) => {
@@ -220,8 +222,10 @@ export async function tasks(req: NextRequest, parts: string[]) {
     const row = get_task(key, id);
     if (!row) return invalid('task not found', 404);
     const previous = String(row.data);
-    const task = { ...JSON.parse(previous), ...parsed.data, ...(parsed.data.dueAt ? { dueAt: new Date(parsed.data.dueAt).toISOString() } : {}) };
-    if (parsed.data.title !== undefined || parsed.data.type !== undefined || parsed.data.notes !== undefined) {
+    const { expected, ...changes } = parsed.data, current = JSON.parse(previous);
+    if (expected && Object.entries(expected).some(([field, value]) => current[field] !== value)) return invalid('task changed', 409);
+    const task = { ...current, ...changes, ...(changes.dueAt ? { dueAt: new Date(changes.dueAt).toISOString() } : {}) };
+    if (changes.title !== undefined || changes.type !== undefined || changes.notes !== undefined) {
       const suggested = await suggest(session.token, { title: task.title, type: task.type, notes: task.notes, estMins: task.estMins }, req.signal);
       if (!suggested) return invalid('planner busy', 429);
       if (suggested.steps) task.steps = suggested.steps;
@@ -309,8 +313,16 @@ export async function sessions(req: NextRequest, parts: string[]) {
   if (!allowed(req)) return invalid('forbidden', 403);
   const session = get_session(req);
   if (!session) return invalid('unauthorized', 401);
-  if (req.method !== 'POST') return invalid('not found', 404);
   const key = owner_key(session.token);
+  if (req.method === 'GET' && !parts.length) {
+    const parsed = session_filter.safeParse(Object.fromEntries(req.nextUrl.searchParams));
+    if (!parsed.success) return invalid('invalid session filter');
+    if (!get_task(key, parsed.data.taskId)) return invalid('task not found', 404);
+    const rows = db().prepare("select id, data from study_sessions where owner = ? and task = ? and status = 'active' and (? is null or id > ?) order by id limit 101").all(key, parsed.data.taskId, parsed.data.after ?? null, parsed.data.after ?? null);
+    const page = rows.slice(0, 100), last = page.at(-1);
+    return reply({ ok: true, sessions: page.map(row => JSON.parse(String(row.data))), next: rows.length > 100 ? last?.id : null });
+  }
+  if (req.method !== 'POST') return invalid('not found', 404);
   if (parts.length === 1 && parts[0] === 'start') {
     const parsed = session_input.safeParse(await body(req));
     if (!parsed.success) return invalid('invalid session');
@@ -319,12 +331,14 @@ export async function sessions(req: NextRequest, parts: string[]) {
       if (!row) return 'task';
       const task = JSON.parse(String(row.data)) as stored_task;
       if (parsed.data.slotId && !task.plan?.slots.some(slot => slot.id === parsed.data.slotId)) return 'slot';
+      const active = db().prepare("select 1 from study_sessions where owner = ? and task = ? and status = 'active' and json_extract(data, '$.slotId') is ? limit 1").get(key, task.id, parsed.data.slotId ?? null);
+      if (active) return 'active';
       const value = { id: randomUUID(), ...parsed.data, startedAt: new Date().toISOString(), status: 'active' };
       db().prepare('insert into study_sessions (id, owner, task, data, status) values (?, ?, ?, ?, ?)').run(value.id, key, value.taskId, JSON.stringify(value), value.status);
       emit(key, { type: 'session.started', session: value });
       return value;
     });
-    return typeof result === 'string' ? invalid(`${result} not found`, 404) : reply({ ok: true, session: result });
+    return typeof result === 'string' ? invalid(result === 'active' ? 'session already active' : `${result} not found`, result === 'active' ? 409 : 404) : reply({ ok: true, session: result });
   }
   if (parts.length === 2 && parts[1] === 'stop' && z.uuid().safeParse(parts[0]).success) {
     const parsed = stop_input.safeParse(await body(req));

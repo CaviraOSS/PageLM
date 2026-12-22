@@ -5,7 +5,8 @@ export const transcode = (input: Buffer, args: string[], limit: number, signal?:
   const child = spawn('ffmpeg', ['-v', 'error', ...args], { stdio: ['pipe', 'pipe', 'ignore'] });
   const out: Buffer[] = [];
   let size = 0, failure = '';
-  const stop = (reason: string) => { failure ||= reason; child.kill(); };
+  // failed output is discarded, so a stuck decoder need not finish gracefully.
+  const stop = (reason: string) => { failure ||= reason; child.kill('SIGKILL'); };
   const abort = () => stop('audio encoding aborted');
   signal?.addEventListener('abort', abort, { once: true });
   if (signal?.aborted) abort();

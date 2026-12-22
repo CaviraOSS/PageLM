@@ -1,0 +1,8 @@
+{
+  "id": "gradium",
+  "name": "Gradium",
+  "type": "speech",
+  "description": "Full-duplex podcast speech generation.",
+  "models": ["full-duplex-tts"],
+  "secrets": [{ "name": "GRADIUM_API_KEY", "type": "string", "required": true, "description": "Gradium API key." }]
+}

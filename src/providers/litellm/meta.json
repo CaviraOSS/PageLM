@@ -1,0 +1,8 @@
+{
+  "id": "litellm",
+  "name": "LiteLLM",
+  "type": "text",
+  "description": "Chat generation and embeddings through a LiteLLM proxy.",
+  "models": [],
+  "secrets": [{ "name": "LITELLM_API_KEY", "type": "string", "required": false, "description": "Proxy API key; required for remote proxies." }]
+}

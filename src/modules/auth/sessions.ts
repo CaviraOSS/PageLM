@@ -7,7 +7,7 @@ const lifetime = 30 * 86400000;
 
 export const session_store = () => {
   const db = open_db('sessions.sqlite');
-  db.exec('create table if not exists sessions (id text primary key, expires integer not null); create table if not exists migrations (name text primary key)');
+  db.exec('create table if not exists sessions (id text primary key, expires integer not null); create table if not exists migrations (name text primary key); create table if not exists memory_owners (owner text primary key, expires integer not null)');
   const insert = db.prepare('insert or ignore into sessions (id, expires) values (?, ?)');
   const legacy = join(process.cwd(), 'sessions.json');
   db.exec('begin immediate');

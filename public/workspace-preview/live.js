@@ -9,9 +9,11 @@ const original_composer = composer;
 const original_render = render;
 const original_add_files = addFiles;
 const original_new_session = newSession;
+icons.caution = '<path d="M12 3 2 21h20L12 3Zm0 6v5m0 3v.1"/>';
 let opening = 0;
 let session_revision = 0;
 const deleting_chats = new Set();
+const deleting_documents = new Set();
 
 // Chat history belongs in the server database, not browser storage.
 save = () => {
@@ -21,12 +23,44 @@ save = () => {
   } catch {}
 };
 
-composer = () => original_composer().replace('Offline design preview · sample learning content', 'Responses can contain mistakes');
+let memory_enabled = false;
+composer = () => original_composer()
+  .replace('<span class="push"></span>', `<button class="control memory-control" type="button" data-memory-settings data-memory-enabled="${memory_enabled}" aria-haspopup="dialog" aria-label="LongMemory settings, ${memory_enabled ? 'on' : 'off'}">Memory</button><span class="push"></span>`)
+  .replace('Offline design preview · sample learning content', 'Responses can contain mistakes');
+document.addEventListener('change', event => {
+  if (event.target.dataset?.memory === undefined) return;
+  memory_enabled = event.target.checked;
+  const button = document.querySelector('[data-memory-settings]');
+  button?.setAttribute('data-memory-enabled', String(memory_enabled));
+  button?.setAttribute('aria-label', `LongMemory settings, ${memory_enabled ? 'on' : 'off'}`);
+});
+document.addEventListener('click', async event => {
+  const settings = event.target.closest('[data-memory-settings]');
+  if (settings?.dataset?.memorySettings !== undefined) {
+    openDialog('memory');
+    const dialog = $('dialog');
+    dialog.setAttribute('aria-label', 'LongMemory');
+    dialog.innerHTML = dialogHead('LongMemory') + `<p>Remember questions from this session and use relevant ones in later answers. Recalled questions are sent to your model provider.</p><label class="memory-option"><input type="checkbox" data-memory ${memory_enabled ? 'checked' : ''}> Remember questions</label><p>Deleting a chat does not clear memory.</p><button class="action secondary" type="button" data-clear-memory>Clear memory</button>`;
+    dialog.querySelector('[data-memory]')?.focus({ preventScroll: true });
+    return;
+  }
+  const target = event.target.closest('[data-clear-memory]');
+  if (!target || target.dataset?.clearMemory === undefined) return;
+  if (state.sessions.some(session => session.pending)) return toast('Wait for your active chat to finish before clearing memory.');
+  if (!window.confirm('Clear all remembered questions for this session?')) return;
+  try {
+    await ensure_session();
+    const response = await fetch('/memory', { method: 'DELETE' });
+    if (response.status === 409) return toast('Wait for your active chat to finish before clearing memory.');
+    if (!response.ok) throw new Error('clear failed');
+    toast('Memory cleared.');
+  } catch { toast('Could not clear memory.'); }
+});
 
 render = (options = {}) => {
   original_render(options);
   if (state.route !== 'learn') return;
-  const pending = !!active().pending || deleting_chats.has(active().id);
+  const pending = !!active().pending || deleting_chats.has(active().id) || deleting_documents.has(active().id);
   const prompt = $('prompt'), send_button = $('sendButton');
   if (prompt) prompt.disabled = pending;
   if (send_button && pending) send_button.disabled = true;
@@ -43,7 +77,7 @@ const render_answer = raw => {
   ] : []).map(block => {
     if (!block || typeof block !== 'object') return '';
     if (block.type === 'paragraph') return `<p>${esc(block.text)}</p>`;
-    if (block.type === 'callout') return `<div class="notice">${icon('info', 18)}<p><strong>${esc(block.label)}</strong><br>${esc(block.text)}</p></div>`;
+    if (block.type === 'callout') return `<div class="notice${block.tone === 'caution' ? ' notice-caution' : ''}">${icon(block.tone === 'caution' ? 'caution' : 'info', 18)}<p><strong>${block.tone === 'caution' ? 'Caution · ' : ''}${esc(block.label)}</strong><br>${esc(block.text)}</p></div>`;
     if (block.type === 'list' && Array.isArray(block.items)) return `<ul>${block.items.map(item => `<li>${esc(item)}</li>`).join('')}</ul>`;
     if (block.type === 'example') return `<h3>${esc(block.question)}</h3><p>${esc(block.explanation)}</p>`;
     if (block.type === 'table' && Array.isArray(block.columns) && Array.isArray(block.rows)) return `<div class="lesson-table"><table class="bond-table"><thead><tr>${block.columns.map(cell => `<th scope="col">${esc(cell)}</th>`).join('')}</tr></thead><tbody>${block.rows.filter(Array.isArray).map(row => `<tr>${row.map(cell => `<td>${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -78,7 +112,7 @@ answerText = message => {
     for (const block of section.blocks) {
       if (!block || typeof block !== 'object') continue;
       if (block.type === 'paragraph') lines.push(text(block.text));
-      if (block.type === 'callout') lines.push(`${text(block.label)}: ${text(block.text)}`);
+      if (block.type === 'callout') lines.push(`${block.tone === 'caution' ? 'Caution · ' : ''}${text(block.label)}: ${text(block.text)}`);
       if (block.type === 'list') lines.push(list(block.items).map(item => `- ${item}`).join('\n'));
       if (block.type === 'example') lines.push([text(block.question), text(block.explanation)].filter(Boolean).join('\n'));
       if (block.type === 'table' && Array.isArray(block.rows)) lines.push([list(block.columns), ...block.rows.filter(Array.isArray).map(list)].map(row => row.join(' | ')).join('\n'));
@@ -125,6 +159,7 @@ openSession = async session_id => {
     if (!Array.isArray(data.messages)) throw new Error('Could not open this session.');
     if (request !== opening) return;
     session.messages = data.messages.map(item => ({ who: item.role === 'user' ? 'user' : 'assistant', text: String(item.content) }));
+    session.documents = Array.isArray(data.documents) ? data.documents.filter(item => item && typeof item.filename === 'string' && /^[a-f0-9-]{36}$/i.test(item.id)) : [];
     session.before = data.before;
     session.unloaded = false;
     activateSession(session_id); go('learn', { latest: true });
@@ -165,10 +200,10 @@ addFiles = (files, target) => {
 
 send = async () => {
   const session = active(), question = state.draft.trim();
-  if (session.pending || deleting_chats.has(session.id) || (!question && !state.attachments.length)) return;
+  if (session.pending || deleting_chats.has(session.id) || deleting_documents.has(session.id) || (!question && !state.attachments.length)) return;
   opening++;
   const q = question || 'Review the attached material';
-  const attachments = [...state.attachments], mode = state.mode, length = state.length;
+  const attachments = [...state.attachments], mode = state.mode, length = state.length, memory = memory_enabled;
   session.pending = true; render({ keep: true });
   try {
     await ensure_session();
@@ -176,18 +211,20 @@ send = async () => {
     const form = new FormData();
     form.set('q', q);
     form.set('mode', mode); form.set('length', length);
+    if (memory) form.set('memory', 'true');
     if (saved) form.set('chatId', session.id);
     for (const item of attachments) form.append('files', item.file);
-    const response = await fetch('/chat', attachments.length ? { method: 'POST', body: form } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q, mode, length, ...(saved ? { chatId: session.id } : {}) }) });
+    const response = await fetch('/chat', attachments.length ? { method: 'POST', body: form } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q, mode, length, ...(memory ? { memory: true } : {}), ...(saved ? { chatId: session.id } : {}) }) });
     if (!response.ok) {
-      const data = response.status === 429 ? await response.json().catch(() => ({})) : {};
-      throw new Error(data.error === 'chat busy' ? 'Chat generation is busy. Wait for a response and try again.' : data.error === 'chat limit reached' ? 'This session has reached its chat limit.' : 'Could not start the answer. Check your files and model settings.');
+      const data = [409, 429].includes(response.status) ? await response.json().catch(() => ({})) : {};
+      throw new Error(data.error === 'chat busy' ? 'Chat generation is busy. Wait for a response and try again.' : data.error === 'chat limit reached' ? 'This session has reached its chat limit.' : data.error === 'document limit reached' ? 'This chat holds up to eight attachments. Remove one before adding another.' : data.error === 'document storage full' ? 'This chat’s attachment storage is full. Remove an attachment before adding another.' : 'Could not start the answer. Check your files and model settings.');
     }
     const data = await response.json();
     const url = new URL(data.stream, location.href);
     if (url.origin !== location.origin || url.pathname !== '/ws/chat' || url.searchParams.get('chatId') !== data.chatId || !/^[a-f0-9-]{36}$/i.test(url.searchParams.get('jobId') || '')) throw new Error('Invalid answer stream.');
     const previous = session.id;
     session.id = data.chatId; session.title = session.messages.length ? session.title : q.slice(0, 68); session.when = 'Now';
+    if (Array.isArray(data.documents)) session.documents = data.documents.filter(item => item && typeof item.filename === 'string' && /^[a-f0-9-]{36}$/i.test(item.id));
     if (state.active === previous) { state.active = session.id; state.draft = ''; state.attachments = []; }
     drafts.delete(previous);
     session.messages.push({ who: 'user', text: q }, { who: 'status', text: 'Generating answer…' });
@@ -202,7 +239,7 @@ send = async () => {
           answered = true; session.messages = session.messages.filter(message => message.who !== 'status');
           session.messages.push({ who: 'assistant', text: item.answer });
         }
-        if (item.type === 'error') { failed = true; session.messages = session.messages.filter(message => message.who !== 'status'); session.messages.push({ who: 'error', text: 'Could not generate the answer. Check your model settings.' }); }
+        if (item.type === 'error') { failed = true; session.messages = session.messages.filter(message => message.who !== 'status'); session.messages.push({ who: 'error', text: item.error === 'embedding storage full' ? 'Document search storage is full. Remove an attachment or ask the administrator to increase the limit.' : item.error === 'memory storage full' ? 'LongMemory is full. Clear memory or turn it off to continue.' : 'Could not generate the answer. Check your model settings.' }); }
         if (state.active === session.id && state.route === 'learn') render({ keep: true });
       } catch { failed = true; ws.close(); }
     };
@@ -285,9 +322,12 @@ cards = () => {
 };
 views.cards = cards;
 const original_context = contextBody;
-contextBody = () => state.contextTab === 'review' && !deck.length
-  ? `<h3>Active recall</h3><p class="hint">Add flashcards to start reviewing.</p>${routeButton('Open flashcards', 'cards', 'card', 'secondary')}${routeButton('Practice quiz', 'quiz', 'quiz', 'secondary')}`
-  : state.contextTab === 'review' ? original_context().replace(`${bank.length} questions`, `${quiz_items.length} questions`) : original_context();
+contextBody = () => {
+  if (state.contextTab === 'review' && !deck.length) return `<h3>Active recall</h3><p class="hint">Add flashcards to start reviewing.</p>${routeButton('Open flashcards', 'cards', 'card', 'secondary')}${routeButton('Practice quiz', 'quiz', 'quiz', 'secondary')}`;
+  if (state.contextTab === 'review') return original_context().replace(`${bank.length} questions`, `${quiz_items.length} questions`);
+  const documents = active().documents || [];
+  return state.contextTab === 'sources' && documents.length ? `<h3>Attached to this chat</h3>${documents.map(file => `<div class="library-row"><span class="source"><span class="file-icon">${icon('file', 18)}</span><span class="file-text"><b>${esc(file.filename)}</b></span></span><button class="icon-button" data-delete-document="${esc(file.id)}" aria-label="Remove ${esc(file.filename)}" title="Remove attachment" ${active().pending || deleting_documents.has(active().id) ? 'disabled' : ''}>${icon('trash', 17)}</button></div>`).join('')}${original_context()}` : original_context();
+};
 
 const original_action = action;
 action = name => {
@@ -396,18 +436,38 @@ document.addEventListener('input', event => {
 });
 
 let server_tasks = [], tasks_loaded = false, tasks_busy = false, tasks_error = '', source_task = '';
+let tasks_revision = 0, tasks_refresh_timer = null, tasks_redraw_pending = false;
 let task_draft = { title: '', due: '', minutes: '60' };
 state.tasks = [];
 const load_tasks = async () => {
-  await ensure_session();
-  const response = await fetch('/tasks', { cache: 'no-store' });
-  if (!response.ok) throw new Error('Could not load tasks and sources.');
-  const data = await response.json();
-  if (!Array.isArray(data.tasks)) throw new Error('Could not load tasks and sources.');
-  server_tasks = data.tasks;
-  state.sources = server_tasks.flatMap(task => (Array.isArray(task.files) ? task.files : []).map(file => ({ id: file.id, task_id: task.id, task: task.title, name: file.originalName, mime: file.mimeType, bytes: file.size, size: `${Math.max(1, Math.ceil(file.size / 1024))} KB · ${task.title}` })));
-  if (!server_tasks.some(task => task.id === source_task)) source_task = '';
-  tasks_loaded = true;
+  const revision = ++tasks_revision;
+  try {
+    await ensure_session();
+    const response = await fetch('/tasks', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Could not load tasks and sources.');
+    const data = await response.json();
+    if (revision !== tasks_revision) return;
+    if (!Array.isArray(data.tasks)) throw new Error('Could not load tasks and sources.');
+    server_tasks = data.tasks;
+    state.sources = server_tasks.flatMap(task => (Array.isArray(task.files) ? task.files : []).map(file => ({ id: file.id, task_id: task.id, task: task.title, name: file.originalName, mime: file.mimeType, bytes: file.size, size: `${Math.max(1, Math.ceil(file.size / 1024))} KB · ${task.title}` })));
+    if (!server_tasks.some(task => task.id === source_task)) source_task = '';
+    tasks_loaded = true;
+  } catch (error) { if (revision === tasks_revision) throw error; }
+};
+const redraw_tasks = () => {
+  const focused = document.activeElement;
+  if (['planner', 'library', 'notes', 'companion'].includes(state.route)) {
+    if (!$('overlay').hidden || (focused && ['INPUT', 'TEXTAREA', 'SELECT'].includes(focused.tagName))) { tasks_redraw_pending = true; return; }
+    tasks_redraw_pending = false; render({ keep: true });
+  } else { tasks_redraw_pending = false; renderNav(); }
+};
+document.addEventListener('focusout', () => { if (tasks_redraw_pending) setTimeout(() => { if (tasks_redraw_pending) redraw_tasks(); }, 0); });
+const refresh_planner = () => {
+  if (tasks_refresh_timer) return;
+  tasks_refresh_timer = setTimeout(() => {
+    tasks_refresh_timer = null;
+    void load_tasks().then(redraw_tasks).catch(() => { tasks_error = 'Could not load tasks and sources.'; redraw_tasks(); });
+  }, 200);
 };
 const update_tasks = async (url, method, body) => {
   if (tasks_busy) return false;
@@ -438,7 +498,7 @@ go = (route, options = {}) => {
 
 views.planner = () => {
   const complete = server_tasks.filter(task => task.status === 'done').length;
-  const rows = server_tasks.map(task => `<div class="task ${task.status === 'done' ? 'done' : ''}"><button class="check" role="checkbox" aria-checked="${task.status === 'done'}" aria-label="${esc(task.title)}" data-live-task-check="${esc(task.id)}" ${tasks_busy ? 'disabled' : ''}>${icon('check', 15)}</button><span class="task-text">${esc(task.title)}<small class="live-task-meta">Due ${esc(new Date(task.dueAt).toLocaleString())} · ${esc(task.estMins)} min</small>${Array.isArray(task.plan?.slots) ? task.plan.slots.map(slot => `<span class="live-slot"><label><input type="checkbox" data-live-slot-task="${esc(task.id)}" data-live-slot="${esc(slot.id)}" ${slot.done ? 'checked' : ''} ${tasks_busy ? 'disabled' : ''}> ${esc(new Date(slot.start).toLocaleString())} – ${esc(new Date(slot.end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</label> <button class="live-slot-skip" data-live-slot-skip="${esc(slot.id)}" data-live-task="${esc(task.id)}" ${tasks_busy || slot.done ? 'disabled' : ''}>Skip and reschedule</button></span>`).join('') : ''}${task.plan?.unscheduledMins ? `<small class="live-task-meta">${esc(task.plan.unscheduledMins)} min not scheduled</small>` : ''}</span><button class="icon-button" data-live-task-edit="${esc(task.id)}" aria-label="Edit ${esc(task.title)}" title="Edit task" ${tasks_busy ? 'disabled' : ''}>${icon('edit', 16)}</button><button class="icon-button" data-live-task-plan="${esc(task.id)}" aria-label="Plan ${esc(task.title)}" title="Plan task" ${tasks_busy || task.status === 'done' ? 'disabled' : ''}>${icon('clock', 16)}</button><button class="icon-button" data-live-task-delete="${esc(task.id)}" aria-label="Remove ${esc(task.title)}" title="Remove assignment" ${tasks_busy ? 'disabled' : ''}>${icon('trash', 16)}</button></div>`).join('');
+  const rows = server_tasks.map(task => `<div class="task ${task.status === 'done' ? 'done' : ''}"><button class="check" role="checkbox" aria-checked="${task.status === 'done'}" aria-label="${esc(task.title)}" data-live-task-check="${esc(task.id)}" ${tasks_busy ? 'disabled' : ''}>${icon('check', 15)}</button><span class="task-text">${esc(task.title)}<small class="live-task-meta">Due ${esc(new Date(task.dueAt).toLocaleString())} · ${esc(task.estMins)} min</small>${Array.isArray(task.plan?.slots) ? task.plan.slots.map(slot => `<span class="live-slot"><label><input type="checkbox" data-live-slot-task="${esc(task.id)}" data-live-slot="${esc(slot.id)}" ${slot.done ? 'checked' : ''} ${tasks_busy ? 'disabled' : ''}> ${esc(new Date(slot.start).toLocaleString())} – ${esc(new Date(slot.end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</label> <button class="live-slot-skip" data-live-slot-skip="${esc(slot.id)}" data-live-task="${esc(task.id)}" ${tasks_busy || slot.done ? 'disabled' : ''}>Skip and reschedule</button></span>`).join('') : ''}${task.plan?.unscheduledMins ? `<small class="live-task-meta">${esc(task.plan.unscheduledMins)} min not scheduled</small>` : ''}</span><button class="icon-button" data-live-task-study="${esc(task.id)}" aria-label="Study ${esc(task.title)}" title="Study session" ${tasks_busy ? 'disabled' : ''}>${icon('play', 16)}</button><button class="icon-button" data-live-task-edit="${esc(task.id)}" aria-label="Edit ${esc(task.title)}" title="Edit task" ${tasks_busy ? 'disabled' : ''}>${icon('edit', 16)}</button><button class="icon-button" data-live-task-plan="${esc(task.id)}" aria-label="Plan ${esc(task.title)}" title="Plan task" ${tasks_busy || task.status === 'done' ? 'disabled' : ''}>${icon('clock', 16)}</button><button class="icon-button" data-live-task-delete="${esc(task.id)}" aria-label="Remove ${esc(task.title)}" title="Remove assignment" ${tasks_busy ? 'disabled' : ''}>${icon('trash', 16)}</button></div>`).join('');
   return page(back() + head('Homework planner', `${complete} of ${server_tasks.length} completed`, button('Plan the week', 'live-weekly', 'clock', 'secondary', tasks_busy || !server_tasks.length ? 'disabled' : '')) + `${tasks_error ? `<p role="alert">${esc(tasks_error)}</p>` : ''}<form id="taskForm" class="live-task-form"><label>Assignment<input id="taskText" name="title" maxlength="500" value="${esc(task_draft.title)}" required></label><label>Due date<input name="due" type="datetime-local" value="${esc(task_draft.due)}" required></label><label>Estimated minutes<input name="minutes" type="number" min="1" max="100000" value="${esc(task_draft.minutes)}" required></label><button class="action primary" type="submit" ${tasks_busy ? 'disabled' : ''}>${icon('plus', 18)} Add</button></form><div class="list">${tasks_busy && !tasks_loaded ? '<p role="status">Loading tasks…</p>' : rows || '<p>No tasks yet. Add one to begin.</p>'}</div>`);
 };
 const before_planner_render = render;
@@ -468,11 +528,46 @@ views.library = () => original_library()
   .replace('Files are recorded by name and size in this demo; their content is not uploaded or indexed.', 'Attach PDF, DOCX, TXT or Markdown files to a task. Files are available to your study tools.');
 const prior_dialog = openDialog;
 let task_edit = null;
+let study_dialog = null;
+const draw_study = study => {
+  if (state.dialog !== 'task-study' || study_dialog !== study) return;
+  const focused = $('dialog').contains(document.activeElement);
+  const slots = Array.isArray(study.task.plan?.slots) ? study.task.plan.slots : [];
+  const rows = study.rows.map(session => {
+    const slot = slots.find(item => item.id === session.slotId), draft = study.drafts[session.id];
+    return `<form class="live-card-form live-study-session" data-study-stop="${esc(session.id)}"><strong>${esc(slot ? new Date(slot.start).toLocaleString() : session.slotId ? 'Earlier study slot' : 'No scheduled slot')}</strong><small>Started ${esc(new Date(session.startedAt).toLocaleString())}</small><label>Minutes worked<input type="number" name="minutes" min="0" max="1440" value="${esc(draft.minutes)}" required ${study.busy ? 'disabled' : ''}></label>${session.slotId ? `<label><span><input type="checkbox" name="completed" ${draft.completed ? 'checked' : ''} ${study.busy ? 'disabled' : ''}> Mark slot completed</span></label>` : ''}<button class="action secondary" type="submit" ${study.busy ? 'disabled' : ''}>Stop session</button></form>`;
+  }).join('');
+  $('dialog').innerHTML = dialogHead('Study session') + `<p>${esc(study.task.title)}</p><form id="liveStudyStart" class="live-card-form"><label>Study slot<select name="slot" ${study.busy ? 'disabled' : ''}><option value="">No scheduled slot</option>${slots.filter(slot => !slot.done).map(slot => `<option value="${esc(slot.id)}" ${study.slot === slot.id ? 'selected' : ''}>${esc(new Date(slot.start).toLocaleString())}</option>`).join('')}</select></label><button class="action primary" type="submit" ${study.busy ? 'disabled' : ''}>Start session</button></form>${study.error ? `<p role="alert">${esc(study.error)}</p>` : ''}<div class="section-title">Active sessions</div>${study.busy ? '<p role="status">Working…</p>' : ''}${rows || (!study.busy && !study.error ? '<p>No active sessions.</p>' : '')}${study.next ? `<button class="action secondary" data-live-study-more ${study.busy ? 'disabled' : ''}>Load more</button>` : ''}<button class="action secondary" data-live-study-refresh ${study.busy ? 'disabled' : ''}>Refresh sessions</button>`;
+  if (focused) $('dialog').querySelector('button')?.focus({ preventScroll: true });
+};
+const load_study = async (study, more = false) => {
+  if (study.busy || (more && !study.next)) return;
+  study.busy = true; study.error = ''; draw_study(study);
+  try {
+    await ensure_session();
+    const response = await fetch(`/sessions?taskId=${encodeURIComponent(study.task.id)}${more ? `&after=${encodeURIComponent(study.next)}` : ''}`, { cache: 'no-store' });
+    if (!response.ok) throw new Error('Could not load study sessions.');
+    const data = await response.json();
+    if (!Array.isArray(data.sessions) || !data.sessions.every(item => item && /^[a-f0-9-]{36}$/i.test(item.id) && item.taskId === study.task.id && Number.isFinite(Date.parse(item.startedAt)) && (item.slotId === undefined || typeof item.slotId === 'string')) || (data.next !== null && !/^[a-f0-9-]{36}$/i.test(data.next))) throw new Error('Could not read study sessions.');
+    const known = new Set(more ? study.rows.map(item => item.id) : []);
+    study.rows = [...(more ? study.rows : []), ...data.sessions.filter(item => !known.has(item.id))];
+    study.next = data.next;
+    for (const item of study.rows) study.drafts[item.id] ||= { minutes: String(Math.min(1440, Math.max(0, Math.floor((Date.now() - Date.parse(item.startedAt)) / 60000)))), completed: false };
+  } catch (error) { study.error = error instanceof Error ? error.message : 'Could not load study sessions.'; }
+  finally { study.busy = false; draw_study(study); }
+};
 openDialog = (type, data) => {
   prior_dialog(type, data);
+  if (type === 'task-study') {
+    study_dialog = { task: data, rows: [], next: null, drafts: Object.create(null), slot: '', busy: false, error: '' };
+    $('dialog').setAttribute('aria-label', 'Study session');
+    draw_study(study_dialog); void load_study(study_dialog);
+    $('dialog').querySelector('button')?.focus({ preventScroll: true });
+    return;
+  }
   if (type === 'task-edit') {
     const date = new Date(data.dueAt);
-    task_edit = { id: data.id, title: data.title, due: new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16), minutes: data.estMins };
+    task_edit = { id: data.id, title: data.title, dueAt: data.dueAt, due: new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16), minutes: data.estMins };
     $('dialog').setAttribute('aria-label', 'Edit task');
     $('dialog').innerHTML = dialogHead('Edit task') + `<form id="liveTaskEdit" class="live-card-form"><label>Assignment<input name="title" maxlength="500" value="${esc(task_edit.title)}" required></label><label>Due date<input type="datetime-local" name="due" value="${esc(task_edit.due)}" required></label><label>Estimated minutes<input type="number" name="minutes" min="1" max="100000" value="${esc(task_edit.minutes)}" required></label><small>Changing the title may refresh suggested steps. After changing the deadline or estimate, plan the task again to update its study slots.</small><p id="liveTaskEditError" role="alert"></p><button class="action primary" type="submit">Save changes</button></form>`;
     $('dialog').querySelector('input')?.focus({ preventScroll: true });
@@ -512,13 +607,34 @@ addFiles = (files, target) => {
 document.addEventListener('change', event => {
   const target = event.target;
   if (target.id === 'sourceTask') { source_task = target.value; return; }
+  if (target.form?.id === 'liveStudyStart' && target.name === 'slot' && study_dialog) study_dialog.slot = target.value;
+  if (target.form?.dataset?.studyStop && target.name === 'completed' && study_dialog?.drafts[target.form.dataset.studyStop]) study_dialog.drafts[target.form.dataset.studyStop].completed = target.checked;
   if (target.dataset.liveSlot && target.dataset.liveSlotTask) void update_tasks(`/slots/${encodeURIComponent(target.dataset.liveSlotTask)}/${encodeURIComponent(target.dataset.liveSlot)}`, 'PATCH', { done: target.checked });
 });
 document.addEventListener('input', event => {
   const target = event.target;
   if (target.form?.id === 'taskForm' && Object.hasOwn(task_draft, target.name)) task_draft[target.name] = target.value;
+  if (target.form?.dataset?.studyStop && target.name === 'minutes' && study_dialog?.drafts[target.form.dataset.studyStop]) study_dialog.drafts[target.form.dataset.studyStop].minutes = target.value;
 });
 document.addEventListener('submit', event => {
+  const study = study_dialog, stop = event.target.dataset?.studyStop;
+  if (event.target.id === 'liveStudyStart' || stop) {
+    event.preventDefault();
+    if (!study || study.busy) return;
+    const form = new FormData(event.target), minutes = String(form.get('minutes') || ''), slot = String(form.get('slot') || '');
+    if (stop && (!/^\d+$/.test(minutes) || Number(minutes) > 1440)) { study.error = 'Enter minutes worked from 0 to 1440.'; draw_study(study); return; }
+    const body = stop ? { minutesWorked: Number(minutes), completed: form.get('completed') === 'on' } : { taskId: study.task.id, ...(slot ? { slotId: slot } : {}) };
+    study.busy = true; study.error = ''; draw_study(study);
+    void (async () => {
+      try {
+        await ensure_session();
+        const response = await fetch(stop ? `/sessions/${encodeURIComponent(stop)}/stop` : '/sessions/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        if (!response.ok) throw new Error(response.status === 409 ? 'This session changed. Refresh the list and try again.' : 'Could not update the study session.');
+        study.busy = false; await load_study(study);
+      } catch (error) { study.busy = false; study.error = error instanceof Error ? error.message : 'Could not update the study session.'; draw_study(study); }
+    })();
+    return;
+  }
   if (event.target.id !== 'liveTaskEdit') return;
   event.preventDefault();
   if (!task_edit || tasks_busy) return;
@@ -530,6 +646,10 @@ document.addEventListener('submit', event => {
   if (due !== edit.due) changes.dueAt = date.toISOString();
   if (minutes !== edit.minutes) changes.estMins = minutes;
   if (!Object.keys(changes).length) { closeDialog(); return; }
+  changes.expected = {};
+  if (changes.title !== undefined) changes.expected.title = edit.title;
+  if (changes.dueAt !== undefined) changes.expected.dueAt = edit.dueAt;
+  if (changes.estMins !== undefined) changes.expected.estMins = edit.minutes;
   const submit = event.target.querySelector('button[type="submit"]');
   if (submit) submit.disabled = true;
   void update_tasks(`/tasks/${encodeURIComponent(edit.id)}`, 'PATCH', changes).then(ok => {
@@ -542,9 +662,22 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   const data = button.dataset;
+  if (data.deleteDocument) {
+    const session = active(), file = session.documents?.find(item => item.id === data.deleteDocument);
+    if (!file || session.pending || deleting_chats.has(session.id) || deleting_documents.has(session.id)) return;
+    if (!window.confirm(`Remove "${file.filename}" from this chat? Earlier answers will remain.`)) return;
+    const id = session.id;
+    deleting_documents.add(id); render({ keep: true });
+    void fetch(`/chats/${encodeURIComponent(id)}/documents/${encodeURIComponent(file.id)}`, { method: 'DELETE' }).then(response => {
+      if (!response.ok) throw new Error(response.status === 409 ? 'Wait for the answer to finish before removing an attachment.' : 'Could not remove the attachment.');
+      session.documents = session.documents.filter(item => item.id !== file.id);
+    }).catch(error => toast(error instanceof Error ? error.message : 'Could not remove the attachment.'))
+      .finally(() => { deleting_documents.delete(id); render({ keep: true }); });
+    return;
+  }
   if (data.deleteChat) {
     const session = state.sessions.find(item => item.id === data.deleteChat);
-    if (!session || session.pending || deleting_chats.has(session.id)) return;
+    if (!session || session.pending || deleting_chats.has(session.id) || deleting_documents.has(session.id)) return;
     if (!window.confirm(`Delete "${session.title}" and its messages, uploaded text and unsent draft?`)) return;
     const id = session.id;
     deleting_chats.add(id); opening++; session_revision++; render({ keep: true });
@@ -571,6 +704,12 @@ document.addEventListener('click', event => {
     const task = server_tasks.find(item => item.id === data.liveTaskEdit);
     if (task) openDialog('task-edit', task);
   }
+  if (data.liveTaskStudy && !tasks_busy) {
+    const task = server_tasks.find(item => item.id === data.liveTaskStudy);
+    if (task) openDialog('task-study', task);
+  }
+  if (data.liveStudyRefresh !== undefined && study_dialog) void load_study(study_dialog);
+  if (data.liveStudyMore !== undefined && study_dialog) void load_study(study_dialog, true);
   if (data.liveSlotSkip && !tasks_busy) {
     const task = server_tasks.find(item => item.id === data.liveTask), slot = task?.plan?.slots?.find(item => item.id === data.liveSlotSkip);
     if (slot && !slot.done && window.confirm('Skip this study slot and reschedule the remaining time?')) void update_tasks(`/slots/${encodeURIComponent(task.id)}/${encodeURIComponent(slot.id)}`, 'PATCH', { skip: true });
@@ -701,7 +840,7 @@ document.addEventListener('submit', event => {
     try {
       await ensure_session();
       const response = await fetch('/smartnotes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) });
-      if (!response.ok) throw new Error(response.status === 409 ? 'Generated-file storage is full. Delete saved files or contact the administrator.' : 'Could not start note generation.');
+      if (!response.ok) throw new Error(response.status === 409 ? 'Generated-file storage is full. Delete saved files or contact the administrator.' : response.status === 429 ? 'Note generation is busy. Try again shortly.' : 'Could not start note generation.');
       const data = await response.json(), url = new URL(data.stream, location.href);
       if (url.origin !== location.origin || url.pathname !== '/ws/smartnotes' || url.searchParams.get('noteId') !== data.noteId || !/^[a-f0-9-]{36}$/i.test(data.noteId)) throw new Error('Invalid notes stream.');
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -816,7 +955,7 @@ document.addEventListener('submit', event => {
     try {
       await ensure_session();
       const response = await fetch('/podcast', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic }) });
-      if (!response.ok) throw new Error(response.status === 409 ? 'Generated-file storage is full. Delete saved files or contact the administrator.' : 'Could not start the podcast.');
+      if (!response.ok) throw new Error(response.status === 409 ? 'Generated-file storage is full. Delete saved files or contact the administrator.' : response.status === 429 ? 'Podcast generation is busy. Try again shortly.' : 'Could not start the podcast.');
       const job = await response.json(), url = new URL(job.stream, location.href);
       if (url.origin !== location.origin || url.pathname !== '/ws/podcast' || url.searchParams.get('pid') !== job.pid || !/^[a-f0-9-]{36}$/i.test(job.pid)) throw new Error('Invalid podcast stream.');
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -1210,8 +1349,9 @@ const connect_reminders = async () => {
       if (reminder_socket !== socket) return;
       try {
         const value = JSON.parse(event.data);
-        if (value.type === 'ready' && Number.isSafeInteger(value.cursor) && value.cursor >= 0) { reminder_cursor = value.cursor; return; }
+        if (value.type === 'ready' && Number.isSafeInteger(value.cursor) && value.cursor >= 0) { reminder_cursor = value.cursor; refresh_planner(); return; }
         if (Number.isSafeInteger(value.seq) && value.seq >= 0 && reminder_cursor !== null && value.seq <= reminder_cursor) return;
+        if (['task.created', 'task.updated', 'task.deleted', 'task.files.added', 'task.file.removed', 'plan.update', 'weekly.update', 'slot.update', 'session.ended'].includes(value.type)) refresh_planner();
         const notice = value.type === 'reminder' || value.type === 'break.reminder' ? value.text : ['daily.digest', 'evening.review'].includes(value.type) ? value.message : '';
         if (typeof notice === 'string' && notice.trim()) {
           if (reminder_queue.length < 1000) reminder_queue.push(notice); else reminder_skipped++;

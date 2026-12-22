@@ -4,7 +4,7 @@ import busboy from 'busboy';
 import { z } from 'zod';
 import { transcode } from './ffmpeg.ts';
 
-export const providers = z.enum(['openai', 'google', 'assemblyai', 'elevenlabs']);
+export const providers = z.enum(['openai', 'google', 'assemblyai', 'elevenlabs', 'openrouter']);
 type provider = z.infer<typeof providers>;
 type audio = { filename: string; mime: string; data: Buffer };
 
@@ -90,12 +90,13 @@ export const transcribe = async (file: audio, provider: provider, abort?: AbortS
       if (result.status === 'completed') return { text: result.text || '', provider, confidence: result.confidence ?? undefined };
     }
   }
-  const key = provider === 'openai' ? process.env.OPENAI_API_KEY : process.env.ELEVENLABS_API_KEY || process.env.ELEVEN_API_KEY;
+  const key = provider === 'openai' ? process.env.OPENAI_API_KEY : provider === 'openrouter' ? process.env.OPENROUTER_API_KEY : process.env.ELEVENLABS_API_KEY || process.env.ELEVEN_API_KEY;
   if (!key) throw new Error('missing credentials');
   const form = new FormData();
   form.set('file', new Blob([data], { type: file.mime }), file.filename);
-  form.set(provider === 'openai' ? 'model' : 'model_id', provider === 'openai' ? 'whisper-1' : 'scribe_v2');
-  const response = await fetch(provider === 'openai' ? 'https://api.openai.com/v1/audio/transcriptions' : 'https://api.elevenlabs.io/v1/speech-to-text', { method: 'POST', headers: provider === 'openai' ? { authorization: `Bearer ${key}` } : { 'xi-api-key': key }, body: form, signal, redirect: 'error' });
+  form.set(provider === 'elevenlabs' ? 'model_id' : 'model', provider === 'openai' ? 'whisper-1' : provider === 'openrouter' ? process.env.OPENROUTER_STT_MODEL || 'openai/whisper-large-v3-turbo' : 'scribe_v2');
+  const url = provider === 'openai' ? 'https://api.openai.com/v1/audio/transcriptions' : provider === 'openrouter' ? 'https://openrouter.ai/api/v1/audio/transcriptions' : 'https://api.elevenlabs.io/v1/speech-to-text';
+  const response = await fetch(url, { method: 'POST', headers: provider === 'elevenlabs' ? { 'xi-api-key': key } : { authorization: `Bearer ${key}` }, body: form, signal, redirect: 'error' });
   const result = z.object({ text: z.string().max(1000000) }).parse(await json(response));
   return { text: result.text, provider };
 };

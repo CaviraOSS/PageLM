@@ -22,13 +22,13 @@ export const extract = async (file: file, signal?: AbortSignal): Promise<string>
     const worker = spawn(process.execPath, ['--max-old-space-size=128', worker_path, format], { env: { NODE_ENV: 'production' }, stdio: ['pipe', 'pipe', 'ignore'] });
     const chunks: Buffer[] = [];
     let size = 0, failed = false;
-    const abort = () => { failed = true; worker.kill(); };
+    const abort = () => { failed = true; worker.kill('SIGKILL'); };
     signal?.addEventListener('abort', abort, { once: true });
     if (signal?.aborted) abort();
-    const timer = setTimeout(() => { failed = true; worker.kill(); }, 10000);
+    const timer = setTimeout(() => { failed = true; worker.kill('SIGKILL'); }, 10000);
     worker.stdout.on('data', (chunk: Buffer) => {
       size += chunk.length;
-      if (size > 800000) { failed = true; worker.kill(); }
+      if (size > 800000) { failed = true; worker.kill('SIGKILL'); }
       else chunks.push(chunk);
     });
     worker.stdin.on('error', () => { failed = true; });

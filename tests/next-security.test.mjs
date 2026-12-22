@@ -1,20 +1,22 @@
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync, statSync, chmodSync, readFileSync, existsSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { createServer } from 'node:net';
 import { createServer as create_http, request as http_request } from 'node:http';
 import { Readable } from 'node:stream';
 import { spawn, spawnSync } from 'node:child_process';
-import { getEventListeners, once } from 'node:events';
+import { EventEmitter, getEventListeners, once } from 'node:events';
 import assert from 'node:assert/strict';
-import { WebSocket } from 'ws';
+import { WebSocket, WebSocketServer } from 'ws';
 import { google_audio, parse_audio, transcribe } from '../dist/modules/audio/transcriber.js';
+import { transcode } from '../dist/modules/audio/ffmpeg.js';
 import { transcript_study } from '../dist/modules/audio/study.js';
 import { parse_upload } from '../dist/modules/documents/upload.js';
 import { extract } from '../dist/modules/documents/extract.js';
 import { synthesize, podcast_audio } from '../dist/modules/audio/podcast.js';
 import { sdk_audio } from '../dist/providers/speechsdk/index.js';
+import { gradium_pcm, spoken_text } from '../dist/providers/gradium/index.js';
 import { parse_voxcpm } from '../dist/modules/audio/voxcpm.js';
 import { open_db, save_file } from '../dist/modules/db/sqlite.js';
 import { realtime_jobs } from '../dist/modules/realtime/jobs.js';
@@ -28,6 +30,9 @@ import JSZip from 'jszip';
 import { answer_format, parse_answer } from '../dist/modules/ai/answer.js';
 import { model as generate_model } from '../dist/modules/ai/model.js';
 import { model_history } from '../dist/modules/ai/history.js';
+import { recall_and_remember, clear_memory, prune_memory } from '../dist/modules/ai/memory.js';
+import { embeddings } from '../dist/providers/embeddings/index.js';
+import { semantic_chunks } from '../dist/modules/documents/retrieve.js';
 import { generate as gemini_generate, stream as gemini_stream } from '../dist/providers/gemini/index.js';
 
 const root = process.cwd(), dir = mkdtempSync(join(tmpdir(), 'pagelm-next-'));
@@ -35,8 +40,191 @@ process.env.PAGELM_FILES_PER_KIND = '100';
 process.env.PAGELM_FILE_BYTES_PER_KIND = '134217728';
 process.env.PAGELM_GENERATED_DB_BYTES = '2147483648';
 process.env.PAGELM_SOURCE_BYTES_PER_SESSION = '1048576';
+process.env.PAGELM_CHAT_DOCUMENT_BYTES = '100000';
 for (const name of ['.next', 'node_modules', 'src', 'public']) symlinkSync(join(root, name), join(dir, name));
 const token = 'a'.repeat(62), owner = createHash('sha256').update(token).digest('hex');
+{
+  const proxy = create_http((req, res) => {
+    if (req.url === '/model/info') {
+      assert.equal(req.headers.authorization, undefined);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ data: [{ model_name: 'embedding', model_info: { mode: 'embedding' } }, { model_name: 'chat', model_info: { mode: 'chat', max_output_tokens: 700 } }] }));
+      return;
+    }
+    assert.equal(req.url, '/v1/chat/completions');
+    assert.equal(req.headers.authorization, 'Bearer no-key');
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', () => {
+      const data = JSON.parse(body);
+      assert.equal(data.model, 'chat'); assert.equal(data.max_tokens, 700);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ choices: [{ message: { content: [{ type: 'text', text: 'local proxy works' }] }, finish_reason: 'stop' }] }));
+    });
+  });
+  await new Promise(resolve => proxy.listen(0, '127.0.0.1', resolve));
+  try {
+    const port = proxy.address().port;
+    assert.equal(await generate_model('prompt', 'question', { LLM_PROVIDER: 'litellm', LITELLM_BASE_URL: `http://127.0.0.1:${port}`, OPENAI_API_KEY: 'never-send-this' }), 'local proxy works');
+  } finally {
+    proxy.closeAllConnections();
+    await new Promise(resolve => proxy.close(resolve));
+  }
+}
+{
+  const config = { GRADIUM_API_KEY: 'test', GRADIUM_VOICE_A: 'voice-a', GRADIUM_VOICE_B: 'voice-b', GRADIUM_PADDING_BONUS: '-1', GRADIUM_TURN_GAP: '10', GRADIUM_REWRITE_RULES: 'en', GRADIUM_RETRY_DELAY_MS: '0', GRADIUM_TIMEOUT_MS: '5000' };
+  const lines = [], progress = [];
+  let attempts = 0, closed = 0;
+  const connect = (url, key) => {
+    assert.equal(url, 'wss://api.gradium.ai/api/speech/tts'); assert.equal(key, 'test');
+    const socket = new EventEmitter(), attempt = ++attempts;
+    socket.terminate = () => { closed++; };
+    socket.send = raw => {
+      const data = JSON.parse(raw); lines.push(data);
+      if (data.type === 'setup') queueMicrotask(() => socket.emit('message', JSON.stringify(attempt === 1 ? { type: 'error', message: 'no worker' } : { type: 'ready' })));
+      if (data.type === 'end_of_stream') queueMicrotask(() => {
+        for (const item of [{ type: 'text', stream_id: 0, text: 'Hello source ready now' }, { type: 'text', stream_id: 1, text: 'Second' }, { type: 'audio', audio: 'AQI=' }, { type: 'end_of_stream' }]) socket.emit('message', JSON.stringify(item));
+      });
+    };
+    queueMicrotask(() => socket.emit('open'));
+    return socket;
+  };
+  const segments = [{ spk: 'A', md: '**Hello** [source](https://example.invalid); ready: now 10:30' }, { spk: 'B', md: 'Second' }];
+  assert.deepEqual(await gradium_pcm(segments, index => progress.push(index), config, connect), Buffer.from([1, 2]));
+  assert.equal(attempts, 2); assert.equal(closed, 2); assert.deepEqual(progress, [0, 1]);
+  assert.deepEqual(lines[1].json_config, { padding_bonus: -1, turn_gap: 10, rewrite_rules: 'en' });
+  assert.equal(lines.find(item => item.type === 'text').text, '**Hello** source, ready, now 10:30');
+  assert.equal(spoken_text('Say <break time="1.5s"/> then *go*'), 'Say <break time="1.5s"/> then go');
+  await assert.rejects(gradium_pcm(segments, undefined, { ...config, GRADIUM_RETRIES: '21' }, connect), /invalid gradium timing/);
+  await assert.rejects(gradium_pcm(segments, undefined, { ...config, GRADIUM_HOST: 'example.com/path' }, connect), /invalid gradium host/);
+  const invalid = () => {
+    const socket = new EventEmitter(); socket.terminate = () => {};
+    socket.send = raw => { if (JSON.parse(raw).type === 'setup') queueMicrotask(() => { socket.emit('message', '{"type":"ready"}'); socket.emit('message', '{"type":"audio","audio":"?!"}'); }); };
+    queueMicrotask(() => socket.emit('open'));
+    return socket;
+  };
+  await assert.rejects(gradium_pcm(segments, undefined, config, invalid), /speech failed/);
+  const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+  await once(server, 'listening');
+  server.on('connection', socket => socket.on('message', raw => {
+    const data = JSON.parse(String(raw));
+    if (data.type === 'setup') socket.send(JSON.stringify({ type: 'ready' }));
+    if (data.type === 'end_of_stream') {
+      socket.send(JSON.stringify({ type: 'audio', audio: 'AwQ=' }));
+      socket.send(JSON.stringify({ type: 'end_of_stream' }));
+    }
+  }));
+  try {
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const actual = () => new WebSocket(`ws://127.0.0.1:${address.port}`);
+    assert.deepEqual(await gradium_pcm(segments, undefined, config, actual), Buffer.from([3, 4]));
+  } finally {
+    for (const client of server.clients) client.terminate();
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+{
+  const original_fetch = globalThis.fetch, previous = { provider: process.env.EMB_PROVIDER, key: process.env.OPENAI_EMBED_API_KEY, limit: process.env.PAGELM_EMBEDDING_BYTES_PER_SESSION };
+  const cache = new DatabaseSync(':memory:');
+  cache.exec("create table chats (id text primary key, owner text); create table documents (id text primary key, chat text); create table embeddings (document text, fingerprint text, chunk integer, vector blob, primary key(document, fingerprint, chunk)); insert into chats values ('chat', 'owner'); insert into documents values ('doc', 'chat')");
+  let requests = 0;
+  try {
+    process.env.EMB_PROVIDER = 'openai'; process.env.OPENAI_EMBED_API_KEY = 'embedding-test';
+    globalThis.fetch = async (url, options) => {
+      requests++;
+      assert.equal(String(url), 'https://api.openai.com/v1/embeddings');
+      assert.equal(options.headers.authorization, 'Bearer embedding-test');
+      const input = JSON.parse(options.body).input;
+      return Response.json({ data: input.map((text, index) => ({ index, embedding: text.includes('stars') ? [1, 0] : [0, 1] })).reverse() });
+    };
+    const documents = [{ id: 'doc', content: `${'stars '.repeat(334)}ocean` }];
+    const result = await semantic_chunks(cache, 'owner', documents, 'stars');
+    assert.equal(result.length, 1);
+    assert.match(result[0].text, /stars/);
+    assert.equal(requests, 2);
+    await semantic_chunks(cache, 'owner', documents, 'stars');
+    assert.equal(requests, 3, 'cached document chunks should not be embedded again');
+    cache.exec('delete from embeddings'); process.env.PAGELM_EMBEDDING_BYTES_PER_SESSION = '8';
+    await assert.rejects(semantic_chunks(cache, 'owner', documents, 'stars'), /embedding storage full/);
+    assert.equal(cache.prepare('select count(*) as n from embeddings').get().n, 0, 'quota failure rolls back the batch');
+    delete process.env.PAGELM_EMBEDDING_BYTES_PER_SESSION;
+    await assert.rejects(async () => embeddings({ EMB_PROVIDER: 'litellm', LITELLM_BASE_URL: 'http://example.com', LITELLM_EMBED_MODEL: 'model', LITELLM_API_KEY: 'secret' }), /invalid embedding url/);
+    globalThis.fetch = async () => Response.json({ data: [{ index: 0, embedding: [1] }, { index: 0, embedding: [1] }] });
+    await assert.rejects(embeddings({ EMB_PROVIDER: 'openai', OPENAI_API_KEY: 'test' }).embed(['a', 'b']), /invalid embedding response/);
+    for (const provider of ['ollama', 'gemini']) {
+      globalThis.fetch = async (url, options) => {
+        const body = JSON.parse(options.body);
+        if (provider === 'ollama') {
+          assert.equal(String(url), 'http://localhost:11434/api/embed');
+          assert.deepEqual(body.input, ['question']);
+          return Response.json({ embeddings: [[1, 0]] });
+        }
+        assert.match(String(url), /:batchEmbedContents$/);
+        assert.equal(body.requests[0].taskType, 'RETRIEVAL_QUERY');
+        return Response.json({ embeddings: [{ values: [1, 0] }] });
+      };
+      assert.equal((await embeddings({ EMB_PROVIDER: provider, GEMINI_API_KEY: 'test' }).embed(['question'], true))[0].length, 2);
+    }
+  } finally {
+    cache.close(); globalThis.fetch = original_fetch;
+    if (previous.provider === undefined) delete process.env.EMB_PROVIDER; else process.env.EMB_PROVIDER = previous.provider;
+    if (previous.key === undefined) delete process.env.OPENAI_EMBED_API_KEY; else process.env.OPENAI_EMBED_API_KEY = previous.key;
+    if (previous.limit === undefined) delete process.env.PAGELM_EMBEDDING_BYTES_PER_SESSION; else process.env.PAGELM_EMBEDDING_BYTES_PER_SESSION = previous.limit;
+  }
+}
+const memory_dir = mkdtempSync(join(tmpdir(), 'pagelm-memory-'));
+process.chdir(memory_dir);
+try {
+  const other = createHash('sha256').update('other session').digest('hex');
+  session_store().close();
+  const sessions = open_db('sessions.sqlite');
+  sessions.prepare('insert into sessions values (?, ?)').run(owner, Date.now() + 60000);
+  sessions.prepare('insert into sessions values (?, ?)').run(other, Date.now() + 60000);
+  assert.equal(await recall_and_remember(owner, 'I study celestial mechanics.'), '');
+  assert.match(await recall_and_remember(owner, 'celestial mechanics'), /celestial mechanics/i);
+  assert.doesNotMatch(await recall_and_remember(other, 'celestial mechanics'), /I study celestial mechanics/i);
+  const unknown = createHash('sha256').update('unknown session').digest('hex');
+  const orphan = join(memory_dir, 'storage', `memory-${unknown}.sqlite`);
+  writeFileSync(orphan, 'recoverable');
+  sessions.prepare('delete from memory_owners where owner = ?').run(owner);
+  const other_expiry = sessions.prepare('select expires from sessions where id = ?').get(other).expires;
+  sessions.prepare('delete from sessions where id = ?').run(other);
+  await prune_memory();
+  assert.equal(readFileSync(orphan, 'utf8'), 'recoverable', 'unknown memories must survive session database resets');
+  assert.equal(existsSync(join(memory_dir, 'storage', `memory-${other}.sqlite`)), true, 'missing sessions are not automatically expired');
+  assert.ok(sessions.prepare('select 1 from memory_owners where owner = ?').get(owner), 'existing live memories gain expiry records');
+  sessions.prepare('insert into sessions values (?, ?)').run(other, other_expiry);
+  const prior_limit = process.env.PAGELM_MEMORY_BYTES_PER_SESSION;
+  try {
+    process.env.PAGELM_MEMORY_BYTES_PER_SESSION = '1';
+    await assert.rejects(recall_and_remember(owner, 'should not be stored'), /memory storage full/);
+  } finally {
+    if (prior_limit === undefined) delete process.env.PAGELM_MEMORY_BYTES_PER_SESSION;
+    else process.env.PAGELM_MEMORY_BYTES_PER_SESSION = prior_limit;
+  }
+  assert.doesNotMatch(await recall_and_remember(owner, 'should not be stored'), /should not be stored/i);
+  sessions.prepare('update sessions set expires = ? where id = ?').run(Date.now() - 1, other);
+  sessions.prepare('update memory_owners set expires = ? where owner = ?').run(Date.now() - 1, other);
+  const prune_sessions = session_store();
+  prune_sessions.create(); prune_sessions.close();
+  assert.equal(sessions.prepare('select 1 from sessions where id = ?').get(other), undefined);
+  await prune_memory();
+  assert.equal(existsSync(join(memory_dir, 'storage', `memory-${other}.sqlite`)), false);
+  assert.equal(readFileSync(orphan, 'utf8'), 'recoverable');
+  assert.equal(existsSync(join(memory_dir, 'storage', `memory-${owner}.sqlite`)), true);
+  await assert.rejects(recall_and_remember(other, 'expired'), /session expired/);
+  const running = realtime_jobs(), job = running.create(token, 'chat', randomUUID());
+  assert.ok(job);
+  assert.equal(await clear_memory(owner), false);
+  assert.equal(existsSync(join(memory_dir, 'storage', `memory-${owner}.sqlite`)), true);
+  running.finish(job); running.close();
+  assert.equal(await clear_memory(owner), true);
+  assert.equal(await recall_and_remember(owner, 'celestial mechanics'), '');
+  await clear_memory(owner); await clear_memory(other);
+  sessions.prepare('delete from sessions where id in (?, ?)').run(owner, other);
+  sessions.close();
+} finally { process.chdir(root); rmSync(memory_dir, { recursive: true, force: true }); }
 const plan_now = new Date(2030, 0, 15, 8);
 const plan_occupied = [
   { id: 'overnight', taskId: 'other', start: new Date(2030, 0, 14, 23).toISOString(), end: new Date(2030, 0, 15, 8, 15).toISOString(), kind: 'focus' },
@@ -45,6 +233,10 @@ const plan_occupied = [
 const [planned_task] = schedule([{ id: 'task', dueAt: new Date(2030, 0, 18, 18).toISOString(), estMins: 50, priority: 3, status: 'todo' }], { pomodoroMins: 25, breakMins: 5, maxDailyMins: 60 }, plan_occupied, plan_now);
 assert.equal(planned_task.plan.slots[0].start, new Date(2030, 0, 15, 8, 50).toISOString());
 assert.deepEqual(planned_task.plan.slots.map(slot => (Date.parse(slot.end) - Date.parse(slot.start)) / 60000), [25, 20, 5]);
+const blocked_slot = { id: 'skipped', taskId: 'task', start: new Date(2030, 0, 15, 8).toISOString(), end: new Date(2030, 0, 15, 8, 25).toISOString(), kind: 'focus' };
+const [after_skip] = schedule([{ id: 'task', dueAt: new Date(2030, 0, 15, 18).toISOString(), estMins: 25, priority: 3, status: 'todo' }], { pomodoroMins: 25, breakMins: 5, maxDailyMins: 25 }, [], plan_now, [blocked_slot]);
+assert.equal(after_skip.plan.slots[0].start, new Date(2030, 0, 15, 8, 30).toISOString());
+assert.equal(after_skip.plan.unscheduledMins, 0);
 const wave = seconds => {
   const bytes = Buffer.alloc(44 + seconds * 32000);
   bytes.write('RIFF', 0); bytes.writeUInt32LE(bytes.length - 8, 4); bytes.write('WAVEfmt ', 8);
@@ -58,6 +250,30 @@ await assert.rejects(google_audio(Buffer.from('not audio')), /invalid google aud
 await assert.rejects(google_audio(wave(61)), /exceeds 60 seconds/);
 const cancelled_audio = new AbortController(); cancelled_audio.abort();
 await assert.rejects(google_audio(wave(1), cancelled_audio.signal), { name: 'AbortError' });
+if (process.platform !== 'win32') {
+  const fake_dir = mkdtempSync(join(tmpdir(), 'pagelm-ffmpeg-')), marker = join(fake_dir, 'started');
+  const old_path = process.env.PATH, old_marker = process.env.PAGELM_FFMPEG_TEST_MARKER;
+  let timer, pid;
+  try {
+    const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
+    const program = "process.on('SIGTERM', () => {}); require('node:fs').writeFileSync(process.env.PAGELM_FFMPEG_TEST_MARKER, String(process.pid)); process.stdin.resume(); setTimeout(() => process.exit(2), 5000);";
+    writeFileSync(join(fake_dir, 'ffmpeg'), `#!/bin/sh\nexec ${quote(process.execPath)} -e ${quote(program)}\n`, { mode: 0o755 });
+    process.env.PATH = fake_dir + delimiter + (old_path || ''); process.env.PAGELM_FFMPEG_TEST_MARKER = marker;
+    const abort = new AbortController(), pending = transcode(Buffer.from('audio'), [], 1024, abort.signal);
+    for (let i = 0; i < 200 && !existsSync(marker); i++) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.ok(existsSync(marker), 'fake decoder should start');
+    pid = Number(readFileSync(marker, 'utf8'));
+    abort.abort();
+    await Promise.race([assert.rejects(pending, { name: 'AbortError' }), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('decoder did not stop')), 2000); })]);
+    pid = undefined;
+  } finally {
+    clearTimeout(timer);
+    if (pid) { try { process.kill(pid, 'SIGKILL'); } catch {} }
+    if (old_path === undefined) delete process.env.PATH; else process.env.PATH = old_path;
+    if (old_marker === undefined) delete process.env.PAGELM_FFMPEG_TEST_MARKER; else process.env.PAGELM_FFMPEG_TEST_MARKER = old_marker;
+    rmSync(fake_dir, { recursive: true, force: true });
+  }
+}
 const old_metadata_detection = process.env.METADATA_SERVER_DETECTION;
 process.env.METADATA_SERVER_DETECTION = 'none';
 const { SpeechClient } = await import('@google-cloud/speech');
@@ -303,7 +519,7 @@ mkdirSync(join(dir, 'storage', 'database'), { recursive: true });
 mkdirSync(join(dir, 'modules'));
 mkdirSync(join(dir, 'dist', 'modules', 'documents'), { recursive: true });
 const test_worker = join(dir, 'dist', 'modules', 'documents', 'extract_worker.js');
-writeFileSync(test_worker, "const fs = require('node:fs'); process.on('SIGTERM', () => { fs.writeFileSync('extract-stopped', 'yes'); process.exit(0); }); fs.writeFileSync('extract-started', String(process.pid)); setTimeout(() => process.exit(2), 12000); setInterval(() => {}, 1000);");
+writeFileSync(test_worker, "const fs = require('node:fs'); process.on('SIGTERM', () => {}); fs.writeFileSync('extract-started', String(process.pid)); setTimeout(() => process.exit(2), 12000); setInterval(() => {}, 1000);");
 writeFileSync(join(dir, 'modules', 'sample.yml'), 'id: sample\nname: Sample\nsections:\n  - id: basics\n    title: Basics\n    durationSec: 300\n    gen:\n      type: mcq\n      count: 5\n      prompt: test topic\n');
 writeFileSync(join(dir, 'sessions.json'), JSON.stringify([{ session: { identifier: token, created: Date.now() } }]));
 writeFileSync(join(dir, 'storage', 'database', 'chats.json'), JSON.stringify({ all: ['old', 'unowned'], old: { id: 'old', user: owner }, unowned: { id: 'unowned', user: '0' } }));
@@ -314,7 +530,7 @@ await new Promise(resolve => server.close(resolve));
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const port2 = server.address().port;
 await new Promise(resolve => server.close(resolve));
-let companion_started, map_format, recent_history, chat_style, pdf_context, attachment_context, cancelled_map_started, cancelled_map_closed, retry_count = 0, transcript_format;
+let companion_started, map_format, recent_history, chat_style, pdf_context, attachment_context, followup_context, unrelated_context, cancelled_map_started, cancelled_map_closed, retry_count = 0, transcript_format, semantic_context, embedding_calls = 0;
 let release_fair;
 const fair_gate = new Promise(resolve => { release_fair = resolve; });
 const formats = new Map();
@@ -323,7 +539,14 @@ const model = create_http((req, res) => {
   req.on('data', chunk => body += chunk);
   req.on('end', () => {
     const request = JSON.parse(body);
+    if (req.url === '/api/embed') {
+      embedding_calls++;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ embeddings: request.input.map(text => /brightest star|sirius/i.test(text) ? [1, 0] : [0, 1]) }));
+      return;
+    }
     const messages = request.messages;
+    if (messages.at(-1).content.includes('What is the brightest star?') || messages.at(-1).content.includes('Summarize this document')) semantic_context = messages.at(-1).content;
     if (messages[0].content.startsWith('Create concise study materials grounded in the transcript')) {
       transcript_format = request.format;
       const content = messages.at(-1).content.includes('force malformed') ? '{"summary":"incomplete"}' : JSON.stringify({ summary: 'A grounded summary', keyPoints: ['A point'], topics: [], categories: [], searchableKeywords: [], studyGuide: { mainConcepts: [], importantTerms: [], questions: [], takeaways: [] } });
@@ -343,6 +566,8 @@ const model = create_http((req, res) => {
     }
     if (messages.at(-1).content.includes('How does ionic bonding work?')) pdf_context = messages.at(-1).content;
     if (messages.at(-1).content.endsWith('question:\nReview the attached material')) attachment_context = messages.at(-1).content;
+    if (messages.at(-1).content.endsWith('Summarize the uploaded document')) followup_context = messages.at(-1).content;
+    if (messages.at(-1).content.endsWith('What is the volcanic eruption?')) unrelated_context = messages.at(-1).content;
     if (messages.at(-1).content.endsWith('question:\nquestion')) chat_style = messages[0].content;
     if (messages.at(-1).content === 'Last turn') recent_history = messages;
     if (messages[0].content.startsWith('answer using only the supplied document')) companion_started?.();
@@ -395,10 +620,10 @@ try {
   const original_model_fetch = globalThis.fetch;
   try {
     const model_defaults = { gemini: 'gemini-3.5-flash-lite', claude: 'claude-sonnet-5-5', openrouter: 'google/gemini-3.5-flash-lite', grok: 'grok-4.7' };
-    for (const provider of ['ollama', 'openai', 'gemini', 'claude', 'openrouter', 'grok', 'requesty', 'cheaperinference', 'minimax', 'apiroute']) {
+    for (const provider of ['ollama', 'openai', 'gemini', 'claude', 'openrouter', 'grok', 'requesty', 'cheaperinference', 'minimax', 'apiroute', 'atlara', 'atlascloud', 'bf16', 'cloudgpu', 'groq', 'hopscotch', 'infer', 'llmtr', 'lunomi', 'martllm', 'opper', 'runcrate', 'worldrouter']) {
       globalThis.fetch = async (_address, options) => {
         const body = JSON.parse(options.body);
-        assert.equal(provider === 'ollama' ? body.options.num_predict : provider === 'claude' || provider === 'apiroute' ? body.max_tokens : body.max_completion_tokens, 16384);
+        assert.equal(provider === 'ollama' ? body.options.num_predict : ['claude', 'apiroute', 'atlara', 'atlascloud', 'bf16', 'cloudgpu', 'groq', 'hopscotch', 'infer', 'llmtr', 'lunomi', 'martllm', 'opper', 'runcrate', 'worldrouter'].includes(provider) ? body.max_tokens : body.max_completion_tokens, 16384);
         if (model_defaults[provider]) assert.equal(body.model, model_defaults[provider]);
         if (provider === 'grok') assert.equal(String(_address), 'https://api.grok.com/v1/chat/completions');
         const schema = provider === 'ollama' ? body.format : provider === 'claude' ? body.output_config.format.schema : body.response_format.json_schema.schema;
@@ -408,8 +633,72 @@ try {
         return Response.json(provider === 'ollama' ? { message: { content: '{}' } } : provider === 'claude' ? { content: [{ type: 'text', text: '{}' }] } : { choices: [{ message: { content: '{}' }, finish_reason: 'stop' }] });
       };
       const env = { LLM_PROVIDER: provider, OPENAI_API_KEY: 'test', GEMINI_API_KEY: 'test', ANTHROPIC_API_KEY: 'test', OPENROUTER_API_KEY: 'test', XAI_API_KEY: 'test', REQUESTY_API_KEY: 'test', CHEAPER_INFERENCE_API_KEY: 'test', MINIMAX_API_KEY: 'test', API_ROUTE_API_KEY: 'test' };
+      env[`${provider.toUpperCase()}_API_KEY`] = 'test';
       assert.equal(await generate_model('prompt', 'topic', env, [], answer_format), '{}');
     }
+    globalThis.fetch = async (address, options) => {
+      if (String(address).endsWith('/model/info')) { assert.equal(options.headers.authorization, undefined); return new Response('', { status: 404 }); }
+      if (String(address).endsWith('/models')) return Response.json({ data: [{ id: 'local-model' }] });
+      assert.equal(options.headers.authorization, 'Bearer no-key');
+      assert.equal(JSON.parse(options.body).max_tokens, 16384);
+      return Response.json({ choices: [{ message: { content: '{}' }, finish_reason: 'stop' }] });
+    };
+    for (const provider of ['litellm', 'rapidmlx', 'rapid-mlx']) assert.equal(await generate_model('prompt', 'topic', { LLM_PROVIDER: provider }, [], answer_format), '{}');
+    await assert.rejects(generate_model('prompt', 'topic', { LLM_PROVIDER: 'litellm', LITELLM_BASE_URL: 'http://example.com', LITELLM_API_KEY: 'test' }), /invalid model url/);
+    await assert.rejects(generate_model('prompt', 'topic', { LLM_PROVIDER: 'litellm', LITELLM_BASE_URL: 'https://example.com' }), /credentials missing/);
+    const local = { LLM_PROVIDER: 'litellm', LITELLM_BASE_URL: ' http://localhost:4001/v1/ ', OPENAI_API_KEY: 'never-send-this' };
+    let catalogs = 0;
+    globalThis.fetch = async (address, options) => {
+      const url = String(address);
+      if (url.endsWith('/model/info')) {
+        catalogs++;
+        assert.equal(options.headers.authorization, undefined);
+        return Response.json({ data: [
+          { model_name: 'embedding', model_info: { mode: 'embedding' } },
+          { model_name: 'chat', model_info: { mode: 'chat', max_output_tokens: 4096 } },
+          { model_name: 'legacy', model_info: { mode: 'chat', max_tokens: 1024, max_input_tokens: 8000 } },
+          { model_name: 'input-only', model_info: { mode: 'chat', max_tokens: 8192, max_input_tokens: 8192 } }
+        ] });
+      }
+      assert.equal(url, 'http://localhost:4001/v1/chat/completions');
+      assert.equal(options.headers.authorization, 'Bearer no-key');
+      const body = JSON.parse(options.body);
+      assert.equal(body.max_tokens, body.model === 'chat' ? 4096 : body.model === 'legacy' ? 1024 : 16384);
+      return Response.json({ choices: [{ message: { content: [{ type: 'text', text: 'Hello' }, { type: 'image', url: 'data:,' }, { type: 'text', text: ' world' }] }, finish_reason: 'stop' }] });
+    };
+    assert.equal(await generate_model('prompt', 'topic', local), 'Hello world');
+    assert.equal(await generate_model('prompt', 'topic', { ...local, LITELLM_MODEL: 'legacy' }), 'Hello world');
+    assert.equal(await generate_model('prompt', 'topic', { ...local, LITELLM_MODEL: 'input-only' }), 'Hello world');
+    assert.equal(catalogs, 1, 'model metadata should be reused');
+    globalThis.fetch = async (address, options) => {
+      const url = String(address);
+      assert.equal(options.headers.authorization, 'Bearer proxy-key');
+      if (url.endsWith('/model/info')) return new Response('', { status: 404 });
+      if (url.endsWith('/models')) { assert.equal(url, 'https://proxy.example/sub/v1/models'); return Response.json({ data: [{ id: 'fallback-chat' }] }); }
+      assert.equal(JSON.parse(options.body).model, 'fallback-chat');
+      return Response.json({ choices: [{ message: { content: 'fallback' }, finish_reason: 'stop' }] });
+    };
+    assert.equal(await generate_model('prompt', 'topic', { LLM_PROVIDER: 'litellm', LITELLM_BASE_URL: 'https://proxy.example/sub/v1', LITELLM_API_KEY: 'proxy-key', OPENAI_API_KEY: 'never-send-this' }), 'fallback');
+    globalThis.fetch = async (address, options) => {
+      if (!String(address).endsWith('/chat/completions')) return new Response('', { status: 503 });
+      assert.equal(JSON.parse(options.body).model, 'explicit');
+      return Response.json({ choices: [{ message: { content: 'configured' }, finish_reason: 'stop' }] });
+    };
+    const unreachable = { LLM_PROVIDER: 'litellm', LITELLM_BASE_URL: 'http://localhost:4003', LITELLM_MODEL: 'explicit' };
+    assert.equal(await generate_model('prompt', 'topic', unreachable), 'configured');
+    await assert.rejects(generate_model('prompt', 'topic', { ...unreachable, LITELLM_MODEL: '' }), /model request failed/);
+    globalThis.fetch = async () => Response.json({ data: [{ model_name: 'embed', model_info: { mode: 'embedding' } }] });
+    await assert.rejects(generate_model('prompt', 'topic', { LLM_PROVIDER: 'litellm', LITELLM_BASE_URL: 'http://localhost:4004' }), /no chat model available/);
+    const controller = new AbortController();
+    let calls = 0;
+    globalThis.fetch = async (_address, options) => {
+      calls++;
+      return await new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true }));
+    };
+    const cancelled_catalog = generate_model('prompt', 'topic', { LLM_PROVIDER: 'litellm', LITELLM_BASE_URL: 'http://localhost:4005' }, [], undefined, controller.signal);
+    controller.abort();
+    await assert.rejects(cancelled_catalog, { name: 'AbortError' });
+    assert.equal(calls, 1, 'cancellation must not start fallback requests');
     globalThis.fetch = async (_address, options) => {
       assert.equal(JSON.parse(options.body).model, 'custom/model');
       return Response.json({ choices: [{ message: { content: '{}' }, finish_reason: 'stop' }] });
@@ -599,12 +888,16 @@ try {
   assert.equal(second?.status, 200);
   assert.equal(first.status, 200);
   const cookie = first.headers.get('set-cookie').split(';')[0];
+  assert.equal((await fetch(url + '/memory', { method: 'DELETE' })).status, 401);
+  assert.equal((await fetch(url + '/memory', { method: 'DELETE', headers: { cookie, origin: 'https://example.com' } })).status, 403);
+  assert.equal((await fetch(url + '/memory', { method: 'DELETE', headers: { cookie } })).status, 200);
   const fair_request = { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ q: 'fairness test' }) };
   const fair_attempts = await Promise.all([fetch(url + '/chat', fair_request), fetch(url2 + '/chat', fair_request), fetch(url + '/chat', fair_request)]);
   assert.deepEqual(fair_attempts.map(response => response.status).sort(), [202, 202, 429]);
   assert.equal((await fair_attempts.find(response => response.status === 429).json()).error, 'chat busy');
   const fair_streams = await Promise.all(fair_attempts.filter(response => response.status === 202).map(response => response.json()));
   const fair_chat = fair_streams[0].chatId;
+  assert.equal((await fetch(url2 + '/memory', { method: 'DELETE', headers: { cookie } })).status, 409);
   assert.equal((await fetch(url2 + `/chats/${fair_chat}`, { method: 'DELETE', headers: { cookie } })).status, 409);
   assert.equal((await fetch(url + `/chats/${fair_chat}`, { method: 'DELETE' })).status, 401);
   const foreign_cookie = (await fetch(url + '/flashcards')).headers.get('set-cookie').split(';')[0];
@@ -702,19 +995,20 @@ try {
   const before_cancel = (await (await fetch(url + '/chats', { headers: { cookie } })).json()).chats.length;
   const pending_upload = fetch(url + '/chat', { method: 'POST', headers: { cookie }, body: interrupted_upload, signal: cancellation.signal });
   void pending_upload.catch(() => {});
+  let worker_pid;
+  const worker_alive = () => { if (!worker_pid) return false; try { process.kill(worker_pid, 0); return true; } catch (err) { if (err.code === 'ESRCH') return false; throw err; } };
   try {
     for (let i = 0; i < 500 && !existsSync(join(dir, 'extract-started')); i++) await new Promise(resolve => setTimeout(resolve, 10));
     assert.ok(existsSync(join(dir, 'extract-started')), 'extraction worker should start');
+    worker_pid = Number(readFileSync(join(dir, 'extract-started'), 'utf8'));
     cancellation.abort();
     await assert.rejects(pending_upload, { name: 'AbortError' });
-    for (let i = 0; i < 400 && !existsSync(join(dir, 'extract-stopped')); i++) await new Promise(resolve => setTimeout(resolve, 10));
-    assert.ok(existsSync(join(dir, 'extract-stopped')), 'disconnect should stop extraction');
+    for (let i = 0; i < 400 && worker_alive(); i++) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(worker_alive(), false, 'disconnect should stop extraction');
     assert.equal((await (await fetch(url + '/chats', { headers: { cookie } })).json()).chats.length, before_cancel);
   } finally {
     cancellation.abort();
-    if (existsSync(join(dir, 'extract-started')) && !existsSync(join(dir, 'extract-stopped'))) {
-      try { process.kill(Number(readFileSync(join(dir, 'extract-started'), 'utf8')), 'SIGTERM'); } catch {}
-    }
+    if (worker_alive()) { try { process.kill(worker_pid, 'SIGKILL'); } catch {} }
     rmSync(test_worker, { force: true });
     symlinkSync(join(root, 'dist', 'modules', 'documents', 'extract_worker.js'), test_worker);
   }
@@ -732,6 +1026,48 @@ try {
   await once(pdf_ws, 'close');
   assert.ok(pdf_events.some(event => event.type === 'answer'));
   assert.ok(pdf_context.includes('Ionic bonding is attraction between oppositely charged ions.'), pdf_context);
+  const pdf_chat = await (await fetch(url + `/chats/${pdf_job.chatId}`, { headers: { cookie } })).json();
+  assert.equal(pdf_chat.documents[0].filename, 'study.pdf');
+  assert.equal(pdf_chat.documents[0].id, pdf_job.documents[0].id);
+  const pdf_other = (await fetch(url + '/chats')).headers.get('set-cookie').split(';')[0];
+  assert.equal((await fetch(url + `/chats/${pdf_job.chatId}`, { headers: { cookie: pdf_other } })).status, 404);
+  for (const question of ['Summarize the uploaded document', 'What is the volcanic eruption?']) {
+    const followup = await fetch(url + '/chat', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ q: question, chatId: pdf_job.chatId }) });
+    assert.equal(followup.status, 202);
+    const job = await followup.json(), socket = new WebSocket(`ws://127.0.0.1:${port}${job.stream}`, { headers: { cookie, origin: url } });
+    await once(socket, 'close');
+  }
+  assert.ok(followup_context.includes('Ionic bonding is attraction between oppositely charged ions.'));
+  assert.equal(unrelated_context, 'What is the volcanic eruption?');
+  const legacy_docs = new DatabaseSync(join(dir, 'storage', 'chats.sqlite'));
+  legacy_docs.prepare('insert into documents (chat, filename, content) values (?, ?, ?)').run(pdf_job.chatId, 'legacy.txt', 'Earlier material');
+  legacy_docs.close();
+  const with_legacy = await (await fetch(url + `/chats/${pdf_job.chatId}`, { headers: { cookie } })).json();
+  const legacy_id = with_legacy.documents.find(file => file.filename === 'legacy.txt').id;
+  assert.match(legacy_id, /^[a-f0-9-]{36}$/i);
+  const cached_document = new DatabaseSync(join(dir, 'storage', 'chats.sqlite'));
+  cached_document.prepare('insert into embeddings values (?, ?, ?, ?)').run(legacy_id, 'test', 0, Buffer.alloc(8));
+  assert.equal((await (await fetch(url2 + `/chats/${pdf_job.chatId}`, { headers: { cookie } })).json()).documents.find(file => file.filename === 'legacy.txt').id, legacy_id);
+  const document_path = `/chats/${pdf_job.chatId}/documents/${legacy_id}`;
+  assert.equal((await fetch(url + document_path, { method: 'DELETE', headers: { cookie: pdf_other } })).status, 404);
+  process.chdir(dir);
+  const doc_jobs = realtime_jobs();
+  process.chdir(root);
+  const doc_job = doc_jobs.create(cookie.slice(cookie.indexOf('=') + 1), 'chat', pdf_job.chatId);
+  assert.ok(doc_job);
+  try { assert.equal((await fetch(url2 + document_path, { method: 'DELETE', headers: { cookie } })).status, 409); }
+  finally { doc_jobs.finish(doc_job); doc_jobs.close(); }
+  assert.equal((await fetch(url + document_path, { method: 'DELETE', headers: { cookie } })).status, 200);
+  assert.equal(cached_document.prepare('select count(*) as n from embeddings where document = ?').get(legacy_id).n, 0);
+  cached_document.close();
+  assert.equal((await fetch(url2 + document_path, { method: 'DELETE', headers: { cookie } })).status, 404);
+  assert.deepEqual((await (await fetch(url + `/chats/${pdf_job.chatId}`, { headers: { cookie } })).json()).documents.map(file => file.filename), ['study.pdf']);
+  const reconciled = await fetch(url2 + '/chat', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ q: 'Continue', chatId: pdf_job.chatId }) });
+  assert.equal(reconciled.status, 202);
+  const reconciled_job = await reconciled.json();
+  assert.deepEqual(reconciled_job.documents.map(file => file.filename), ['study.pdf']);
+  const reconciled_ws = new WebSocket(`ws://127.0.0.1:${port}${reconciled_job.stream}`, { headers: { cookie, origin: url } });
+  await once(reconciled_ws, 'close');
   const attachment_form = new FormData();
   attachment_form.set('q', 'Review the attached material');
   for (const marker of ['alpha', 'bravo', 'charlie', 'delta']) attachment_form.append('files', new Blob([marker + 'x'.repeat(12000 - marker.length * 2) + marker], { type: 'text/plain' }), `${marker}.txt`);
@@ -745,6 +1081,74 @@ try {
   assert.ok(attachment_events.some(event => event.type === 'answer'));
   for (const marker of ['alpha', 'bravo', 'charlie', 'delta']) assert.equal(attachment_context.split(marker).length - 1, 2);
   assert.ok(attachment_context.length < 16500);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const semantic_port = server.address().port;
+  await new Promise(resolve => server.close(resolve));
+  const semantic_url = `http://127.0.0.1:${semantic_port}`;
+  const semantic_server = spawn(process.execPath, ['--import', speech_stub, join(root, 'next-server.mjs')], { cwd: dir, env: { ...process.env, APP_PORT: String(semantic_port), PUBLIC_APP_HOST: '', LLM_PROVIDER: 'ollama', OLLAMA_BASE_URL: `http://127.0.0.1:${model_port}`, EMB_PROVIDER: 'ollama', OLLAMA_EMBED_MODEL: 'test-embedding' }, stdio: 'ignore' });
+  const semantic_exit = once(semantic_server, 'exit');
+  try {
+    let ready;
+    for (let i = 0; i < 1200 && !ready && semantic_server.exitCode === null; i++) {
+      try { ready = await fetch(semantic_url + '/api/v1/providers'); } catch { await new Promise(resolve => setTimeout(resolve, 25)); }
+    }
+    assert.equal(ready?.status, 200);
+    const form = new FormData();
+    form.set('q', 'What is the brightest star?');
+    form.set('file', new Blob(['cloud '.repeat(334) + 'Sirius is a bright star.'], { type: 'text/plain' }), 'sky.txt');
+    const first_semantic = await fetch(semantic_url + '/chat', { method: 'POST', headers: { cookie }, body: form });
+    assert.equal(first_semantic.status, 202);
+    const semantic_job = await first_semantic.json();
+    const socket = new WebSocket(`ws://127.0.0.1:${semantic_port}${semantic_job.stream}`, { headers: { cookie, origin: semantic_url } });
+    await once(socket, 'close');
+    assert.match(semantic_context, /Sirius is a bright star/);
+    assert.equal(embedding_calls, 2);
+    const followup = await fetch(semantic_url + '/chat', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ q: 'What is the brightest star?', chatId: semantic_job.chatId }) });
+    assert.equal(followup.status, 202);
+    const next_job = await followup.json();
+    const next_socket = new WebSocket(`ws://127.0.0.1:${semantic_port}${next_job.stream}`, { headers: { cookie, origin: semantic_url } });
+    await once(next_socket, 'close');
+    assert.equal(embedding_calls, 3, 'follow-up should reuse the stored document vectors');
+    const summary = new FormData();
+    summary.set('q', 'Summarize this document');
+    summary.set('file', new Blob(['sirius alpha'.padEnd(2000, ' ') + 'sirius bravo'.padEnd(2000, ' ') + 'sirius charlie'], { type: 'text/plain' }), 'long.txt');
+    const summary_response = await fetch(semantic_url + '/chat', { method: 'POST', headers: { cookie }, body: summary });
+    assert.equal(summary_response.status, 202);
+    const summary_job = await summary_response.json();
+    const summary_socket = new WebSocket(`ws://127.0.0.1:${semantic_port}${summary_job.stream}`, { headers: { cookie, origin: semantic_url } });
+    await once(summary_socket, 'close');
+    for (const marker of ['alpha', 'bravo', 'charlie']) assert.match(semantic_context, new RegExp(marker));
+    const summary_followup = await fetch(semantic_url + '/chat', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ q: 'Summarize this document', chatId: summary_job.chatId }) });
+    assert.equal(summary_followup.status, 202);
+    const summary_followup_job = await summary_followup.json();
+    const summary_followup_socket = new WebSocket(`ws://127.0.0.1:${semantic_port}${summary_followup_job.stream}`, { headers: { cookie, origin: semantic_url } });
+    await once(summary_followup_socket, 'close');
+    for (const marker of ['alpha', 'bravo', 'charlie']) assert.match(semantic_context, new RegExp(marker));
+    assert.equal((await fetch(semantic_url + `/chats/${summary_job.chatId}`, { method: 'DELETE', headers: { cookie } })).status, 200);
+    assert.equal((await fetch(semantic_url + `/chats/${semantic_job.chatId}`, { method: 'DELETE', headers: { cookie } })).status, 200);
+    const saved = new DatabaseSync(join(dir, 'storage', 'chats.sqlite'));
+    try { assert.equal(saved.prepare('select count(*) as n from embeddings where document = ?').get(semantic_job.documents[0].id).n, 0); }
+    finally { saved.close(); }
+  } finally {
+    if (semantic_server.exitCode === null && semantic_server.signalCode === null) semantic_server.kill('SIGTERM');
+    await semantic_exit;
+  }
+  const extra_attachment = () => {
+    const form = new FormData(); form.set('q', 'More material'); form.set('chatId', attachment_job.chatId);
+    form.append('files', new Blob(['x'.repeat(60000)], { type: 'text/plain' }), 'extra.txt'); return form;
+  };
+  const before_full = await (await fetch(url + `/chats/${attachment_job.chatId}`, { headers: { cookie } })).json();
+  const full_chat = await fetch(url2 + '/chat', { method: 'POST', headers: { cookie }, body: extra_attachment() });
+  assert.equal(full_chat.status, 409);
+  assert.equal((await full_chat.json()).error, 'document storage full');
+  const after_full = await (await fetch(url + `/chats/${attachment_job.chatId}`, { headers: { cookie } })).json();
+  assert.equal(after_full.messages.length, before_full.messages.length);
+  assert.equal(after_full.documents.length, 4);
+  assert.equal((await fetch(url + `/chats/${attachment_job.chatId}/documents/${attachment_job.documents[0].id}`, { method: 'DELETE', headers: { cookie } })).status, 200);
+  const with_space = await fetch(url2 + '/chat', { method: 'POST', headers: { cookie }, body: extra_attachment() });
+  assert.equal(with_space.status, 202);
+  const space_job = await with_space.json(), space_ws = new WebSocket(`ws://127.0.0.1:${port}${space_job.stream}`, { headers: { cookie, origin: url } });
+  await once(space_ws, 'close');
   const bad_audio = new FormData();
   bad_audio.set('file', new Blob(['not audio'], { type: 'text/plain' }), 'bad.txt');
   assert.equal((await fetch(url + '/transcriber', { method: 'POST', headers: { cookie }, body: bad_audio })).status, 400);
@@ -1234,7 +1638,7 @@ try {
     assert.equal(legacy_finish.events.length, 2);
     connection.prepare('update jobs set pid = ?, scope = ? where id = ?').run(2147483647, 'different namespace', ids[0]);
     const started = connection.prepare('select started from jobs where id = ?').get(ids[1]).started;
-    if (typeof started === 'string') connection.prepare('update jobs set started = ? where id = ?').run('-1', ids[1]);
+    if (typeof started === 'string') connection.prepare('update jobs set started = ?, worker = null where id = ?').run('-1', ids[1]);
     connection.prepare('update jobs set started = null where id = ?').run(ids[2]);
     const checker = realtime_jobs();
     assert.equal(checker.get('a', 'transcriber', ids[0]).active, true);
@@ -1250,8 +1654,46 @@ try {
     const next = second_jobs.create('e', 'transcriber');
     assert.ok(next);
     for (const id of [...ids.slice(1), next]) second_jobs.finish(id);
+    for (const kind of ['podcast', 'smartnotes']) {
+      const heavy = ['one', 'one', 'two', 'three'].map(owner => first_jobs.create(owner, kind));
+      assert.ok(heavy.every(Boolean));
+      assert.equal(second_jobs.create('four', kind), null);
+      first_jobs.finish(heavy[0]);
+      const replacement = second_jobs.create('four', kind);
+      assert.ok(replacement, 'completed media jobs should release capacity');
+      for (const id of [...heavy, replacement]) second_jobs.finish(id);
+    }
     first_jobs.close(); second_jobs.close();
   } finally { process.chdir(root); }
+  {
+    const script = `import { realtime_jobs } from ${JSON.stringify(new URL('../dist/modules/realtime/jobs.js', import.meta.url).href)};
+      const jobs = realtime_jobs(); console.log(jobs.create('worker-owner', 'quiz')); setInterval(() => {}, 1000);`;
+    const worker = spawn(process.execPath, ['--input-type=module', '-e', script], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] });
+    let checker, connection;
+    try {
+      const [data] = await once(worker.stdout, 'data'), id = String(data).trim();
+      assert.match(id, /^[a-f0-9-]{36}$/);
+      connection = new DatabaseSync(join(dir, 'storage', 'jobs.sqlite'));
+      connection.prepare('update jobs set pid = ?, scope = ? where id = ?').run(2147483647, 'different namespace', id);
+      process.chdir(dir);
+      try { checker = realtime_jobs(); } finally { process.chdir(root); }
+      checker.recover();
+      assert.equal(checker.get('worker-owner', 'quiz', id).active, true);
+      worker.kill('SIGKILL');
+      await once(worker, 'exit');
+      checker.recover();
+      const interrupted = checker.get('worker-owner', 'quiz', id);
+      assert.equal(interrupted.active, false);
+      assert.ok(interrupted.events.some(event => event.type === 'error' && event.error === 'generation interrupted'));
+      connection.prepare('update jobs set active = 1, worker = ? where id = ?').run(randomUUID(), id);
+      checker.recover();
+      assert.equal(checker.get('worker-owner', 'quiz', id).active, true, 'missing lock file cannot establish worker death');
+      checker.finish(id);
+    } finally {
+      if (worker.exitCode === null && worker.signalCode === null) { worker.kill('SIGKILL'); await once(worker, 'exit'); }
+      checker?.close(); connection?.close();
+    }
+  }
   process.chdir(dir);
   const slow_jobs = realtime_jobs();
   process.chdir(root);
@@ -1387,6 +1829,12 @@ try {
     const update = await fetch(url + `/tasks/${task_id}`, { method: 'PATCH', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ title: 'new title' }) });
     assert.equal(update.status, 429);
   } finally { shared_jobs.finish(planner_job); shared_jobs.close(); }
+  const edit_task = (base, credentials, data) => fetch(base + `/tasks/${task_id}`, { method: 'PATCH', headers: { cookie: credentials, 'content-type': 'application/json' }, body: JSON.stringify(data) });
+  assert.equal((await edit_task(url, other_cookie, { estMins: 70, expected: { estMins: 60 } })).status, 404);
+  assert.equal((await edit_task(url, cookie, { estMins: 70, expected: { estMins: 60 } })).status, 200);
+  assert.equal((await edit_task(url2, cookie, { estMins: 80, expected: { estMins: 60 } })).status, 409);
+  assert.equal((await (await fetch(url + `/tasks/${task_id}`, { headers: { cookie } })).json()).task.estMins, 70);
+  assert.equal((await edit_task(url2, cookie, { estMins: 60, expected: { estMins: 70 } })).status, 200);
   const sources = new FormData(); sources.append('files', new Blob(['private source text'], { type: 'text/plain' }), 'study.txt');
   const uploaded = await fetch(url + `/tasks/${task_id}/files`, { method: 'POST', headers: { cookie }, body: sources });
   assert.equal(uploaded.status, 200);
@@ -1473,9 +1921,44 @@ try {
   assert.equal(planned.status, 200);
   const slots = (await planned.json()).task.plan.slots;
   assert.ok(slots.length > 0);
-  const study = await fetch(url + '/sessions/start', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ taskId: task_id, slotId: slots[0].id }) });
-  assert.equal(study.status, 200);
-  const study_id = (await study.json()).session.id;
+  const start_study = (base, slotId) => fetch(base + '/sessions/start', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ taskId: task_id, ...(slotId ? { slotId } : {}) }) });
+  const study_attempts = await Promise.all([start_study(url, slots[0].id), start_study(url2, slots[0].id)]);
+  assert.deepEqual(study_attempts.map(response => response.status).sort(), [200, 409]);
+  const study_id = (await study_attempts.find(response => response.status === 200).json()).session.id;
+  assert.ok(slots.length > 1);
+  const other_slot = await start_study(url2, slots[1].id);
+  assert.equal(other_slot.status, 200);
+  const other_study_id = (await other_slot.json()).session.id;
+  const active_study = await (await fetch(url + `/sessions?taskId=${task_id}`, { headers: { cookie } })).json();
+  assert.deepEqual(new Set(active_study.sessions.map(item => item.id)), new Set([study_id, other_study_id]));
+  assert.equal(active_study.next, null);
+  assert.equal((await fetch(url2 + `/sessions?taskId=${task_id}`, { headers: { cookie: other_cookie } })).status, 404);
+  assert.equal((await fetch(url + `/sessions?taskId=${task_id}&after=bad`, { headers: { cookie } })).status, 400);
+  const session_db = new DatabaseSync(join(dir, 'storage', 'planner.sqlite'));
+  session_db.exec('pragma busy_timeout = 5000');
+  const extra_sessions = Array.from({ length: 101 }, () => randomUUID()), session_owner = createHash('sha256').update(cookie.slice(cookie.indexOf('=') + 1)).digest('hex');
+  try {
+    const insert = session_db.prepare('insert into study_sessions (id, owner, task, data, status) values (?, ?, ?, ?, ?)');
+    session_db.exec('begin');
+    for (const id of extra_sessions) insert.run(id, session_owner, task_id, JSON.stringify({ id, taskId: task_id, startedAt: new Date().toISOString(), status: 'active' }), 'active');
+    session_db.exec('commit');
+    const first = await (await fetch(url + `/sessions?taskId=${task_id}`, { headers: { cookie } })).json();
+    assert.equal(first.sessions.length, 100);
+    assert.ok(first.next);
+    const second = await (await fetch(url2 + `/sessions?taskId=${task_id}&after=${first.next}`, { headers: { cookie } })).json();
+    assert.equal(second.next, null);
+    assert.equal(new Set([...first.sessions, ...second.sessions].map(item => item.id)).size, 103);
+  } finally {
+    const remove = session_db.prepare('delete from study_sessions where id = ?');
+    for (const id of extra_sessions) remove.run(id);
+    session_db.close();
+  }
+  assert.equal((await fetch(url + `/sessions/${other_study_id}/stop`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ minutesWorked: 0 }) })).status, 200);
+  const standalone = await start_study(url, null);
+  assert.equal(standalone.status, 200);
+  const standalone_id = (await standalone.json()).session.id;
+  assert.equal((await start_study(url2, null)).status, 409);
+  assert.equal((await fetch(url + `/sessions/${standalone_id}/stop`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ minutesWorked: 0 }) })).status, 200);
   const stop = { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ minutesWorked: 20, completed: true }) };
   assert.equal((await fetch(url2 + `/sessions/${study_id}/stop`, stop)).status, 200);
   assert.equal((await fetch(url + `/sessions/${study_id}/stop`, stop)).status, 409);
