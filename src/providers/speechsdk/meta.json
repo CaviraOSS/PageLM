@@ -2,7 +2,7 @@
   "id": "speechsdk",
   "name": "Speech SDK",
   "type": "speech",
-  "description": "Multi-provider speech synthesis for podcasts. The default OpenAI model needs OPENAI_API_KEY; other models need their provider's credentials and compatible voice IDs.",
+  "description": "Multi-provider speech synthesis for podcasts, directly or through Speechbase. Set compatible voice IDs and either the provider credentials or SPEECHBASE_API_KEY.",
   "models": [],
-  "secrets": [{ "name": "OPENAI_API_KEY", "type": "string", "required": false, "description": "Required for the default OpenAI speech model." }]
+  "secrets": [{ "name": "OPENAI_API_KEY", "type": "string", "required": false, "description": "Required for the default OpenAI speech model when using it directly." }, { "name": "SPEECHBASE_API_KEY", "type": "string", "required": false, "description": "Routes Speech SDK podcasts through Speechbase." }]
 }

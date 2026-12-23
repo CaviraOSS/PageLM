@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import Script from 'next/script';
 
 export default function page() {
@@ -26,7 +26,10 @@ export default function page() {
     <div className="toast" id="toast" role="status" hidden />
     <input type="file" id="fileInput" multiple hidden />
     <input type="file" id="fontInput" accept=".ttf,.otf,.woff,.woff2" hidden />
-    {status !== 'ready' && <div id="workspaceLoading" role={status === 'error' ? 'alert' : 'status'}>{status === 'error' ? 'The workspace could not load. Reload the page to try again.' : 'Loading workspace…'}</div>}
+    {status !== 'ready' && <div id="workspaceLoading" role={status === 'error' ? 'alert' : 'status'}>
+      {status === 'loading' && <span className="pixel-loader" aria-hidden="true">{Array.from({ length: 25 }, (_, index) => <i key={index} style={{ '--i': index } as CSSProperties} />)}</span>}
+      <p>{status === 'error' ? 'The workspace could not load. Reload the page to try again.' : 'Loading workspace…'}</p>
+    </div>}
     <noscript>JavaScript is required to use PageLM.</noscript>
     <Script id="workspace-core" src="/workspace-preview/app.js" strategy="afterInteractive" onReady={() => set_loaded(true)} onError={() => set_status('error')} />
     {loaded && <Script id="workspace-live" src="/workspace-preview/live.js" strategy="afterInteractive" onReady={() => {

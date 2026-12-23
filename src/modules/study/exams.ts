@@ -3,7 +3,7 @@ import { open, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { load } from 'js-yaml';
 import { z } from 'zod';
-import { model } from '../ai/model.ts';
+import { study_model, type routed_ask } from '../ai/route.ts';
 import { output_format } from '../ai/schema.ts';
 import { realtime_jobs } from '../realtime/jobs.ts';
 
@@ -28,27 +28,52 @@ export const load_exams = async () => {
   let files;
   try { files = await readdir(dir, { withFileTypes: true }); }
   catch (err) { if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [...exams.values()]; throw err; }
+  const buffer = Buffer.allocUnsafe(262145);
   for (const file of files) {
     if (!file.isFile() || !file.name.endsWith('.yml')) continue;
-    const handle = await open(join(dir, file.name), constants.O_RDONLY | constants.O_NOFOLLOW);
+    let handle;
+    try { handle = await open(join(dir, file.name), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); }
+    catch (err) { if (['ENOENT', 'ELOOP'].includes((err as NodeJS.ErrnoException).code || '')) continue; throw err; }
     try {
-      if ((await handle.stat()).size > 262144) continue;
-      const parsed = specification.safeParse(load((await handle.readFile()).toString('utf8')));
+      const stat = await handle.stat();
+      if (!stat.isFile() || stat.size > 262144) continue;
+      let size = 0;
+      while (size < buffer.length) {
+        const part = await handle.read(buffer, size, buffer.length - size, size);
+        if (!part.bytesRead) break;
+        size += part.bytesRead;
+      }
+      if (size > 262144) continue;
+      let value: unknown;
+      try { value = load(buffer.subarray(0, size).toString('utf8')); } catch { continue; }
+      const parsed = specification.safeParse(value);
       if (parsed.success && parsed.data.id === file.name.slice(0, -4)) exams.set(parsed.data.id, parsed.data);
-    } catch { /* invalid definitions are omitted */ }
-    finally { await handle.close(); }
+    } finally { await handle.close(); }
   }
   return [...exams.values()];
 };
 
-const generate = async (exam: spec) => {
+const generate = async (exam: spec, ask: routed_ask = study_model) => {
   const sections = [];
   for (const part of exam.sections) {
     const prompt = `create ${part.gen.count} distinct multiple-choice questions; return a JSON object with an items array. Each item has id, question, four distinct options, correct (1-4), hint and explanation. ${part.gen.type === 'short' ? 'Convert short-answer questions to multiple choice.' : ''}`;
-    const raw = await model(prompt, JSON.stringify(part.gen), process.env, [], format);
-    const parsed = response.parse(JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''))).items;
-    if (parsed.length !== part.gen.count || new Set(parsed.map(value => value.id)).size !== parsed.length) throw new Error('invalid exam questions');
-    sections.push({ id: part.id, title: part.title, durationSec: part.durationSec, items: parsed });
+    let items: z.infer<typeof item>[] | undefined;
+    for (let attempt = 0; attempt < 2 && !items; attempt++) {
+      const valid = (raw: string) => {
+        try {
+          const value = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''));
+          const parsed = response.safeParse(value);
+          return parsed.success && parsed.data.items.length === part.gen.count && new Set(parsed.data.items.map(item => item.id)).size === parsed.data.items.length;
+        } catch { return false; }
+      };
+      const raw = await ask(prompt + (attempt ? ` The previous response was invalid. Return exactly ${part.gen.count} items with distinct ids and four distinct options each.` : ''), JSON.stringify(part.gen), process.env, [], format, undefined, valid);
+      let value: unknown;
+      try { value = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, '')); } catch { continue; }
+      const parsed = response.safeParse(value);
+      if (parsed.success && parsed.data.items.length === part.gen.count && new Set(parsed.data.items.map(value => value.id)).size === parsed.data.items.length) items = parsed.data.items;
+    }
+    if (!items) throw new Error('invalid exam questions');
+    sections.push({ id: part.id, title: part.title, durationSec: part.durationSec, items });
   }
   return { examId: exam.id, name: exam.name, sections };
 };

@@ -26,25 +26,55 @@ const remove = (file: string) => {
   for (const suffix of ['-wal', '-shm', '-journal', '']) rmSync(file + suffix, { force: true });
 };
 
-export const recall_and_remember = (owner: string, text: string) => locked(async () => {
-  const name = `memory-${owner}.sqlite`, file = path(owner);
+const touch_owner = (owner: string) => {
   const sessions = open_db('sessions.sqlite');
   try {
     const session = sessions.prepare('select expires from sessions where id = ? and expires > ?').get(owner, Date.now());
     if (!session) throw new Error('session expired');
     sessions.prepare('insert into memory_owners (owner, expires) values (?, ?) on conflict(owner) do update set expires = excluded.expires where memory_owners.expires <> excluded.expires').run(owner, Number(session.expires));
   } finally { sessions.close(); }
+};
+
+const open_memory = async (owner: string, budget: number) => {
+  const name = `memory-${owner}.sqlite`, file = path(owner);
+  touch_owner(owner);
   open_db(name).close();
-  const bytes = (statSync(file, { throwIfNoEntry: false })?.size || 0) + (statSync(`${file}-wal`, { throwIfNoEntry: false })?.size || 0);
-  if (bytes >= memory_limit()) throw new Error('memory storage full');
   const { createMemory } = await import('longmemory');
-  const memory = createMemory({ store: 'sqlite', db_path: file, user_id: owner, tenant_id: owner, max_context_tokens: 500 });
+  return createMemory({ store: 'sqlite', db_path: file, user_id: owner, tenant_id: owner, max_context_tokens: budget });
+};
+
+export const recall_and_remember = (owner: string, text: string) => locked(async () => {
+  const file = path(owner), name = `memory-${owner}.sqlite`;
+  const memory = await open_memory(owner, 500);
   try {
+    const bytes = (statSync(file, { throwIfNoEntry: false })?.size || 0) + (statSync(`${file}-wal`, { throwIfNoEntry: false })?.size || 0);
+    if (bytes >= memory_limit()) throw new Error('memory storage full');
     const result = await memory.recall({ text, mode: 'strict', token_budget: 500 });
     if (!('context' in result)) throw new Error('invalid memory result');
-    const context = result.context.text;
+    const context = result.context?.text || '';
     await memory.ingest({ user_id: owner, text });
     return context;
+  }
+  finally { await memory.close(); }
+});
+
+export const recall_memory = (owner: string, text: string, budget = 500) => locked(async () => {
+  const memory = await open_memory(owner, budget);
+  try {
+    const result = await memory.recall({ text, mode: 'strict', token_budget: budget });
+    if (!('context' in result)) throw new Error('invalid memory result');
+    return result.context?.text || '';
+  }
+  finally { await memory.close(); }
+});
+
+export const remember_memory = (owner: string, text: string) => locked(async () => {
+  const file = path(owner), name = `memory-${owner}.sqlite`;
+  const memory = await open_memory(owner, 500);
+  try {
+    const bytes = (statSync(file, { throwIfNoEntry: false })?.size || 0) + (statSync(`${file}-wal`, { throwIfNoEntry: false })?.size || 0);
+    if (bytes >= memory_limit()) throw new Error('memory storage full');
+    await memory.ingest({ user_id: owner, text });
   }
   finally { await memory.close(); }
 });

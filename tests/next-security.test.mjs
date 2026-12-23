@@ -21,7 +21,7 @@ import { parse_voxcpm } from '../dist/modules/audio/voxcpm.js';
 import { open_db, save_file } from '../dist/modules/db/sqlite.js';
 import { realtime_jobs } from '../dist/modules/realtime/jobs.js';
 import { session_store } from '../dist/modules/auth/sessions.js';
-import { planner_db, planner_notices } from '../dist/modules/planner/index.js';
+import { planner_db, planner_notices, planner_stats } from '../dist/modules/planner/index.js';
 import { schedule } from '../dist/modules/planner/scheduler.js';
 import { DatabaseSync } from 'node:sqlite';
 import { PDFParse } from 'pdf-parse';
@@ -32,6 +32,8 @@ import { model as generate_model } from '../dist/modules/ai/model.js';
 import { model_history } from '../dist/modules/ai/history.js';
 import { recall_and_remember, clear_memory, prune_memory } from '../dist/modules/ai/memory.js';
 import { embeddings } from '../dist/providers/embeddings/index.js';
+import { illustration } from '../dist/providers/images/index.js';
+import { parse_notes } from '../dist/modules/study/notes_schema.js';
 import { semantic_chunks } from '../dist/modules/documents/retrieve.js';
 import { generate as gemini_generate, stream as gemini_stream } from '../dist/providers/gemini/index.js';
 
@@ -166,6 +168,23 @@ const token = 'a'.repeat(62), owner = createHash('sha256').update(token).digest(
       };
       assert.equal((await embeddings({ EMB_PROVIDER: provider, GEMINI_API_KEY: 'test' }).embed(['question'], true))[0].length, 2);
     }
+    let leaflow_batches = 0;
+    globalThis.fetch = async (address, options) => {
+      assert.equal(String(address), 'https://llm.leaflow.cloud/v1/embeddings');
+      assert.equal(options.headers.authorization, 'Bearer leaflow-test');
+      const body = JSON.parse(options.body);
+      assert.equal(body.model, 'text-embedding-v4');
+      assert.ok(body.input.length <= 10);
+      leaflow_batches++;
+      return Response.json({ data: body.input.map((text, index) => ({ index, embedding: [text.length, 2] })) });
+    };
+    const leaflow_vectors = await embeddings({ EMB_PROVIDER: 'leaflow', LEAFLOW_API_KEY: 'leaflow-test' }).embed(Array.from({ length: 12 }, (_, i) => `text ${i}`));
+    assert.equal(leaflow_vectors.length, 12);
+    assert.equal(leaflow_batches, 2);
+    assert.ok(Math.abs(leaflow_vectors[0].reduce((sum, value) => sum + value * value, 0) - 1) < 1e-5);
+    assert.throws(() => embeddings({ EMB_PROVIDER: 'leaflow' }), /embedding credentials missing/);
+    assert.throws(() => embeddings({ EMB_PROVIDER: 'leaflow', LEAFLOW_API_KEY: 'test', LEAFLOW_BASE_URL: 'http://example.com/v1' }), /invalid embedding url/);
+    assert.equal(embeddings({ EMB_PROVIDER: 'leaflow', LEAFLOW_API_KEY: 'test', LEAFLOW_BASE_URL: 'http://127.0.0.1:4000/v1' }).fingerprint.length, 64);
   } finally {
     cache.close(); globalThis.fetch = original_fetch;
     if (previous.provider === undefined) delete process.env.EMB_PROVIDER; else process.env.EMB_PROVIDER = previous.provider;
@@ -237,6 +256,20 @@ const blocked_slot = { id: 'skipped', taskId: 'task', start: new Date(2030, 0, 1
 const [after_skip] = schedule([{ id: 'task', dueAt: new Date(2030, 0, 15, 18).toISOString(), estMins: 25, priority: 3, status: 'todo' }], { pomodoroMins: 25, breakMins: 5, maxDailyMins: 25 }, [], plan_now, [blocked_slot]);
 assert.equal(after_skip.plan.slots[0].start, new Date(2030, 0, 15, 8, 30).toISOString());
 assert.equal(after_skip.plan.unscheduledMins, 0);
+{
+  const db = new DatabaseSync(':memory:');
+  db.exec('create table tasks (owner text, due text, data text)');
+  const task = { status: 'done', dueAt: new Date(2030, 0, 16).toISOString(), updatedAt: new Date(2030, 0, 15).toISOString(), plan: { policy: { pomodoroMins: 25 }, slots: [
+    { start: new Date(2030, 0, 15, 8).toISOString(), end: new Date(2030, 0, 15, 8, 25).toISOString(), done: true },
+    { start: new Date(2030, 0, 15, 8, 30).toISOString(), end: new Date(2030, 0, 15, 8, 40).toISOString(), done: true }
+  ] } };
+  db.prepare('insert into tasks values (?, ?, ?)').run('owner', task.dueAt, JSON.stringify(task));
+  db.prepare('insert into tasks values (?, ?, ?)').run('other', task.dueAt, JSON.stringify(task));
+  const stats = planner_stats(db, 'owner');
+  assert.equal(stats.totalPlannedMinutes, 35);
+  assert.equal(stats.completedMinutes, 35);
+  db.close();
+}
 const wave = seconds => {
   const bytes = Buffer.alloc(44 + seconds * 32000);
   bytes.write('RIFF', 0); bytes.writeUInt32LE(bytes.length - 8, 4); bytes.write('WAVEfmt ', 8);
@@ -272,6 +305,19 @@ if (process.platform !== 'win32') {
     if (old_path === undefined) delete process.env.PATH; else process.env.PATH = old_path;
     if (old_marker === undefined) delete process.env.PAGELM_FFMPEG_TEST_MARKER; else process.env.PAGELM_FFMPEG_TEST_MARKER = old_marker;
     rmSync(fake_dir, { recursive: true, force: true });
+  }
+}
+if (process.platform === 'linux') {
+  const limit_dir = mkdtempSync(join(tmpdir(), 'pagelm-ffmpeg-limit-')), limits = join(limit_dir, 'limits'), old_path = process.env.PATH;
+  try {
+    const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
+    writeFileSync(join(limit_dir, 'ffmpeg'), `#!/bin/sh\nulimit -v > ${quote(limits)}\nprintf ok\n`, { mode: 0o755 });
+    process.env.PATH = limit_dir + delimiter + (old_path || '');
+    assert.equal((await transcode(Buffer.from('audio'), [], 1024)).toString(), 'ok');
+    assert.equal(readFileSync(limits, 'utf8').trim(), '4194304');
+  } finally {
+    if (old_path === undefined) delete process.env.PATH; else process.env.PATH = old_path;
+    rmSync(limit_dir, { recursive: true, force: true });
   }
 }
 const old_metadata_detection = process.env.METADATA_SERVER_DETECTION;
@@ -481,6 +527,29 @@ try {
     abort.abort();
     await assert.rejects(pending, /extraction aborted/);
     assert.equal(getEventListeners(abort.signal, 'abort').length, 0);
+    writeFileSync(worker_path, "try { Buffer.allocUnsafe(3 * 1024 ** 3); process.stdout.write('unbounded'); } catch { process.stdout.write('bounded'); }");
+    assert.equal(await extract({ mime: 'application/pdf', data: Buffer.from('%PDF-test') }), 'bounded');
+    const old_concurrency = process.env.PAGELM_EXTRACT_CONCURRENCY;
+    try {
+      process.env.PAGELM_EXTRACT_CONCURRENCY = '1';
+      const order_log = join(migration_dir, 'extract-order.log');
+      writeFileSync(worker_path, `import { appendFileSync } from 'node:fs'; appendFileSync(${JSON.stringify(order_log)}, 'start\\n'); setTimeout(() => { appendFileSync(${JSON.stringify(order_log)}, 'end\\n'); process.stdout.write('ok'); }, 100);`);
+      const pdf = { mime: 'application/pdf', data: Buffer.from('%PDF-test') };
+      const queued_abort = new AbortController();
+      const first = extract(pdf), second = extract(pdf), cancelled = extract(pdf, queued_abort.signal);
+      queued_abort.abort();
+      await assert.rejects(cancelled, /extraction aborted/);
+      assert.equal(getEventListeners(queued_abort.signal, 'abort').length, 0);
+      assert.deepEqual(await Promise.all([first, second]), ['ok', 'ok']);
+      assert.equal(readFileSync(order_log, 'utf8'), 'start\nend\nstart\nend\n');
+      process.env.PAGELM_EXTRACT_CONCURRENCY = '0';
+      await assert.rejects(extract(pdf), /invalid PAGELM_EXTRACT_CONCURRENCY/);
+      process.env.PAGELM_EXTRACT_CONCURRENCY = '1';
+      assert.equal(await extract(pdf), 'ok');
+    } finally {
+      if (old_concurrency === undefined) delete process.env.PAGELM_EXTRACT_CONCURRENCY;
+      else process.env.PAGELM_EXTRACT_CONCURRENCY = old_concurrency;
+    }
   } finally { globalThis.__pagelm_extract_worker = previous_worker; }
   const planner_a = planner_db(), planner_b = planner_db();
   try {
@@ -517,6 +586,44 @@ try {
 }
 mkdirSync(join(dir, 'storage', 'database'), { recursive: true });
 mkdirSync(join(dir, 'modules'));
+{
+  const original_fetch = globalThis.fetch;
+  const tiny_png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGOwqThBEmIY1TCqYfhqAAB5G3wQsGMfigAAAABJRU5ErkJggg==', 'base64');
+  try {
+    globalThis.fetch = async () => { throw new Error('unexpected image fetch'); };
+    assert.equal(await illustration('cover', {}), null);
+    assert.equal(await illustration('cover', { LEAFLOW_API_KEY: 'test', SMARTNOTES_IMAGES: 'off' }), null);
+    await assert.rejects(illustration('cover', { LEAFLOW_API_KEY: 'test', LEAFLOW_IMAGE_MODEL: 'bad model!' }), /invalid image model/);
+    await assert.rejects(illustration('   ', { LEAFLOW_API_KEY: 'test' }), /invalid image prompt/);
+    await assert.rejects(illustration('cover', { LEAFLOW_API_KEY: 'test', LEAFLOW_BASE_URL: 'http://example.com/v1' }), /invalid image url/);
+    let seen;
+    globalThis.fetch = async (address, options) => {
+      seen = { address: String(address), auth: options.headers.authorization, body: JSON.parse(options.body) };
+      return Response.json({ data: [{ b64_json: tiny_png.toString('base64') }] });
+    };
+    const image = await illustration('  study cover  ', { LEAFLOW_API_KEY: 'test', LEAFLOW_BASE_URL: 'http://127.0.0.1:4000/v1' });
+    assert.equal(image.mime, 'image/png');
+    assert.deepEqual([...image.data], [...tiny_png]);
+    assert.equal(seen.address, 'http://127.0.0.1:4000/v1/images/generations');
+    assert.equal(seen.auth, 'Bearer test');
+    assert.deepEqual([seen.body.model, seen.body.size, seen.body.n, seen.body.prompt], ['qwen-image-2.1-turbo', '1024x1024', 1, 'study cover']);
+    globalThis.fetch = async (address, options) => {
+      if (String(address) === 'https://llm.leaflow.cloud/v1/images/generations') return Response.json({ data: [{ url: 'https://cdn.example/pic.png' }] });
+      assert.equal(String(address), 'https://cdn.example/pic.png');
+      assert.equal(options.redirect, 'error');
+      return new Response(tiny_png, { headers: { 'content-type': 'image/png' } });
+    };
+    assert.equal((await illustration('cover', { LEAFLOW_API_KEY: 'test' })).mime, 'image/png');
+    globalThis.fetch = async () => Response.json({ data: [{ b64_json: Buffer.from('not-image').toString('base64') }] });
+    await assert.rejects(illustration('cover', { LEAFLOW_API_KEY: 'test' }), /invalid image/);
+    globalThis.fetch = async address => String(address).endsWith('/images/generations') ? Response.json({ data: [{ url: 'https://cdn.example/pic.png' }] }) : new Response('html', { headers: { 'content-type': 'text/html' } });
+    await assert.rejects(illustration('cover', { LEAFLOW_API_KEY: 'test' }), /invalid image type/);
+    const parsed = parse_notes(JSON.stringify({ title: 'Old', notes: 'Legacy body', summary: 'Old summary', questions: ['Q?'], answers: ['A.'] }));
+    assert.equal(parsed.sections[0].blocks[0].text, 'Legacy body');
+    assert.equal(parsed.questions[0].answer, 'A.');
+    assert.equal(parse_notes('not json'), null);
+  } finally { globalThis.fetch = original_fetch; }
+}
 mkdirSync(join(dir, 'dist', 'modules', 'documents'), { recursive: true });
 const test_worker = join(dir, 'dist', 'modules', 'documents', 'extract_worker.js');
 writeFileSync(test_worker, "const fs = require('node:fs'); process.on('SIGTERM', () => {}); fs.writeFileSync('extract-started', String(process.pid)); setTimeout(() => process.exit(2), 12000); setInterval(() => {}, 1000);");
@@ -530,7 +637,7 @@ await new Promise(resolve => server.close(resolve));
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const port2 = server.address().port;
 await new Promise(resolve => server.close(resolve));
-let companion_started, map_format, recent_history, chat_style, pdf_context, attachment_context, followup_context, unrelated_context, cancelled_map_started, cancelled_map_closed, retry_count = 0, transcript_format, semantic_context, embedding_calls = 0;
+let companion_started, map_format, recent_history, chat_style, pdf_context, attachment_context, followup_context, unrelated_context, cancelled_map_started, cancelled_map_closed, retry_count = 0, exam_retry_count = 0, exam_fail_count = 0, transcript_format, semantic_context, embedding_calls = 0, image_calls = 0;
 let release_fair;
 const fair_gate = new Promise(resolve => { release_fair = resolve; });
 const formats = new Map();
@@ -545,6 +652,12 @@ const model = create_http((req, res) => {
       res.end(JSON.stringify({ embeddings: request.input.map(text => /brightest star|sirius/i.test(text) ? [1, 0] : [0, 1]) }));
       return;
     }
+    if (req.url === '/v1/images/generations') {
+      image_calls++;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ data: [{ b64_json: 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGOwqThBEmIY1TCqYfhqAAB5G3wQsGMfigAAAABJRU5ErkJggg==' }] }));
+      return;
+    }
     const messages = request.messages;
     if (messages.at(-1).content.includes('What is the brightest star?') || messages.at(-1).content.includes('Summarize this document')) semantic_context = messages.at(-1).content;
     if (messages[0].content.startsWith('Create concise study materials grounded in the transcript')) {
@@ -557,6 +670,17 @@ const model = create_http((req, res) => {
     if (messages.at(-1).content === 'retry structured topic' && ++retry_count === 1) {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ message: { content: JSON.stringify({ title: 'Incomplete' }) } }));
+      return;
+    }
+    if (messages.at(-1).content.includes('"prompt":"retry exam"') && ++exam_retry_count === 1) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ message: { content: '{"items":[]}' } }));
+      return;
+    }
+    if (messages.at(-1).content.includes('"prompt":"fail exam"')) {
+      exam_fail_count++;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ message: { content: '{"items":[]}' } }));
       return;
     }
     if (messages.at(-1).content === 'cancel mindmap' || (messages[0].content.startsWith('extract assignment details') && messages.at(-1).content.includes('"title":"cancel planner"'))) {
@@ -579,7 +703,7 @@ const model = create_http((req, res) => {
     const is_cards = messages[0].content.startsWith('create up to 15 flashcards');
     if (is_quiz || is_notes || is_judge || is_planner || is_cards || messages[0].content.startsWith('answer using only the supplied document') || messages[0].content.startsWith('write a natural educational two-speaker podcast')) formats.set(messages[0].content.split(' ').slice(0, 3).join(' '), request.format);
     const quiz = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, question: `question ${i}`, options: ['a', 'b', 'c', 'd'], correct: 1, hint: 'hint', explanation: 'explanation' }));
-    const content = messages[0].content.startsWith('Create an accurate study mind map') && messages.at(-1).content === 'invalid map' ? '{}' : messages[0].content.startsWith('Create an accurate study mind map') ? JSON.stringify({ topic: 'Bonding', summary: 'Atoms interact.', branches: [{ title: 'Ionic', description: 'Ion attraction.' }, { title: 'Covalent', description: 'Shared electrons.' }, { title: 'Metallic', description: 'Delocalized electrons.' }] }) : messages.at(-1).content === 'invalid structured topic' ? 'not json' : messages[0].content.startsWith('Return only a JSON object for a study lesson') && request.format?.properties?.sections ? JSON.stringify({ title: 'A topic', introduction: 'The main idea', sections: [{ heading: 'How it works', blocks: [{ type: 'callout', label: 'Key idea', text: 'An explanation', tone: 'idea' }, { type: 'table', columns: ['Type', 'Example'], rows: [['One', 'A']] }, { type: 'example', question: 'Why?', explanation: 'Because.' }] }], terms: ['Topic'], questions: [{ question: 'Why?', answer: 'Because.' }] }) : messages[0].content.startsWith('answer using only the supplied document') && messages.at(-1).content.includes('invalid companion') ? 'not json' : messages[0].content.startsWith('answer using only the supplied document') ? JSON.stringify({ topic: 'Study', answer: messages.at(-1).content.includes('private source text') ? 'source matched' : 'answer', flashcards: [] }) : is_notes ? JSON.stringify({ title: 'Notes', notes: messages.at(-1).content === 'unsupported test' ? '漢字' : 'Café κόσμος ∑', summary: 'Summary', questions: ['Why?'], answers: ['Because.'] }) : is_quiz ? JSON.stringify({ items: quiz }) : is_planner ? JSON.stringify({ title: null, course: null, type: null, notes: null, dueAt: null, estMins: null, priority: null, steps: ['Review the material'] }) : is_cards ? JSON.stringify({ cards: [{ front: 'Question', back: 'Answer' }] }) : is_judge ? JSON.stringify({ winner: 'draw', reason: 'balanced', userStrengths: [], aiStrengths: [], userWeaknesses: [], aiWeaknesses: [], keyMoments: [], overallAssessment: 'balanced' }) : messages[0].content.startsWith('debate the topic') && messages.at(-1).content.includes('Concession topic') ? '[CONCEDE] Your evidence is convincing.' : 'answer';
+    const content = messages[0].content.startsWith('Create an accurate study mind map') && messages.at(-1).content === 'invalid map' ? '{}' : messages[0].content.startsWith('Create an accurate study mind map') ? JSON.stringify({ topic: 'Bonding', summary: 'Atoms interact.', branches: [{ title: 'Ionic', description: 'Ion attraction.' }, { title: 'Covalent', description: 'Shared electrons.' }, { title: 'Metallic', description: 'Delocalized electrons.' }] }) : messages.at(-1).content === 'invalid structured topic' ? 'not json' : messages[0].content.startsWith('Return only a JSON object for a study lesson') && request.format?.properties?.sections ? JSON.stringify({ title: 'A topic', introduction: 'The main idea', sections: [{ heading: 'How it works', blocks: [{ type: 'callout', label: 'Key idea', text: 'An explanation', tone: 'idea' }, { type: 'table', columns: ['Type', 'Example'], rows: [['One', 'A']] }, { type: 'example', question: 'Why?', explanation: 'Because.' }] }], terms: ['Topic'], questions: [{ question: 'Why?', answer: 'Because.' }] }) : messages[0].content.startsWith('answer using only the supplied document') && messages.at(-1).content.includes('invalid companion') ? 'not json' : messages[0].content.startsWith('answer using only the supplied document') ? JSON.stringify({ topic: 'Study', answer: messages.at(-1).content.includes('private source text') ? 'source matched' : 'answer', flashcards: [] }) : is_notes ? JSON.stringify({ title: 'Notes', subtitle: 'A study guide', summary: 'Summary', sections: [{ heading: 'Overview', blocks: [{ type: 'paragraph', text: messages.at(-1).content === 'unsupported test' ? '漢字' : 'Café κόσμος ∑' }, { type: 'callout', label: 'Key idea', text: 'Remember this.', tone: 'idea' }, { type: 'list', title: 'Points', items: ['First', 'Second'] }, { type: 'table', columns: ['Term', 'Meaning'], rows: [['One', 'First number']] }, { type: 'example', question: 'Why?', explanation: 'Because.' }] }], keyTerms: [{ term: 'Term', definition: 'A definition.' }], questions: [{ question: 'Why?', answer: 'Because.' }], imagePrompt: 'Abstract study illustration', diagram: { title: 'Map', nodes: [{ id: 'a', label: 'Atoms' }, { id: 'b', label: 'Bonds' }], edges: [{ from: 'a', to: 'b', label: 'form' }] } }) : is_quiz ? JSON.stringify({ items: quiz }) : is_planner ? JSON.stringify({ title: null, course: null, type: null, notes: null, dueAt: null, estMins: null, priority: null, steps: ['Review the material'] }) : is_cards ? JSON.stringify({ cards: [{ front: 'Question', back: 'Answer' }] }) : is_judge ? JSON.stringify({ winner: 'draw', reason: 'balanced', userStrengths: [], aiStrengths: [], userWeaknesses: [], aiWeaknesses: [], keyMoments: [], overallAssessment: 'balanced' }) : messages[0].content.startsWith('debate the topic') && messages.at(-1).content.includes('Concession topic') ? '[CONCEDE] Your evidence is convincing.' : 'answer';
     if (messages.at(-1).content === 'fairness test') {
       void fair_gate.then(() => { if (!res.destroyed) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ message: { content } })); } });
       return;
@@ -593,8 +717,9 @@ const model_port = model.address().port;
 const speech_stub = join(dir, 'speech-stub.mjs');
 writeFileSync(speech_stub, "const original = globalThis.fetch; globalThis.fetch = (url, options) => String(url) === 'https://api.elevenlabs.io/v1/speech-to-text' ? Promise.resolve(Response.json({ text: (options.body.get('file').name === 'invalid.webm' ? 'force malformed ' : 'grounded transcript ') + 'word '.repeat(20) })) : original(url, options);");
 writeFileSync(join(dir, '.env'), 'APP_PORT=not-a-port\n');
-const child = spawn(process.execPath, ['--import', speech_stub, join(root, 'next-server.mjs')], { cwd: dir, env: { ...process.env, APP_PORT: String(port), PUBLIC_APP_HOST: '', LLM_PROVIDER: 'ollama', OLLAMA_BASE_URL: `http://127.0.0.1:${model_port}`, TTS_PROVIDER: 'edge', TRANSCRIPTION_PROVIDER: 'elevenlabs', ELEVENLABS_API_KEY: 'test-key' }, stdio: 'ignore' });
-const child2 = spawn(process.execPath, ['--import', speech_stub, join(root, 'next-server.mjs')], { cwd: dir, env: { ...process.env, APP_PORT: String(port2), PUBLIC_APP_HOST: '', LLM_PROVIDER: 'ollama', OLLAMA_BASE_URL: `http://127.0.0.1:${model_port}`, TTS_PROVIDER: 'edge', TRANSCRIPTION_PROVIDER: 'elevenlabs', ELEVENLABS_API_KEY: 'test-key' }, stdio: 'ignore' });
+const child_env = { APP_PORT: String(port), PUBLIC_APP_HOST: '', LLM_PROVIDER: 'ollama', OLLAMA_BASE_URL: `http://127.0.0.1:${model_port}`, TTS_PROVIDER: 'edge', TRANSCRIPTION_PROVIDER: 'elevenlabs', ELEVENLABS_API_KEY: 'test-key', LEAFLOW_API_KEY: 'leaflow-test-key', LEAFLOW_BASE_URL: `http://127.0.0.1:${model_port}/v1` };
+const child = spawn(process.execPath, ['--import', speech_stub, join(root, 'next-server.mjs')], { cwd: dir, env: { ...process.env, ...child_env }, stdio: 'ignore' });
+const child2 = spawn(process.execPath, ['--import', speech_stub, join(root, 'next-server.mjs')], { cwd: dir, env: { ...process.env, ...child_env, APP_PORT: String(port2) }, stdio: 'ignore' });
 const url = `http://127.0.0.1:${port}`;
 const url2 = `http://127.0.0.1:${port2}`;
 try {
@@ -619,13 +744,14 @@ try {
   }
   const original_model_fetch = globalThis.fetch;
   try {
-    const model_defaults = { gemini: 'gemini-3.5-flash-lite', claude: 'claude-sonnet-5-5', openrouter: 'google/gemini-3.5-flash-lite', grok: 'grok-4.7' };
-    for (const provider of ['ollama', 'openai', 'gemini', 'claude', 'openrouter', 'grok', 'requesty', 'cheaperinference', 'minimax', 'apiroute', 'atlara', 'atlascloud', 'bf16', 'cloudgpu', 'groq', 'hopscotch', 'infer', 'llmtr', 'lunomi', 'martllm', 'opper', 'runcrate', 'worldrouter']) {
+    const model_defaults = { gemini: 'gemini-3.5-flash-lite', claude: 'claude-sonnet-5-5', openrouter: 'google/gemini-3.5-flash-lite', grok: 'grok-4.7', leaflow: 'deepseek-v4.1-flash' };
+    for (const provider of ['ollama', 'openai', 'gemini', 'claude', 'openrouter', 'grok', 'requesty', 'cheaperinference', 'minimax', 'apiroute', 'leaflow', 'atlara', 'atlascloud', 'bf16', 'cloudgpu', 'groq', 'hopscotch', 'infer', 'llmtr', 'lunomi', 'martllm', 'opper', 'runcrate', 'worldrouter']) {
       globalThis.fetch = async (_address, options) => {
         const body = JSON.parse(options.body);
-        assert.equal(provider === 'ollama' ? body.options.num_predict : ['claude', 'apiroute', 'atlara', 'atlascloud', 'bf16', 'cloudgpu', 'groq', 'hopscotch', 'infer', 'llmtr', 'lunomi', 'martllm', 'opper', 'runcrate', 'worldrouter'].includes(provider) ? body.max_tokens : body.max_completion_tokens, 16384);
+        assert.equal(provider === 'ollama' ? body.options.num_predict : ['claude', 'apiroute', 'leaflow', 'atlara', 'atlascloud', 'bf16', 'cloudgpu', 'groq', 'hopscotch', 'infer', 'llmtr', 'lunomi', 'martllm', 'opper', 'runcrate', 'worldrouter'].includes(provider) ? body.max_tokens : body.max_completion_tokens, 16384);
         if (model_defaults[provider]) assert.equal(body.model, model_defaults[provider]);
         if (provider === 'grok') assert.equal(String(_address), 'https://api.grok.com/v1/chat/completions');
+        if (provider === 'leaflow') assert.equal(String(_address), 'https://llm.leaflow.cloud/v1/chat/completions');
         const schema = provider === 'ollama' ? body.format : provider === 'claude' ? body.output_config.format.schema : body.response_format.json_schema.schema;
         assert.deepEqual(schema, answer_format);
         if (provider !== 'ollama' && provider !== 'claude') assert.equal(body.response_format.json_schema.strict, true);
@@ -636,6 +762,64 @@ try {
       env[`${provider.toUpperCase()}_API_KEY`] = 'test';
       assert.equal(await generate_model('prompt', 'topic', env, [], answer_format), '{}');
     }
+    const groq = { LLM_PROVIDER: 'groq', GROQ_API_KEY: 'groq-test', GROQ_MAXTOK: '1200', LLM_MAX_OUTPUT_TOKENS: '2400' };
+    globalThis.fetch = async (address, options) => {
+      assert.equal(String(address), 'https://api.groq.com/openai/v1/chat/completions');
+      assert.equal(options.headers.authorization, 'Bearer groq-test');
+      const body = JSON.parse(options.body);
+      assert.equal(body.max_tokens, 1200);
+      if (body.model === 'openai/gpt-oss-120b') { assert.equal(body.reasoning_effort, 'low'); assert.equal(body.include_reasoning, false); }
+      else if (body.model === 'other-model') { assert.equal(body.reasoning_effort, undefined); assert.equal(body.include_reasoning, undefined); }
+      else { assert.equal(body.reasoning_effort, 'high'); assert.equal(body.include_reasoning, false); }
+      return Response.json({ choices: [{ message: { content: 'ok' } }] });
+    };
+    assert.equal(await generate_model('prompt', 'topic', groq), 'ok');
+    assert.equal(await generate_model('prompt', 'topic', { ...groq, GROQ_MODEL: 'other-model' }), 'ok');
+    assert.equal(await generate_model('prompt', 'topic', { ...groq, GROQ_MODEL: 'custom-reasoner', GROQ_REASONING_EFFORT: 'high' }), 'ok');
+    await assert.rejects(generate_model('prompt', 'topic', { ...groq, GROQ_MAXTOK: '0' }), /invalid GROQ_MAXTOK/);
+    await assert.rejects(generate_model('prompt', 'topic', { ...groq, GROQ_TIMEOUT_MS: '2147483648' }), /invalid GROQ_TIMEOUT_MS/);
+    await assert.rejects(generate_model('prompt', 'topic', { ...groq, GROQ_REASONING_EFFORT: 'invalid' }), /invalid GROQ_REASONING_EFFORT/);
+    globalThis.fetch = async (_address, options) => await new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true }));
+    await assert.rejects(generate_model('prompt', 'topic', { ...groq, GROQ_TIMEOUT_MS: '20' }), { name: 'TimeoutError' });
+    globalThis.fetch = async (address, options) => {
+      assert.equal(String(address), 'http://127.0.0.1:4005/v1/chat/completions');
+      assert.equal(options.headers.authorization, 'Bearer openai-test');
+      return Response.json({ choices: [{ message: { content: 'custom endpoint' } }] });
+    };
+    assert.equal(await generate_model('prompt', 'topic', { LLM_PROVIDER: 'openai', OPENAI_BASE_URL: 'http://127.0.0.1:4005/v1', OPENAI_API_KEY: 'openai-test' }), 'custom endpoint');
+    await assert.rejects(generate_model('prompt', 'topic', { LLM_PROVIDER: 'openai', OPENAI_BASE_URL: 'http://example.com/v1', OPENAI_API_KEY: 'test' }), /invalid model url/);
+    await assert.rejects(generate_model('prompt', 'topic', { LLM_PROVIDER: 'openai', OPENAI_BASE_URL: 'http://localhost:4005/v1' }), /credentials missing/);
+    globalThis.fetch = async (address, options) => {
+      assert.equal(String(address), 'http://127.0.0.1:4005/v1/chat/completions');
+      assert.equal(options.headers.authorization, 'Bearer leaflow-test');
+      assert.equal(JSON.parse(options.body).max_tokens, 16384);
+      return Response.json({ choices: [{ message: { content: 'leaflow endpoint' } }] });
+    };
+    assert.equal(await generate_model('prompt', 'topic', { LLM_PROVIDER: 'leaflow', LEAFLOW_BASE_URL: 'http://127.0.0.1:4005/v1', LEAFLOW_API_KEY: 'leaflow-test' }), 'leaflow endpoint');
+    await assert.rejects(generate_model('prompt', 'topic', { LLM_PROVIDER: 'leaflow', LEAFLOW_BASE_URL: 'http://example.com/v1', LEAFLOW_API_KEY: 'test' }), /invalid model url/);
+    await assert.rejects(generate_model('prompt', 'topic', { LLM_PROVIDER: 'leaflow' }), /credentials missing/);
+    globalThis.fetch = async (address, options) => {
+      assert.equal(String(address), 'https://api.grok.com/v1/chat/completions');
+      assert.equal(options.headers.authorization, 'Bearer grok-test');
+      return Response.json({ choices: [{ message: { content: 'grok' } }] });
+    };
+    assert.equal(await generate_model('prompt', 'topic', { LLM_PROVIDER: 'grok', GROK_API_KEY: 'grok-test' }), 'grok');
+    globalThis.fetch = async (address, options) => {
+      assert.equal(String(address), 'https://ollama.com/api/chat');
+      assert.equal(options.headers.authorization, 'Bearer ollama-test');
+      assert.equal(JSON.parse(options.body).options.num_predict, 1200);
+      return Response.json({ message: { content: 'cloud' } });
+    };
+    assert.equal(await generate_model('prompt', 'topic', { LLM_PROVIDER: 'ollama', OLLAMA_BASE_URL: 'https://ollama.com', OLLAMA_API_KEY: 'ollama-test', OPENAI_API_KEY: 'never-send-this', LLM_MAXTOK: '1200' }), 'cloud');
+    globalThis.fetch = async (address, options) => {
+      assert.equal(String(address), 'http://localhost:11434/api/chat');
+      assert.equal(options.headers.authorization, undefined);
+      assert.equal(JSON.parse(options.body).options.num_predict, 2000);
+      return Response.json({ message: { content: 'local' } });
+    };
+    assert.equal(await generate_model('prompt', 'topic', { LLM_PROVIDER: 'ollama', OPENAI_API_KEY: 'never-send-this', LLM_MAXTOK: '1200', LLM_MAX_OUTPUT_TOKENS: '2000' }), 'local');
+    await assert.rejects(generate_model('prompt', 'topic', { LLM_PROVIDER: 'ollama', OLLAMA_BASE_URL: 'http://example.com', OLLAMA_API_KEY: 'secret' }), /invalid model url/);
+    await assert.rejects(generate_model('prompt', 'topic', { LLM_PROVIDER: 'ollama', LLM_MAXTOK: '0' }), /invalid LLM_MAXTOK/);
     globalThis.fetch = async (address, options) => {
       if (String(address).endsWith('/model/info')) { assert.equal(options.headers.authorization, undefined); return new Response('', { status: 404 }); }
       if (String(address).endsWith('/models')) return Response.json({ data: [{ id: 'local-model' }] });
@@ -811,7 +995,8 @@ try {
   await assert.rejects(synthesize([{ spk: 'A', md: 'hello' }], '', fetch, undefined, 'google', async () => new Uint8Array(3)), /invalid audio/);
   const old_openai = process.env.OPENAI_API_KEY, old_sdk_model = process.env.SPEECH_SDK_MODEL;
   const old_speechbase = process.env.SPEECHBASE_API_KEY;
-  process.env.OPENAI_API_KEY = 'test-key'; process.env.SPEECH_SDK_MODEL = 'openai/tts-1'; delete process.env.SPEECHBASE_API_KEY;
+  const old_voice_a = process.env.SPEECH_SDK_VOICE_A, old_voice_b = process.env.SPEECH_SDK_VOICE_B;
+  process.env.OPENAI_API_KEY = 'test-key'; process.env.SPEECH_SDK_MODEL = 'openai/tts-1'; process.env.SPEECH_SDK_VOICE_A = 'alloy'; process.env.SPEECH_SDK_VOICE_B = 'echo'; delete process.env.SPEECHBASE_API_KEY;
   try {
     const rendered = await sdk_audio([{ spk: 'A', md: 'hello' }, { spk: 'B', md: 'world' }], async (address, options) => {
       assert.match(String(address), /^https:\/\/api\.openai\.com\//);
@@ -819,8 +1004,19 @@ try {
       return new Response(audio, { headers: { 'content-type': 'audio/mpeg' } });
     });
     assert.ok(rendered.length > 0);
+    process.env.SPEECHBASE_API_KEY = 'gateway-key';
+    const gateway = await sdk_audio([{ spk: 'A', md: 'hello' }, { spk: 'B', md: 'world' }], async (address, options) => {
+      assert.equal(String(address), 'https://api.speechbase.ai/v1/audio/conversation');
+      assert.equal(options.headers.authorization, 'Bearer gateway-key');
+      assert.equal(options.redirect, 'error');
+      assert.deepEqual(JSON.parse(options.body), { model: 'openai/tts-1', turns: [{ text: 'hello', voice: 'alloy' }, { text: 'world', voice: 'echo' }], gapMs: 300, volumeDbfs: -20, output: 'mp3' });
+      return new Response(audio, { headers: { 'content-type': 'audio/mpeg' } });
+    });
+    assert.deepEqual(gateway, Buffer.from(audio));
+    await assert.rejects(sdk_audio([{ spk: 'A', md: 'hello' }], async () => new Response('{}', { headers: { 'content-type': 'application/json' } })), /speechbase request failed/);
+    await assert.rejects(sdk_audio([{ spk: 'A', md: 'hello' }], async () => new Response(new Uint8Array(16 * 1024 * 1024 + 1), { headers: { 'content-type': 'audio/mpeg' } })), /audio too large/);
   } finally {
-    for (const [key, value] of [['OPENAI_API_KEY', old_openai], ['SPEECH_SDK_MODEL', old_sdk_model], ['SPEECHBASE_API_KEY', old_speechbase]]) {
+    for (const [key, value] of [['OPENAI_API_KEY', old_openai], ['SPEECH_SDK_MODEL', old_sdk_model], ['SPEECHBASE_API_KEY', old_speechbase], ['SPEECH_SDK_VOICE_A', old_voice_a], ['SPEECH_SDK_VOICE_B', old_voice_b]]) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
     }
   }
@@ -897,16 +1093,26 @@ try {
   assert.equal((await fair_attempts.find(response => response.status === 429).json()).error, 'chat busy');
   const fair_streams = await Promise.all(fair_attempts.filter(response => response.status === 202).map(response => response.json()));
   const fair_chat = fair_streams[0].chatId;
+  const resumed_chat = await (await fetch(url2 + `/chats/${fair_chat}`, { headers: { cookie } })).json();
+  assert.equal(resumed_chat.stream, fair_streams[0].stream);
   assert.equal((await fetch(url2 + '/memory', { method: 'DELETE', headers: { cookie } })).status, 409);
   assert.equal((await fetch(url2 + `/chats/${fair_chat}`, { method: 'DELETE', headers: { cookie } })).status, 409);
   assert.equal((await fetch(url + `/chats/${fair_chat}`, { method: 'DELETE' })).status, 401);
   const foreign_cookie = (await fetch(url + '/flashcards')).headers.get('set-cookie').split(';')[0];
   assert.equal((await fetch(url + `/chats/${fair_chat}`, { method: 'DELETE', headers: { cookie: foreign_cookie } })).status, 404);
+  assert.equal((await fetch(url + `/chats/${fair_chat}`, { headers: { cookie: foreign_cookie } })).status, 404);
   release_fair();
   await Promise.all(fair_streams.map(async job => {
     const socket = new WebSocket(`ws://127.0.0.1:${port2}${job.stream}`, { headers: { cookie, origin: url2 } });
+    const events = [];
+    socket.on('message', raw => events.push(JSON.parse(String(raw))));
     await once(socket, 'close');
+    const question = events.find(event => event.type === 'user');
+    assert.equal(question.text, 'fairness test');
+    assert.ok(Number.isSafeInteger(question.seq));
+    if (job.chatId === fair_chat) assert.equal(question.seq, resumed_chat.messages.at(-1).seq);
   }));
+  assert.equal((await (await fetch(url + `/chats/${fair_chat}`, { headers: { cookie } })).json()).stream, undefined);
   const deletion_chats = new DatabaseSync(join(dir, 'storage', 'chats.sqlite'));
   const deletion_jobs = new DatabaseSync(join(dir, 'storage', 'jobs.sqlite'));
   try {
@@ -1401,9 +1607,16 @@ try {
     for (let i = 0; i < 200 && events.get(unfinished_id).active; i++) await new Promise(resolve => setTimeout(resolve, 20));
     assert.equal(events.get(unfinished_id).active, 0, 'job should finish when the database accepts writes again');
   } finally { failed_jobs.exec('drop trigger if exists reject_quiz_event; drop trigger if exists reject_quiz_finish'); failed_jobs.close(); }
-  const exams = await (await fetch(url + '/exams', { headers: { cookie } })).json();
-  assert.ok(exams.exams.some(exam => exam.id === 'sample'));
-  assert.ok(exams.exams.some(exam => exam.id === 'chemical-bonding'));
+  const large_exam = join(dir, 'modules', 'large.yml'), linked_exam = join(dir, 'modules', 'linked.yml'), outside_exam = join(dir, 'outside.yml');
+  writeFileSync(large_exam, 'x'.repeat(262145));
+  writeFileSync(outside_exam, 'id: linked\nname: Linked\nsections:\n  - id: basics\n    title: Basics\n    gen:\n      type: mcq\n      count: 5\n      prompt: test topic\n');
+  symlinkSync(outside_exam, linked_exam);
+  try {
+    const exams = await (await fetch(url + '/exams', { headers: { cookie } })).json();
+    assert.ok(exams.exams.some(exam => exam.id === 'sample'));
+    assert.ok(exams.exams.some(exam => exam.id === 'chemical-bonding'));
+    assert.ok(!exams.exams.some(exam => exam.id === 'linked' || exam.id === 'large'));
+  } finally { rmSync(large_exam); rmSync(linked_exam); rmSync(outside_exam); }
   const override = join(dir, 'modules', 'chemical-bonding.yml');
   writeFileSync(override, 'id: chemical-bonding\nname: Custom bonding\nsections:\n  - id: custom\n    title: Custom\n    gen:\n      type: mcq\n      count: 5\n      prompt: custom topic\n');
   assert.equal((await (await fetch(url + '/exams', { headers: { cookie } })).json()).exams.find(exam => exam.id === 'chemical-bonding').name, 'Custom bonding');
@@ -1420,6 +1633,29 @@ try {
   const exam_chunk = exam_events.find(event => event.type === 'exam.chunk');
   assert.equal(JSON.parse(exam_chunk.data).payload.sections[0].items.length, 5);
   assert.equal(formats.get('create 5 distinct').properties.items.type, 'array');
+  const retry_exam_file = join(dir, 'modules', 'retry-exam.yml');
+  writeFileSync(retry_exam_file, 'id: retry-exam\nname: Retry\nsections:\n  - id: basics\n    title: Basics\n    gen:\n      type: mcq\n      count: 5\n      prompt: retry exam\n');
+  try {
+    const retry_exam = await fetch(url + '/exam', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ examId: 'retry-exam' }) });
+    assert.equal(retry_exam.status, 202);
+    const retry_socket = new WebSocket(`ws://127.0.0.1:${port2}${(await retry_exam.json()).stream}`, { headers: { cookie, origin: url2 } });
+    const retry_events = [];
+    retry_socket.on('message', data => retry_events.push(JSON.parse(String(data))));
+    await once(retry_socket, 'close');
+    assert.equal(exam_retry_count, 2);
+    assert.ok(retry_events.some(event => event.type === 'exam.done'));
+    assert.ok(!retry_events.some(event => event.type === 'error'));
+    writeFileSync(retry_exam_file, 'id: retry-exam\nname: Retry\nsections:\n  - id: basics\n    title: Basics\n    gen:\n      type: mcq\n      count: 5\n      prompt: fail exam\n');
+    const failed_exam = await fetch(url + '/exam', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ examId: 'retry-exam' }) });
+    assert.equal(failed_exam.status, 202);
+    const failed_socket = new WebSocket(`ws://127.0.0.1:${port2}${(await failed_exam.json()).stream}`, { headers: { cookie, origin: url2 } });
+    const failed_events = [];
+    failed_socket.on('message', data => failed_events.push(JSON.parse(String(data))));
+    await once(failed_socket, 'close');
+    assert.equal(exam_fail_count, 2);
+    assert.ok(failed_events.some(event => event.type === 'error'));
+    assert.ok(!failed_events.some(event => event.type === 'exam.done'));
+  } finally { rmSync(retry_exam_file); }
   const foreign_exam = new WebSocket(`ws://127.0.0.1:${port2}${exam_stream}`, { headers: { cookie: other_cookie, origin: url2 } });
   await assert.rejects(once(foreign_exam, 'open'));
   assert.equal((await fetch(url + '/exam', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ examId: '../sample' }) })).status, 400);
@@ -1491,7 +1727,7 @@ try {
     assert.deepEqual(starts.map(response => response.status).sort(), [200, 409]);
     assert.equal(Number(debates_db.prepare('select count(*) as n from debates where owner = ?').get(debate_owner).n), 1000);
   } finally { debates_db.close(); }
-  const note_req = await fetch(url + '/smartnotes', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ notes: 'private notes' }) });
+  const note_req = await fetch(url + '/smartnotes', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ notes: 'private notes', theme: 'forest', illustrations: true }) });
   assert.equal(note_req.status, 202);
   const note = await note_req.json();
   const note_ws = new WebSocket(`ws://127.0.0.1:${port2}${note.stream}`, { headers: { cookie, origin: url2 } });
@@ -1501,10 +1737,12 @@ try {
   assert.equal(formats.get('create detailed Cornell-style').properties.questions.type, 'array');
   const note_file = note_events.find(event => event.type === 'file')?.file;
   assert.ok(note_file, JSON.stringify(note_events));
+  assert.ok(image_calls > 0, 'smartnotes should request the cover illustration');
   const note_pdf = await fetch(url + note_file, { headers: { cookie } });
   assert.equal(note_pdf.status, 200);
   const pdf_bytes = Buffer.from(await note_pdf.arrayBuffer());
   assert.equal(pdf_bytes.subarray(0, 5).toString(), '%PDF-');
+  assert.match(pdf_bytes.toString('latin1'), /\/Subtype \/Image/);
   const parser = new PDFParse({ data: pdf_bytes, isEvalSupported: false, useSystemFonts: false });
   try { const text = (await parser.getText()).text; assert.match(text, /Café κόσμος ∑/); } finally { await parser.destroy(); }
   assert.equal((await fetch(url + note_file, { headers: { cookie: other_cookie } })).status, 404);
@@ -1559,6 +1797,8 @@ try {
     assert.ok(recovered_events.some(event => event.type === 'file'));
   } finally { quota_notes.close(); quota_podcasts.close(); }
   assert.equal((await fetch(url + '/smartnotes', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ filePath: '/etc/passwd' }) })).status, 400);
+  assert.equal((await fetch(url + '/smartnotes', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ notes: 'x', theme: 'neon' }) })).status, 400);
+  assert.equal((await fetch(url + '/smartnotes', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ notes: 'x', illustrations: 'yes' }) })).status, 400);
   const unsupported_req = await fetch(url + '/smartnotes', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ notes: 'unsupported test' }) });
   const unsupported_job = await unsupported_req.json();
   const unsupported_ws = new WebSocket(`ws://127.0.0.1:${port2}${unsupported_job.stream}`, { headers: { cookie, origin: url2 } });
@@ -1965,6 +2205,9 @@ try {
   const updated = await (await fetch(url + '/tasks/' + task_id, { headers: { cookie } })).json();
   assert.equal(updated.task.metrics.minutesSpent, 20);
   assert.equal(updated.task.plan.slots[0].done, true);
+  const completed_study = await start_study(url, slots[0].id);
+  assert.equal(completed_study.status, 409);
+  assert.equal((await completed_study.json()).error, 'slot is completed');
   const week_cookie = (await fetch(url + '/tasks')).headers.get('set-cookie').split(';')[0];
   const week_owner = createHash('sha256').update(week_cookie.slice(week_cookie.indexOf('=') + 1)).digest('hex');
   const week_task = randomUUID(), doing_task = randomUUID();
@@ -2035,6 +2278,9 @@ try {
   interrupted_ws.on('message', data => interrupted_events.push(JSON.parse(String(data))));
   await once(interrupted_ws, 'close');
   assert.ok(interrupted_events.some(event => event.type === 'error' && event.error === 'generation interrupted'));
+  const interrupted_chat = await (await fetch(url2 + `/chats/${interrupted.chatId}`, { headers: { cookie } })).json();
+  assert.equal(interrupted_chat.stream, undefined);
+  assert.equal(interrupted_chat.messages.at(-1).role, 'user');
   const retry = await fetch(url2 + '/chat', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ q: 'retry', chatId: interrupted.chatId }) });
   assert.equal(retry.status, 202);
 } finally {

@@ -2,7 +2,9 @@ import { spawn } from 'node:child_process';
 
 export const transcode = (input: Buffer, args: string[], limit: number, signal?: AbortSignal) => new Promise<Buffer>((resolve, reject) => {
   if (signal?.aborted) { reject(signal.reason); return; }
-  const child = spawn('ffmpeg', ['-v', 'error', ...args], { stdio: ['pipe', 'pipe', 'ignore'] });
+  // ffmpeg decodes untrusted media with native code; cap its address space where supported.
+  const [command, prefix] = process.platform === 'linux' ? ['prlimit', ['--as=4294967296', '--core=0', '--', 'ffmpeg']] : ['ffmpeg', []];
+  const child = spawn(command, [...prefix, '-v', 'error', ...args], { stdio: ['pipe', 'pipe', 'ignore'] });
   const out: Buffer[] = [];
   let size = 0, failure = '';
   // failed output is discarded, so a stuck decoder need not finish gracefully.

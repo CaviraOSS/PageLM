@@ -4,10 +4,10 @@ import busboy from 'busboy';
 
 type file = { filename: string; mime: string; data: Buffer };
 
-export const parse_upload = (headers: IncomingHttpHeaders, stream: Readable): Promise<{ q: string; chatId?: string; mode?: string; length?: string; memory?: string; files: file[] }> => new Promise((resolve, reject) => {
+export const parse_upload = (headers: IncomingHttpHeaders, stream: Readable): Promise<{ q: string; chatId?: string; mode?: string; length?: string; memory?: string; web?: string; files: file[] }> => new Promise((resolve, reject) => {
   let parser: ReturnType<typeof busboy>;
   // Busboy signals size and part limits when reached, so allow one extra byte or part.
-  try { parser = busboy({ headers, limits: { fileSize: 1048577, files: 4, fields: 5, parts: 10, fieldSize: 40001, fieldNameSize: 32 } }); }
+  try { parser = busboy({ headers, limits: { fileSize: 1048577, files: 4, fields: 6, parts: 11, fieldSize: 40001, fieldNameSize: 32 } }); }
   catch { reject(new Error('invalid multipart request')); return; }
   const fields: Record<string, string> = Object.create(null), files: file[] = [];
   let invalid = false, size = 0;
@@ -19,7 +19,7 @@ export const parse_upload = (headers: IncomingHttpHeaders, stream: Readable): Pr
     }
   });
   parser.on('field', (name, value, info) => {
-    if (!['q', 'chatId', 'mode', 'length', 'memory'].includes(name) || (name === 'memory' && value !== 'true' && value !== 'false') || name in fields || info.nameTruncated || info.valueTruncated) invalid = true;
+    if (!['q', 'chatId', 'mode', 'length', 'memory', 'web'].includes(name) || ((name === 'memory' || name === 'web') && value !== 'true' && value !== 'false') || name in fields || info.nameTruncated || info.valueTruncated) invalid = true;
     else fields[name] = value;
   });
   parser.on('file', (_name, stream, info) => {
@@ -37,7 +37,7 @@ export const parse_upload = (headers: IncomingHttpHeaders, stream: Readable): Pr
   parser.on('error', () => reject(new Error('invalid multipart request')));
   stream.on('error', () => { parser.destroy(); reject(new Error('upload interrupted')); });
   stream.on('close', () => { if (!stream.readableEnded) { parser.destroy(); reject(new Error('upload interrupted')); } });
-  parser.on('close', () => invalid ? reject(new Error('invalid multipart request')) : resolve({ q: fields.q || '', chatId: fields.chatId || undefined, mode: fields.mode || undefined, length: fields.length || undefined, memory: fields.memory || undefined, files }));
+  parser.on('close', () => invalid ? reject(new Error('invalid multipart request')) : resolve({ q: fields.q || '', chatId: fields.chatId || undefined, mode: fields.mode || undefined, length: fields.length || undefined, memory: fields.memory || undefined, web: fields.web || undefined, files }));
   stream.pipe(parser);
 });
 

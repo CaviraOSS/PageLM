@@ -31,18 +31,21 @@ export const embeddings = (env: env = process.env) => {
     case 'gemini':
       protocol = 'gemini'; address = 'https://generativelanguage.googleapis.com/v1beta';
       key = env.GEMINI_API_KEY || env.GOOGLE_API_KEY || env.gemini; name = env.GEMINI_EMBED_MODEL || env.gemini_embed_model || 'text-embedding-004'; break;
+    case 'leaflow':
+      address = env.LEAFLOW_BASE_URL || 'https://llm.leaflow.cloud/v1'; key = env.LEAFLOW_API_KEY;
+      name = env.LEAFLOW_EMBED_MODEL || 'text-embedding-v4'; break;
     default: throw new Error('unsupported embedding provider');
   }
   if (!name || (protocol === 'gemini' && !/^[a-zA-Z0-9._-]+$/.test(name))) throw new Error('invalid embedding model');
   const base = new URL(address), loopback = ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname);
-  if (base.username || base.password || base.search || base.hash || (base.protocol !== 'https:' && !((provider === 'ollama' || provider === 'litellm') && loopback && base.protocol === 'http:'))) throw new Error('invalid embedding url');
+  if (base.username || base.password || base.search || base.hash || (base.protocol !== 'https:' && !((provider === 'ollama' || provider === 'litellm' || (provider === 'leaflow' && env.LEAFLOW_BASE_URL)) && loopback && base.protocol === 'http:'))) throw new Error('invalid embedding url');
   if (!key && !(loopback && (provider === 'ollama' || provider === 'litellm'))) throw new Error('embedding credentials missing');
   const url = new URL(base);
   url.pathname = protocol === 'ollama' ? '/api/embed' : `${base.pathname.replace(/\/+$/, '')}/${protocol === 'gemini' ? `models/${name}:batchEmbedContents` : 'embeddings'}`;
   const fingerprint = createHash('sha256').update(JSON.stringify([provider, url.href, name])).digest('hex');
 
-  const embed = async (texts: string[], query = false, abort?: AbortSignal) => {
-    if (!texts.length || texts.length > 16 || texts.some(text => !text.trim())) throw new Error('invalid embedding input');
+  const batch_size = provider === 'leaflow' ? 10 : 16;
+  const embed_batch = async (texts: string[], query: boolean, abort?: AbortSignal) => {
     const body = protocol === 'gemini'
       ? { requests: texts.map(text => ({ model: `models/${name}`, content: { parts: [{ text }] }, taskType: query ? 'RETRIEVAL_QUERY' : 'RETRIEVAL_DOCUMENT' })) }
       : { model: name, input: texts };
@@ -84,6 +87,15 @@ export const embeddings = (env: env = process.env) => {
       if (!Number.isFinite(norm) || !norm) throw new Error('invalid embedding vector');
       return Float32Array.from(vector, value => value / norm);
     });
+  };
+  const embed = async (texts: string[], query = false, abort?: AbortSignal) => {
+    if (!texts.length || texts.length > 16 || texts.some(text => !text.trim())) throw new Error('invalid embedding input');
+    if (texts.length <= batch_size) return await embed_batch(texts, query, abort);
+    const vectors: Float32Array[] = [];
+    for (let offset = 0; offset < texts.length; offset += batch_size) {
+      vectors.push(...await embed_batch(texts.slice(offset, offset + batch_size), query, abort));
+    }
+    return vectors;
   };
   return { embed, fingerprint };
 };

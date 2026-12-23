@@ -25,8 +25,8 @@ export const planner_db = () => {
 export const planner_stats = (db: DatabaseSync, owner: string) => {
   const row = db.prepare(`select count(*) as total, sum(json_extract(data, '$.status') = 'done') as completed,
     sum(case when json_extract(data, '$.status') = 'done' and json_extract(data, '$.updatedAt') <= due then 1 else 0 end) as on_time,
-    sum(coalesce(json_array_length(data, '$.plan.slots'), 0) * coalesce(json_extract(data, '$.plan.policy.pomodoroMins'), 25)) as planned,
-    sum(case when json_extract(data, '$.status') = 'done' then (select count(*) from json_each(tasks.data, '$.plan.slots') where json_extract(value, '$.done') = 1) * coalesce(json_extract(data, '$.plan.policy.pomodoroMins'), 25) else 0 end) as minutes,
+    sum(coalesce((select sum(round((julianday(json_extract(value, '$.end')) - julianday(json_extract(value, '$.start'))) * 1440, 3)) from json_each(tasks.data, '$.plan.slots')), 0)) as planned,
+    sum(case when json_extract(data, '$.status') = 'done' then coalesce((select sum(round((julianday(json_extract(value, '$.end')) - julianday(json_extract(value, '$.start'))) * 1440, 3)) from json_each(tasks.data, '$.plan.slots') where json_extract(value, '$.done') = 1), 0) else 0 end) as minutes,
     avg(case when json_extract(data, '$.status') = 'done' and json_extract(data, '$.metrics.minutesSpent') > 0 then min(json_extract(data, '$.estMins') / cast(json_extract(data, '$.metrics.minutesSpent') as real), 2) end) as accuracy from tasks where owner = ?`).get(owner);
   const completed = Number(row?.completed || 0);
   return { totalTasks: Number(row?.total || 0), completedTasks: completed, totalPlannedMinutes: Number(row?.planned || 0), completedMinutes: Number(row?.minutes || 0), onTimeRatio: completed ? Number(row?.on_time || 0) / completed : 0, averageEstimateAccuracy: row?.accuracy ?? 1 };

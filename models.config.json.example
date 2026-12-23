@@ -1,0 +1,7 @@
+{
+  "models": ["global-fallback-model"],
+  "providers": {
+    "openai": { "models": ["my-custom-openai-model"] },
+    "ollama": ["llama4", "qwen3"]
+  }
+}

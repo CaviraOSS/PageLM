@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="CloudGPU">
+  <title>CloudGPU</title>
+  <!-- 标签页图标 = 站内那个标记，一个字不改。
+       三条 d 与 src/components/Logo.tsx 里的 LogoMark 逐字相同，由 scripts/favicon-gate.mjs 钉着：
+       改了导航栏的标记而没改这里，门禁会红。
+
+       ⚠ 之前这里是一枚带两道线性渐变的 "CG" 芯片图（2026-05-12 建站时的稿），
+         品牌 8-30 换成新标记之后，导航栏换了、标签页没换 —— owner 说的"logo 没换"就是这个。
+
+       ⚠ 为什么要有黑底板：LogoMark 走 currentColor，在页面里跟着主题走；
+         但标签栏不是我们的页面，浏览器不会把主题传进来（SVG favicon 里的 currentColor
+         解析成 SVG 自己的 color，也就是黑）。所以这里把令牌钉死：底 #000（深色皮的 ground
+         令牌）、笔画 #fff（ink 令牌）。浅色标签栏上是一枚黑片，深色标签栏上黑片融进去、
+         剩下白线条 —— 两边都认得出。
+         ⚠ XML 注释里不许出现两个连着的减号，所以上面写「ground 令牌」而不是变量原名。
+
+       ⚠ 三条线的透明度从 .38/.62/1 抬到 .55/.78/1：原值在 16px 上，最下面那条压到黑底上
+         是 #616161，实际看不见，三条线的"叠"就塌成两条。几何一个字没动，只动了可见度。 -->
+  <rect width="32" height="32" rx="7" fill="#000000"/>
+  <rect x=".5" y=".5" width="31" height="31" rx="6.5" fill="none" stroke="#ffffff" stroke-opacity=".22"/>
+  <g transform="translate(0 1.1)" stroke="#ffffff" fill="none" stroke-linecap="round">
+    <path d="M6 24 H26" stroke-width="2.4" stroke-opacity=".55"/>
+    <path d="M6 18.5 H26" stroke-width="2.4" stroke-opacity=".78"/>
+    <path d="M6 13 C13 13 19 13 26 6" stroke-width="2.8"/>
+  </g>
+</svg>

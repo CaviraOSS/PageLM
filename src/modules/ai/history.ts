@@ -14,6 +14,8 @@ const readable = (content: string) => {
       case 'list': return block.items.join('\n');
       case 'table': return [block.columns, ...block.rows].map(row => row.join(' | ')).join('\n');
       case 'example': return `${block.question}\n${block.explanation}`;
+      case 'image': return `[Image: ${block.caption}]`;
+      case 'html': return `[Interactive example: ${block.title}]${block.caption ? ` ${block.caption}` : ''}`;
     }
   })])].join('\n');
 };

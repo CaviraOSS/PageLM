@@ -1,17 +1,16 @@
 import * as fs from 'node:fs';
-import mammoth from 'mammoth';
-import { PDFParse } from 'pdf-parse';
-import JSZip from 'jszip';
 
 const data = fs.readFileSync(0);
 
 try {
   let text: string;
   if (process.argv[2] === 'pdf') {
+    const { PDFParse } = await import('pdf-parse');
     const parser = new PDFParse({ data, isEvalSupported: false, useSystemFonts: false, maxImageSize: 0 });
     try { text = (await parser.getText()).text; }
     finally { await parser.destroy(); }
   } else if (process.argv[2] === 'docx') {
+    const [{ default: mammoth }, { default: JSZip }] = await Promise.all([import('mammoth'), import('jszip')]);
     const archive = await JSZip.loadAsync(data);
     const entries = Object.values(archive.files).filter(entry => !entry.dir);
     if (entries.length > 1024) throw new Error('too many document entries');

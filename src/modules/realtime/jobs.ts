@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { open_db, owner_key } from '../db/sqlite.ts';
 
-type kind = 'chat' | 'quiz' | 'smartnotes' | 'exams' | 'debate' | 'debate_analysis' | 'podcast' | 'transcriber' | 'companion' | 'upload' | 'planner_generation' | 'mindmap';
+type kind = 'chat' | 'quiz' | 'smartnotes' | 'exams' | 'debate' | 'debate_analysis' | 'podcast' | 'transcriber' | 'companion' | 'upload' | 'planner_generation' | 'mindmap' | 'report' | 'video';
 type event = Record<string, unknown>;
 
 // PIDs are only meaningful within the same kernel boot and PID namespace.
@@ -75,6 +75,7 @@ export const realtime_jobs = () => {
   const remove = db.prepare('delete from jobs where active = 0 and expires <= ?');
   const active = db.prepare('select count(*) as n from jobs where active = 1');
   const own = db.prepare('select count(*) as n from jobs where active = 1 and kind = ? and owner = ?');
+  const active_chat = db.prepare("select id from jobs where active = 1 and kind = 'chat' and owner = ? and subject = ?");
   const active_kind = db.prepare('select count(*) as n from jobs where active = 1 and kind = ?');
   const running = db.prepare('select id, pid, started from jobs where active = 1 and worker is null and pid is not null and scope = ?');
   const running_workers = db.prepare('select distinct worker from jobs where active = 1 and worker is not null');
@@ -136,13 +137,18 @@ export const realtime_jobs = () => {
   };
   return {
     recover,
+    active_chat: (token: string, subject: string) => {
+      if (Date.now() - checked > 1000) recover();
+      const row = active_chat.get(owner_key(token), subject);
+      return row ? String(row.id) : null;
+    },
     create: (token: string, kind: kind, subject?: string) => {
       const owner = owner_key(token), id = randomUUID();
       db.exec('begin immediate');
       try {
         recover();
         remove.run(Date.now());
-        const limited = kind === 'transcriber' || kind === 'companion' || kind === 'upload' || kind === 'planner_generation' || kind === 'mindmap';
+        const limited = kind === 'transcriber' || kind === 'companion' || kind === 'upload' || kind === 'planner_generation' || kind === 'mindmap' || kind === 'report' || kind === 'video';
         // Podcasts buffer audio and notes render PDFs, so bound their aggregate memory use too.
         const heavy = kind === 'podcast' || kind === 'smartnotes';
         if (Number(active.get()?.n) >= 100 || ((limited || heavy) && Number(active_kind.get(kind)?.n) >= 4) || Number(own.get(kind, owner)?.n) >= (limited ? 1 : 2)) { db.exec('rollback'); return null; }

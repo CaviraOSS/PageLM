@@ -91,7 +91,7 @@ server.on('upgrade', (req, socket, head) => {
           }
         } catch { ws.close(1011, 'stream unavailable'); }
       };
-      const timer = setInterval(poll, 200);
+      const timer = setInterval(poll, kind === 'chat' ? 80 : 200);
       ws.on('close', () => clearInterval(timer));
       poll();
     });

@@ -1,13 +1,13 @@
 import { settings as gemini } from '../gemini/index.ts';
-import { read_json } from '../http.ts';
+import { ProviderError, model_request_error, read_model_response, retryable_model_status } from './response.ts';
 import { catalog } from '../litellm/index.ts';
+import { ModelError, manual_env_names, runtime_state, type env } from './state.ts';
 
-type env = Record<string, string | undefined>;
 type settings = { protocol: 'ollama' | 'claude' | 'openai'; address: string; name: string; key?: string; routing?: boolean; proxy?: boolean };
 
 const providers: Record<string, (env: env) => settings> = {
-  ollama: env => ({ protocol: 'ollama', address: env.OLLAMA_BASE_URL || 'http://localhost:11434', name: env.OLLAMA_MODEL || 'llama4' }),
-  openai: env => ({ protocol: 'openai', address: 'https://api.openai.com/v1', key: env.OPENAI_API_KEY, name: env.OPENAI_MODEL || 'gpt-4o-mini' }),
+  ollama: env => ({ protocol: 'ollama', address: env.OLLAMA_BASE_URL || 'http://localhost:11434', key: env.OLLAMA_API_KEY, name: env.OLLAMA_MODEL || 'llama4' }),
+  openai: env => ({ protocol: 'openai', address: env.OPENAI_BASE_URL || 'https://api.openai.com/v1', key: env.OPENAI_API_KEY, name: env.OPENAI_MODEL || 'gpt-4o-mini' }),
   gemini,
   litellm: env => ({ protocol: 'openai', address: `${(env.LITELLM_BASE_URL || 'http://localhost:4000').trim().replace(/\/+$/, '').replace(/\/v1$/, '')}/v1`, key: env.LITELLM_API_KEY, name: env.LITELLM_MODEL || '', proxy: true }),
   rapidmlx: env => ({ protocol: 'openai', address: env.RAPID_MLX_BASE_URL || 'http://localhost:8000/v1', key: env.RAPID_MLX_API_KEY, name: env.RAPID_MLX_MODEL || 'default', proxy: true }),
@@ -15,9 +15,10 @@ const providers: Record<string, (env: env) => settings> = {
   openrouter: env => ({ protocol: 'openai', address: 'https://openrouter.ai/api/v1', key: env.OPENROUTER_API_KEY, name: env.OPENROUTER_MODEL || env.openrouter_model || 'google/gemini-3.5-flash-lite', routing: true }),
   requesty: env => ({ protocol: 'openai', address: env.REQUESTY_BASE_URL || 'https://router.requesty.ai/v1', key: env.REQUESTY_API_KEY, name: env.REQUESTY_MODEL || 'openai/gpt-4o-mini' }),
   cheaperinference: env => ({ protocol: 'openai', address: env.CHEAPER_INFERENCE_BASE_URL || 'https://api.cheaperinference.com/v1', key: env.CHEAPER_INFERENCE_API_KEY, name: env.CHEAPER_INFERENCE_MODEL || 'gpt-5.4-mini' }),
-  grok: env => ({ protocol: 'openai', address: env.GROK_BASE || 'https://api.grok.com/v1', key: env.XAI_API_KEY, name: env.GROK_MODEL || 'grok-4.7' }),
+  grok: env => ({ protocol: 'openai', address: env.GROK_BASE || 'https://api.grok.com/v1', key: env.XAI_API_KEY || env.GROK_API_KEY, name: env.GROK_MODEL || 'grok-4.7' }),
   minimax: env => ({ protocol: 'openai', address: 'https://api.minimax.io/v1', key: env.MINIMAX_API_KEY, name: env.MINIMAX_MODEL || 'MiniMax-M3' }),
-  apiroute: env => ({ protocol: 'openai', address: env.API_ROUTE_BASE_URL || 'https://www.api-route.com/v1', key: env.API_ROUTE_API_KEY || env.APIROUTE_API_KEY, name: env.API_ROUTE_MODEL || env.APIROUTE_MODEL || 'gpt-5.4-mini' })
+  apiroute: env => ({ protocol: 'openai', address: env.API_ROUTE_BASE_URL || 'https://www.api-route.com/v1', key: env.API_ROUTE_API_KEY || env.APIROUTE_API_KEY, name: env.API_ROUTE_MODEL || env.APIROUTE_MODEL || 'gpt-5.4-mini' }),
+  leaflow: env => ({ protocol: 'openai', address: env.LEAFLOW_BASE_URL || 'https://llm.leaflow.cloud/v1', key: env.LEAFLOW_API_KEY, name: env.LEAFLOW_MODEL || 'deepseek-v4.1-flash' })
 };
 
 const compatible: Record<string, [string, string, string]> = {
@@ -39,20 +40,80 @@ for (const [id, [prefix, address, name]] of Object.entries(compatible)) provider
   protocol: 'openai', address: env[`${prefix}_BASE_URL`] || address, key: env[`${prefix}_API_KEY`], name: env[`${prefix}_MODEL`] || name
 });
 
-export const generate = async (prompt: string, topic: string, env: env = process.env, history: { role: string; content: string }[] = [], schema?: Record<string, unknown>, abort?: AbortSignal) => {
-  const timeout = AbortSignal.timeout(60000), signal = abort ? AbortSignal.any([abort, timeout]) : timeout;
-  signal.throwIfAborted();
-  const requested = env.LLM_PROVIDER || 'ollama';
-  const provider = requested === 'api_route' || requested === 'api-route' ? 'apiroute' : requested === 'rapid-mlx' ? 'rapidmlx' : requested;
+const model_envs: Record<string, string> = {
+  ollama: 'OLLAMA_MODEL', openai: 'OPENAI_MODEL', gemini: 'GEMINI_MODEL', litellm: 'LITELLM_MODEL', rapidmlx: 'RAPID_MLX_MODEL',
+  claude: 'CLAUDE_MODEL', openrouter: 'OPENROUTER_MODEL', requesty: 'REQUESTY_MODEL', cheaperinference: 'CHEAPER_INFERENCE_MODEL',
+  grok: 'GROK_MODEL', minimax: 'MINIMAX_MODEL', apiroute: 'API_ROUTE_MODEL', leaflow: 'LEAFLOW_MODEL'
+};
+for (const [id, [prefix]] of Object.entries(compatible)) model_envs[id] = `${prefix}_MODEL`;
+
+const labels: Record<string, string> = {
+  ollama: 'Ollama', openai: 'OpenAI', gemini: 'Gemini', litellm: 'LiteLLM', rapidmlx: 'RapidMLX', claude: 'Claude',
+  openrouter: 'OpenRouter', requesty: 'Requesty', cheaperinference: 'Cheaper Inference', grok: 'Grok', minimax: 'MiniMax',
+  apiroute: 'API Route', leaflow: 'Leaflow'
+};
+for (const [id, [prefix]] of Object.entries(compatible)) {
+  labels[id] = ['BF16', 'GROQ', 'LLMTR'].includes(prefix) ? prefix : prefix.charAt(0) + prefix.slice(1).toLowerCase();
+}
+
+const manual_env_extras: Record<string, string[]> = {
+  claude: ['ANTHROPIC_MANUAL_MODELS'],
+  grok: ['XAI_MANUAL_MODELS', 'GROK_MANUAL_MODELS'],
+  apiroute: ['APIROUTE_MANUAL_MODELS'],
+  gemini: ['GOOGLE_MANUAL_MODELS'],
+  rapidmlx: ['RAPID_MLX_MANUAL_MODELS']
+};
+
+const connection_envs: Record<string, { keys: string[]; base?: string; model: string; required: boolean }> = {
+  ollama: { keys: ['OLLAMA_API_KEY'], base: 'OLLAMA_BASE_URL', model: 'OLLAMA_MODEL', required: false },
+  openai: { keys: ['OPENAI_API_KEY'], base: 'OPENAI_BASE_URL', model: 'OPENAI_MODEL', required: true },
+  gemini: { keys: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'], model: 'GEMINI_MODEL', required: true },
+  litellm: { keys: ['LITELLM_API_KEY'], base: 'LITELLM_BASE_URL', model: 'LITELLM_MODEL', required: false },
+  rapidmlx: { keys: ['RAPID_MLX_API_KEY'], base: 'RAPID_MLX_BASE_URL', model: 'RAPID_MLX_MODEL', required: false },
+  claude: { keys: ['ANTHROPIC_API_KEY'], model: 'CLAUDE_MODEL', required: true },
+  openrouter: { keys: ['OPENROUTER_API_KEY'], model: 'OPENROUTER_MODEL', required: true },
+  requesty: { keys: ['REQUESTY_API_KEY'], base: 'REQUESTY_BASE_URL', model: 'REQUESTY_MODEL', required: true },
+  cheaperinference: { keys: ['CHEAPER_INFERENCE_API_KEY'], base: 'CHEAPER_INFERENCE_BASE_URL', model: 'CHEAPER_INFERENCE_MODEL', required: true },
+  grok: { keys: ['XAI_API_KEY', 'GROK_API_KEY'], base: 'GROK_BASE', model: 'GROK_MODEL', required: true },
+  minimax: { keys: ['MINIMAX_API_KEY'], model: 'MINIMAX_MODEL', required: true },
+  apiroute: { keys: ['API_ROUTE_API_KEY', 'APIROUTE_API_KEY'], base: 'API_ROUTE_BASE_URL', model: 'API_ROUTE_MODEL', required: true },
+  leaflow: { keys: ['LEAFLOW_API_KEY'], base: 'LEAFLOW_BASE_URL', model: 'LEAFLOW_MODEL', required: true }
+};
+for (const [id, [prefix]] of Object.entries(compatible)) connection_envs[id] = {
+  keys: [`${prefix}_API_KEY`], base: `${prefix}_BASE_URL`, model: `${prefix}_MODEL`, required: true
+};
+
+export const normalize_provider = (requested: string) =>
+  requested === 'api_route' || requested === 'api-route' ? 'apiroute' : requested === 'rapid-mlx' ? 'rapidmlx' : requested;
+
+export const provider_has = (provider: string) => Object.hasOwn(providers, normalize_provider(provider));
+export const provider_ids = () => Object.keys(providers);
+export const provider_connection_envs = (provider: string) => connection_envs[normalize_provider(provider)];
+export const provider_label = (provider: string) => labels[provider] || provider;
+export const provider_model_envs = model_envs;
+export const provider_manual_env_names = (provider: string) => manual_env_names(provider, model_envs[provider], manual_env_extras);
+export const provider_settings = (provider: string, env: env = process.env): { id: string; settings: settings } => {
+  const id = normalize_provider(provider);
+  if (!Object.hasOwn(providers, id)) throw new ModelError('unsupported model provider');
+  return { id, settings: providers[id](env) };
+};
+
+export const generate_with = async (provider_input: string, model_input: string | undefined, prompt: string, topic: string, env: env = process.env, history: { role: string; content: string }[] = [], schema?: Record<string, unknown>, abort?: AbortSignal, on_token?: (text: string) => void) => {
+  const provider = normalize_provider(provider_input);
   if (!Object.hasOwn(providers, provider)) throw new Error('unsupported model provider');
-  const raw_limit = env.LLM_MAX_OUTPUT_TOKENS || '16384';
+  const raw_timeout = provider === 'groq' ? env.GROQ_TIMEOUT_MS || '60000' : '60000', duration = Number(raw_timeout);
+  if (!/^[1-9]\d*$/.test(raw_timeout) || !Number.isSafeInteger(duration) || duration > 2147483647) throw new Error('invalid GROQ_TIMEOUT_MS');
+  const timeout = AbortSignal.timeout(duration), signal = abort ? AbortSignal.any([abort, timeout]) : timeout;
+  signal.throwIfAborted();
+  const limit_name = provider === 'groq' && env.GROQ_MAXTOK ? 'GROQ_MAXTOK' : env.LLM_MAX_OUTPUT_TOKENS ? 'LLM_MAX_OUTPUT_TOKENS' : 'LLM_MAXTOK';
+  const raw_limit = env[limit_name] || '16384';
   let limit = Number(raw_limit);
-  if (!/^[1-9]\d*$/.test(raw_limit) || !Number.isSafeInteger(limit)) throw new Error('invalid LLM_MAX_OUTPUT_TOKENS');
+  if (!/^[1-9]\d*$/.test(raw_limit) || !Number.isSafeInteger(limit)) throw new Error(`invalid ${limit_name}`);
   const settings = providers[provider](env), { protocol, address, key, routing, proxy } = settings, local = protocol === 'ollama';
-  let { name } = settings;
+  let name = model_input ?? settings.name;
   const base = new URL(address);
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname);
-  if (base.username || base.password || base.search || base.hash || (base.protocol !== 'https:' && !((local || proxy) && base.protocol === 'http:' && loopback))) throw new Error('invalid model url');
+  if (base.username || base.password || base.search || base.hash || (base.protocol !== 'https:' && !((local || proxy || ((provider === 'openai' || provider === 'leaflow') && env[provider === 'leaflow' ? 'LEAFLOW_BASE_URL' : 'OPENAI_BASE_URL'])) && base.protocol === 'http:' && loopback))) throw new Error('invalid model url');
   if (!local && !key && !(proxy && loopback)) throw new Error('model credentials missing');
   if (provider === 'litellm') {
     let models: Awaited<ReturnType<typeof catalog>> | undefined;
@@ -66,20 +127,61 @@ export const generate = async (prompt: string, topic: string, env: env = process
   const url = new URL(base);
   url.pathname = local ? '/api/chat' : `${base.pathname.replace(/\/+$/, '')}/${protocol === 'claude' ? 'messages' : 'chat/completions'}`;
   const messages = [{ role: 'system', content: prompt }, ...history, { role: 'user', content: topic }];
-  const body = protocol === 'claude'
-    ? { model: name, system: prompt, messages: messages.slice(1), max_tokens: limit, ...(schema && { output_config: { format: { type: 'json_schema', schema } } }) }
-    : { model: name, messages, stream: false, ...(local ? { options: { num_predict: limit } } : provider === 'apiroute' || proxy || Object.hasOwn(compatible, provider) ? { max_tokens: limit } : { max_completion_tokens: limit }), ...(routing && { provider: { require_parameters: true } }), ...(schema && (local ? { format: schema } : { response_format: { type: 'json_schema', json_schema: { name: 'lesson', strict: true, schema } } })) };
-  const response = await fetch(url, {
-    method: 'POST', redirect: 'error', signal,
-    headers: { 'content-type': 'application/json', ...(protocol === 'claude' ? { 'x-api-key': key!, 'anthropic-version': '2023-06-01' } : !local && (key || proxy) ? { authorization: `Bearer ${key || 'no-key'}` } : {}) },
-    body: JSON.stringify(body)
-  });
-  const data = await read_json(response) as { done_reason?: string; stop_reason?: string; choices?: { finish_reason?: string; message?: { refusal?: unknown; content?: unknown } }[]; message?: { content?: unknown }; content?: { type?: string; text?: string }[] };
-  if (data?.done_reason === 'length' || data?.stop_reason === 'max_tokens' || data?.choices?.[0]?.finish_reason === 'length' || (schema && (data?.stop_reason === 'refusal' || data?.choices?.[0]?.finish_reason === 'content_filter' || data?.choices?.[0]?.message?.refusal))) throw new Error('incomplete model response');
-  let content = local ? data?.message?.content : protocol === 'claude'
-    ? Array.isArray(data?.content) ? data.content.filter(part => part.type === 'text' && typeof part.text === 'string').map(part => part.text).join('') : undefined
-    : data?.choices?.[0]?.message?.content;
-  if (Array.isArray(content) && provider === 'litellm') content = content.map((part: unknown) => typeof part === 'string' ? part : part && typeof part === 'object' && 'type' in part && part.type === 'text' && 'text' in part && typeof part.text === 'string' ? part.text : '').join('');
-  if (typeof content !== 'string' || content.length > 128000) throw new Error('invalid model response');
-  return content;
+  const reasoning = provider === 'groq' ? env.GROQ_REASONING_EFFORT || (/^openai\/gpt-oss-(20b|120b)$/i.test(name) ? 'low' : '') : '';
+  if (reasoning && !['none', 'default', 'low', 'medium', 'high', 'xhigh'].includes(reasoning)) throw new Error('invalid GROQ_REASONING_EFFORT');
+  const stream_requested = typeof on_token === 'function';
+  const plans: { stream: boolean; use_schema: boolean }[] = [];
+  if (schema) {
+    if (stream_requested) {
+      plans.push({ stream: true, use_schema: true });
+      plans.push({ stream: true, use_schema: false });
+      plans.push({ stream: false, use_schema: true });
+    } else plans.push({ stream: false, use_schema: true });
+    plans.push({ stream: false, use_schema: false });
+  } else {
+    if (stream_requested) plans.push({ stream: true, use_schema: false });
+    plans.push({ stream: false, use_schema: false });
+  }
+  const headers = { 'content-type': 'application/json', ...(protocol === 'claude' ? { 'x-api-key': key!, 'anthropic-version': '2023-06-01' } : key || (!local && proxy) ? { authorization: `Bearer ${key || 'no-key'}` } : {}) };
+  for (let index = 0; index < plans.length; index++) {
+    const plan = plans[index];
+    signal.throwIfAborted();
+    const active_schema = plan.use_schema ? schema : undefined;
+    const body = protocol === 'claude'
+      ? { model: name, system: prompt, messages: messages.slice(1), max_tokens: limit, stream: plan.stream, ...(active_schema && { output_config: { format: { type: 'json_schema', schema: active_schema } } }) }
+      : { model: name, messages, stream: plan.stream, ...(local ? { options: { num_predict: limit } } : provider === 'apiroute' || provider === 'leaflow' || proxy || Object.hasOwn(compatible, provider) ? { max_tokens: limit } : { max_completion_tokens: limit }), ...(routing && { provider: { require_parameters: true } }), ...(reasoning && { reasoning_effort: reasoning, include_reasoning: false }), ...(active_schema && (local ? { format: active_schema } : { response_format: { type: 'json_schema', json_schema: { name: 'lesson', strict: true, schema: active_schema } } })) };
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST', redirect: 'error', signal,
+        headers: { ...headers, accept: plan.stream ? protocol === 'claude' || !local ? 'text/event-stream' : 'application/x-ndjson' : 'application/json' },
+        body: JSON.stringify(body)
+      });
+    } catch (err) {
+      if (signal.aborted) throw signal.reason ?? err;
+      throw new ProviderError('model request failed', 'network');
+    }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      if (retryable_model_status(response.status) && index < plans.length - 1) continue;
+      throw model_request_error(response.status);
+    }
+    return await read_model_response(response, { provider, protocol, local, schema: active_schema, on_token, stream: plan.stream });
+  }
+  throw new ProviderError('model request failed', 'request');
+};
+
+export const generate = async (prompt: string, topic: string, env: env = process.env, history: { role: string; content: string }[] = [], schema?: Record<string, unknown>, abort?: AbortSignal, on_token?: (text: string) => void) => {
+  if (env === process.env) {
+    const saved = runtime_state();
+    if (saved.provider && saved.model) {
+      const saved_provider = normalize_provider(saved.provider);
+      const env_name = model_envs[saved_provider];
+      if (Object.hasOwn(providers, saved_provider) && env_name && saved.model.trim() && saved.model.length <= 200) {
+        env = { ...env, LLM_PROVIDER: saved_provider, [env_name]: saved.model };
+      }
+    }
+  }
+  const requested = normalize_provider(env.LLM_PROVIDER || 'ollama');
+  return generate_with(requested, undefined, prompt, topic, env, history, schema, abort, on_token);
 };

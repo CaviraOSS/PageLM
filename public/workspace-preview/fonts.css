@@ -1,4 +1,4 @@
 @font-face{font-family:"PageLM Inter";font-style:normal;font-weight:400;font-display:swap;src:url("./inter-400.ttf") format("truetype")}
 @font-face{font-family:"PageLM Inter";font-style:normal;font-weight:700;font-display:swap;src:url("./inter-700.ttf") format("truetype")}
-@font-face{font-family:"PageLM OPSans";font-style:normal;font-weight:400;font-display:swap;src:local("OPSans"),local("OPSans-En-Regular"),local("OP Sans"),local("Ops Sans"),local("One Sans"),local("OneSans"),local("OPPO Sans")}
-@font-face{font-family:"PageLM OPSans";font-style:normal;font-weight:700;font-display:swap;src:local("OPSans-Bold"),local("OPSans-En-Bold"),local("One Sans Bold"),local("OneSans-Bold"),local("OPPO Sans Bold") }
+@font-face{font-family:"PageLM OPSans";font-style:normal;font-weight:400;font-display:swap;src:local("OPSans"),local("OPPO Sans"),url("./opsans-400.woff2") format("woff2"),url("./opsans-400.ttf") format("truetype")}
+@font-face{font-family:"PageLM OPSans";font-style:normal;font-weight:700;font-display:swap;src:local("OPSans-Bold"),local("OPPO Sans Bold"),url("./opsans-400.woff2") format("woff2"),url("./opsans-400.ttf") format("truetype")}
