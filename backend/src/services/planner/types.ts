@@ -34,7 +34,12 @@ export type TaskFile = {
 
 export type TaskMetrics = { sessions: number; minutesSpent: number; quizAvg?: number }
 
-export type TaskPlan = { slots: Slot[]; policy: PlanPolicy; lastPlannedAt: string }
+export type TaskPlan = {
+    slots: Slot[]
+    policy: PlanPolicy
+    lastPlannedAt: string
+    unplannedMins?: number // part of estMins that doesn't fit before dueAt
+}
 
 export type Task = {
     id: string
