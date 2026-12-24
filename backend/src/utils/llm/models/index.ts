@@ -26,6 +26,7 @@ import * as fluence from './fluence'
 import * as straitly from './straitly'
 import * as aigrow from './aigrow'
 import * as infistar from './infistar'
+import * as flatkey from './flatkey'
 import * as rapidmlx from './rapidmlx'
 import { config } from '../../../config/env'
 import type { EmbeddingsLike, LLM } from './types'
@@ -61,6 +62,7 @@ function pick(p: string) {
     case 'straitly': return straitly
     case 'aigrow': return aigrow
     case 'infistar': return infistar
+    case 'flatkey': return flatkey
     case 'rapidmlx':
     case 'rapid-mlx':
       return rapidmlx
