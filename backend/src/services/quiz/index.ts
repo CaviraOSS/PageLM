@@ -300,13 +300,31 @@ function localizeArabic(s: string) {
     .replace(/الجدور/g, "الجذور")
     .replace(/المعاداة/g, "المعادلة")
 }
-function toIndex(v: any, n: number) {
+function optionText(raw: any) {
+  return plainMath(
+    String(raw ?? "")
+      .replace(/^\s*(?:(?:[A-E]\)|[1-5][.)])\s*)+/i, "")
+      .trim(),
+  )
+}
+const TRUE_WORD = /^(?:true|vrai|صحيح|صح)$/i
+const FALSE_WORD = /^(?:false|faux|خطأ|خطا)$/i
+// Models sometimes return the correct option itself (its text, "False", or a
+// JSON boolean) instead of its index. Look for that option before reading a
+// letter, otherwise "Berlin" is taken for B and "False" for the first option.
+// A number is the index unless it is larger than the number of options.
+function toIndex(v: any, options: string[]) {
+  const n = options.length
   const clamp = (x: number) => (x < 1 ? 1 : x > n ? n : x)
-  if (typeof v === "number" && Number.isFinite(v)) return clamp(Math.round(v))
-  const t = String(v ?? "").trim().toUpperCase()
-  if (/^\d+$/.test(t)) return clamp(Number(t))
-  const letter = t.match(/^[A-E]/)
-  if (letter) return clamp(letter[0].charCodeAt(0) - 64)
+  if (typeof v === "number" && Math.round(v) <= n) return clamp(Math.round(v))
+  const t = String(v ?? "").trim()
+  if (/^\d+$/.test(t) && Number(t) <= n) return clamp(Number(t))
+  const text = optionText(t).toLowerCase()
+  const word = [TRUE_WORD, FALSE_WORD].find((w) => w.test(text))
+  const match = options.findIndex((x) => x.toLowerCase() === text || word?.test(x))
+  if (match >= 0) return match + 1
+  const letter = t.match(/^[A-E](?![\p{L}\p{N}])/iu)
+  if (letter) return clamp(letter[0].toUpperCase().charCodeAt(0) - 64)
   const d = t.match(/\d+/)
   if (d) return clamp(Number(d[0]))
   return 1
@@ -320,11 +338,7 @@ function dedupeOptions(v: any, n: number) {
   const seen = new Set<string>()
   const out: string[] = []
   for (const raw of splitOptions(v)) {
-    const t = plainMath(
-      String(raw ?? "")
-        .replace(/^\s*(?:(?:[A-E]\)|[1-5][.)])\s*)+/i, "")
-        .trim(),
-    )
+    const t = optionText(raw)
     const k = t.toLowerCase()
     if (!t || seen.has(k)) continue
     seen.add(k)
@@ -376,7 +390,7 @@ function coerce(items: any, o: Normalized): QuizItem[] {
     if (options.length !== target) continue
     if (new Set(options.map((x) => x.toLowerCase())).size !== options.length) continue
     if (ambiguousCorrectSet(question, options)) continue
-    const correct = toIndex(item?.correct, options.length)
+    const correct = toIndex(typeof item?.correct === "string" ? fix(item.correct) : item?.correct, options)
     const hint = o.hints ? fix(nstr(item?.hint, 6, 180)) || (o.arabic ? "راجع الفكرة الأساسية في المصدر." : "Use the core idea.") : ""
     const explanation =
       fix(nstr(item?.explanation, 12, 360)) ||

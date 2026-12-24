@@ -68,6 +68,72 @@ describe("handleQuiz", () => {
     expect(out[0].options).toEqual(["العدد ثلاثة", "العدد خمسة", "العدد سبعة", "العدد تسعة"])
   })
 
+  it.each([
+    ["Berlin", 3],
+    ["Athens", 1],
+    ["C) Berlin", 3],
+    ["B", 2],
+    ["b) ", 2],
+    ["D. Cairo", 4],
+    ["2", 2],
+    [4, 4],
+  ])("reads the correct answer %j as option %i", async (correct, expected) => {
+    invoke.mockResolvedValue(
+      reply([
+        item(1, {
+          question: "What is the capital city of Germany?",
+          options: ["Athens", "Madrid", "Berlin", "Cairo"],
+          correct,
+        }),
+      ]),
+    )
+
+    const out = await handleQuiz("capitals", { count: 1, optionsCount: 4, language: "en" })
+
+    expect(out[0].correct).toBe(expected)
+  })
+
+  it.each([
+    ["1945", 3],
+    [1945, 3],
+    ["2", 2],
+    [2, 2],
+    [9, 4],
+  ])("reads the correct answer %j as option %i when the options are numbers", async (correct, expected) => {
+    invoke.mockResolvedValue(
+      reply([
+        item(1, {
+          question: "In which year did World War II end?",
+          options: ["1918", "1939", "1945", "1950"],
+          correct,
+        }),
+      ]),
+    )
+
+    const out = await handleQuiz("history", { count: 1, optionsCount: 4, language: "en" })
+
+    expect(out[0].correct).toBe(expected)
+  })
+
+  it.each([
+    [["True", "False"], "False", 2],
+    [["True", "False"], false, 2],
+    [["True", "False"], true, 1],
+    [["False", "True"], true, 2],
+    [["Vrai", "Faux"], "Faux", 2],
+    [["Vrai", "Faux"], false, 2],
+    [["صحيح", "خطأ"], "خطأ", 2],
+  ])("reads the true/false answer for %j given as %j", async (options, correct, expected) => {
+    invoke.mockResolvedValue(
+      reply([item(1, { question: "The Sun orbits around the Earth.", options, correct })]),
+    )
+
+    const out = await handleQuiz("astronomy", { count: 1, questionType: "truefalse" })
+
+    expect(out[0].options).toEqual(options)
+    expect(out[0].correct).toBe(expected)
+  })
+
   it("localizes stray English prose in Arabic items", async () => {
     invoke.mockResolvedValue(
       reply([
