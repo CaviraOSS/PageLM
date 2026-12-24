@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PageLM Sources — true-black theme example</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #f2f2f2;
+    --muted: #969696;
+    --line: rgba(255,255,255,.11);
+    --line-strong: rgba(255,255,255,.29);
+    --surface: #050505;
+    --surface-raised: #0b0b0b;
+    --radius: 14px;
+    --ease: cubic-bezier(.2,.8,.2,1);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 28px; background: #000; color: var(--ink);
+    font: 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(circle at 1px 1px, rgba(73,104,255,.55) .7px, transparent 1.1px) 0 0/5px 5px;
+    -webkit-mask-image: radial-gradient(ellipse 60% 80% at 85% 10%, #000 0, rgba(0,0,0,.6) 45%, transparent 80%);
+    mask-image: radial-gradient(ellipse 60% 80% at 85% 10%, #000 0, rgba(0,0,0,.6) 45%, transparent 80%);
+  }
+  .shell { max-width: 980px; margin: 0 auto; display: grid; gap: 16px; }
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  h1 { margin: 0; font-size: clamp(30px, 4vw, 44px); letter-spacing: -.055em; line-height: 1.05; color: #f4f4f4; }
+  .head p { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    min-height: 38px; padding: 8px 15px; border-radius: 8px; border: 1px solid var(--line-strong);
+    background: #050505; color: #ededed; font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
+    transition: background .18s ease, border-color .18s ease, color .18s ease;
+  }
+  .btn:hover { background: #0d0d0d; border-color: #ffffff55; color: #fff; }
+  .btn:active { transform: scale(.98); }
+  .btn.primary { background: #e8e8e5; border-color: transparent; color: #0a0a0a; font-weight: 700; }
+  .btn.primary:hover { background: #fff; border-color: transparent; color: #0a0a0a; }
+  .btn.small { min-height: 32px; padding: 6px 9px; font-size: 11px; border-radius: 8px; gap: 5px; }
+  .btn.small svg { width: 14px; height: 14px; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .glass { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .stat { padding: 15px 17px; }
+  .stat span { display: block; color: #b0b0b0; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+  .stat strong { display: block; margin-top: 6px; font-size: 26px; letter-spacing: -.045em; line-height: 1.1; }
+  .stat small { display: block; margin-top: 5px; color: var(--muted); font-size: 11px; }
+
+  .intake { padding: 16px; display: grid; gap: 10px; }
+  .intake h2 { margin: 0; font-size: 14px; letter-spacing: -.025em; }
+  .intake p { margin: 2px 0 0; color: var(--muted); font-size: 11.5px; }
+  .drop {
+    display: flex; align-items: center; justify-content: center; min-height: 120px; border-radius: 14px;
+    border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.018); color: #8e939e;
+    font-size: 12px; text-align: center; cursor: pointer; transition: border-color .2s ease, background .2s ease;
+  }
+  .drop:hover { border-color: rgba(255,255,255,.28); background: rgba(255,255,255,.045); }
+  .drop strong { display: block; color: #fff; font-size: 15px; letter-spacing: -.03em; margin-bottom: 4px; }
+
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .search, .filters {
+    border: 1px solid rgba(255,255,255,.13); background: rgba(5,5,5,.78);
+    backdrop-filter: blur(24px) saturate(.75); -webkit-backdrop-filter: blur(24px) saturate(.75);
+  }
+  .search {
+    flex: 1; min-width: 210px; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 13px;
+    border-radius: 13px; color: #8f8f8f;
+  }
+  .search:focus-within { border-color: #ffffff57; }
+  .search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: #f0f0f0; font: inherit; }
+  .search input::placeholder { color: #878787; }
+  .filters { display: flex; gap: 4px; padding: 4px; border-radius: 13px; }
+  .filter { min-height: 35px; padding: 7px 11px; border: 1px solid transparent; border-radius: 9px; color: #b3b3b3;
+    background: none; font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .filter:hover { color: #fff; background: rgba(255,255,255,.025); }
+  .filter.active { color: #fff; border-color: rgba(255,255,255,.19); background: rgba(255,255,255,.03); }
+
+  .list { display: grid; gap: 10px; }
+  .card {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px;
+    padding: 9px 10px 9px 9px; border: 1px solid var(--line); border-radius: 15px;
+    background: var(--surface); transition: border-color .18s ease, background .18s ease;
+  }
+  .card:hover { border-color: var(--line-strong); background: var(--surface-raised); }
+  .file { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 9px; border-radius: 11px; }
+  .icon {
+    flex: none; display: grid; place-items: center; width: 42px; height: 48px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.14); font-size: 9.5px; font-weight: 700; background: #080808; color: #e6e6e6;
+  }
+  .icon.pdf { border-color: rgba(255,185,185,.25); background: #0a0808; color: #ffd8d8; }
+  .icon.notes { border-color: rgba(190,205,255,.20); background: #08090c; color: #e0e8ff; }
+  .copy { min-width: 0; }
+  .copy b { display: block; font-size: 13.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .copy small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+    padding: 10px 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,.15); color: #fff; font-size: 12.5px;
+    background: #050505; transition: opacity .2s ease, transform .2s ease;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 700px) {
+    body { padding: 16px; }
+    .stats { grid-template-columns: 1fr; gap: 7px; }
+    .card { grid-template-columns: 1fr; }
+    .actions { justify-content: flex-start; overflow-x: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main class="shell">
+  <header class="head">
+    <div>
+      <h1>Sources</h1>
+      <p id="subline">3 study materials ready for active recall</p>
+    </div>
+    <button class="btn primary" id="addBtn">+ Add files</button>
+  </header>
+
+  <section class="stats" aria-label="Source summary">
+    <div class="stat glass"><span>Materials</span><strong id="statCount">3</strong><small>1 PDF · 2 other</small></div>
+    <div class="stat glass"><span>Planner tasks</span><strong>1</strong><small>Sources linked to your week</small></div>
+    <div class="stat glass"><span>Stored</span><strong>1 KB</strong><small>Up to 4 files per upload</small></div>
+  </section>
+
+  <section class="intake glass" aria-label="Add study material">
+    <div>
+      <h2>Add study material</h2>
+      <p>PDF, DOCX, TXT or Markdown · up to 1 MB each</p>
+    </div>
+    <div class="drop" id="drop" tabindex="0"><div><strong>Drop study materials here</strong>or choose files from your device</div></div>
+  </section>
+
+  <div class="toolbar">
+    <label class="search">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+      <input id="search" type="search" placeholder="Search your materials" aria-label="Search your materials">
+    </label>
+    <div class="filters" role="group" aria-label="Filter materials">
+      <button class="filter active" data-filter="all">All</button>
+      <button class="filter" data-filter="pdf">PDFs</button>
+      <button class="filter" data-filter="notes">Notes &amp; docs</button>
+    </div>
+  </div>
+
+  <section class="list" id="list" aria-live="polite"></section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+  const sources = [
+    { name: 'photosynthesis-light-reactions.pdf', kind: 'pdf', ext: 'PDF', size: '1 KB · Biology revision' },
+    { name: 'cell-division-notes.txt', kind: 'notes', ext: 'TXT', size: '1 KB · Biology revision' },
+    { name: 'organic-chemistry-revision.md', kind: 'notes', ext: 'MD', size: '1 KB · Biology revision' }
+  ];
+  let filter = 'all', query = '';
+
+  const quizIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 7h14M5 12h9M5 17h5"/><path d="m17 15 2 2 3-4"/></svg>';
+  const cardIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/></svg>';
+  const notesIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h5"/></svg>';
+
+  const toast = message => {
+    const el = document.getElementById('toast');
+    el.textContent = message;
+    el.classList.add('show');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => el.classList.remove('show'), 1800);
+  };
+
+  const render = () => {
+    const rows = sources.filter(source => {
+      const kindOk = filter === 'all' || source.kind === filter;
+      const queryOk = (source.name + ' ' + source.size).toLowerCase().includes(query.toLowerCase());
+      return kindOk && queryOk;
+    });
+    const list = document.getElementById('list');
+    if (!rows.length) {
+      list.innerHTML = '<div class="stat glass" style="text-align:center;padding:32px"><strong>No matching materials</strong><p style="margin:6px 0 0;color:var(--muted);font-size:12px">Try a different search or clear the filter.</p></div>';
+      return;
+    }
+    list.innerHTML = rows.map(source => `
+      <article class="card">
+        <div class="file">
+          <span class="icon ${source.kind}">${source.ext}</span>
+          <span class="copy"><b>${source.name}</b><small>${source.size}</small></span>
+        </div>
+        <div class="actions">
+          <button class="btn small" data-act="quiz" data-name="${source.name}">${quizIcon}Quiz</button>
+          <button class="btn small" data-act="cards" data-name="${source.name}">${cardIcon}Cards</button>
+          <button class="btn small" data-act="notes" data-name="${source.name}">${notesIcon}Notes</button>
+        </div>
+      </article>`).join('');
+    document.getElementById('statCount').textContent = sources.length;
+    document.getElementById('subline').textContent = `${sources.length} study materials ready for active recall`;
+  };
+
+  document.getElementById('search').addEventListener('input', event => {
+    query = event.target.value;
+    render();
+  });
+  document.querySelectorAll('.filter').forEach(button => {
+    button.addEventListener('click', () => {
+      filter = button.dataset.filter;
+      document.querySelectorAll('.filter').forEach(item => item.classList.toggle('active', item === button));
+      render();
+    });
+  });
+  document.getElementById('list').addEventListener('click', event => {
+    const action = event.target.closest('[data-act]');
+    if (!action) return;
+    const topic = action.dataset.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+    const labels = { quiz: 'quiz', cards: 'flashcards', notes: 'SmartNotes' };
+    toast(`Generating ${labels[action.dataset.act]} from “${topic}”`);
+  });
+  document.getElementById('addBtn').addEventListener('click', () => toast('Choose PDF, DOCX, TXT or Markdown files up to 1 MB'));
+  document.getElementById('drop').addEventListener('click', () => toast('Drop files here to attach them to a task'));
+
+  render();
+</script>
+</body>
+</html>

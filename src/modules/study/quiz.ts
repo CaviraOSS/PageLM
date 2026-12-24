@@ -14,7 +14,7 @@ const item = z.object({
 }).strict();
 const result = z.object({ items: z.array(item).length(5).refine(a => new Set(a.map(x => x.id)).size === 5) }).strict();
 const format = output_format(result);
-const prompt = 'create exactly five distinct multiple choice questions about the topic. return only a json object with an items array. each item must have id (1 to 5), question, options (four distinct strings), correct (1 to 4, one-based), hint, and explanation.';
+const prompt = 'create exactly five distinct multiple choice questions that test understanding of the specific topic. ground every question, option, hint, and explanation in the topic and its key concepts; avoid generic questions that could fit any subject. return only a json object with an items array. each item must have id (1 to 5), question, options (four distinct strings), correct (1 to 4, one-based), hint, and explanation.';
 
 export const quiz = async (topic: string, ask: routed_ask | typeof model = study_model, context = '') => {
   topic = text(4000).parse(topic);

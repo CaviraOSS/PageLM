@@ -3,6 +3,7 @@ import { answer_schema, lesson_prompt, parse_answer, resolve_answer } from '../d
 import { interactive_html_quality, interactive_html_relevant, interactive_html_safe } from '../dist/modules/ai/assets.js';
 import { lesson_skill_prompt, lesson_skills, select_lesson_skills } from '../dist/modules/ai/skills.js';
 import { empty_assets } from '../dist/modules/ai/assets.js';
+import { research_context } from '../dist/modules/web/research.js';
 
 const good_html = `<section class="stack" aria-label="Slope explorer">
 <style>.meter{height:10px}.meter b{display:block;height:100%;background:var(--accent)}</style>
@@ -73,6 +74,47 @@ const two_sections = {
 const capped = resolve_answer(JSON.stringify(two_sections), empty_assets(), 'Explain slope and gradient');
 assert.equal(capped.sections.flatMap(section => section.blocks).filter(block => block.type === 'html').length, 2);
 
+assert.match(prompt, /interactive html block/i);
+assert.match(prompt, /image_candidates/);
+
+const no_html_answer = { ...answer, sections: [{ heading: 'Gradient', blocks: [{ type: 'paragraph', text: 'Rise over run measures steepness.' }] }] };
+const ensured = resolve_answer(JSON.stringify(no_html_answer), empty_assets(), 'Explain slope and gradient');
+const ensured_html = ensured.sections[0].blocks.filter(block => block.type === 'html');
+assert.equal(ensured_html.length, 1);
+assert.equal(interactive_html_safe(ensured_html[0].html), true);
+assert.equal(interactive_html_quality(ensured_html[0].html), true);
+assert.equal(interactive_html_relevant(ensured_html[0].html, 'Explain slope and gradient Slope lesson Rise over run measures steepness. Gradient slope', ensured_html[0].title), true);
+
+const image_assets = {
+  images: new Map([['I1', { imageId: 'I1', src: '/api/v1/media/a.jpg', alt: 'Slope diagram', caption: 'A steep slope diagram', credit: 'Example' }]]),
+  sources: [{ title: 'Slope reference', url: 'https://example.com/slope' }]
+};
+const with_image = resolve_answer(JSON.stringify(no_html_answer), image_assets, 'Explain slope and gradient');
+assert.equal(with_image.sections[0].blocks.some(block => block.type === 'image' && block.src === '/api/v1/media/a.jpg'), true);
+assert.equal(with_image.sources[0].url, 'https://example.com/slope');
+
+const long_context = research_context({
+  query: 'slope',
+  snippets: [],
+  sources: Array.from({ length: 4 }, (_, i) => ({ id: `S${i + 1}`, title: `Source ${i + 1}`, url: `https://example.com/${i + 1}`, domain: 'example.com', snippet: 'snippet '.repeat(80), excerpt: 'excerpt '.repeat(240) })),
+  images: [{ id: 'img', mime: 'image/jpeg', data: new Uint8Array(), src: '/api/v1/media/img.jpg', title: 'Slope diagram', description: 'A graph of slope', creator: 'Author', credit: 'Author', license: 'CC', licenseUrl: 'https://example.com/license', sourceUrl: 'https://example.com/source', source: 'example', refId: 'I1' }],
+  errors: []
+}, { maxChars: 900 });
+assert.match(long_context, /<image_candidates/);
+assert.match(long_context, /\[I1\] Slope diagram/);
+assert.match(long_context, /<\/web_research>/);
+
 const invalid = JSON.stringify({ title: 'x', introduction: 'x', sections: [{ heading: 'x', blocks: [{ type: 'table', columns: ['a', 'b'], rows: [['a']] }] }], terms: [], questions: [] });
 assert.equal(parse_answer(invalid, false), null);
+
+const deck = count => Array.from({ length: count }, (_, index) => ({ question: `Question ${index}`, answer: `Answer ${index}` }));
+assert.equal(answer_schema.safeParse({ ...answer, flashcards: [] }).success, true);
+assert.equal(answer_schema.safeParse({ ...answer, flashcards: deck(10) }).success, true);
+assert.equal(answer_schema.safeParse({ ...answer, flashcards: deck(9) }).success, false);
+assert.equal(answer_schema.safeParse({ ...answer, flashcards: deck(16) }).success, false);
+assert.equal(answer_schema.safeParse({ ...answer, flashcards: [...deck(9), { question: 'Question 0', answer: 'Duplicate' }] }).success, false);
+assert.match(prompt, /flashcards/i);
+const with_cards = resolve_answer(JSON.stringify({ ...answer, flashcards: deck(10) }), empty_assets(), 'Explain slope and gradient');
+assert.equal(with_cards.flashcards.length, 10);
+assert.equal(with_cards.flashcards[0].tag, 'Slope lesson');
 console.log('lesson skills and html quality checks passed');

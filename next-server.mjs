@@ -37,10 +37,10 @@ server.on('upgrade', (req, socket, head) => {
   try {
     if (!allowed_origin(req) || sockets.clients.size >= 1000) return socket.destroy();
     const url = new URL(req.url || '', 'http://localhost');
-    const kind = url.pathname === '/ws/chat' ? 'chat' : url.pathname === '/ws/quiz' ? 'quiz' : url.pathname === '/ws/smartnotes' ? 'smartnotes' : url.pathname === '/ws/exams' ? 'exams' : url.pathname === '/ws/podcast' ? 'podcast' : url.pathname === '/ws/planner' ? 'planner' : url.pathname === '/ws/debate' ? 'debate' : url.pathname === '/ws/debate/analyze' ? 'analysis' : null;
+    const kind = url.pathname === '/ws/chat' ? 'chat' : url.pathname === '/ws/quiz' ? 'quiz' : url.pathname === '/ws/flashcards' ? 'flashcards' : url.pathname === '/ws/smartnotes' ? 'smartnotes' : url.pathname === '/ws/exams' ? 'exams' : url.pathname === '/ws/podcast' ? 'podcast' : url.pathname === '/ws/planner' ? 'planner' : url.pathname === '/ws/debate' ? 'debate' : url.pathname === '/ws/debate/analyze' ? 'analysis' : null;
     if (!kind) return dev && url.pathname.startsWith('/_next/') ? app.getUpgradeHandler()(req, socket, head) : socket.destroy();
     const token = (req.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith('fubelt.ss='))?.slice(10) || '';
-    const id = kind === 'planner' ? token : url.searchParams.get(kind === 'chat' ? 'jobId' : kind === 'quiz' ? 'quizId' : kind === 'exams' ? 'runId' : kind === 'podcast' ? 'pid' : kind === 'debate' || kind === 'analysis' ? 'debateId' : 'noteId') || '';
+    const id = kind === 'planner' ? token : url.searchParams.get(kind === 'chat' ? 'jobId' : kind === 'quiz' ? 'quizId' : kind === 'flashcards' ? 'flashcardsId' : kind === 'exams' ? 'runId' : kind === 'podcast' ? 'pid' : kind === 'debate' || kind === 'analysis' ? 'debateId' : 'noteId') || '';
     const subject = url.searchParams.get('chatId');
     if (!sessions.valid(token) || (kind !== 'planner' && !/^[a-f0-9-]{36}$/.test(id))) return socket.destroy();
     const live_debate = kind === 'debate' || kind === 'analysis', owner = live_debate || kind === 'planner' ? owner_key(token) : '';
@@ -58,7 +58,7 @@ server.on('upgrade', (req, socket, head) => {
       let next_reminders = 0, next_notices = 0, revision = -1;
       ws.on('error', () => {});
       ws.on('message', () => ws.close(1008, 'read only'));
-      ws.send(JSON.stringify(kind === 'chat' ? { type: 'ready', chatId: subject } : kind === 'quiz' ? { type: 'ready', quizId: id } : kind === 'smartnotes' ? { type: 'ready', noteId: id } : kind === 'exams' ? { type: 'ready', runId: id } : kind === 'podcast' ? { type: 'ready', pid: id } : live_debate ? { type: 'ready', debateId: id } : { type: 'ready', sid: 'default', cursor: index }));
+      ws.send(JSON.stringify(kind === 'chat' ? { type: 'ready', chatId: subject } : kind === 'quiz' ? { type: 'ready', quizId: id } : kind === 'flashcards' ? { type: 'ready', flashcardsId: id } : kind === 'smartnotes' ? { type: 'ready', noteId: id } : kind === 'exams' ? { type: 'ready', runId: id } : kind === 'podcast' ? { type: 'ready', pid: id } : live_debate ? { type: 'ready', debateId: id } : { type: 'ready', sid: 'default', cursor: index }));
       const poll = () => {
         try {
           if (ws.bufferedAmount > 1048576) return ws.close(1009, 'consumer too slow');
@@ -91,7 +91,7 @@ server.on('upgrade', (req, socket, head) => {
           }
         } catch { ws.close(1011, 'stream unavailable'); }
       };
-      const timer = setInterval(poll, kind === 'chat' ? 80 : 200);
+      const timer = setInterval(poll, kind === 'chat' ? 28 : kind === 'flashcards' ? 100 : 200);
       ws.on('close', () => clearInterval(timer));
       poll();
     });

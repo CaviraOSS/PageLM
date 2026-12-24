@@ -1,0 +1,25 @@
+import { generate_flashcards } from '../study/flashcard-generation.ts';
+import { import_cards, FlashcardError } from '../study/flashcards.ts';
+import { realtime_jobs } from '../realtime/jobs.ts';
+import { owner_key } from '../db/sqlite.ts';
+import { learning_context } from '../ai/learning.ts';
+
+let jobs: ReturnType<typeof realtime_jobs> | undefined;
+
+export const start_flashcard_generation = (token: string, topic: string) => {
+  const queue = jobs ||= realtime_jobs();
+  const id = queue.create(token, 'flashcards');
+  if (!id) return null;
+  void (async () => {
+    queue.emit(id, { type: 'phase', value: 'generating' });
+    const context = await learning_context(owner_key(token), topic).catch(() => '');
+    const cards = await generate_flashcards(topic, undefined, context);
+    const result = import_cards(token, { cards });
+    queue.emit(id, { type: 'flashcards', flashcards: result.flashcards, imported: result.imported });
+    queue.emit(id, { type: 'done' });
+  })().catch(err => {
+    const code = err instanceof FlashcardError && err.code === 'flashcard limit reached' ? 'flashcard limit reached' : 'flashcard generation failed';
+    queue.emit(id, { type: 'error', error: code });
+  }).finally(() => queue.finish(id)).catch(err => console.error('job persistence failed', err));
+  return id;
+};

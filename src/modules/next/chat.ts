@@ -11,6 +11,7 @@ import { recall_and_remember } from '../ai/memory.ts';
 import { learning_context } from '../ai/learning.ts';
 import { semantic_chunks } from '../documents/retrieve.ts';
 import { research_assets_from } from '../ai/assets.ts';
+import { import_cards } from '../study/flashcards.ts';
 import { ProviderError } from '../../providers/llm/response.ts';
 
 type file = { filename: string; content: string };
@@ -163,25 +164,38 @@ export const start_chat = (token: string, q: string, requested: string | undefin
     }
     const style = `${options.mode === 'Explain' ? ' Explain the reasoning step by step.' : options.mode === 'Summarize' ? ' Summarize the key points.' : ''}${options.length === 'Short' ? ' Keep the lesson brief.' : options.length === 'Detailed' ? ' Give a detailed lesson.' : ''}`;
     let token_timer: ReturnType<typeof setTimeout> | null = null;
-    let pending_tokens = '';
+    let pending_tokens = '', sent_token = false;
     const clear_tokens = () => {
       if (token_timer) { clearTimeout(token_timer); token_timer = null; }
-      pending_tokens = '';
+      pending_tokens = ''; sent_token = false;
     };
     const flush_tokens = () => {
       if (token_timer) { clearTimeout(token_timer); token_timer = null; }
       if (!pending_tokens) return;
       emit({ type: 'token', text: pending_tokens });
-      pending_tokens = '';
+      pending_tokens = ''; sent_token = true;
     };
     const on_token = (text: string) => {
       if (!text) return;
       pending_tokens += text;
-      if (pending_tokens.length >= 220) flush_tokens();
-      else if (!token_timer) token_timer = setTimeout(flush_tokens, 55);
+      if (!sent_token || pending_tokens.length >= 120) flush_tokens();
+      else if (!token_timer) token_timer = setTimeout(flush_tokens, 20);
     };
+    const query = q.replace(/\s+/g, ' ').trim().slice(0, 300);
+    const greeting = /^(?:hi|hello|hey|thanks|thank you|ok|okay|cool|great|yes|no|sure|continue|go on)[\s!.?]*$/i;
+    const substantive = query.length >= 12 && query.split(' ').length >= 2 && !greeting.test(query);
+    const research_budget = Math.min(14000, Math.max(2500, Number(process.env.WEB_RESEARCH_TIMEOUT_MS) || 7000));
+    const wants_research = options.web !== false && web_research_enabled(process.env) && substantive;
+    if (wants_research) emit({ type: 'phase', value: 'researching' });
+    const research_promise: Promise<research_result | null> = wants_research
+      ? research_topic(query, { images: true, maxResults: 4, maxImages: 3, signal: AbortSignal.timeout(research_budget) }).catch(() => null)
+      : Promise.resolve(null);
+    const semantic_promise = semantic_chunks(store, owner, documents, q);
+    const memory_promise = options.memory
+      ? Promise.all([recall_and_remember(owner, q), learning_context(owner, q).catch(() => '')])
+      : Promise.resolve(null);
     void (async () => {
-      const semantic = await semantic_chunks(store, owner, documents, q);
+      const [semantic, memory_parts, research] = await Promise.all([semantic_promise, memory_promise, research_promise]);
       if (semantic?.length) {
         selected.clear();
         for (const file of uploads) { const first = file.content.match(/[\s\S]{1,2000}/)?.[0]; if (first) selected.add(first); }
@@ -191,16 +205,7 @@ export const start_chat = (token: string, q: string, requested: string | undefin
         }
       }
       const context = [...selected].join('\n\n');
-      const memory = options.memory ? [await recall_and_remember(owner, q), await learning_context(owner, q).catch(() => '')].filter(Boolean).join('\n\n') : '';
-      const query = q.replace(/\s+/g, ' ').trim().slice(0, 300);
-      const greeting = /^(?:hi|hello|hey|thanks|thank you|ok|okay|cool|great|yes|no|sure|continue|go on)[\s!.?]*$/i;
-      const substantive = query.length >= 12 && query.split(' ').length >= 2 && !greeting.test(query);
-      let research: research_result | null = null;
-      if (options.web !== false && web_research_enabled(process.env) && substantive) {
-        emit({ type: 'phase', value: 'researching' });
-        try { research = await research_topic(query, { images: true, maxResults: 4, maxImages: 3, signal: AbortSignal.timeout(14000) }); }
-        catch { research = null; }
-      }
+      const memory = memory_parts ? memory_parts.filter(Boolean).join('\n\n') : '';
       emit({ type: 'phase', value: 'generating' });
       const research_text = research_context(research, { maxChars: 6500 });
       const assets = research_assets_from(research);
@@ -213,11 +218,14 @@ export const start_chat = (token: string, q: string, requested: string | undefin
           clear_tokens();
           emit({ type: 'token', reset: true });
         }
-        const answer = await model(lesson + style + (attempt ? ' The previous response was invalid. Use 1–8 sections, 1–12 blocks per section, at most 12 terms and 6 questions, and 2–4 columns with 1–12 equal-width rows per table. Keep all text concise. Test the JSON mentally before answering. If an interactive html block cannot meet the skill quality bar or is not directly about the question, omit it.' : ''), prompt, process.env, history, answer_format, undefined, on_token);
+        const answer = await model(lesson + style + (attempt ? ' The previous response was invalid. Use 1–8 sections, 1–12 blocks per section, at most 12 terms and 6 questions, 10–15 distinct flashcards, and 2–4 columns with 1–12 equal-width rows per table. Include exactly one relevant interactive html block that passes the interactive-html skill and is directly about the question. Keep all text concise. Test the JSON mentally before answering.' : ''), prompt, process.env, history, answer_format, undefined, on_token);
         if (answer.length <= 100000) structured = resolve_answer(answer, assets, q);
       }
       if (!structured) throw new Error('invalid structured answer');
       flush_tokens();
+      if (structured.flashcards?.length) {
+        try { import_cards(token, { cards: structured.flashcards }); } catch {}
+      }
       const content = JSON.stringify(structured);
       if (!save_answer(owner, id, content)) throw new Error('chat not found');
       emit({ type: 'answer', answer: content, structured }); emit({ type: 'done' });

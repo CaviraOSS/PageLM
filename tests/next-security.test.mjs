@@ -645,6 +645,11 @@ const model = create_http((req, res) => {
   let body = '';
   req.on('data', chunk => body += chunk);
   req.on('end', () => {
+    if (!body.trim()) {
+      if (req.url === '/api/tags') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ models: [] })); return; }
+      if (req.url === '/v1/models') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ data: [] })); return; }
+      res.writeHead(400, { 'content-type': 'application/json' }); res.end('{}'); return;
+    }
     const request = JSON.parse(body);
     if (req.url === '/api/embed') {
       embedding_calls++;
@@ -659,9 +664,10 @@ const model = create_http((req, res) => {
       return;
     }
     const messages = request.messages;
+    const schema = request.format ?? request.response_format?.json_schema?.schema;
     if (messages.at(-1).content.includes('What is the brightest star?') || messages.at(-1).content.includes('Summarize this document')) semantic_context = messages.at(-1).content;
     if (messages[0].content.startsWith('Create concise study materials grounded in the transcript')) {
-      transcript_format = request.format;
+      transcript_format = schema;
       const content = messages.at(-1).content.includes('force malformed') ? '{"summary":"incomplete"}' : JSON.stringify({ summary: 'A grounded summary', keyPoints: ['A point'], topics: [], categories: [], searchableKeywords: [], studyGuide: { mainConcepts: [], importantTerms: [], questions: [], takeaways: [] } });
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ message: { content } }));
@@ -695,20 +701,21 @@ const model = create_http((req, res) => {
     if (messages.at(-1).content.endsWith('question:\nquestion')) chat_style = messages[0].content;
     if (messages.at(-1).content === 'Last turn') recent_history = messages;
     if (messages[0].content.startsWith('answer using only the supplied document')) companion_started?.();
-    if (messages[0].content.startsWith('Create an accurate study mind map')) map_format = request.format;
+    if (messages[0].content.startsWith('Create an accurate study mind map')) map_format = schema;
     const is_quiz = messages.at(-1).content === 'quiz topic' || messages[0].content.startsWith('create 5 distinct multiple-choice questions');
     const is_notes = messages[0].content.includes('Cornell-style study notes');
     const is_judge = messages[0].content.startsWith('judge the debate fairly');
     const is_planner = messages[0].content.startsWith('extract assignment details');
     const is_cards = messages[0].content.startsWith('create up to 15 flashcards');
-    if (is_quiz || is_notes || is_judge || is_planner || is_cards || messages[0].content.startsWith('answer using only the supplied document') || messages[0].content.startsWith('write a natural educational two-speaker podcast')) formats.set(messages[0].content.split(' ').slice(0, 3).join(' '), request.format);
+    if (is_quiz || is_notes || is_judge || is_planner || is_cards || messages[0].content.startsWith('answer using only the supplied document') || messages[0].content.startsWith('write a natural educational two-speaker podcast')) formats.set(messages[0].content.split(' ').slice(0, 3).join(' '), schema);
     const quiz = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, question: `question ${i}`, options: ['a', 'b', 'c', 'd'], correct: 1, hint: 'hint', explanation: 'explanation' }));
-    const content = messages[0].content.startsWith('Create an accurate study mind map') && messages.at(-1).content === 'invalid map' ? '{}' : messages[0].content.startsWith('Create an accurate study mind map') ? JSON.stringify({ topic: 'Bonding', summary: 'Atoms interact.', branches: [{ title: 'Ionic', description: 'Ion attraction.' }, { title: 'Covalent', description: 'Shared electrons.' }, { title: 'Metallic', description: 'Delocalized electrons.' }] }) : messages.at(-1).content === 'invalid structured topic' ? 'not json' : messages[0].content.startsWith('Return only a JSON object for a study lesson') && request.format?.properties?.sections ? JSON.stringify({ title: 'A topic', introduction: 'The main idea', sections: [{ heading: 'How it works', blocks: [{ type: 'callout', label: 'Key idea', text: 'An explanation', tone: 'idea' }, { type: 'table', columns: ['Type', 'Example'], rows: [['One', 'A']] }, { type: 'example', question: 'Why?', explanation: 'Because.' }] }], terms: ['Topic'], questions: [{ question: 'Why?', answer: 'Because.' }] }) : messages[0].content.startsWith('answer using only the supplied document') && messages.at(-1).content.includes('invalid companion') ? 'not json' : messages[0].content.startsWith('answer using only the supplied document') ? JSON.stringify({ topic: 'Study', answer: messages.at(-1).content.includes('private source text') ? 'source matched' : 'answer', flashcards: [] }) : is_notes ? JSON.stringify({ title: 'Notes', subtitle: 'A study guide', summary: 'Summary', sections: [{ heading: 'Overview', blocks: [{ type: 'paragraph', text: messages.at(-1).content === 'unsupported test' ? '漢字' : 'Café κόσμος ∑' }, { type: 'callout', label: 'Key idea', text: 'Remember this.', tone: 'idea' }, { type: 'list', title: 'Points', items: ['First', 'Second'] }, { type: 'table', columns: ['Term', 'Meaning'], rows: [['One', 'First number']] }, { type: 'example', question: 'Why?', explanation: 'Because.' }] }], keyTerms: [{ term: 'Term', definition: 'A definition.' }], questions: [{ question: 'Why?', answer: 'Because.' }], imagePrompt: 'Abstract study illustration', diagram: { title: 'Map', nodes: [{ id: 'a', label: 'Atoms' }, { id: 'b', label: 'Bonds' }], edges: [{ from: 'a', to: 'b', label: 'form' }] } }) : is_quiz ? JSON.stringify({ items: quiz }) : is_planner ? JSON.stringify({ title: null, course: null, type: null, notes: null, dueAt: null, estMins: null, priority: null, steps: ['Review the material'] }) : is_cards ? JSON.stringify({ cards: [{ front: 'Question', back: 'Answer' }] }) : is_judge ? JSON.stringify({ winner: 'draw', reason: 'balanced', userStrengths: [], aiStrengths: [], userWeaknesses: [], aiWeaknesses: [], keyMoments: [], overallAssessment: 'balanced' }) : messages[0].content.startsWith('debate the topic') && messages.at(-1).content.includes('Concession topic') ? '[CONCEDE] Your evidence is convincing.' : 'answer';
+    const content = messages[0].content.startsWith('Create an accurate study mind map') && messages.at(-1).content === 'invalid map' ? '{}' : messages[0].content.startsWith('Create an accurate study mind map') ? JSON.stringify({ topic: 'Bonding', summary: 'Atoms interact.', branches: [{ title: 'Ionic', description: 'Ion attraction.' }, { title: 'Covalent', description: 'Shared electrons.' }, { title: 'Metallic', description: 'Delocalized electrons.' }] }) : messages.at(-1).content === 'invalid structured topic' ? 'not json' : messages[0].content.startsWith('Return only a JSON object for a study lesson') && schema?.properties?.sections ? JSON.stringify({ title: 'A topic', introduction: 'The main idea', sections: [{ heading: 'How it works', blocks: [{ type: 'callout', label: 'Key idea', text: 'An explanation', tone: 'idea' }, { type: 'table', columns: ['Type', 'Example'], rows: [['One', 'A']] }, { type: 'example', question: 'Why?', explanation: 'Because.' }] }], terms: ['Topic'], questions: [{ question: 'Why?', answer: 'Because.' }] }) : messages[0].content.startsWith('answer using only the supplied document') && messages.at(-1).content.includes('invalid companion') ? 'not json' : messages[0].content.startsWith('answer using only the supplied document') ? JSON.stringify({ topic: 'Study', answer: messages.at(-1).content.includes('private source text') ? 'source matched' : 'answer', flashcards: [] }) : is_notes ? JSON.stringify({ title: 'Notes', subtitle: 'A study guide', summary: 'Summary', sections: [{ heading: 'Overview', blocks: [{ type: 'paragraph', text: messages.at(-1).content === 'unsupported test' ? '漢字' : 'Café κόσμος ∑' }, { type: 'callout', label: 'Key idea', text: 'Remember this.', tone: 'idea' }, { type: 'list', title: 'Points', items: ['First', 'Second'] }, { type: 'table', columns: ['Term', 'Meaning'], rows: [['One', 'First number']] }, { type: 'example', question: 'Why?', explanation: 'Because.' }] }], keyTerms: [{ term: 'Term', definition: 'A definition.' }], questions: [{ question: 'Why?', answer: 'Because.' }], imagePrompt: 'Abstract study illustration', diagram: { title: 'Map', nodes: [{ id: 'a', label: 'Atoms' }, { id: 'b', label: 'Bonds' }], edges: [{ from: 'a', to: 'b', label: 'form' }] } }) : is_quiz ? JSON.stringify({ items: quiz }) : is_planner ? JSON.stringify({ title: null, course: null, type: null, notes: null, dueAt: null, estMins: null, priority: null, steps: ['Review the material'] }) : is_cards ? JSON.stringify({ cards: [{ front: 'Question', back: 'Answer' }] }) : is_judge ? JSON.stringify({ winner: 'draw', reason: 'balanced', userStrengths: [], aiStrengths: [], userWeaknesses: [], aiWeaknesses: [], keyMoments: [], overallAssessment: 'balanced' }) : messages[0].content.startsWith('debate the topic') && messages.at(-1).content.includes('Concession topic') ? '[CONCEDE] Your evidence is convincing.' : 'answer';
     if (messages.at(-1).content === 'fairness test') {
-      void fair_gate.then(() => { if (!res.destroyed) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ message: { content } })); } });
+      void fair_gate.then(() => { if (!res.destroyed) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(req.url?.startsWith('/v1/') ? { choices: [{ message: { content }, finish_reason: 'stop' }] } : { message: { content } })); } });
       return;
     }
-    const timer = setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ message: { content } })); }, messages.at(-1).content === 'crash' ? 15000 : 500);
+    const reply = req.url?.startsWith('/v1/') ? { choices: [{ message: { content }, finish_reason: 'stop' }] } : { message: { content } };
+    const timer = setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(reply)); }, messages.at(-1).content === 'crash' ? 15000 : 500);
     res.on('close', () => clearTimeout(timer));
   });
 });
@@ -717,7 +724,7 @@ const model_port = model.address().port;
 const speech_stub = join(dir, 'speech-stub.mjs');
 writeFileSync(speech_stub, "const original = globalThis.fetch; globalThis.fetch = (url, options) => String(url) === 'https://api.elevenlabs.io/v1/speech-to-text' ? Promise.resolve(Response.json({ text: (options.body.get('file').name === 'invalid.webm' ? 'force malformed ' : 'grounded transcript ') + 'word '.repeat(20) })) : original(url, options);");
 writeFileSync(join(dir, '.env'), 'APP_PORT=not-a-port\n');
-const child_env = { APP_PORT: String(port), PUBLIC_APP_HOST: '', LLM_PROVIDER: 'ollama', OLLAMA_BASE_URL: `http://127.0.0.1:${model_port}`, TTS_PROVIDER: 'edge', TRANSCRIPTION_PROVIDER: 'elevenlabs', ELEVENLABS_API_KEY: 'test-key', LEAFLOW_API_KEY: 'leaflow-test-key', LEAFLOW_BASE_URL: `http://127.0.0.1:${model_port}/v1` };
+const child_env = { APP_PORT: String(port), PUBLIC_APP_HOST: '', WEB_RESEARCH: 'off', LLM_PROVIDER: 'ollama', OLLAMA_BASE_URL: `http://127.0.0.1:${model_port}`, TTS_PROVIDER: 'edge', TRANSCRIPTION_PROVIDER: 'elevenlabs', ELEVENLABS_API_KEY: 'test-key', LEAFLOW_API_KEY: 'leaflow-test-key', LEAFLOW_BASE_URL: `http://127.0.0.1:${model_port}/v1` };
 const child = spawn(process.execPath, ['--import', speech_stub, join(root, 'next-server.mjs')], { cwd: dir, env: { ...process.env, ...child_env }, stdio: 'ignore' });
 const child2 = spawn(process.execPath, ['--import', speech_stub, join(root, 'next-server.mjs')], { cwd: dir, env: { ...process.env, ...child_env, APP_PORT: String(port2) }, stdio: 'ignore' });
 const url = `http://127.0.0.1:${port}`;
@@ -1291,7 +1298,7 @@ try {
   const semantic_port = server.address().port;
   await new Promise(resolve => server.close(resolve));
   const semantic_url = `http://127.0.0.1:${semantic_port}`;
-  const semantic_server = spawn(process.execPath, ['--import', speech_stub, join(root, 'next-server.mjs')], { cwd: dir, env: { ...process.env, APP_PORT: String(semantic_port), PUBLIC_APP_HOST: '', LLM_PROVIDER: 'ollama', OLLAMA_BASE_URL: `http://127.0.0.1:${model_port}`, EMB_PROVIDER: 'ollama', OLLAMA_EMBED_MODEL: 'test-embedding' }, stdio: 'ignore' });
+  const semantic_server = spawn(process.execPath, ['--import', speech_stub, join(root, 'next-server.mjs')], { cwd: dir, env: { ...process.env, APP_PORT: String(semantic_port), PUBLIC_APP_HOST: '', WEB_RESEARCH: 'off', LLM_PROVIDER: 'ollama', OLLAMA_BASE_URL: `http://127.0.0.1:${model_port}`, EMB_PROVIDER: 'ollama', OLLAMA_EMBED_MODEL: 'test-embedding' }, stdio: 'ignore' });
   const semantic_exit = once(semantic_server, 'exit');
   try {
     let ready;

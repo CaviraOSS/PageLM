@@ -235,6 +235,7 @@ function workspaceHome(){
  if(sessionRows.length<4)sessionRows.push(`<button class="work-session" data-route="cards"><span class="work-item-icon">${icon('card',19)}</span><span class="work-item-copy"><strong>Review flashcards</strong><small>${learned} / ${deck.length} reviewed</small></span>${icon('chevron',16)}</button>`);
  const sources=state.sources.slice(0,3);
  return `<div class="workspace-home">
+ <canvas class="welcome-ribbon" aria-hidden="true"></canvas>
  <div class="workspace-home-scroll" id="workspaceHomeScroll"><section class="workspace-home-inner">
  <header class="workspace-hero"><div class="workspace-hero-copy"><h1>What would you like<br class="workspace-hero-break"> to learn today?</h1><p>Ask a question, explore a topic, or bring your own study material.</p><p class="mobile-hero-sub">Ask a question or learn from your notes.</p></div></header>
  <section class="workspace-section"><div class="workspace-section-head"><h2>Continue learning</h2><button data-route="history" class="workspace-list-link">All sessions ${icon('right',14)}</button></div>
@@ -248,7 +249,7 @@ function workspaceHome(){
 }
 function learn(){
  const s=active(),isEmpty=!s.messages.length;
- const blank=`<div class="new-chat-start"><section class="start-content"><div class="start-heading"><div class="heading-copy"><h1>Ask a question.</h1><p>Explain a concept, work through a problem, or revise your notes.</p></div></div>${composer()}<div class="start-links"><button data-action="attach">${icon('file',18)}<span>Add a document</span></button><button data-route="cards">${icon('card',18)}<span>Flashcards</span></button><button data-route="quiz">${icon('quiz',18)}<span>Practice quiz</span></button></div><button class="sample-prompt" data-prompt="Explain ionic and covalent bonds">${icon('learn',16)} Try a sample question ${icon('right',14)}</button></section></div>`;
+ const blank=`<div class="new-chat-start"><canvas class="welcome-ribbon" aria-hidden="true"></canvas><section class="start-content"><div class="start-heading"><div class="heading-copy"><h1>Ask a question.</h1><p>Explain a concept, work through a problem, or revise your notes.</p></div></div>${composer()}<div class="start-links"><button data-action="attach">${icon('file',18)}<span>Add a document</span></button><button data-route="cards">${icon('card',18)}<span>Flashcards</span></button><button data-route="quiz">${icon('quiz',18)}<span>Practice quiz</span></button></div><button class="sample-prompt" data-prompt="Explain ionic and covalent bonds">${icon('learn',16)} Try a sample question ${icon('right',14)}</button></section></div>`;
  return `<div class="workbench ${state.contextOpen?'':'context-hidden'} ${isEmpty?'is-empty':''}"><section class="conversation" ${state.contextOpen&&innerWidth<=1050?'inert':''}>${isEmpty?(prefs.layout==='workspace'?workspaceHome():blank):`<div class="scroll-area" id="conversationScroll"><div class="transcript">${s.messages.map(messageView).join('')}</div></div>${composer()}`}</section>${contextView()}</div>`
 }
 function historyList(filter=''){
@@ -309,6 +310,130 @@ function companion(){return page(back()+head('Study companion','Plan a focused r
 const studioStandby=(title,desc)=>page(head(title,desc));
 const views={learn,history,library,practice,quiz:()=>quiz(false),exam:()=>quiz(true),cards,notes,report:()=>studioStandby('Report','Build a structured briefing, study guide, FAQ or timeline'),video:()=>studioStandby('Video overview','Turn a topic into a narrated slide deck'),learning:()=>studioStandby('Learning profile','Personalise study with LongMemory'),planner,mindmap,podcast,transcript,debate,companion,models:()=>studioStandby('AI models','Fetch provider models or add one manually')};
 let lastScroll=0, renderedRoute='', toastTimer, menuNode=null, menuTrigger=null, dialogReturn=null, uploadTarget='source';
+let ribbonController=null;
+let ribbonToken=0;
+function syncWelcomeRibbon(){
+ const canvas=document.querySelector('.welcome-ribbon');
+ if(ribbonController){ribbonController.dispose();ribbonController=null;}
+ if(!canvas||perfLite()||!prefs.motion||reduced.matches)return;
+ const token=++ribbonToken;
+ const handle=mountWelcomeRibbon(canvas);
+ ribbonController=handle;
+ handle.ready().then(ctrl=>{
+  if(token!==ribbonToken||ribbonController!==handle){ctrl?.dispose?.();return;}
+  if(ctrl)ribbonController={mode:ctrl.mode,dispose(){handle.dispose();ctrl.dispose?.();}};
+ }).catch(()=>{});
+}
+const ribbon_reduced=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ribbon_pointer=(canvas)=>{
+ const state={x:0,y:0,tx:0,ty:0};
+ const move=event=>{const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;state.tx=Math.max(-1,Math.min(1,((event.clientX-rect.left)/rect.width)*2-1));state.ty=Math.max(-1,Math.min(1,((event.clientY-rect.top)/rect.height)*2-1));};
+ window.addEventListener('pointermove',move,{passive:true});
+ return {state,ease(dt){const k=Math.min(1,dt*3.2);state.x+=(state.tx-state.x)*k;state.y+=(state.ty-state.y)*k;},dispose(){window.removeEventListener('pointermove',move);}};
+};
+const ribbon_fallback=(canvas,pointer)=>{
+ const ctx=canvas.getContext('2d');if(!ctx)return {dispose(){}};
+ let frame=0,time=0,last=0,width=300,height=150;
+ const resize=()=>{const rect=canvas.getBoundingClientRect(),dpr=Math.min(1.5,window.devicePixelRatio||1);const w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}width=canvas.width;height=canvas.height;};
+ const draw=now=>{
+  frame=0;const dt=last?Math.min(.05,(now-last)/1000):.016;last=now;if(!ribbon_reduced())time+=dt;pointer.ease(dt);
+  resize();ctx.clearRect(0,0,width,height);
+  const aspect=width/height,y_of=c=>(.5-c*.5)*height,t=time*.11;
+  const band=offset=>{ctx.beginPath();for(let i=0;i<=64;i++){const px=i/64,x=(px-.5)*aspect;
+   const center=-.075+.085*Math.sin(x*1.55+t*.55)+.032*Math.sin(x*.62-t*.82)+pointer.state.y*.035;
+   const thickness=.05+.014*Math.sin(x*1.2+t*.7)+pointer.state.x*.008;
+   const cy=y_of(center+thickness*offset);if(!i)ctx.moveTo(px*width,cy);else ctx.lineTo(px*width,cy);}};
+  const gradient=ctx.createLinearGradient(0,0,width,0);
+  gradient.addColorStop(.08,'rgba(79,105,220,0)');gradient.addColorStop(.34,'rgba(148,174,255,.34)');
+  gradient.addColorStop(.58,'rgba(225,233,255,.58)');gradient.addColorStop(.82,'rgba(117,146,255,.28)');gradient.addColorStop(.94,'rgba(79,105,220,0)');
+  ctx.lineCap='round';ctx.strokeStyle=gradient;
+  ctx.globalAlpha=.36;ctx.lineWidth=Math.max(1,height*.052);band(0);ctx.stroke();
+  ctx.globalAlpha=.65;ctx.lineWidth=Math.max(1,height*.006);band(-.62);ctx.stroke();
+  ctx.globalAlpha=.12;ctx.lineWidth=Math.max(1,height*.004);band(1.9);ctx.stroke();
+  ctx.globalAlpha=1;
+  if(!ribbon_reduced())frame=requestAnimationFrame(draw);
+ };
+ resize();if(ribbon_reduced())draw(0);else frame=requestAnimationFrame(draw);
+ const wake=()=>{if(!frame&&!ribbon_reduced()){last=0;frame=requestAnimationFrame(draw);}};
+ const ro=typeof ResizeObserver==='function'?new ResizeObserver(wake):null;ro?.observe(canvas);
+ return {dispose(){if(frame)cancelAnimationFrame(frame);frame=0;ro?.disconnect();ctx.clearRect(0,0,width,height);}};
+};
+const ribbon_wgsl=`
+struct Uniforms { time: f32, aspect: f32, pointer: vec2f, }
+@group(0) @binding(0) var<uniform> u: Uniforms;
+struct VertexOut { @builtin(position) position: vec4f, @location(0) uv: vec2f, }
+@vertex fn vs_main(@builtin(vertex_index) index: u32) -> VertexOut {
+  var positions = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
+  var uvs = array<vec2f, 3>(vec2f(0.0, 1.0), vec2f(2.0, 1.0), vec2f(0.0, -1.0));
+  var out: VertexOut; out.position = vec4f(positions[index], 0.0, 1.0); out.uv = uvs[index]; return out;
+}
+@fragment fn fs_main(in: VertexOut) -> @location(0) vec4f {
+  let x = (in.uv.x - 0.5) * u.aspect; let y = in.uv.y * -0.5; let t = u.time * 0.11;
+  let center = -0.075 + 0.085 * sin(x * 1.55 + t * 0.55) + 0.032 * sin(x * 0.62 - t * 0.82) + u.pointer.y * 0.035;
+  let thickness = 0.05 + 0.014 * sin(x * 1.2 + t * 0.7) + u.pointer.x * 0.008;
+  let d = (y - center) / thickness;
+  let edge = 1.0 - smoothstep(0.78, 1.0, abs(d));
+  let body = exp(-d * d * 1.5); let halo = exp(-d * d * 0.22);
+  let travel = x * 2.4 - t * 1.1 + u.pointer.x * 0.6;
+  let sheen = pow(0.5 + 0.5 * cos(travel * 1.4), 10.0);
+  let lip = exp(-pow((d + 0.62) * 3.2, 2.0)); let lower = exp(-pow((d - 0.72) * 3.6, 2.0));
+  let base = vec3f(0.025, 0.055, 0.18); let lit = vec3f(0.48, 0.62, 1.0); let white = vec3f(0.88, 0.93, 1.0);
+  var color = mix(base, lit, 0.22 + sheen * 0.5 + lip * 0.3);
+  color = mix(color, white, (lip * 0.55 + sheen * 0.22) * edge);
+  var alpha = body * 0.42 + edge * 0.22 + halo * 0.045; alpha *= 1.0 + 0.22 * sheen;
+  let echo_d = (d - 1.9) * 3.1; let echo = exp(-echo_d * echo_d) * 0.16;
+  color = mix(color, lit * 0.55, echo * 2.0); alpha += echo;
+  let fade = smoothstep(0.0, 0.16, in.uv.x) * smoothstep(1.0, 0.84, in.uv.x);
+  alpha *= fade * 0.8; color *= (0.75 + lower * 0.35);
+  return vec4f(color * alpha, alpha);
+}`;
+function mountWelcomeRibbon(canvas){
+ if(!canvas||typeof canvas.getContext!=='function')return {mode:'none',dispose(){},ready:async()=>null};
+ const pointer=ribbon_pointer(canvas);
+ if(typeof navigator==='undefined'||!navigator.gpu){const fallback=ribbon_fallback(canvas,pointer);canvas.dataset.ribbon='canvas';return {mode:'canvas',dispose(){fallback.dispose();pointer.dispose();}};}
+ let device=null,frame=0,disposed=false;
+ let renderer;
+ try{
+  renderer=(async()=>{
+   const adapter=await navigator.gpu.requestAdapter({powerPreference:'low-power'});if(!adapter)throw new Error('no adapter');
+   device=await adapter.requestDevice();const context=canvas.getContext('webgpu');if(!context)throw new Error('no context');
+   const format=navigator.gpu.getPreferredCanvasFormat();context.configure({device,format,alphaMode:'premultiplied'});
+   const module=device.createShaderModule({code:ribbon_wgsl});
+   const pipeline=device.createRenderPipeline({layout:'auto',vertex:{module,entryPoint:'vs_main'},fragment:{module,entryPoint:'fs_main',targets:[{format,blend:{color:{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'},alpha:{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'}}}]},primitive:{topology:'triangle-list'}});
+   const uniform=device.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+   const bindGroup=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:uniform}}]});
+   const values=new Float32Array(4);let width=300,height=150,last=0,time=0;
+   const resize=()=>{const rect=canvas.getBoundingClientRect(),dpr=Math.min(1.5,window.devicePixelRatio||1);const w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}width=canvas.width;height=canvas.height;};
+   resize();
+   const draw=now=>{frame=0;if(disposed||!canvas.isConnected)return;const dt=last?Math.min(.05,(now-last)/1000):.016;last=now;if(!ribbon_reduced())time+=dt;pointer.ease(dt);resize();
+    values[0]=time;values[1]=width/height;values[2]=pointer.state.x;values[3]=pointer.state.y;device.queue.writeBuffer(uniform,0,values);
+    const encoder=device.createCommandEncoder();const pass=encoder.beginRenderPass({colorAttachments:[{view:context.getCurrentTexture().createView(),clearValue:{r:0,g:0,b:0,a:0},loadOp:'clear',storeOp:'store'}]});
+    pass.setPipeline(pipeline);pass.setBindGroup(0,bindGroup);pass.draw(3);pass.end();device.queue.submit([encoder.finish()]);
+    if(!ribbon_reduced())frame=requestAnimationFrame(draw);
+   };
+   const wake=()=>{if(!frame&&!disposed&&!ribbon_reduced()){last=0;frame=requestAnimationFrame(draw);}};
+   const ro=typeof ResizeObserver==='function'?new ResizeObserver(wake):null;ro?.observe(canvas);
+   device.lost?.then(()=>{if(!disposed){disposed=true;if(frame)cancelAnimationFrame(frame);}});
+   canvas.dataset.ribbon='webgpu';draw(0);
+   return {mode:'webgpu',dispose(){disposed=true;if(frame)cancelAnimationFrame(frame);ro?.disconnect();try{context.unconfigure();}catch{}try{uniform.destroy();}catch{}try{device.destroy();}catch{}pointer.dispose();}};
+  })();
+ }catch{renderer=Promise.reject(new Error('webgpu init'));}
+ return {
+  get mode(){return canvas.dataset.ribbon||'pending';},
+  dispose(){
+   disposed=true;if(frame)cancelAnimationFrame(frame);pointer.dispose();
+   renderer.then(ctrl=>ctrl?.dispose?.()).catch(()=>{});
+  },
+  async ready(){
+   try{
+    const ctrl=await renderer;return ctrl;
+   }catch{
+    const fallback=ribbon_fallback(canvas,pointer);canvas.dataset.ribbon='canvas';
+    return {mode:'canvas',dispose(){fallback.dispose();pointer.dispose();}};
+   }
+  }
+ };
+}
 function resizePrompt(){
  const p=$('prompt');if(!p)return;
  const mobile=innerWidth<=740;
@@ -343,6 +468,7 @@ function render(opts={}){
  if(state.route==='companion')$('companionText').oninput=e=>state.companion=e.target.value;
  if(state.route==='planner')$('taskForm').onsubmit=e=>{e.preventDefault();const val=$('taskText').value.trim();if(val){state.tasks.push({text:val,done:false});save();render();$('taskText').focus()}};
  syncExamTimer();if(state.route==='exam')updateTimer();
+ syncWelcomeRibbon();
  invalidateMaterial();
 }
 function go(route,opts={}){

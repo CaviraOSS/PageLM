@@ -1,0 +1,21 @@
+import type { NextRequest } from 'next/server';
+import { z } from 'zod';
+import { allowed, get_session, read_body, reply } from '../../../modules/next/http.ts';
+import { start_flashcard_generation } from '../../../modules/next/flashcards.ts';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+const input = z.object({ topic: z.string().trim().min(1).max(4000) }).strict();
+
+export async function POST(req: NextRequest) {
+  if (!allowed(req)) return reply({ ok: false, error: 'forbidden' }, 403);
+  const session = get_session(req);
+  if (!session) return reply({ ok: false, error: 'unauthorized' }, 401);
+  if (!globalThis.__pagelm_realtime) return reply({ ok: false, error: 'realtime server unavailable' }, 503);
+  let body: unknown;
+  try { body = await read_body(req); } catch { return reply({ ok: false, error: 'invalid request' }, 400); }
+  const parsed = input.safeParse(body);
+  if (!parsed.success) return reply({ ok: false, error: 'topic required' }, 400);
+  const id = start_flashcard_generation(session.token, parsed.data.topic);
+  return id ? reply({ ok: true, jobId: id, stream: `/ws/flashcards?flashcardsId=${id}` }, 202) : reply({ ok: false, error: 'flashcard generation busy' }, 429);
+}

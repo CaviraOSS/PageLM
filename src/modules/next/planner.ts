@@ -187,7 +187,7 @@ export async function tasks(req: NextRequest, parts: string[]) {
     const prompts = {
       summary: 'write a concise summary of the study material',
       studyGuide: 'write a structured study guide with key concepts and practice questions',
-      flashcards: 'create up to 15 flashcards; return only a JSON object with a cards array of objects with front and back strings',
+      flashcards: 'create up to 15 flashcards; include at least 10 distinct, specific cards when the material supports it; return only a JSON object with a cards array of objects with front and back strings',
       quiz: 'write a five-question quiz with multiple-choice and short-answer questions'
     };
     const store = queue(), job = store.create(session.token, 'planner_generation');

@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { open_db, owner_key } from '../db/sqlite.ts';
 
-type kind = 'chat' | 'quiz' | 'smartnotes' | 'exams' | 'debate' | 'debate_analysis' | 'podcast' | 'transcriber' | 'companion' | 'upload' | 'planner_generation' | 'mindmap' | 'report' | 'video';
+type kind = 'chat' | 'quiz' | 'flashcards' | 'smartnotes' | 'exams' | 'debate' | 'debate_analysis' | 'podcast' | 'transcriber' | 'companion' | 'upload' | 'planner_generation' | 'mindmap' | 'report' | 'video';
 type event = Record<string, unknown>;
 
 // PIDs are only meaningful within the same kernel boot and PID namespace.
@@ -148,7 +148,7 @@ export const realtime_jobs = () => {
       try {
         recover();
         remove.run(Date.now());
-        const limited = kind === 'transcriber' || kind === 'companion' || kind === 'upload' || kind === 'planner_generation' || kind === 'mindmap' || kind === 'report' || kind === 'video';
+        const limited = kind === 'transcriber' || kind === 'companion' || kind === 'flashcards' || kind === 'upload' || kind === 'planner_generation' || kind === 'mindmap' || kind === 'report' || kind === 'video';
         // Podcasts buffer audio and notes render PDFs, so bound their aggregate memory use too.
         const heavy = kind === 'podcast' || kind === 'smartnotes';
         if (Number(active.get()?.n) >= 100 || ((limited || heavy) && Number(active_kind.get(kind)?.n) >= 4) || Number(own.get(kind, owner)?.n) >= (limited ? 1 : 2)) { db.exec('rollback'); return null; }

@@ -235,7 +235,7 @@ const render_lesson = (value, streaming) => {
       const meta = [caption ? esc(caption) : '', credit_html].filter(Boolean).join(' · ');
       return `<figure class="lesson-figure"><img src="${esc(block.src)}" alt="${esc(typeof block.alt === 'string' && block.alt ? block.alt : caption || 'Reference image')}" loading="lazy" decoding="async" referrerpolicy="no-referrer">${meta ? `<figcaption>${meta}</figcaption>` : ''}</figure>`;
     }
-    if (block.type === 'html' && !streaming && typeof block.html === 'string' && block.html.trim()) {
+    if (block.type === 'html' && typeof block.html === 'string' && block.html.trim() && (!streaming || /<\/html>/i.test(block.html))) {
       const title = typeof block.title === 'string' && block.title.trim() ? block.title.trim() : 'Interactive example';
       const caption = typeof block.caption === 'string' ? block.caption : '';
       const height = Math.max(240, Math.min(640, Number.isFinite(Number(block.height)) ? Math.round(Number(block.height)) : 420));
@@ -253,11 +253,13 @@ const render_lesson = (value, streaming) => {
   }).join('');
   const terms = Array.isArray(value.terms) ? value.terms.filter(term => typeof term === 'string' && (!streaming || term.trim())) : [];
   const questions = Array.isArray(value.questions) ? value.questions.filter(item => item && typeof item === 'object' && typeof item.question === 'string' && (!streaming || typeof item.answer === 'string')).map(item => `<details><summary>${esc(item.question)}</summary><p>${esc(string(item.answer))}</p></details>`).join('') : '';
+  const flashcards = Array.isArray(value.flashcards) ? value.flashcards.filter(card => card && typeof card === 'object' && typeof card.question === 'string' && card.question.trim() && (!streaming || typeof card.answer === 'string')).map(card => `<details class="lesson-flashcard"><summary>${esc(card.question)}</summary><p>${esc(string(card.answer))}</p>${typeof card.tag === 'string' && card.tag.trim() ? `<small>${esc(card.tag.trim())}</small>` : ''}</details>`).join('') : '';
+  const flashcards_html = flashcards ? `<h3>Flashcards</h3><div class="lesson-flashcards">${flashcards}</div>` : '';
   const sources = Array.isArray(value.sources) ? value.sources.filter(item => item && typeof item === 'object' && safe_link_url(item.url)) : [];
   const sources_html = sources.length ? `<h3>Sources consulted</h3><ul class="lesson-sources">${sources.map(item => `<li><a href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${esc(typeof item.title === 'string' && item.title.trim() ? item.title : item.url)}</a></li>`).join('')}</ul>` : '';
   const head = title || !streaming ? `<h2>${esc(title)}</h2>` : '';
   const intro_html = !streaming || intro ? `<p>${esc(intro)}</p>` : '';
-  return `${head}${intro_html}${sections}${terms.length ? `<h3>Important terms</h3><p>${terms.map(esc).join(' · ')}</p>` : ''}${questions ? `<h3>Test your understanding</h3>${questions}` : ''}${sources_html}`;
+  return `${head}${intro_html}${sections}${terms.length ? `<h3>Important terms</h3><p>${terms.map(esc).join(' · ')}</p>` : ''}${questions ? `<h3>Test your understanding</h3>${questions}` : ''}${flashcards_html}${sources_html}`;
 };
 const render_answer = raw => {
   let value;
@@ -273,12 +275,42 @@ const render_streaming_answer = raw => {
   if (typeof value.title !== 'string' && !Array.isArray(value.sections)) return stream_skeleton();
   return render_lesson(value, true) || stream_skeleton();
 };
+const lesson_topic_from = text => {
+  try {
+    const value = JSON.parse(text);
+    if (value && typeof value.title === 'string' && value.title.trim()) return value.title.trim().slice(0, 4000);
+  } catch {}
+  return '';
+};
+const message_study_topic = (session, index) => {
+  const messages = session?.messages || [];
+  const message = messages[index];
+  const title = message?.who === 'assistant' ? lesson_topic_from(message.text) : '';
+  if (title) return title;
+  for (let i = index - 1; i >= 0; i--) {
+    const prior = messages[i];
+    if (prior?.who === 'user' && typeof prior.text === 'string' && prior.text.trim()) return prior.text.trim().slice(0, 4000);
+  }
+  const fallback = typeof session?.title === 'string' && session.title.trim() && session.title !== 'New chat' ? session.title.trim() : '';
+  return fallback.slice(0, 4000);
+};
+const message_has_flashcards = message => {
+  try {
+    const value = JSON.parse(message?.text || '');
+    return Array.isArray(value?.flashcards) && value.flashcards.length >= 10;
+  } catch { return false; }
+};
 messageView = (message, index) => {
   if (message.who === 'user') return `<div class="message user"><div class="user-text">${esc(message.text)}</div></div>`;
-  if (message.who === 'status') return `<div class="message assistant status-message" role="status" aria-live="polite"><span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="thinking-copy"><span class="thinking-text">${esc(message.text)}</span><span class="thinking-bar" aria-hidden="true"><i></i></span></span></div>`;
+  if (message.who === 'status') {
+    const phase = message.phase === 'researching' ? 'researching' : message.phase === 'generating' ? 'generating' : /research|search/i.test(message.text) ? 'researching' : 'generating';
+    return `<div class="message assistant status-message" data-phase="${phase}" role="status" aria-live="polite"><span class="thinking-dot" aria-hidden="true"></span><span class="thinking-text">${esc(message.text)}</span>${phase === 'generating' ? '<span class="thinking-line" aria-hidden="true"></span>' : ''}</div>`;
+  }
   if (message.who === 'error') return `<div class="message assistant" role="alert">${esc(message.text)}</div>`;
-  if (message.streaming) return `<article class="message assistant streaming-message"><div class="assistant-id"><span class="mini-mark">${mark(22)}</span>PageLM<span class="stream-state"><i></i>Writing</span></div><div class="lesson streaming-lesson">${render_streaming_answer(message.text)}<span class="stream-cursor" aria-hidden="true"></span></div></article>`;
-  return `<article class="message assistant"><div class="assistant-id"><span class="mini-mark">${mark(22)}</span>PageLM</div><div class="lesson">${render_answer(message.text)}</div><div class="msg-actions"><button data-copy-answer="${index}">${icon('copy', 15)} Copy</button><button data-save-answer="${index}">${icon('notes', 15)} Save to notes</button><button data-route="cards">${icon('card', 15)} Flashcards</button><button data-route="quiz">${icon('quiz', 15)} Quiz</button></div></article>`;
+  if (message.streaming) return `<article class="message assistant streaming-message"><div class="assistant-id"><span class="mini-mark">${mark(22)}</span>PageLM<span class="stream-state">Writing</span></div><div class="lesson streaming-lesson">${render_streaming_answer(message.text)}<span class="stream-cursor" aria-hidden="true"></span></div></article>`;
+  const topic = message_study_topic(state.sessions.find(session => Array.isArray(session.messages) && session.messages.includes(message)) || active(), index);
+  const cards_ready = message_has_flashcards(message);
+  return `<article class="message assistant"><div class="assistant-id"><span class="mini-mark">${mark(22)}</span>PageLM</div><div class="lesson">${render_answer(message.text)}</div><div class="msg-actions"><button data-copy-answer="${index}">${icon('copy', 15)} Copy</button><button data-save-answer="${index}">${icon('notes', 15)} Save to notes</button><button data-route="cards" data-study-topic="${esc(topic)}"${cards_ready ? ' data-study-ready="1"' : ''}>${icon('card', 15)} ${cards_ready ? 'Flashcards ready' : 'Flashcards'}</button><button data-route="quiz" data-study-topic="${esc(topic)}">${icon('quiz', 15)} Quiz</button></div></article>`;
 };
 answerText = message => {
   let value;
@@ -310,6 +342,10 @@ answerText = message => {
   if (Array.isArray(value.questions) && value.questions.length) {
     lines.push('Test your understanding');
     for (const item of value.questions) if (item && typeof item === 'object') lines.push([text(item.question), text(item.answer)].filter(Boolean).join('\n'));
+  }
+  if (Array.isArray(value.flashcards) && value.flashcards.length) {
+    lines.push('Flashcards');
+    for (const card of value.flashcards) if (card && typeof card === 'object') lines.push(`Question: ${text(card.question)}\nAnswer: ${text(card.answer)}${text(card.tag) ? `\nTag: ${text(card.tag)}` : ''}`);
   }
   if (Array.isArray(value.sources)) {
     const sources = value.sources.filter(item => item && typeof item === 'object' && safe_link_url(item.url));
@@ -358,7 +394,7 @@ openSession = async session_id => {
     session.unloaded = false;
     if (stream) {
       session.pending = true;
-      session.messages.push({ who: 'status', text: 'Generating answer…' });
+      session.messages.push({ who: 'status', text: 'Generating answer…', phase: 'generating' });
       try { watch_chat(session, stream); }
       catch (error) { session.pending = false; session.messages = session.messages.filter(message => message.who !== 'status'); throw error; }
     } else if (session.messages.at(-1)?.who === 'user') session.messages.push({ who: 'error', text: 'No response was saved for the last question. You can try again.' });
@@ -445,7 +481,7 @@ const paint_streaming_lesson = session => {
 };
 const schedule_stream_paint = session => {
   if (session.stream_paint) return;
-  session.stream_paint = setTimeout(() => paint_streaming_lesson(session), 45);
+  session.stream_paint = setTimeout(() => paint_streaming_lesson(session), 16);
 };
 const watch_chat = (session, url) => {
   const ws = new WebSocket(url);
@@ -479,11 +515,12 @@ const watch_chat = (session, url) => {
         return;
       }
       if (item.type === 'phase' && typeof item.value === 'string') {
-        const label = item.value === 'researching' ? 'Researching the web…' : item.value === 'generating' ? 'Generating answer…' : '';
+        const label = item.value === 'researching' ? 'Searching the web…' : item.value === 'generating' ? 'Generating answer…' : item.value === 'upload_start' ? 'Reading your files…' : '';
+        const phase = item.value === 'researching' ? 'researching' : item.value === 'generating' || item.value === 'upload_start' ? 'generating' : '';
         if (label) {
           const existing = session.messages.find(message => message.who === 'status');
-          if (existing) existing.text = label;
-          else if (!answered && !error_received && !session.messages.some(message => message.who === 'error')) session.messages.push({ who: 'status', text: label });
+          if (existing) { existing.text = label; existing.phase = phase; }
+          else if (!answered && !error_received && !session.messages.some(message => message.who === 'error')) session.messages.push({ who: 'status', text: label, phase });
         }
       }
       if (item.type === 'user' && Number.isSafeInteger(item.seq) && typeof item.text === 'string' && !session.messages.some(message => message.who === 'user' && message.seq === item.seq)) {
@@ -552,7 +589,7 @@ send = async () => {
     if (Array.isArray(data.documents)) session.documents = data.documents.filter(item => item && typeof item.filename === 'string' && /^[a-f0-9-]{36}$/i.test(item.id));
     if (state.active === previous) { state.active = session.id; state.draft = ''; state.attachments = []; }
     drafts.delete(previous);
-    session.messages.push({ who: 'user', text: q }, { who: 'status', text: 'Generating answer…' });
+    session.messages.push({ who: 'user', text: q }, { who: 'status', text: 'Generating answer…', phase: 'generating' });
     if (state.active === session.id && state.route === 'learn') { historyPush('learn/' + encodeURIComponent(session.id)); render({ latest: true }); }
     watch_chat(session, url);
   } catch (error) {
@@ -576,8 +613,9 @@ const ensure_session = () => ready.catch(() => {
 });
 render();
 
-let card_rows = [], cards_loaded = false, cards_loading = false, card_error = '';
+let card_rows = [], cards_loaded = false, cards_loading = false, cards_reload_pending = false, card_error = '';
 let card_draft = { question: '', answer: '', tag: '' }, card_import_draft = '';
+let card_topic = '', card_generating = false, card_generation_error = '', card_notice = '';
 const stored_card_ratings = stored('card-ratings', {});
 let card_ratings = stored_card_ratings && typeof stored_card_ratings === 'object' && !Array.isArray(stored_card_ratings) ? stored_card_ratings : {};
 const save_card_ratings = () => {
@@ -594,7 +632,7 @@ deck.splice(0);
 state.card = 0; state.ratings = {};
 const original_go = go;
 const load_cards = async () => {
-  if (cards_loading) return;
+  if (cards_loading) { cards_reload_pending = true; return; }
   cards_loading = true; card_error = '';
   if (state.route === 'cards') render({ keep: true });
   try {
@@ -617,7 +655,59 @@ const load_cards = async () => {
     });
     state.revealed = false; cards_loaded = true; save_card_ratings();
   } catch { card_error = 'Could not load your flashcards. Try again.'; }
-  finally { cards_loading = false; if (state.route === 'cards') render({ keep: true }); }
+  finally {
+    cards_loading = false;
+    if (cards_reload_pending) { cards_reload_pending = false; void load_cards(); }
+    else if (state.route === 'cards') render({ keep: true });
+  }
+};
+const generate_cards = async raw_topic => {
+  const topic = String(raw_topic || '').trim().slice(0, 4000);
+  if (!topic || card_generating) return;
+  card_topic = topic; card_generating = true; card_generation_error = ''; card_notice = '';
+  if (state.route === 'cards') render({ keep: true });
+  let added = false;
+  try {
+    await ensure_session();
+    const response = await fetch('/flashcards/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic }) });
+    if (!response.ok) throw new Error(response.status === 429 ? 'Another flashcard deck is already being generated. Wait for it to finish.' : 'Could not start flashcard generation.');
+    const data = await response.json(), url = new URL(data.stream, location.href);
+    if (url.origin !== location.origin || url.pathname !== '/ws/flashcards' || url.searchParams.get('flashcardsId') !== data.jobId || !/^[a-f0-9-]{36}$/i.test(data.jobId)) throw new Error('Invalid flashcard stream.');
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    await new Promise((resolve, reject) => {
+      const socket = new WebSocket(url);
+      let settled = false, received = false;
+      const complete = error => { if (settled) return; settled = true; if (error) reject(error); else resolve(); };
+      socket.onmessage = event => {
+        try {
+          const value = JSON.parse(event.data);
+          if (value.type === 'error') {
+            complete(new Error(value.error === 'flashcard limit reached' ? 'Flashcard limit reached. Delete some cards first.' : 'Could not generate flashcards. Check your model settings.'));
+            socket.close();
+            return;
+          }
+          if (value.type !== 'flashcards') return;
+          if (!Array.isArray(value.flashcards) || value.flashcards.length < 10 || !value.flashcards.every(card => card && typeof card.question === 'string' && typeof card.answer === 'string' && typeof card.tag === 'string')) {
+            throw new Error('The generated deck was incomplete. Try again.');
+          }
+          received = true; added = true;
+          const count = Number(value.imported) || value.flashcards.length;
+          card_notice = `Added ${count} cards about “${topic}” to your deck.`;
+        } catch (error) {
+          complete(error instanceof Error ? error : new Error('Could not read the generated flashcards.'));
+          socket.close();
+        }
+      };
+      socket.onerror = () => complete(new Error('The flashcard connection was interrupted.'));
+      socket.onclose = () => complete(received ? null : new Error('The connection closed before the deck was ready.'));
+    });
+  } catch (error) {
+    card_generation_error = error instanceof Error ? error.message : 'Could not generate flashcards.';
+  } finally {
+    card_generating = false;
+    if (added) { state.card = 0; cards_loaded = false; await load_cards(); }
+    else if (state.route === 'cards') render({ keep: true });
+  }
 };
 go = (route, options = {}) => {
   opening++;
@@ -678,9 +768,10 @@ const card_csv = () => {
 cards = () => {
   const card = card_rows[state.card], reviewed = Object.keys(state.ratings).length;
   const due = card_rows.filter(item => typeof item.due !== 'number' || item.due <= Date.now()).length;
-  const review = cards_loading ? '<p role="status">Loading flashcards…</p>' : card ? `${ledProgress(deck.length, deck.map((_, i) => Object.hasOwn(state.ratings, i)), 'Cards reviewed')}<div class="quiz-counters"><span>${reviewed} / ${deck.length} reviewed</span><span>${due} due today</span><span>Card ${state.card + 1} · ${esc(card.tag)}</span></div><button class="recall-card texture-surface ${state.revealed ? 'revealed' : ''}" data-action="flip" aria-label="${state.revealed ? 'Show question' : 'Reveal answer'}"><span class="recall-top"><span class="card-index">${String(state.card + 1).padStart(2, '0')} / ${String(deck.length).padStart(2, '0')} · ${state.revealed ? 'ANSWER' : 'QUESTION'}</span></span><strong>${esc(state.revealed ? card.answer : card.question)}</strong><small>${state.revealed ? 'Tap to see question' : 'Tap to reveal answer'}</small></button><div class="rating-set">${['Again', 'Hard', 'Good', 'Easy'].map(label => `<button data-rate="${label}" ${state.revealed ? '' : 'disabled'}>${label}</button>`).join('')}</div><div class="recall-schedule"><span>${esc(card_due_label(card))}</span>${Number.isFinite(card.reps) && card.reps > 0 ? `<span>Reviewed ${esc(card.reps)} time${card.reps === 1 ? '' : 's'}</span>` : ''}</div><div class="bottom-actions">${button('Previous', 'card-prev', 'left', 'secondary')}${button('Delete card', 'delete-live-card', 'trash', 'secondary')}${button('Next', 'card-next', 'right', 'primary')}</div>` : '<p>No flashcards yet. Add one below to start reviewing.</p>';
+  const generator = `<form id="liveCardGenerateForm" class="inline-form card-generator"><input name="topic" aria-label="Flashcard topic" placeholder="Topic or question to turn into flashcards" maxlength="4000" value="${esc(card_topic)}" required ${card_generating ? 'disabled' : ''}><button class="action primary" type="submit" ${card_generating ? 'disabled' : ''}>${card_generating ? 'Generating…' : 'Generate 10+ cards'}</button></form>${card_generation_error ? `<p role="alert">${esc(card_generation_error)}</p>` : card_notice ? `<p class="study-notice" role="status">${esc(card_notice)}</p>` : ''}`;
+  const review = cards_loading ? '<p role="status">Loading flashcards…</p>' : card ? `${ledProgress(deck.length, deck.map((_, i) => Object.hasOwn(state.ratings, i)), 'Cards reviewed')}<div class="quiz-counters"><span>${reviewed} / ${deck.length} reviewed</span><span>${due} due today</span><span>Card ${state.card + 1} · ${esc(card.tag)}</span></div><button class="recall-card texture-surface ${state.revealed ? 'revealed' : ''}" data-action="flip" aria-label="${state.revealed ? 'Show question' : 'Reveal answer'}"><span class="recall-top"><span class="card-index">${String(state.card + 1).padStart(2, '0')} / ${String(deck.length).padStart(2, '0')} · ${state.revealed ? 'ANSWER' : 'QUESTION'}</span></span><strong>${esc(state.revealed ? card.answer : card.question)}</strong><small>${state.revealed ? 'Tap to see question' : 'Tap to reveal answer'}</small></button><div class="rating-set">${['Again', 'Hard', 'Good', 'Easy'].map(label => `<button data-rate="${label}" ${state.revealed ? '' : 'disabled'}>${label}</button>`).join('')}</div><div class="recall-schedule"><span>${esc(card_due_label(card))}</span>${Number.isFinite(card.reps) && card.reps > 0 ? `<span>Reviewed ${esc(card.reps)} time${card.reps === 1 ? '' : 's'}</span>` : ''}</div><div class="bottom-actions">${button('Previous', 'card-prev', 'left', 'secondary')}${button('Delete card', 'delete-live-card', 'trash', 'secondary')}${button('Next', 'card-next', 'right', 'primary')}</div>` : '<p>No flashcards yet. Generate a deck from a topic above, or add one below.</p>';
   const tools = `<details class="card-tools"><summary>Import or export deck</summary><form id="liveCardImportForm" class="live-card-form"><label>Paste cards (CSV, TSV or JSON)<textarea class="editor" name="cards" maxlength="200000" placeholder="Question, Answer, Tag&#10;Why is the sky blue?, Rayleigh scattering, Physics">${esc(card_import_draft)}</textarea></label><div class="bottom-actions"><button class="action secondary" type="submit" ${cards_loading ? 'disabled' : ''}>Import cards</button><button class="action secondary" type="button" data-card-export disabled="${card_rows.length ? 'false' : 'true'}">Export CSV</button></div><small>Each row needs a question and answer; tag defaults to Imported. Up to 500 cards per import.</small></form></details>`;
-  return page(back() + `<div class="practice-shell">${head('Flashcards', 'Active recall')}${card_error ? `<p role="alert">${esc(card_error)}</p>${button('Try again', 'reload-live-cards', '', 'secondary')}` : ''}${review}<div class="section-title">Add a card</div><form id="liveCardForm" class="live-card-form"><label>Question<textarea class="editor" name="question" maxlength="10000" required>${esc(card_draft.question)}</textarea></label><label>Answer<textarea class="editor" name="answer" maxlength="10000" required>${esc(card_draft.answer)}</textarea></label><label>Tag<input name="tag" maxlength="200" value="${esc(card_draft.tag)}" required></label><button class="action primary" type="submit" ${cards_loading ? 'disabled' : ''}>Save card</button></form>${tools}</div>`);
+  return page(back() + `<div class="practice-shell">${head('Flashcards', 'Active recall')}${generator}${card_error ? `<p role="alert">${esc(card_error)}</p>${button('Try again', 'reload-live-cards', '', 'secondary')}` : ''}${review}<div class="section-title">Add a card</div><form id="liveCardForm" class="live-card-form"><label>Question<textarea class="editor" name="question" maxlength="10000" required>${esc(card_draft.question)}</textarea></label><label>Answer<textarea class="editor" name="answer" maxlength="10000" required>${esc(card_draft.answer)}</textarea></label><label>Tag<input name="tag" maxlength="200" value="${esc(card_draft.tag)}" required></label><button class="action primary" type="submit" ${cards_loading ? 'disabled' : ''}>Save card</button></form>${tools}</div>`);
 };
 views.cards = cards;
 const original_context = contextBody;
@@ -712,6 +803,15 @@ document.addEventListener('input', event => {
   const target = event.target;
   if (target.form?.id === 'liveCardForm' && Object.hasOwn(card_draft, target.name)) card_draft[target.name] = target.value;
   if (target.form?.id === 'liveCardImportForm' && target.name === 'cards') card_import_draft = target.value;
+  if (target.form?.id === 'liveCardGenerateForm' && target.name === 'topic') card_topic = target.value;
+});
+document.addEventListener('submit', event => {
+  if (event.target.id !== 'liveCardGenerateForm') return;
+  event.preventDefault();
+  if (card_generating) return;
+  const topic = String(new FormData(event.target).get('topic') || '').trim();
+  if (!topic) return;
+  void generate_cards(topic);
 });
 document.addEventListener('submit', event => {
   if (event.target.id !== 'liveCardForm') return;
@@ -767,9 +867,9 @@ views.practice = () => {
 };
 views.quiz = () => {
   const q = state.quiz, item = quiz_items[q.index];
-  const form = `<form id="liveQuizForm" class="inline-form"><input name="topic" aria-label="Quiz topic" placeholder="What would you like to practise?" maxlength="4000" value="${esc(quiz_topic)}" required ${quiz_busy ? 'disabled' : ''}><button class="action primary" type="submit" ${quiz_busy ? 'disabled' : ''}>${quiz_busy ? 'Generating…' : 'Generate quiz'}</button></form>`;
+  const form = `<form id="liveQuizForm" class="inline-form card-generator"><input name="topic" aria-label="Quiz topic" placeholder="What would you like to practise?" maxlength="4000" value="${esc(quiz_topic)}" required ${quiz_busy ? 'disabled' : ''}><button class="action primary" type="submit" ${quiz_busy ? 'disabled' : ''}>${quiz_busy ? 'Generating…' : 'Generate quiz'}</button></form>`;
   const problem = quiz_error ? `<p role="alert">${esc(quiz_error)}</p>` : '';
-  if (!item) return page(back() + `<div class="practice-shell">${head('Practice quiz', 'Check your understanding')}${form}${problem}${quiz_busy ? '<p role="status">Creating questions…</p>' : '<p>Choose a topic to generate a quiz.</p>'}</div>`);
+  if (!item) return page(back() + `<div class="practice-shell">${head('Practice quiz', 'Check your understanding')}${form}${problem}${quiz_busy ? '<p class="study-notice" role="status">Creating questions…</p>' : '<p>Choose a topic to generate a quiz.</p>'}</div>`);
   const score = quiz_items.filter((item, i) => q.answers[i] === item.correct - 1 && quiz_checked[i]).length;
   if (q.finished) return page(back() + `<div class="practice-shell">${head('Session complete', quiz_topic)}${form}${problem}<div class="result-panel texture-surface"><div><div class="result-number">${score}<span style="font-size:.5em;color:#aaa">/${quiz_items.length}</span></div><p>Correct answers</p></div></div><div class="list">${quiz_items.map((item, i) => `<div class="row">${icon(q.answers[i] === item.correct - 1 && quiz_checked[i] ? 'check' : 'close')}<span class="grow"><h3>${esc(item.question)}</h3><p>${esc(item.explanation)}</p></span></div>`).join('')}</div></div>`);
   return page(back() + `<div class="practice-shell">${head('Practice quiz', quiz_topic)}${form}${problem}${ledProgress(quiz_items.length, quiz_items.map((_, i) => !!quiz_checked[i]), 'Questions checked')}<div class="quiz-counters"><span>Question ${q.index + 1} / ${quiz_items.length}</span><span>${Object.keys(quiz_checked).length} checked</span></div><div class="quiz-prompt texture-surface"><h2 class="quiz-question">${esc(item.question)}</h2></div><div class="option-list">${item.options.map((option, i) => `<button class="option ${q.answers[q.index] === i ? 'selected' : ''} ${q.checked ? (i === item.correct - 1 ? 'correct' : q.answers[q.index] === i ? 'wrong' : '') : ''}" data-pick="${i}" aria-pressed="${q.answers[q.index] === i}" ${q.checked ? 'disabled' : ''}><span class="letter">${String.fromCharCode(65 + i)}</span>${esc(option)}</button>`).join('')}</div>${q.checked ? `<div class="feedback" role="status"><b>${q.answers[q.index] === item.correct - 1 ? 'Correct!' : 'Not quite.'}</b>${esc(item.explanation)}</div>` : q.hint ? `<div class="feedback" role="status">${esc(item.hint)}</div>` : ''}<div class="bottom-actions">${button('Previous', 'quiz-prev', 'left', 'secondary', q.index === 0 ? 'disabled' : '')}${button('Hint', 'quiz-hint', 'info', 'secondary', q.checked ? 'disabled' : '')}${q.checked ? button(q.index === quiz_items.length - 1 ? 'See results' : 'Next question', 'quiz-next', 'right', 'primary') : button('Check answer', 'quiz-check', 'check', 'primary', q.answers[q.index] === undefined ? 'disabled' : '')}</div></div>`);
@@ -785,42 +885,73 @@ quizAction = name => {
   render();
 };
 
+const generate_quiz = async raw_topic => {
+  const topic = String(raw_topic || '').trim().slice(0, 4000);
+  if (!topic || quiz_busy) return;
+  quiz_topic = topic; quiz_busy = true; quiz_error = '';
+  if (state.route === 'quiz') render({ keep: true });
+  try {
+    await ensure_session();
+    const response = await fetch('/quiz', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic }) });
+    if (!response.ok) throw new Error('Could not start the quiz.');
+    const data = await response.json(), url = new URL(data.stream, location.href);
+    if (url.origin !== location.origin || url.pathname !== '/ws/quiz' || url.searchParams.get('quizId') !== data.quizId || !/^[a-f0-9-]{36}$/i.test(data.quizId)) throw new Error('Invalid quiz stream.');
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = new WebSocket(url); let received = false, failed = false;
+    socket.onmessage = event => {
+      try {
+        const value = JSON.parse(event.data);
+        if (value.type === 'error') { failed = true; quiz_error = 'Could not generate the quiz. Check your model settings.'; }
+        if (value.type === 'quiz') {
+          if (!Array.isArray(value.quiz) || value.quiz.length !== 5 || !value.quiz.every(item => item && typeof item.question === 'string' && Array.isArray(item.options) && item.options.length === 4 && item.options.every(option => typeof option === 'string') && Number.isInteger(item.correct) && item.correct >= 1 && item.correct <= 4 && typeof item.hint === 'string' && typeof item.explanation === 'string')) throw new Error('invalid quiz');
+          received = true; quiz_items = value.quiz; quiz_checked = {};
+          state.quiz = { index: 0, answers: {}, checked: false, finished: false, hint: false };
+        }
+        if (state.route === 'quiz') render({ keep: true });
+      } catch { failed = true; quiz_error = 'Could not read the generated quiz.'; socket.close(); }
+    };
+    socket.onerror = () => { failed = true; quiz_error = 'The quiz connection was interrupted.'; };
+    socket.onclose = () => { quiz_busy = false; if (!received && !failed) quiz_error = 'The connection closed before the quiz was ready.'; if (state.route === 'quiz') render({ keep: true }); };
+  } catch (error) { quiz_busy = false; quiz_error = error instanceof Error ? error.message : 'Could not start the quiz.'; if (state.route === 'quiz') render({ keep: true }); }
+};
 document.addEventListener('submit', event => {
   if (event.target.id !== 'liveQuizForm') return;
   event.preventDefault();
   if (quiz_busy) return;
   const topic = String(new FormData(event.target).get('topic') || '').trim();
-  if (!topic) return;
-  quiz_topic = topic; quiz_busy = true; quiz_error = ''; render({ keep: true });
-  void (async () => {
-    try {
-      await ensure_session();
-      const response = await fetch('/quiz', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic }) });
-      if (!response.ok) throw new Error('Could not start the quiz.');
-      const data = await response.json(), url = new URL(data.stream, location.href);
-      if (url.origin !== location.origin || url.pathname !== '/ws/quiz' || url.searchParams.get('quizId') !== data.quizId || !/^[a-f0-9-]{36}$/i.test(data.quizId)) throw new Error('Invalid quiz stream.');
-      url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-      const socket = new WebSocket(url); let received = false, failed = false;
-      socket.onmessage = event => {
-        try {
-          const value = JSON.parse(event.data);
-          if (value.type === 'error') { failed = true; quiz_error = 'Could not generate the quiz. Check your model settings.'; }
-          if (value.type === 'quiz') {
-            if (!Array.isArray(value.quiz) || value.quiz.length !== 5 || !value.quiz.every(item => item && typeof item.question === 'string' && Array.isArray(item.options) && item.options.length === 4 && item.options.every(option => typeof option === 'string') && Number.isInteger(item.correct) && item.correct >= 1 && item.correct <= 4 && typeof item.hint === 'string' && typeof item.explanation === 'string')) throw new Error('invalid quiz');
-            received = true; quiz_items = value.quiz; quiz_checked = {};
-            state.quiz = { index: 0, answers: {}, checked: false, finished: false, hint: false };
-          }
-          if (state.route === 'quiz') render({ keep: true });
-        } catch { failed = true; quiz_error = 'Could not read the generated quiz.'; socket.close(); }
-      };
-      socket.onerror = () => { failed = true; quiz_error = 'The quiz connection was interrupted.'; };
-      socket.onclose = () => { quiz_busy = false; if (!received && !failed) quiz_error = 'The connection closed before the quiz was ready.'; if (state.route === 'quiz') render({ keep: true }); };
-    } catch (error) { quiz_busy = false; quiz_error = error instanceof Error ? error.message : 'Could not start the quiz.'; if (state.route === 'quiz') render({ keep: true }); }
-  })();
+  if (topic) void generate_quiz(topic);
 });
 document.addEventListener('input', event => {
   if (event.target.name === 'topic' && event.target.form?.id === 'liveQuizForm') quiz_topic = event.target.value;
 });
+document.addEventListener('click', event => {
+  const target = event.target;
+  const study_button = target && typeof target.closest === 'function' ? target.closest('[data-study-topic][data-route]') : null;
+  if (!study_button) return;
+  const route = study_button.dataset?.route;
+  if (route !== 'quiz' && route !== 'cards') return;
+  const topic = String(study_button.dataset?.studyTopic || '').trim().slice(0, 4000);
+  if (!topic) return;
+  if (typeof event.preventDefault === 'function') event.preventDefault();
+  if (typeof event.stopPropagation === 'function') event.stopPropagation();
+  if (route === 'quiz') {
+    quiz_topic = topic; quiz_error = '';
+    go('quiz');
+    void generate_quiz(topic);
+  } else {
+    const ready = study_button.dataset?.studyReady === '1';
+    card_topic = topic; card_generation_error = '';
+    if (ready) {
+      cards_loaded = false;
+      card_notice = 'Your chat flashcards are already in your deck.';
+      go('cards');
+      return;
+    }
+    card_notice = '';
+    go('cards');
+    void generate_cards(topic);
+  }
+}, true);
 
 let server_tasks = [], tasks_loaded = false, tasks_busy = false, tasks_error = '', source_task = '';
 let tasks_revision = 0, tasks_refresh_timer = null, tasks_redraw_pending = false;
@@ -904,15 +1035,85 @@ render = (options = {}) => {
   };
 };
 
-sourceRow = (source, removable = false) => {
-  const ext = source.name.includes('.') ? source.name.split('.').pop().toUpperCase().slice(0, 5) : 'FILE';
-  return `${removable ? '<div class="library-row">' : ''}<button class="source" data-source="${esc(source.id)}"><span class="file-icon">${esc(ext)}</span><span class="file-text"><b>${esc(source.name)}</b><small>${esc(source.size)}</small></span>${icon('chevron', 14)}</button>${removable ? `<button class="icon-button" data-live-source-delete="${esc(source.id)}" aria-label="Remove ${esc(source.name)}" title="Remove source" ${tasks_busy ? 'disabled' : ''}>${icon('trash', 17)}</button></div>` : ''}`;
+let source_filter = 'all', source_query = '';
+const source_ext = name => {
+  const clean = String(name || '');
+  return clean.includes('.') ? clean.split('.').pop().toUpperCase().slice(0, 5) : 'FILE';
 };
-libraryList = (filter = '') => state.sources.filter(source => `${source.name} ${source.task}`.toLowerCase().includes(filter.toLowerCase())).map(source => sourceRow(source, true)).join('') || '<p style="color:#aaa;padding:14px 0">No matching files.</p>';
-const original_library = library;
-views.library = () => original_library()
-  .replace('<button class="drop-area', `<label class="live-source-task">Attach to a planner task<select id="sourceTask" ${tasks_busy ? 'disabled' : ''}><option value="">Choose a task</option>${server_tasks.map(task => `<option value="${esc(task.id)}" ${source_task === task.id ? 'selected' : ''}>${esc(task.title)}</option>`).join('')}</select></label>${tasks_error ? `<p role="alert">${esc(tasks_error)}</p>` : ''}<button class="drop-area`)
-  .replace('Files are recorded by name and size in this demo; their content is not uploaded or indexed.', 'Attach PDF, DOCX, TXT or Markdown files to a task. Files are available to your study tools.');
+const source_study_topic = source => String(source?.name || '')
+  .replace(/\.[^.]+$/, '')
+  .replace(/[_-]+/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim()
+  .slice(0, 4000);
+const source_group = source => {
+  const ext = source_ext(source.name);
+  if (ext === 'PDF') return 'pdf';
+  return ['TXT', 'MD', 'DOC', 'DOCX', 'MARK'].includes(ext) ? 'notes' : 'other';
+};
+const source_size_label = bytes => {
+  const value = Number(bytes);
+  if (!Number.isFinite(value) || value <= 0) return '—';
+  return value >= 1048576 ? `${(value / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.ceil(value / 1024))} KB`;
+};
+sourceRow = (source, removable = false) => {
+  const ext = source_ext(source.name);
+  const group = source_group(source);
+  const can_fetch = Boolean(source.task_id);
+  const topic = source_study_topic(source), path = can_fetch ? `/tasks/${encodeURIComponent(source.task_id)}/files/${encodeURIComponent(source.id)}` : '';
+  return `<div class="library-row source-card" data-source-card="${esc(source.id)}">
+    <button class="source" data-source="${esc(source.id)}" aria-label="Open ${esc(source.name)}">
+      <span class="file-icon file-${esc(group)}"><b>${esc(ext)}</b></span>
+      <span class="file-text"><b>${esc(source.name)}</b><small>${esc(source.size)}${source.task && !String(source.size).includes(source.task) ? ` · <span class="source-task-name">${esc(source.task)}</span>` : ''}</small></span>
+      ${icon('chevron', 15)}
+    </button>
+    <div class="source-actions" role="group" aria-label="Study actions for ${esc(source.name)}">
+      <button class="source-action" type="button" data-live-source-quiz="${esc(source.id)}" title="Generate a quiz from this source" aria-label="Quiz from ${esc(source.name)}" ${tasks_busy ? 'disabled' : ''}>${icon('quiz', 15)}<span>Quiz</span></button>
+      <button class="source-action" type="button" data-live-source-cards="${esc(source.id)}" title="Generate flashcards from this source" aria-label="Flashcards from ${esc(source.name)}" ${tasks_busy ? 'disabled' : ''}>${icon('card', 15)}<span>Cards</span></button>
+      ${can_fetch ? `<button class="source-action" type="button" data-live-source-notes="${esc(source.id)}" title="Turn this source into a SmartNotes PDF" aria-label="SmartNotes from ${esc(source.name)}" ${tasks_busy ? 'disabled' : ''}>${icon('notes', 15)}<span>Notes</span></button>
+      <button class="source-action" type="button" data-live-source-ask="${esc(source.id)}" title="Ask about this source in a new chat" aria-label="Ask about ${esc(source.name)}" ${tasks_busy ? 'disabled' : ''}>${icon('learn', 15)}<span>Ask</span></button>` : ''}
+      ${removable ? `<button class="icon-button source-delete" type="button" data-live-source-delete="${esc(source.id)}" aria-label="Remove ${esc(source.name)}" title="Remove source" ${tasks_busy ? 'disabled' : ''}>${icon('trash', 16)}</button>` : ''}
+    </div>
+  </div>`;
+};
+libraryList = (filter = source_query) => {
+  source_query = String(filter || '');
+  const query = source_query.trim().toLowerCase();
+  const rows = state.sources.filter(source => {
+    const group_ok = source_filter === 'all' || source_filter === 'other' || source_group(source) === source_filter;
+    const text_ok = `${source.name} ${source.task || ''}`.toLowerCase().includes(query);
+    return group_ok && text_ok;
+  });
+  if (rows.length) return rows.map(source => sourceRow(source, true)).join('');
+  if (!state.sources.length) return `<div class="source-empty"><span class="source-empty-mark">${icon('file', 28)}</span><strong>Your source shelf is empty</strong><p>Attach a PDF, DOCX, TXT or Markdown file to a planner task, then turn it into quizzes, flashcards or SmartNotes.</p></div>`;
+  return `<div class="source-empty"><span class="source-empty-mark">${icon('search', 26)}</span><strong>No matching materials</strong><p>Try a different search or clear the filter.</p></div>`;
+};
+views.library = () => {
+  const title = prefs.layout === 'workspace' ? 'Sources' : 'Library';
+  const task_count = new Set(state.sources.map(source => source.task_id).filter(Boolean)).size;
+  const pdf_count = state.sources.filter(source => source_group(source) === 'pdf').length;
+  const total_bytes = state.sources.reduce((sum, source) => sum + (Number(source.bytes) || 0), 0);
+  const filters = [['all', 'All'], ['pdf', 'PDFs'], ['notes', 'Notes & docs'], ['other', 'Other']];
+  return page(head(title, state.sources.length ? `${state.sources.length} study material${state.sources.length === 1 ? '' : 's'} ready for active recall` : '0 study materials', button('Add files', 'add-source', 'plus', 'primary')) + `<div class="sources-shell">
+    <div class="sources-stats" aria-label="Source summary">
+      <div class="source-stat"><span>Materials</span><strong>${state.sources.length}</strong><small>${pdf_count} PDF${pdf_count === 1 ? '' : 's'} · ${state.sources.length - pdf_count} other</small></div>
+      <div class="source-stat"><span>Planner tasks</span><strong>${task_count}</strong><small>${task_count ? 'Sources linked to your week' : 'Attach a source to a task'}</small></div>
+      <div class="source-stat"><span>Stored</span><strong>${source_size_label(total_bytes)}</strong><small>Up to 4 files per upload</small></div>
+    </div>
+    <section class="source-intake glass-panel" aria-label="Add study material">
+      <div class="source-intake-head"><div><strong>Add study material</strong><small>PDF, DOCX, TXT or Markdown · up to 1 MB each</small></div>${icon('plus', 18)}</div>
+      <label class="live-source-task"><span>Attach to planner task</span><select id="sourceTask" ${tasks_busy ? 'disabled' : ''}><option value="">Choose a task</option>${server_tasks.map(task => `<option value="${esc(task.id)}" ${source_task === task.id ? 'selected' : ''}>${esc(task.title)}</option>`).join('')}</select></label>
+      ${tasks_error ? `<p role="alert">${esc(tasks_error)}</p>` : ''}
+      <button class="drop-area texture-surface glass-drop" id="libraryDrop" data-action="add-source"><span class="drop-art"><i>${icon('file', 24)}</i><i>${icon('plus', 23)}</i></span><div><strong>Drop study materials here</strong><span>or choose PDF, DOCX, TXT or Markdown files</span></div></button>
+    </section>
+    <div class="sources-toolbar">
+      <label class="search-field source-search">${icon('search', 18)}<input type="search" id="librarySearch" aria-label="Search your materials" placeholder="Search your materials" value="${esc(source_query)}"></label>
+      <div class="source-filters" role="group" aria-label="Filter materials">${filters.map(([value, label]) => `<button type="button" class="source-filter ${source_filter === value ? 'active' : ''}" data-source-filter="${value}" aria-pressed="${source_filter === value}">${esc(label)}</button>`).join('')}</div>
+    </div>
+    <div class="list source-list" id="libraryList">${libraryList(source_query)}</div>
+    <p class="source-footnote">Attach files to a planner task to use them in chat, quizzes, flashcards and SmartNotes.</p>
+  </div>`);
+};
 const prior_dialog = openDialog;
 let task_edit = null;
 let study_dialog = null;
@@ -981,7 +1182,7 @@ openDialog = (type, data) => {
   }
   if (type !== 'source') return;
   const path = `/tasks/${encodeURIComponent(data.task_id)}/files/${encodeURIComponent(data.id)}`;
-  $('dialog').innerHTML = dialogHead(data.name) + `<div class="source"><span class="file-icon">${esc(data.name.split('.').pop().toUpperCase().slice(0, 5))}</span><span class="file-text"><b>${esc(data.name)}</b><small>${esc(data.size)}</small></span></div><div class="bottom-actions"><a class="action secondary" href="${path}">Download</a><button class="action primary" data-live-source-ask="${esc(data.id)}">${icon('learn', 18)} Ask about this source</button></div>`;
+  $('dialog').innerHTML = dialogHead(data.name) + `<div class="source source-dialog-card"><span class="file-icon file-${esc(source_group(data))}"><b>${esc(source_ext(data.name))}</b></span><span class="file-text"><b>${esc(data.name)}</b><small>${esc(data.size)}</small></span></div><div class="bottom-actions source-dialog-actions"><a class="action secondary" href="${path}">Download</a><button class="action secondary" data-live-source-quiz="${esc(data.id)}">${icon('quiz', 17)} Quiz</button><button class="action secondary" data-live-source-cards="${esc(data.id)}">${icon('card', 17)} Flashcards</button><button class="action secondary" data-live-source-notes="${esc(data.id)}">${icon('notes', 17)} SmartNotes</button><button class="action primary" data-live-source-ask="${esc(data.id)}">${icon('learn', 18)} Ask about this source</button></div>`;
   $('dialog').querySelector('button')?.focus({ preventScroll: true });
 };
 const prior_action = action;
@@ -1086,6 +1287,39 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   const data = button.dataset;
+  if (data.sourceFilter !== undefined) {
+    source_filter = ['all', 'pdf', 'notes', 'other'].includes(data.sourceFilter) ? data.sourceFilter : 'all';
+    if (state.route === 'library') render({ keep: true });
+    return;
+  }
+  if (data.liveSourceQuiz || data.liveSourceCards || data.liveSourceNotes) {
+    const source = state.sources.find(item => item.id === (data.liveSourceQuiz || data.liveSourceCards || data.liveSourceNotes));
+    if (!source) return;
+    const topic = source_study_topic(source);
+    if (data.liveSourceQuiz) {
+      if (!topic) return;
+      closeDialog();
+      quiz_topic = topic; quiz_error = '';
+      go('quiz');
+      void generate_quiz(topic);
+      return;
+    }
+    if (data.liveSourceCards) {
+      if (!topic) return;
+      closeDialog();
+      card_topic = topic; card_generation_error = ''; card_notice = '';
+      go('cards');
+      void generate_cards(topic);
+      return;
+    }
+    if (!source.task_id) return;
+    closeDialog();
+    notes_mode = 'attachment';
+    notes_attachment = `/tasks/${encodeURIComponent(source.task_id)}/files/${encodeURIComponent(source.id)}`;
+    notes_error = ''; notes_status = '';
+    go('notes');
+    return;
+  }
   if (data.liveTaskMaterials && !tasks_busy) {
     const task = server_tasks.find(item => item.id === data.liveTaskMaterials);
     if (task) openDialog('task-materials', task);
