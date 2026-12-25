@@ -39,7 +39,10 @@ describe('TrustedRouter LLM provider', () => {
       expect.objectContaining({
         model: 'deepseek/deepseek-v4-flash',
         apiKey: 'test-key',
-        configuration: { baseURL: 'https://api.trustedrouter.com/v1' },
+        configuration: {
+          baseURL: 'https://api.trustedrouter.com/v1',
+          defaultHeaders: { 'HTTP-Referer': 'https://github.com/CaviraOSS/PageLM', 'X-Title': 'PageLM' },
+        },
       }),
     )
     expect(typeof llm.invoke).toBe('function')
@@ -56,7 +59,7 @@ describe('TrustedRouter LLM provider', () => {
     expect(ChatOpenAI).toHaveBeenCalledWith(
       expect.objectContaining({
         model: 'z-ai/glm-5.4',
-        configuration: { baseURL: 'https://gateway.example.test/v1' },
+        configuration: expect.objectContaining({ baseURL: 'https://gateway.example.test/v1' }),
       }),
     )
   })
