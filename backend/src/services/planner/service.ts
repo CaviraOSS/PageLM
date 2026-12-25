@@ -1,6 +1,6 @@
 import { Task, Slot, PlanPolicy, CreateTaskRequest, UpdateTaskRequest, PlannerGenerateRequest, MaterialsRequest } from "./types"
 import { createTask, getTask, updateTask, deleteTask, listTasks } from "./store"
-import { parseTask, generateSteps, makeSlots, replan, calculateUrgencyScore } from "./ai"
+import { parseTask, generateSteps, makeSlots, replan, calculateUrgencyScore, unplannedMins } from "./ai"
 import { planTask, planTasks, weeklyPlan, defaultPolicy } from "./scheduler"
 import { handleAsk } from "../../lib/ai/ask"
 import crypto from "crypto"
@@ -179,7 +179,8 @@ export class PlannerService {
         const updatedPlan = {
             ...task.plan,
             slots: taskSlots,
-            lastPlannedAt: new Date().toISOString()
+            lastPlannedAt: new Date().toISOString(),
+            unplannedMins: unplannedMins(task, taskSlots)
         }
 
         return updateTask(taskId, { plan: updatedPlan })
