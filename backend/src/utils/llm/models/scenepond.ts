@@ -7,7 +7,7 @@ export const makeLLM: MkLLM = (cfg: any) => {
   const m = new ChatOpenAI({
     model: cfg.scenepond_model || 'deepseek-flash',
     apiKey: cfg.scenepond.trim(),
-    configuration: { baseURL: cfg.scenepond_base || 'https://api.scenepond.ai/v1' },
+    configuration: { baseURL: cfg.scenepond_base || 'https://open.scenepond.ai/v1' },
     temperature: cfg.temp ?? 0.7,
     maxTokens: cfg.max_tokens,
   })
