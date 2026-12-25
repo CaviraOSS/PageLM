@@ -39,7 +39,7 @@ describe('Scenepond LLM provider', () => {
       expect.objectContaining({
         model: 'deepseek-flash',
         apiKey: 'test-key',
-        configuration: { baseURL: 'https://api.scenepond.ai/v1' },
+        configuration: { baseURL: 'https://open.scenepond.ai/v1' },
       }),
     )
     expect(typeof llm.invoke).toBe('function')
