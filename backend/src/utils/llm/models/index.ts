@@ -25,6 +25,7 @@ import * as hopscotch from './hopscotch'
 import * as fluence from './fluence'
 import * as straitly from './straitly'
 import * as aigrow from './aigrow'
+import * as atmorouter from './atmorouter'
 import * as rapidmlx from './rapidmlx'
 import { config } from '../../../config/env'
 import type { EmbeddingsLike, LLM } from './types'
@@ -59,6 +60,7 @@ function pick(p: string) {
     case 'fluence': return fluence
     case 'straitly': return straitly
     case 'aigrow': return aigrow
+    case 'atmorouter': return atmorouter
     case 'rapidmlx':
     case 'rapid-mlx':
       return rapidmlx
