@@ -44,6 +44,12 @@ We’re looking for **developers, social media volunteers, designers, content cr
 
 </div>
 
+# Sponsors
+
+[![Infistar Unified AI Model API](.github/sponsors/infistar.png)](https://www.infistar.cc/register?aff=PAGELM&ref_source=link)
+
+_Reach out at nullure@cavira.app to sponsor us_
+
 ## Demo
 
 <img src=".github/pagelm.png" alt="PageLM Demo"/>
@@ -79,7 +85,7 @@ The platform provides a modern interface for students, educators, and researcher
 
 ### Supported AI Models
 
-- Google Gemini • OpenAI GPT • Anthropic Claude • xAI Grok • [MiniMax](https://www.minimax.io/) • [API Route](https://www.api-route.com) • Ollama (local) • OpenRouter • [Requesty](https://requesty.ai) • [Cheaper Inference](https://cheaperinference.com) • [Atlas Cloud](https://atlascloud.ai?utm_source=github&utm_medium=link&utm_campaign=pagelm) • [Opper](https://opper.ai) • [Runcrate](https://www.runcrate.ai) • [MartLLM](https://martllm.com) • [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) • [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) (self-hosted gateway) • [Lunomi](https://lunomi.io/docs) • [LLMTR](https://llmtr.com) • [bf16.ai](https://bf16.ai) • [Hopscotch](https://hopscotchlabs.ai) • [Fluence Inference](https://inference.fluence.cloud) • [Straitly](https://straitly.ai/docs/quickstart) • [AIGROW](https://aigrow.gg/ai-api)
+- Google Gemini • OpenAI GPT • Anthropic Claude • xAI Grok • [MiniMax](https://www.minimax.io/) • [API Route](https://www.api-route.com) • Ollama (local) • OpenRouter • [Requesty](https://requesty.ai) • [Cheaper Inference](https://cheaperinference.com) • [Atlas Cloud](https://atlascloud.ai?utm_source=github&utm_medium=link&utm_campaign=pagelm) • [Opper](https://opper.ai) • [Runcrate](https://www.runcrate.ai) • [MartLLM](https://martllm.com) • [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) • [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) (self-hosted gateway) • [Lunomi](https://lunomi.io/docs) • [LLMTR](https://llmtr.com) • [bf16.ai](https://bf16.ai) • [Hopscotch](https://hopscotchlabs.ai) • [Fluence Inference](https://inference.fluence.cloud) • [Straitly](https://straitly.ai/docs/quickstart) • [AIGROW](https://aigrow.gg/ai-api) • [Infistar](https://infistar.cc)
 
 ### Embedding Providers
 
@@ -97,15 +103,15 @@ The platform provides a modern interface for students, educators, and researcher
 
 ## 🛠️ Technology Stack
 
-| Component      | Technology                               |
-| -------------- | ---------------------------------------- |
-| **Backend**    | Node.js, TypeScript, LangChain, Langraph |
-| **Frontend**   | Vite, React, TailwindCSS                 |
-| **Database**   | JSON (default), optional vector DB       |
-| **AI/ML**      | Multiple LLM providers, embeddings       |
+| Component      | Technology                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Backend**    | Node.js, TypeScript, LangChain, Langraph                                                                            |
+| **Frontend**   | Vite, React, TailwindCSS                                                                                            |
+| **Database**   | JSON (default), optional vector DB                                                                                  |
+| **AI/ML**      | Multiple LLM providers, embeddings                                                                                  |
 | **Audio**      | Edge TTS, ElevenLabs, Google TTS, Gradium, Speech SDK (OpenAI, Cartesia, Hume, MiniMax + 10 more), ModelBest VoxCPM |
-| **Deployment** | Docker, Docker Compose                   |
-| **Docs**       | pdf-lib, mammoth, pdf-parse              |
+| **Deployment** | Docker, Docker Compose                                                                                              |
+| **Docs**       | pdf-lib, mammoth, pdf-parse                                                                                         |
 
 ---
 
