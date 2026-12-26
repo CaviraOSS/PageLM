@@ -1,13 +1,13 @@
 import * as fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const open_db = (name: string) => {
-  const dir = join(process.cwd(), 'storage');
+export const open_db = (name: string, override?: string) => {
+  const file = override ? resolve(override) : join(process.cwd(), 'storage', name);
+  const dir = override ? dirname(file) : join(process.cwd(), 'storage');
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const file = join(dir, name);
   if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error('database file cannot be a symlink');
   const fd = fs.openSync(file, fs.constants.O_CREAT | fs.constants.O_RDWR | (fs.constants.O_NOFOLLOW || 0), 0o600);
   try {
@@ -17,7 +17,7 @@ export const open_db = (name: string) => {
   const db = new DatabaseSync(file);
   try {
     db.exec('pragma busy_timeout = 5000');
-    if (name === 'smartnotes.sqlite' || name === 'podcasts.sqlite') {
+    if (!override && (name === 'smartnotes.sqlite' || name === 'podcasts.sqlite')) {
       const size = Number(db.prepare('pragma page_size').get()?.page_size);
       const pages = Math.min(4294967294, Math.max(1, Math.floor(file_limit('PAGELM_GENERATED_DB_BYTES', 2 * 1024 ** 3) / size)));
       db.exec(`pragma max_page_count = ${pages}`);

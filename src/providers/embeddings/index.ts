@@ -34,11 +34,18 @@ export const embeddings = (env: env = process.env) => {
     case 'leaflow':
       address = env.LEAFLOW_BASE_URL || 'https://llm.leaflow.cloud/v1'; key = env.LEAFLOW_API_KEY;
       name = env.LEAFLOW_EMBED_MODEL || 'text-embedding-v4'; break;
+    case 'infistar':
+      address = env.INFISTAR_BASE_URL || 'https://infistar.cc/v1'; key = env.INFISTAR_API_KEY;
+      name = env.INFISTAR_EMBED_MODEL || 'text-embedding-3-large'; break;
+    case 'b16a':
+      address = env.B16A_BASE_URL || 'https://b16a.cc/v1'; key = env.B16A_API_KEY;
+      name = env.B16A_EMBED_MODEL || 'text-embedding-3-large'; break;
     default: throw new Error('unsupported embedding provider');
   }
   if (!name || (protocol === 'gemini' && !/^[a-zA-Z0-9._-]+$/.test(name))) throw new Error('invalid embedding model');
   const base = new URL(address), loopback = ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname);
-  if (base.username || base.password || base.search || base.hash || (base.protocol !== 'https:' && !((provider === 'ollama' || provider === 'litellm' || (provider === 'leaflow' && env.LEAFLOW_BASE_URL)) && loopback && base.protocol === 'http:'))) throw new Error('invalid embedding url');
+  const custom_http = (provider === 'leaflow' && env.LEAFLOW_BASE_URL) || (provider === 'infistar' && env.INFISTAR_BASE_URL) || (provider === 'b16a' && env.B16A_BASE_URL);
+  if (base.username || base.password || base.search || base.hash || (base.protocol !== 'https:' && !((provider === 'ollama' || provider === 'litellm' || custom_http) && loopback && base.protocol === 'http:'))) throw new Error('invalid embedding url');
   if (!key && !(loopback && (provider === 'ollama' || provider === 'litellm'))) throw new Error('embedding credentials missing');
   const url = new URL(base);
   url.pathname = protocol === 'ollama' ? '/api/embed' : `${base.pathname.replace(/\/+$/, '')}/${protocol === 'gemini' ? `models/${name}:batchEmbedContents` : 'embeddings'}`;

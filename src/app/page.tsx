@@ -5,10 +5,13 @@ import Script from 'next/script';
 
 export default function page() {
   const [loaded, set_loaded] = useState(false);
+  const [liveLoaded, set_live_loaded] = useState(false);
   const [status, set_status] = useState<'loading' | 'ready' | 'error'>('loading');
   return <>
     <link rel="stylesheet" href="/workspace-preview/fonts.css" />
     <link rel="stylesheet" href="/workspace-preview/style.css" />
+    <link rel="stylesheet" href="/workspace-preview/amoled.css" />
+    <link rel="stylesheet" href="/workspace-preview/vendor/studio-ui.css" />
     <canvas id="atmosphere" aria-hidden="true" />
     <div className="app" id="app" inert={status !== 'ready'}>
       <button className="sidebar-scrim" data-action="sidebar-close" aria-label="Close navigation" hidden />
@@ -32,9 +35,11 @@ export default function page() {
     </div>}
     <noscript>JavaScript is required to use PageLM.</noscript>
     <Script id="workspace-core" src="/workspace-preview/app.js" strategy="afterInteractive" onReady={() => set_loaded(true)} onError={() => set_status('error')} />
-    {loaded && <Script id="workspace-live" src="/workspace-preview/live.js" strategy="afterInteractive" onReady={() => {
+    {loaded && <Script id="workspace-live" src="/workspace-preview/live.js" strategy="afterInteractive" onReady={() => set_live_loaded(true)} onError={() => set_status('error')} />}
+    {liveLoaded && <Script id="workspace-amoled" src="/workspace-preview/amoled.js" strategy="afterInteractive" onReady={() => {
       const restore = (window as typeof window & { __pagelm_restore?: () => void }).__pagelm_restore;
       if (restore) { restore(); set_status('ready'); } else set_status('error');
     }} onError={() => set_status('error')} />}
+    {status === 'ready' && <Script id="workspace-studio-ui" src="/workspace-preview/vendor/studio-ui.js" strategy="afterInteractive" />}
   </>;
 }

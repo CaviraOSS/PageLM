@@ -1,10 +1,16 @@
 import type { research_result } from '../web/research.ts';
+import {
+  interactive_component_ids, interactive_component_by_id, interactive_config_component_ids, kit_config_ready, kit_config_text
+} from './components.ts';
 
 export type resolved_image = {
   imageId: string; src: string; alt: string; caption: string;
   credit?: string; license?: string; licenseUrl?: string; sourceUrl?: string;
 };
-export type research_assets = { images: Map<string, resolved_image>; sources: { title: string; url: string }[] };
+export type research_asset_source = {
+  id?: string; title: string; url: string; domain: string; snippet?: string; excerpt?: string;
+};
+export type research_assets = { images: Map<string, resolved_image>; sources: research_asset_source[] };
 
 export const empty_assets = (): research_assets => ({ images: new Map(), sources: [] });
 
@@ -15,18 +21,60 @@ const script_src = /<\s*script\b[^>]*\bsrc\s*=/i;
 const unsafe_url = /(?:href|src|action|poster|formaction)\s*=\s*["']?\s*(?:javascript:|data:text\/html|srcdoc\b)/i;
 export const interactive_html_safe = (html: string) => html.length <= 49152 && !forbidden_html_tag.test(html) && !script_src.test(html) && !external_attr.test(html) && !css_external.test(html) && !unsafe_url.test(html);
 
+const pl_config_script = /<script\b([^>]*?(?:\bclass\s*=\s*["'][^"']*\bpl-config\b[^"']*["']|\bdata-pl-config\b)[^>]*)>([\s\S]*?)<\/script>/gi;
+const kit_ids_in = (html: string) => [...html.matchAll(/\bdata-pl\s*=\s*["']([a-z0-9-]+)["']/gi)]
+  .map(match => match[1]).filter(id => interactive_config_component_ids.has(id));
+
+// The page runtime mounts any config-driven component from a JSON script inside
+// its [data-pl] container. Pull those configs out so the server can validate them.
+export const interactive_kit_configs = (html: string): { id: string; config: unknown; text: string }[] | null => {
+  const ids = kit_ids_in(html);
+  if (!ids.length) return [];
+  const scripts = [...html.matchAll(pl_config_script)];
+  if (scripts.length < ids.length) return null;
+  const parsed: unknown[] = [];
+  for (const match of scripts) {
+    try { parsed.push(JSON.parse(match[2].trim())); } catch { return null; }
+  }
+  return ids.map((id, index) => ({ id, config: parsed[index], text: kit_config_text(parsed[index]) }));
+};
+
 // Weak models often emit static cards or decorative buttons. Keep only widgets
-// with real controls, scripted state and live feedback; otherwise drop the block.
+// with real controls, scripted state and live feedback, or substantial PageLM
+// kit widgets whose runtime provides the interaction.
 export const interactive_html_quality = (html: string) => {
-  if (html.length < 600) return false;
   if (/\blorem ipsum\b|\bsetInterval\s*\(|\b(?:alert|confirm|prompt)\s*\(/i.test(html)) return false;
+  const kit_ids = kit_ids_in(html);
+  if (kit_ids.length) {
+    if (html.length < 220) return false;
+    const configs = interactive_kit_configs(html);
+    if (!configs || configs.length < kit_ids.length) return false;
+    const config_text = configs.map(item => item.text).join(' ');
+    if (/\b(?:lorem ipsum|placeholder|dummy text|sample text|todo|your (?:answer|text) here|foo bar)\b/i.test(config_text)) return false;
+    return configs.every(item => kit_config_ready(item.id, item.config));
+  }
+  if (html.length < 600) return false;
   const visible = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   if (visible.length < 80) return false;
   if (/\b(?:lorem ipsum|placeholder|dummy text|sample text|todo|your (?:answer|text) here|foo bar)\b/i.test(visible)) return false;
+  const declarative = /\bdata-pl\s*=\s*["'](?:tabs|stepper|choice|reveal|hotspots)["']/i.test(html);
+  if (declarative) {
+    const steps = (html.match(/\bdata-step\b/gi) || []).length;
+    const options = (html.match(/\bdata-option\b/gi) || []).length;
+    const tabs = (html.match(/\bdata-tab\s*=/gi) || []).length;
+    const panels = (html.match(/\bdata-panel\s*=/gi) || []).length;
+    const hotspots = (html.match(/\bdata-hotspot\b/gi) || []).length;
+    const ready = steps >= 2 || options >= 2 || (tabs >= 2 && panels >= 2) || hotspots >= 2
+      || (/\bdata-pl\s*=\s*["']reveal["']/i.test(html) && /\bdata-answer\b/i.test(html));
+    if (ready) return true;
+  }
   const scripts = html.match(/<script\b[^>]*>([\s\S]*?)<\/script>/gi) || [];
   if (!scripts.length) return false;
   const script_body = scripts.join(' ').replace(/<\/?script\b[^>]*>/gi, '').trim();
-  if (script_body.length < 120) return false;
+  const kit_api = /\bPL\.(?:plot|bars|three|ticker|bind)\s*\(/i.test(html);
+  if (kit_api) {
+    if (script_body.length < 40 || !/\bPL\./i.test(script_body)) return false;
+  } else if (script_body.length < 120) return false;
   const controls = html.match(/<(?:input|select|textarea)\b[^>]*>|<button\b[^>]*>[\s\S]*?<\/button>/gi) || [];
   const meaningful = controls.filter(control => {
     if (/^<input/i.test(control) && /\btype\s*=\s*["']?hidden/i.test(control)) return false;
@@ -34,9 +82,9 @@ export const interactive_html_quality = (html: string) => {
     return true;
   });
   if (controls.length < 2 || meaningful.length < 2) return false;
-  const handles_events = /addEventListener\s*\(|\bon(?:click|input|change|submit|keydown|keyup|pointerdown|pointermove|mousedown|mousemove|mouseup)\s*=/i.test(html);
+  const handles_events = /addEventListener\s*\(|\bon(?:click|input|change|submit|keydown|keyup|pointerdown|pointermove|mousedown|mousemove|mouseup)\s*=|PL\.(?:bind|three|ticker)\s*\(/i.test(html);
   if (!handles_events) return false;
-  const live_feedback = /<output\b|aria-live\s*=|\btextContent\s*=|\binnerHTML\s*=|\binnerText\s*=|\.value\s*=(?!=)/i.test(html);
+  const live_feedback = /<output\b|aria-live\s*=|\btextContent\s*=|\binnerHTML\s*=|\binnerText\s*=|\.value\s*=(?!=)|PL\.(?:plot|bars|three|bind)\s*\(/i.test(html);
   return live_feedback;
 };
 
@@ -55,7 +103,9 @@ export const interactive_html_relevant = (html: string, context: string, title =
     if (!title_matches) return false;
   }
   const body = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ');
-  const own = html_terms(`${title} ${body}`);
+  const kit_configs = interactive_kit_configs(html);
+  const kit_text = Array.isArray(kit_configs) ? kit_configs.map(item => item.text).join(' ') : '';
+  const own = html_terms(`${title} ${body} ${kit_text}`);
   let matches = 0;
   for (const term of own) if (topic.has(term)) { matches++; if (matches >= Math.min(2, topic.size)) return true; }
   return false;
@@ -77,7 +127,16 @@ export const research_assets_from = (research: research_result | null | undefine
   }
   return {
     images,
-    sources: research.sources.slice(0, 8).map(source => ({ title: source.title.slice(0, 300), url: source.url.slice(0, 1000) }))
+    sources: research.sources.slice(0, 8).map(source => {
+      let domain = source.domain?.trim() || '';
+      if (!domain) { try { domain = new URL(source.url).hostname; } catch {} }
+      return {
+        id: source.id.slice(0, 20), title: source.title.slice(0, 300), url: source.url.slice(0, 1000),
+        domain: domain.slice(0, 200),
+        ...(source.snippet ? { snippet: source.snippet.slice(0, 600) } : {}),
+        ...(source.excerpt ? { excerpt: source.excerpt.slice(0, 1200) } : {})
+      };
+    })
   };
 };
 
@@ -133,8 +192,8 @@ const script_json = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u
 
 // Deterministic fallback for lessons whose model omitted a usable interactive block.
 // It is built only from the lesson's own questions and terms, so it stays relevant.
-export const lesson_recall_html = (input: { title: string; intro: string; terms: string[]; prompts: { question: string; answer: string }[]; points?: string[] }) => {
-  const title = (input.title.trim() || 'Lesson').slice(0, 120);
+export const lesson_recall_html = (input: { title: string; intro: string; terms: string[]; prompts: { question: string; answer: string }[]; points?: string[]; topic?: string }) => {
+  const title = (input.title.trim() || input.topic?.trim() || 'Lesson').slice(0, 120);
   const points = input.points || [];
   const prompts = input.prompts.filter(item => item.question.trim() && item.answer.trim()).slice(0, 8);
   if (!prompts.length) {
@@ -150,53 +209,16 @@ export const lesson_recall_html = (input: { title: string; intro: string; terms:
     if (support) prompts.push({ question: `How does ${term} connect to ${title}?`, answer: support.slice(0, 600) });
   }
   if (!prompts.length) prompts.push({ question: `What is the main idea of ${title}?`, answer: (input.intro || title).slice(0, 600) });
-  const cards = prompts.slice(0, 10).map(item => ({ q: item.question.slice(0, 500), a: item.answer.slice(0, 1200) }));
-  return `<section class="recall-explorer" aria-label="${html_escape(title)} recall deck">
-<style>
-.recall-explorer{display:grid;gap:12px;font:14px/1.55 Inter,system-ui,sans-serif;color:#e8e8e8}
-.recall-explorer h3{margin:0;font-size:17px;letter-spacing:-.03em;color:#f4f4f4}
-.recall-explorer p{margin:0;color:#a7a7a7;font-size:13px}
-.recall-explorer .re-panel{border:1px solid #ffffff1c;border-radius:10px;background:#050505;padding:15px;display:grid;gap:12px}
-.recall-explorer .re-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#9a9a9a}
-.recall-explorer .re-question{font-size:16px;font-weight:600;line-height:1.45;min-height:46px;color:#f0f0f0;margin:0}
-.recall-explorer .re-answer{font-size:14px;line-height:1.6;color:#cfd6e6;margin:0;padding-top:2px}
-.recall-explorer .re-actions{display:flex;gap:8px;flex-wrap:wrap}
-.recall-explorer button{min-height:36px;padding:7px 13px;border-radius:8px;border:1px solid #ffffff29;background:#050505;color:#ededed;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
-.recall-explorer button:hover{border-color:#ffffff55;background:#0d0d0d}
-.recall-explorer button.primary{background:#e8e8e5;border-color:transparent;color:#0a0a0a}
-.recall-explorer button.primary:hover{background:#fff}
-</style>
-<div><h3>${html_escape(title)} — step-through recall</h3><p>Step through the key questions from this lesson, reveal each answer, then try it again from memory.</p></div>
-<div class="re-panel">
-<div class="re-row"><span>Lesson recall deck</span><output id="re-progress" aria-live="polite">1 / ${cards.length}</output></div>
-<p class="re-question" id="re-question">${html_escape(cards[0].q)}</p>
-<p class="re-answer" id="re-answer" hidden>${html_escape(cards[0].a)}</p>
-<div class="re-actions">
-<button id="re-prev" type="button">Previous</button>
-<button id="re-reveal" type="button" class="primary">Reveal answer</button>
-<button id="re-next" type="button">Next</button>
-<button id="re-reset" type="button">Reset</button>
-</div>
-</div>
-<script>(() => {
-const cards = ${script_json(cards)};
-let index = 0, revealed = false;
-const question = document.getElementById('re-question'), answer = document.getElementById('re-answer');
-const progress = document.getElementById('re-progress'), reveal = document.getElementById('re-reveal');
-const render = () => {
-  const card = cards[index];
-  question.textContent = card.q;
-  answer.textContent = card.a;
-  answer.hidden = !revealed;
-  reveal.textContent = revealed ? 'Hide answer' : 'Reveal answer';
-  reveal.setAttribute('aria-expanded', String(revealed));
-  progress.textContent = (index + 1) + ' / ' + cards.length;
-};
-document.getElementById('re-prev').addEventListener('click', () => { index = (index - 1 + cards.length) % cards.length; revealed = false; render(); });
-document.getElementById('re-next').addEventListener('click', () => { index = (index + 1) % cards.length; revealed = false; render(); });
-reveal.addEventListener('click', () => { revealed = !revealed; render(); });
-document.getElementById('re-reset').addEventListener('click', () => { index = 0; revealed = false; render(); });
-render();
-})();</script>
-</section>`;
+  const items = prompts.slice(0, 10).map(item => ({ question: item.question.slice(0, 500), answer: item.answer.slice(0, 1200) }));
+  if (items.length < 2) {
+    const support = [input.intro, ...points].filter(Boolean).join(' ').slice(0, 1200) || `Review how the ideas in ${title} fit together.`;
+    items.push({ question: `Summarize the key idea of ${title} in your own words.`, answer: support });
+  }
+  const topic = (input.topic || '').trim().slice(0, 300);
+  const config = {
+    title,
+    prompt: `Review ${topic || title} by answering each question from memory, revealing the answer, and rating how well you recalled it.`,
+    items
+  };
+  return `<section class="stack" data-pl="retrieval-practice" aria-label="${html_escape(title)} retrieval practice"><script type="application/json" class="pl-config">${script_json(config)}</script></section>`;
 };

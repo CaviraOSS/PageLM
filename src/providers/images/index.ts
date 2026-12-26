@@ -1,5 +1,5 @@
 import { read_json } from '../http.ts';
-import { normalize_provider, provider_settings } from '../llm/index.ts';
+import { normalize_provider, provider_custom_base, provider_settings } from '../llm/index.ts';
 
 type env = Record<string, string | undefined>;
 export type generated_image = { data: Uint8Array; mime: 'image/png' | 'image/jpeg' };
@@ -60,7 +60,7 @@ const openai_image = async (provider: string, model: string, prompt: string, env
   const settings = provider_settings(provider, env).settings;
   if (settings.protocol !== 'openai' && provider !== 'leaflow' && provider !== 'openai') throw new Error('image provider unsupported');
   const base = new URL(settings.address), local = loopback(base);
-  const custom_http = (provider === 'openai' || provider === 'leaflow') && env[provider === 'leaflow' ? 'LEAFLOW_BASE_URL' : 'OPENAI_BASE_URL'];
+  const custom_http = provider_custom_base(provider, env);
   if (base.username || base.password || base.search || base.hash || (base.protocol !== 'https:' && !((settings.proxy || custom_http) && base.protocol === 'http:' && local))) throw new Error('invalid image url');
   if (!settings.key && !(settings.proxy && local)) throw new Error('model credentials missing');
   const url = new URL(base);
@@ -77,7 +77,7 @@ const openai_image = async (provider: string, model: string, prompt: string, env
   if (typeof image.b64_json === 'string') return decode_base64(image.b64_json);
   if (typeof image.url !== 'string' || image.url.length > 4096) throw new Error('invalid image response');
   const source = new URL(image.url);
-  if (source.username || source.password || source.search || source.hash || !(source.protocol === 'https:' || (source.protocol === 'http:' && local && loopback(source)))) throw new Error('invalid image url');
+  if (source.username || source.password || source.hash || !(source.protocol === 'https:' || (source.protocol === 'http:' && local && loopback(source)))) throw new Error('invalid image url');
   const download = await fetch(source, { redirect: 'error', signal });
   return await read_image(download, signal);
 };

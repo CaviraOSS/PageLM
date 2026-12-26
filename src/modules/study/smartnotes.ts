@@ -5,7 +5,9 @@ import { files_full, list_files, open_db, owner_key, save_file } from '../db/sql
 import { realtime_jobs } from '../realtime/jobs.ts';
 import { get_attachment } from '../planner/index.ts';
 import { resolve_notes, notes_format, notes_prompt, parse_notes, type notes_input as input, type notes } from './notes_schema.ts';
-import { render_notes } from './notes_pdf.ts';
+import { notes_validate_text, render_notes, type notes_source } from './notes_pdf.ts';
+import { notes_block_text_parts, notes_component_text } from './notes_kit.ts';
+import { notes_styles_payload, resolve_notes_style } from './notes_styles.ts';
 import { learning_context, record_event } from '../ai/learning.ts';
 import { research_assets_from } from '../ai/assets.ts';
 import { research_context, research_topic, web_research_enabled, type research_result } from '../web/research.ts';
@@ -13,6 +15,7 @@ import { run_image_task, run_text_task, TaskRoutingError } from '../../providers
 import { generate_with } from '../../providers/llm/index.ts';
 
 export { notes_input } from './notes_schema.ts';
+export { notes_styles, notes_styles_payload, notes_style_ids, notes_style_spec, resolve_notes_style, default_notes_style } from './notes_styles.ts';
 let jobs: ReturnType<typeof realtime_jobs> | undefined, database: DatabaseSync | undefined;
 const db = () => {
   if (database) return database;
@@ -50,6 +53,71 @@ const allowed_error = (err: unknown): string | null => {
   if (err instanceof TaskRoutingError) return err.message.slice(0, 500);
   if (err instanceof Error && ['unsupported characters', 'storage full'].includes(err.message)) return err.message;
   return null;
+};
+
+const strip_markup = (html: string) => html
+  .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/&(?:nbsp|amp|lt|gt|quot);/gi, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+export const notes_text_values = (note: notes, sources: notes_source[]): string[] => {
+  const values: string[] = [note.title, note.subtitle, note.summary, note.imagePrompt, note.diagram.title];
+  for (const node of note.diagram.nodes) values.push(node.label);
+  for (const edge of note.diagram.edges) if (edge.label) values.push(edge.label);
+  for (const section of note.sections) {
+    values.push(section.heading);
+    for (const block of section.blocks) {
+      if (block.type === 'paragraph') values.push(block.text);
+      else if (block.type === 'callout') values.push(block.label, block.text);
+      else if (block.type === 'list') { values.push(block.title, ...block.items); }
+      else if (block.type === 'table') { values.push(...block.columns, ...block.rows.flat()); }
+      else if (block.type === 'example') values.push(block.question, block.explanation);
+      else if (block.type === 'image') values.push(block.caption, block.alt || '', block.credit || '', block.license || '');
+      else if (block.type === 'component') {
+        if (block.caption) values.push(block.caption);
+        values.push(...notes_block_text_parts(block.props));
+      } else if (block.type === 'html') {
+        if (block.title) values.push(block.title);
+        if (block.caption) values.push(block.caption);
+        values.push(strip_markup(block.html));
+      }
+    }
+  }
+  for (const term of note.keyTerms) values.push(term.term, term.definition);
+  for (const item of note.questions) values.push(item.question, item.answer);
+  for (const source of sources) {
+    values.push(source.title, source.domain || '', source.snippet || '', source.excerpt || '', source.url);
+  }
+  return values.filter(value => typeof value === 'string' && value.trim().length > 0);
+};
+
+// Project rich blocks to plain list/paragraph text as a last-resort fallback.
+export const vector_fallback_note = (note: notes): notes => {
+  const { format: _format, ...rest } = note;
+  const sections = note.sections.map(section => ({
+    heading: section.heading,
+    blocks: section.blocks.flatMap(block => {
+      if (block.type === 'component') {
+        const lines = [
+          ...(block.caption ? [block.caption] : []),
+          ...notes_component_text(block.name, block.props)
+        ]
+          .map(line => line.replace(/^•\s*/, '').replace(/\s*→\s*/g, ' -> ').slice(0, 800))
+          .filter(Boolean)
+          .slice(0, 12);
+        return lines.length ? [{ type: 'list' as const, title: '', items: lines }] : [];
+      }
+      if (block.type === 'html') {
+        const text = [block.title, block.caption, strip_markup(block.html)].filter(Boolean).join(' — ').slice(0, 4000);
+        return text ? [{ type: 'paragraph' as const, text }] : [];
+      }
+      return [block];
+    })
+  })).filter(section => section.blocks.length);
+  if (!sections.length) sections.push({ heading: 'Overview', blocks: [{ type: 'paragraph', text: (note.summary || note.title).slice(0, 4000) }] });
+  return { ...rest, sections };
 };
 
 export const start_notes = (token: string, input: input) => {
@@ -107,9 +175,20 @@ export const start_notes = (token: string, input: input) => {
     }
     queue.emit(id, { type: 'phase', value: 'designing' });
     const media = new Map(research?.images.map(item => [item.src, { data: item.data, mime: item.mime }]) || []);
-    const bytes = await render_notes(parsed, {
-      theme: input.theme, image, images: media, sources: assets.sources
-    });
+    const style = resolve_notes_style(input.style) ?? undefined;
+    await notes_validate_text(notes_text_values(parsed, assets.sources));
+    let bytes: Uint8Array;
+    try {
+      bytes = await render_notes(parsed, {
+        theme: input.theme, style, image, images: media, sources: assets.sources
+      });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'unsupported characters') throw err;
+      console.error('smartnotes rich render failed, using text fallback', err);
+      bytes = await render_notes(vector_fallback_note(parsed), {
+        theme: input.theme, style, image, images: media, sources: assets.sources
+      });
+    }
     if (!save_file(db(), 'notes', owner_key(token), id, bytes)) throw new Error('storage full');
     queue.emit(id, { type: 'file', file: `/storage/smartnotes/${id}.pdf`, provider: routed.provider, model: routed.model, providerLabel: routed.providerLabel, ...(cover_model ? { imageProvider: cover_model.provider, imageModel: cover_model.model } : {}), sources: assets.sources.length });
     void record_event(token, { kind: 'notes', topic: input.topic || parsed.title, detail: parsed.title }).catch(() => {});

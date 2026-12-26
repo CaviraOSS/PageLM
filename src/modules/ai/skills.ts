@@ -1,3 +1,5 @@
+import { interactive_component_guide, interactive_component_prompt } from './components.ts';
+
 export type lesson_skill = {
   id: string;
   title: string;
@@ -15,14 +17,34 @@ const lesson_design = `Design the lesson around one clear learning outcome.
 - Use tables only for real comparisons, lists only for genuinely parallel items, and callouts only for a key idea or a common misconception.
 - Define important terms where they appear and end with 3-6 short active-recall questions that test understanding, not trivia.`;
 
-const interactive_html = `Use an interactive html block only when changing an input or stepping through a process reveals a non-obvious relationship (simulation, parameter explorer, graph/geometry construction, algorithm trace, balance/equilibrium, formula calculator with explanation). If the concept is mainly a definition, list, timeline of facts or simple calculation, omit html completely. A plain static card, decorative buttons, a quiz disguised as a widget, or a generic stopwatch/calculator is never acceptable. Prefer one excellent widget and never exceed two per lesson.
+const interactive_html = `EVERY response MUST include exactly one relevant interactive html block in a section — including greetings, brief replies, definitions, lists and timelines. Never omit the html block and never add more than one. Choose the most relevant component from the bundled catalog and build it around the actual question so the learner can manipulate an input, step through a process, sort/match ideas, or practise recall. A plain static card, decorative buttons, a generic placeholder or an off-topic widget is never acceptable.
+
+PageLM's kit is bundled into every embed: window.PL plus polished dark components and tokens. Use it instead of rebuilding basic UI. Cards and buttons are borderless: separate surfaces with dark tone contrast and spacing, never white/gray outline borders; keep focus-visible outlines for accessibility:
+- Tokens: var(--bg), var(--surface), var(--raised), var(--line), var(--ink), var(--muted), var(--accent), var(--good), var(--warn), var(--bad), var(--radius). Never set html/body background or global font; PageLM injects the dark base and kit stylesheet.
+- Layout/content classes: .pl-card, .panel, .pl-grid, .pl-split, .pl-callout[data-tone="good|warn|bad"], .pl-kpi, .pl-meter, .pl-timeline, .pl-table-wrap, .pl-formula, .pl-badge, .pl-field / .pl-field-head, .pl-seg, .pl-toggle, .hint, .row, .stack.
+- Declarative widgets (markup only; auto-mounted by the kit):
+  * Stepper: <div data-pl="stepper"><div data-step>...</div><div data-step>...</div></div> — kit adds step counter, progress dots, Previous/Next/Restart.
+  * Tabs: <div data-pl="tabs"><div class="pl-tablist"><button data-tab="a">A</button><button data-tab="b">B</button></div><section data-panel="a">...</section><section data-panel="b">...</section></div>.
+  * Multiple-choice check: <div data-pl="choice" data-explain="Why the answer follows."><p class="pl-choice-q">Question</p><button data-option data-correct>Right</button><button data-option>Distractor</button></div> (optional data-feedback on a wrong option).
+  * Reveal card: <div data-pl="reveal"><p class="pl-reveal-q">Prompt</p><div data-answer>Answer</div></div>.
+  * Accordion: <details class="pl-accordion"><summary>Title</summary>...</details>; wrap several in <div data-pl="accordion" data-single> for one-open-at-a-time.
+  * Hotspots: <div data-pl="hotspots"><!-- inline SVG diagram --><button data-hotspot style="left:40%;top:55%"><span class="pl-hotspot-tip">Label</span></button></div>.
+- Preferred config-driven components (no JS needed; the kit runtime mounts them):
+  * Markup: <section class="stack" data-pl="COMPONENT_ID"><script type="application/json" class="pl-config">{...JSON config...}</script></section>. Keep the JSON valid and escape any closing script tag. Every config needs a specific title and prompt plus real topic content.
+  * Use the catalog below to pick the best id and the component guide for its exact config shape. Numeric and plot labs give designed sliders and explanations; the 3D scene components (molecule-viewer, solid-viewer, vector-3d, orbital-viewer, orbit-viewer, surface-3d) use the locally bundled Three.js for spatial structure and are preferred over custom scripts whenever 3D genuinely helps; choice/sort/sequence/match/flashcards/retrieval/confidence/steps/timeline/cloze/input/highlight/letter/checklist/priority/decision/proscons/concept labs cover recall, processes, sorting and evaluation; color-mixer, pixel-art and dice-lab cover playful exploration.
+  * For greetings or brief replies, still emit one component — usually retrieval-practice or flashcards with real questions and answers from the reply and topic — and never use placeholder copy.
+- Legacy declarative and scripted widgets remain available when no config component fits:
+- Scripted widgets (call PL from your inline vanilla script):
+  * PL.plot('#chart', { x:{min,max,label}, y:{min,max,label}, series:[{fn:x=>..., label, color}], points:[{x,y,label}], markers:[{x,label},{y,label}], height }) draws an accessible SVG chart with axes, ticks, legend and a hover probe; chart.update({...}) redraws live.
+  * PL.bars('#bars', { labels:['A','B'], values:[3,5], format:v=>v+'%' }).
+  * PL.three('#scene', (THREE, ctx) => { const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x58c7ff, roughness: .35, emissive: 0x58c7ff, emissiveIntensity: .12 })); ctx.add(mesh); return { update: (t) => { mesh.rotation.y = t * .45; } }; }, { height: 300, camera: [3, 2, 4], autoRotate: false, label: 'Icosahedron' }). ctx exposes scene, camera, renderer, add(), grid(), background(), onUpdate(), setCamera(); Three.js loads locally on demand — never add a script src or CDN, and use 3D only when spatial structure matters (molecules, orbitals, solids, geometry, vectors, fields). Use a vivid but harmonious palette (sky, amber, coral, violet, mint) with emissive accents on a deep dark stage. Match PageLM's design: dark graphite surfaces, no white/gray outline borders around cards or buttons (separate surfaces with background tones and spacing), and keep focus-visible outlines for accessibility.
+  * PL.ticker((t, dt) => {...}, { root: '#sim' }) drives custom canvas/SVG animation and pauses offscreen/reduced-motion; PL.bind('#mass', '#massOut', { format: v => (+v).toFixed(1) + ' kg' }) wires inputs; PL.mount() re-runs declarative setup after changing DOM.
 
 Single-file contract:
-- Output one fragment with <style> and <script> inline and vanilla JavaScript only. No external URLs, imports, web fonts, images (only data: URIs), fetch/XHR, forms, iframes, links or storage APIs.
-- Do not set html/body background or global font; PageLM injects dark base styles and variables: var(--bg), var(--surface), var(--raised), var(--line), var(--ink), var(--muted), var(--accent), var(--good), var(--warn), var(--bad), var(--radius). Reuse host classes .card/.panel/.grid/.row/.stack/.badge/.pill/.hint/.primary/.good/.warn/.bad when useful.
-- Required anatomy: (1) bold heading naming the actual concept + one-line instruction; (2) a visual workspace (inline SVG/canvas/CSS diagram or clear data display); (3) 2-5 meaningful labelled controls (range, select, radio, toggle, step buttons, presets), each with a <label> or aria-label; (4) live output values and a plain-language sentence explaining what changed and why; (5) a Reset button restoring defaults.
-- Interactions must start in a useful default state, update on input immediately, handle zero/negative/bounds safely, format units, and work on narrow screens. Keep it under 48 KB and support prefers-reduced-motion. Avoid setInterval loops; use requestAnimationFrame only when needed.
-- Make every label and explanation specific to the question topic. Never emit placeholder words such as "concept", "parameter", "example" or "item" as visible copy. Never title a widget "Interactive example", "<Concept> Explorer", "Simulation", "Visualizer" or "Playground"; the title must name the specific concept and the relationship shown. Include at least two meaningful input controls (not just a Reset button) and no setInterval loops.
+- Output one fragment with inline <style> and <script> only when needed and vanilla JavaScript only. No external URLs, imports, web fonts, images (only data: URIs), fetch/XHR, forms, iframes, links or storage APIs. Components come from the bundled window.PL kit.
+- Required anatomy: (1) bold heading naming the actual concept + one-line instruction; (2) a visual workspace (PL.plot, PL.bars, PL.three, inline SVG/canvas/CSS diagram or clear data display); (3) 2-5 meaningful labelled controls (range, select, radio, toggle, step buttons, presets) with a <label> or aria-label, or a substantive kit widget such as stepper/choice/tabs; (4) live output values and a plain-language sentence explaining what changed and why; (5) a Reset button restoring defaults (stepper and choice include reset behavior).
+- Interactions must start in a useful default state, update on input immediately, handle zero/negative/bounds safely, format units, and work on narrow screens. Keep it under 48 KB and support prefers-reduced-motion. Avoid setInterval loops; use PL.ticker or requestAnimationFrame only when needed.
+- Make every label and explanation specific to the question topic. Never emit placeholder words such as "concept", "parameter", "example" or "item" as visible copy. Never title a widget "Interactive example", "<Concept> Explorer", "Simulation", "Visualizer" or "Playground"; the title must name the specific concept and the relationship shown. Include at least two meaningful input controls (not just a Reset button) or a substantial kit widget.
 
 Reliable skeleton to adapt (replace all copy, the formula and visual with the real concept; this skeleton is not a finished lesson):
 <section class="stack" aria-label="Slope explorer">
@@ -71,7 +93,7 @@ const systems_timeline = `Systems and humanities skill: for economics/politics u
 
 export const lesson_skills: lesson_skill[] = [
   { id: 'lesson-design', title: 'Lesson design', when: 'every lesson', core: true, priority: 100, content: lesson_design },
-  { id: 'interactive-html', title: 'Interactive HTML', when: 'every lesson; apply the usefulness gate before adding html', core: true, priority: 90, content: interactive_html },
+  { id: 'interactive-html', title: 'Interactive HTML', when: 'every response; always include exactly one interactive html block', core: true, priority: 90, content: interactive_html },
   {
     id: 'math-graph', title: 'Math and graphs', when: 'math, algebra, calculus, geometry, statistics or plotting questions', priority: 80,
     match: /\b(?:math|maths|algebra|calculus|derivative|integral|function|equation|graph|geometry|triangle|circle|slope|parabola|polynomial|matrix|vector|trigonometry|sine|cosine|probability|statistics|mean|median|variance|distribution|theorem|fraction|logarithm|exponent|prime|ratio|percentage)\b/i,
@@ -109,5 +131,5 @@ export const select_lesson_skills = (topic: string, limit = 1) => {
 
 export const lesson_skill_prompt = (topic: string) => {
   const skills = select_lesson_skills(topic);
-  return `\n\nApply these study-lesson skills (${skills.map(skill => skill.id).join(', ')}):\n${skills.map(skill => `### ${skill.title}\n${skill.content}`).join('\n\n')}`;
+  return `\n\nApply these study-lesson skills (${skills.map(skill => skill.id).join(', ')}):\n${skills.map(skill => `### ${skill.title}\n${skill.content}`).join('\n\n')}\n\n### Bundled interactive component catalog\n${interactive_component_guide()}\n\n${interactive_component_prompt()}`;
 };

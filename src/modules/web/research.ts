@@ -482,7 +482,7 @@ export const research_context = (result: research_result | null | undefined, opt
   }
   const image_lines: string[] = [];
   if (result.images.length) {
-    image_lines.push('<image_candidates note="Reference only via imageId. Never invent an id or URL. Pick the most relevant candidate for an image block.">');
+    image_lines.push('<image_candidates note="Reference only via imageId. Never invent an id or URL. Attach 1-3 of the most relevant candidates as image blocks, each with a caption explaining what the learner should notice.">');
     for (const image of result.images) {
       image_lines.push(`[${image.refId}] ${neutralize(image.title)} — ${neutralize(image.description.slice(0, 240))} (${image.credit})`);
     }

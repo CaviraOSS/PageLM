@@ -12,10 +12,11 @@ import { suggest_task } from '../planner/ai.ts';
 import { study_model, parse_json_text } from '../ai/route.ts';
 import { output_format } from '../ai/schema.ts';
 import { parse_upload } from '../documents/upload.ts';
+import { extract } from '../documents/extract.ts';
 import { schedule, type slot, type task } from '../planner/scheduler.ts';
 
 type file_meta = { id: string; taskId: string; filename: string; originalName: string; mimeType: string; size: number; uploadedAt: string };
-type stored_task = task & { files?: file_meta[]; updatedAt: string; metrics?: { sessions?: number; minutesSpent?: number } };
+type stored_task = task & { title?: string; files?: file_meta[]; updatedAt: string; metrics?: { sessions?: number; minutesSpent?: number } };
 type file = { filename: string; mime: string; data: Buffer };
 const fields = z.object({
   title: z.string().trim().min(1).max(500), course: z.string().trim().max(200).optional(),
@@ -44,10 +45,13 @@ const db = () => {
   return database = planner_db();
 };
 const get_task = (key: string, id: string) => db().prepare('select data from tasks where owner = ? and id = ?').get(key, id);
+const source_usage = (key: string) => {
+  const row = db().prepare('select coalesce(sum(length(f.data)), 0) as n from task_files f join tasks t on t.id = f.task where t.owner = ?').get(key);
+  return { used: Number(row?.n || 0), limit: source_limit() };
+};
 const sources_full = (key: string, files: file[]) => {
   if (!files.length) return false;
-  const used = db().prepare('select coalesce(sum(length(f.data)), 0) as n from task_files f join tasks t on t.id = f.task where t.owner = ?').get(key);
-  return Number(used?.n) + files.reduce((sum, file) => sum + file.data.length, 0) > source_limit();
+  return source_usage(key).used + files.reduce((sum, file) => sum + file.data.length, 0) > source_limit();
 };
 const list_tasks = (key: string) => db().prepare('select data from tasks where owner = ? order by due limit 1000').all(key).map(row => JSON.parse(String(row.data)) as stored_task);
 const save_task = (key: string, value: stored_task) => db().prepare('update tasks set due = ?, data = ? where owner = ? and id = ?').run(value.dueAt, JSON.stringify(value), key, value.id);
@@ -129,16 +133,16 @@ export async function tasks(req: NextRequest, parts: string[]) {
   if (!allowed(req)) return invalid('forbidden', 403);
   const session = get_session(req, req.method === 'GET');
   if (!session) return invalid('unauthorized', 401);
-  const key = owner_key(session.token), [id, resource, file_id] = parts;
+  const key = owner_key(session.token), [id, resource, file_id, action] = parts;
   const respond = (data: unknown, status = 200) => set_session(reply(data, status), req, session);
-  if (parts.length > 3) return invalid('not found', 404);
+  if (parts.length > 4) return invalid('not found', 404);
   if (req.method === 'GET' && !id) {
     const parsed = filter_input.safeParse(Object.fromEntries(req.nextUrl.searchParams));
     if (!parsed.success) return invalid('invalid filter');
     const { status = null, course = null, dueBefore } = parsed.data;
     const due = dueBefore ? new Date(dueBefore).toISOString() : null;
     const rows = db().prepare("select data from tasks where owner = ? and (? is null or json_extract(data, '$.status') = ?) and (? is null or json_extract(data, '$.course') = ?) and (? is null or due <= ?) order by due limit 1000").all(key, status, status, course, course, due, due);
-    return respond({ ok: true, tasks: rows.map(row => JSON.parse(String(row.data))) });
+    return respond({ ok: true, tasks: rows.map(row => JSON.parse(String(row.data))), storage: source_usage(key) });
   }
   if (req.method === 'POST' && (!id || (id === 'ingest' && parts.length === 1))) {
     let raw: unknown, files: file[] = [];
@@ -169,12 +173,34 @@ export async function tasks(req: NextRequest, parts: string[]) {
     return created === 'ok' ? respond({ ok: true, task }) : invalid(created === 'sources' ? 'source storage full' : 'task limit reached', 409);
   }
   if (!id || !z.uuid().safeParse(id).success) return invalid('task not found', 404);
-  if (req.method === 'GET' && resource === 'files' && parts.length === 3 && z.uuid().safeParse(file_id).success) {
+  if (req.method === 'GET' && resource === 'files' && z.uuid().safeParse(file_id).success) {
     const row = db().prepare('select f.data, t.data as task from task_files f join tasks t on t.id = f.task where t.owner = ? and t.id = ? and f.id = ?').get(key, id, file_id);
     if (!row || !(row.data instanceof Uint8Array)) return invalid('file not found', 404);
     const task = JSON.parse(String(row.task)) as stored_task;
     const file = task.files?.find(item => item.id === file_id);
     if (!file) return invalid('file not found', 404);
+    if (parts.length === 4 && action === 'preview') {
+      let text: string;
+      try { text = await extract({ mime: file.mimeType, data: Buffer.from(row.data) }, req.signal); }
+      catch (error) {
+        const message = error instanceof Error ? error.message : '';
+        if (message === 'document too large') return respond({ ok: false, error: 'document too large' }, 413);
+        if (message === 'unsupported document') return respond({ ok: false, error: 'preview unavailable for this file type' }, 415);
+        if (message === 'extraction aborted') return respond({ ok: false, error: 'request aborted' }, 400);
+        if (message === 'invalid document') return respond({ ok: false, error: 'source has no readable text' }, 422);
+        return respond({ ok: false, error: 'preview unavailable' }, 422);
+      }
+      const limit = 200000, clipped = text.length > limit ? text.slice(0, limit) : text;
+      return respond({
+        ok: true,
+        preview: {
+          name: file.originalName, mime: file.mimeType, uploadedAt: file.uploadedAt,
+          taskId: task.id, taskTitle: task.title || '',
+          text: clipped, chars: text.length, words: clipped.trim() ? clipped.trim().split(/\s+/).length : 0, truncated: text.length > limit
+        }
+      });
+    }
+    if (parts.length !== 3) return invalid('not found', 404);
     const filename = encodeURIComponent(file.originalName).replace(/['()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
     return new Response(new Uint8Array(row.data), { headers: { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename*=UTF-8''${filename}`, 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' } });
   }

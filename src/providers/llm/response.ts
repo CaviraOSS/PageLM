@@ -21,6 +21,16 @@ const request_error = (status?: number): ProviderError => {
 export const model_request_error = (status: number) => request_error(status);
 export const retryable_model_status = (status: number) => [400, 404, 405, 415, 422, 501].includes(status);
 
+export type usage_metrics = { input_tokens?: number; output_tokens?: number; total_tokens?: number; estimated?: boolean };
+
+type raw_usage = {
+  prompt_tokens?: unknown;
+  completion_tokens?: unknown;
+  total_tokens?: unknown;
+  input_tokens?: unknown;
+  output_tokens?: unknown;
+};
+
 type payload = {
   done?: boolean;
   done_reason?: string;
@@ -29,9 +39,39 @@ type payload = {
   type?: string;
   delta?: { type?: string; stop_reason?: string; text?: string; content?: unknown; refusal?: unknown };
   content_block?: { type?: string; text?: string };
-  message?: { content?: unknown; stop_reason?: string };
+  message?: { content?: unknown; stop_reason?: string; usage?: raw_usage };
+  usage?: raw_usage;
+  prompt_eval_count?: unknown;
+  eval_count?: unknown;
   choices?: { finish_reason?: string; text?: string; delta?: { content?: unknown; refusal?: unknown; extra_content?: { google?: { thought?: boolean } } }; message?: { refusal?: unknown; content?: unknown } }[];
   content?: { type?: string; text?: string }[];
+};
+
+const token_count = (value: unknown): number | undefined => {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return undefined;
+  return Math.min(1_000_000_000_000, Math.round(value));
+};
+
+const extract_usage = (data: payload, protocol: 'ollama' | 'claude' | 'openai', local: boolean): usage_metrics => {
+  const usage = data.usage || (protocol === 'claude' ? data.message?.usage : undefined);
+  const result: usage_metrics = {};
+  if (usage) {
+    const input = token_count(usage.prompt_tokens ?? usage.input_tokens);
+    const output = token_count(usage.completion_tokens ?? usage.output_tokens);
+    const total = token_count(usage.total_tokens);
+    if (input !== undefined) result.input_tokens = input;
+    if (output !== undefined) result.output_tokens = output;
+    if (total !== undefined) result.total_tokens = total;
+    else if (input !== undefined && output !== undefined) result.total_tokens = input + output;
+  }
+  if (local) {
+    const input = token_count(data.prompt_eval_count);
+    const output = token_count(data.eval_count);
+    if (input !== undefined) result.input_tokens = input;
+    if (output !== undefined) result.output_tokens = output;
+    if (input !== undefined && output !== undefined) result.total_tokens = input + output;
+  }
+  return result;
 };
 
 const join_parts = (content: unknown): string | undefined => {
@@ -46,7 +86,7 @@ const extract_nonstream = (data: payload, provider: string, protocol: 'ollama' |
     : data?.choices?.[0]?.message?.content;
   if (Array.isArray(content) && provider === 'litellm') content = join_parts(content);
   if (typeof content !== 'string' || content.length > 128000) throw new ProviderError('invalid model response', 'invalid');
-  return content;
+  return { content, usage: extract_usage(data, protocol, local) };
 };
 
 type stream_options = {
@@ -55,6 +95,7 @@ type stream_options = {
   local: boolean;
   schema?: Record<string, unknown>;
   on_token?: (text: string) => void;
+  on_usage?: (usage: usage_metrics) => void;
 };
 
 const stream_error = (error: unknown): ProviderError => {
@@ -69,11 +110,19 @@ const stream_error = (error: unknown): ProviderError => {
 const read_stream = async (response: Response, options: stream_options, limit = 256000) => {
   const reader = response.body?.getReader();
   if (!reader) throw new ProviderError('invalid model response', 'invalid');
-  const { provider, protocol, local, schema, on_token } = options;
+  const { provider, protocol, local, schema, on_token, on_usage } = options;
   const decoder = new TextDecoder();
   let bytes = 0, content = '', finish = '', refused = false, saw_content = false;
   let buffer = '', plain = '', plain_active = false;
   const data_lines: string[] = [];
+  let usage: usage_metrics = {};
+  const merge_usage = (data: payload) => {
+    const next = extract_usage(data, protocol, local);
+    if (next.input_tokens !== undefined) usage.input_tokens = next.input_tokens;
+    if (next.output_tokens !== undefined) usage.output_tokens = next.output_tokens;
+    if (next.total_tokens !== undefined) usage.total_tokens = next.total_tokens;
+    else if (usage.input_tokens !== undefined && usage.output_tokens !== undefined) usage.total_tokens = usage.input_tokens + usage.output_tokens;
+  };
 
   const append = (text: string) => {
     if (!text) return;
@@ -86,6 +135,7 @@ const read_stream = async (response: Response, options: stream_options, limit = 
   const consume = (data: payload) => {
     if (!data || typeof data !== 'object') throw new ProviderError('invalid model response', 'invalid');
     if (data.error) throw stream_error(data.error);
+    merge_usage(data);
     if (protocol === 'claude') {
       if (data.type === 'error') throw stream_error(data.error || data);
       if (data.type === 'content_block_start' && data.content_block?.type === 'text' && typeof data.content_block.text === 'string') append(data.content_block.text);
@@ -189,6 +239,7 @@ const read_stream = async (response: Response, options: stream_options, limit = 
   }
   if (finish === 'length' || (schema && refused)) throw new ProviderError('incomplete model response', 'incomplete');
   if (!saw_content) throw new ProviderError('invalid model response', 'invalid');
+  if (on_usage && Object.keys(usage).length) on_usage({ ...usage });
   return content;
 };
 
@@ -200,7 +251,8 @@ export const read_model_response = async (response: Response, options: stream_op
       if (err instanceof Error && err.message === 'model request failed') throw new ProviderError('model request failed', 'request');
       throw err;
     }
-    const content = extract_nonstream(data, options.provider, options.protocol, options.local, options.schema);
+    const { content, usage } = extract_nonstream(data, options.provider, options.protocol, options.local, options.schema);
+    if (options.on_usage && Object.keys(usage).length) options.on_usage(usage);
     if (options.on_token && content) options.on_token(content);
     return content;
   }
@@ -212,7 +264,8 @@ export const read_model_response = async (response: Response, options: stream_op
       if (err instanceof Error && err.message === 'model request failed') throw new ProviderError('model request failed', 'request');
       throw err;
     }
-    const content = extract_nonstream(data, options.provider, options.protocol, options.local, options.schema);
+    const { content, usage } = extract_nonstream(data, options.provider, options.protocol, options.local, options.schema);
+    if (options.on_usage && Object.keys(usage).length) options.on_usage(usage);
     if (options.on_token && content) options.on_token(content);
     return content;
   }

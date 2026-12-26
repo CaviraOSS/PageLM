@@ -13,14 +13,51 @@ const script = z.object({ title: z.string().trim().min(1).max(500), summary: z.s
 const format = output_format(script);
 type segment = z.infer<typeof script>['segments'][number];
 let jobs: ReturnType<typeof realtime_jobs> | undefined, database: DatabaseSync | undefined;
+export const podcast_styles = ['explainer', 'deep-dive', 'quick-review', 'exam-prep', 'story', 'debate'] as const;
+export const podcast_lengths = ['short', 'standard', 'long'] as const;
+export type podcast_style = typeof podcast_styles[number];
+export type podcast_length = typeof podcast_lengths[number];
+const style_guides: Record<podcast_style, string> = {
+  explainer: 'Explain ideas clearly and progressively, checking understanding as you go.',
+  'deep-dive': 'Go deeper into mechanisms, evidence, examples and common misconceptions.',
+  'quick-review': 'Keep it brisk and focused on the highest-yield facts for revision.',
+  'exam-prep': 'Frame key ideas as likely exam questions, model answers and traps to avoid.',
+  story: 'Use a narrative through-line with concrete scenes and examples.',
+  debate: 'Have the hosts respectfully test different interpretations and evidence.'
+};
+const length_targets: Record<podcast_length, string> = {
+  short: 'Keep it compact: exactly 8 tight alternating segments.',
+  standard: 'Use 10 to 12 alternating segments with a clear beginning, middle and recap.',
+  long: 'Use 14 to 16 alternating segments and explore subtopics thoroughly before a final recap.'
+};
 const db = () => {
   if (database) return database;
   const store = open_db('podcasts.sqlite');
   store.exec('create table if not exists podcasts (id text primary key, owner text not null, audio blob not null, created integer not null); create index if not exists podcasts_owner on podcasts(owner, created)');
+  store.exec('create table if not exists podcast_meta (id text primary key, owner text not null, topic text not null, title text not null, summary text not null, style text not null, format_length text not null, script text not null, created integer not null); create index if not exists podcast_meta_owner on podcast_meta(owner, created)');
   return database = store;
 };
-export const list_podcasts = (token: string, cursor: { at: number; id: string } | null) => list_files(db(), 'podcasts', owner_key(token), cursor);
-export const delete_podcast = (token: string, id: string) => !!db().prepare('delete from podcasts where owner = ? and id = ?').run(owner_key(token), id).changes;
+export const list_podcasts = (token: string, cursor: { at: number; id: string } | null) => {
+  const result = list_files(db(), 'podcasts', owner_key(token), cursor);
+  const owner = owner_key(token);
+  const rows = db().prepare('select id, topic, title, summary, style, format_length as length from podcast_meta where owner = ?').all(owner);
+  const meta = new Map(rows.map(row => [String(row.id), row]));
+  return { ...result, files: result.files.map(file => meta.has(String(file.id)) ? { ...file, ...meta.get(String(file.id)) } : file) };
+};
+export const podcast_record = (token: string, id: string) => {
+  const row = db().prepare('select id, topic, title, summary, style, format_length as length, script, created from podcast_meta where owner = ? and id = ?').get(owner_key(token), id);
+  if (!row) return null;
+  let segments: unknown = null;
+  try { segments = JSON.parse(String(row.script)); } catch { segments = null; }
+  const payload = { title: String(row.title), summary: String(row.summary), segments }; 
+  return { id: String(row.id), topic: String(row.topic), title: payload.title, summary: payload.summary, style: String(row.style), length: String(row.length), created: Number(row.created), script: payload };
+};
+export const delete_podcast = (token: string, id: string) => {
+  const owner = owner_key(token);
+  const removed = !!db().prepare('delete from podcasts where owner = ? and id = ?').run(owner, id).changes;
+  if (removed) db().prepare('delete from podcast_meta where owner = ? and id = ?').run(owner, id);
+  return removed;
+};
 export const podcasts_full = (token: string) => files_full(db(), 'podcasts', owner_key(token));
 export const podcast_audio = (token: string, id: string) => {
   const row = db().prepare('select audio from podcasts where id = ? and owner = ?').get(id, owner_key(token));
@@ -120,21 +157,27 @@ export const synthesize = async (segments: segment[], key: string, request: type
   return await transcode(Buffer.concat(chunks), ['-f', 's16le', '-ar', '24000', '-ac', '1', '-i', 'pipe:0', '-f', 'mp3', 'pipe:1'], 16 * 1024 * 1024);
 };
 
-export const start_podcast = (token: string, topic: string) => {
+export const start_podcast = (token: string, topic: string, options: { style?: podcast_style; length?: podcast_length } = {}) => {
   const queue = jobs ||= realtime_jobs(), id = queue.create(token, 'podcast');
   if (!id) return null;
+  const style = podcast_styles.includes(options.style as podcast_style) ? options.style as podcast_style : 'explainer';
+  const length = podcast_lengths.includes(options.length as podcast_length) ? options.length as podcast_length : 'standard';
   void (async () => {
     const provider = process.env.TTS_PROVIDER || 'edge';
     if (provider !== 'openai' && provider !== 'openrouter' && provider !== 'eleven' && provider !== 'google' && provider !== 'voxcpm' && provider !== 'edge' && provider !== 'speechsdk' && provider !== 'gradium') throw new Error('unsupported speech provider');
     const key = provider === 'openai' ? process.env.OPENAI_API_KEY : provider === 'openrouter' ? process.env.OPENROUTER_API_KEY : provider === 'eleven' ? process.env.ELEVEN_API_KEY || process.env.ELEVENLABS_API_KEY : provider === 'voxcpm' ? process.env.VOXCPM_API_KEY : '';
     if (provider !== 'google' && provider !== 'edge' && provider !== 'speechsdk' && provider !== 'gradium' && !key) throw new Error('missing credentials');
-    const raw = await study_model('write a natural educational two-speaker podcast. Return JSON only: title, summary, segments of {spk: A or B, md: spoken text}. Use 8 to 16 alternating segments.', topic, process.env, [], format, undefined, value => { try { script.parse(parse_json_text(value)); return true; } catch { return false; } });
+    const prompt = `write a natural educational two-speaker podcast. Return JSON only: title, summary, segments of {spk: A or B, md: spoken text}. Use 8 to 16 alternating segments. Format: ${style.replace('-', ' ')}. ${style_guides[style]} ${length_targets[length]} Keep each segment concise and speakable.`;
+    const raw = await study_model(prompt, topic, process.env, [], format, undefined, value => { try { script.parse(parse_json_text(value)); return true; } catch { return false; } });
     const data = script.parse(parse_json_text(raw));
     queue.emit(id, { type: 'script', data });
     const progress = (index: number) => queue.emit(id, { type: 'audio_progress', i: index, len: data.segments.length });
     const audio = provider === 'speechsdk' ? await sdk_audio(data.segments) : provider === 'gradium' ? await gradium_audio(data.segments, progress) : await synthesize(data.segments, key || '', fetch, progress, provider);
     if (provider === 'speechsdk') progress(data.segments.length - 1);
     if (!save_file(db(), 'podcasts', owner_key(token), id, audio)) throw new Error('storage full');
+    try {
+      db().prepare('insert or replace into podcast_meta (id, owner, topic, title, summary, style, format_length, script, created) values (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, owner_key(token), topic, data.title, data.summary, style, length, JSON.stringify(data.segments), Date.now());
+    } catch (err) { console.error('podcast metadata save failed', err); }
     const file = `/podcast/download/${id}/podcast.mp3`;
     queue.emit(id, { type: 'audio', file, filename: 'podcast.mp3' });
     queue.emit(id, { type: 'done' });

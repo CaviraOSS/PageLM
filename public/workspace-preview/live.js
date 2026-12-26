@@ -30,10 +30,14 @@ let models_summary = null, models_provider = '', models_data = null;
 let models_summary_loading = false, models_loading = false, models_busy = false, models_loaded = false, models_error = '';
 const model_source_labels = { provider: 'Provider', manual: 'Manual', configured: 'Config' };
 let model_picker_open = false, model_picker_filter = '', model_picker_provider = '';
+let model_picker_restore_focus = null;
 let model_picker_models = Object.create(null), model_picker_loading = '', model_picker_error = '', model_picker_busy = false;
 let model_summary_promise = null;
 let settings_tab = 'appearance', pending_settings_provider = '';
 let settings_models_data = null, settings_models_loading = '', settings_models_error = '', settings_models_busy = false, settings_manual_model = '';
+let instructions_data = null, instructions_templates = [], instructions_loading = false, instructions_error = '', instructions_busy = false;
+let instructions_draft_text = '', instructions_draft_enabled = true, instructions_draft_ready = false;
+let usage_data = null, usage_loading = false, usage_error = '', pricing_busy = false;
 let routing_data = null, routing_loading = false, routing_error = '';
 let task_picker_open = false, task_picker_task = '', task_picker_filter = '', task_picker_busy = false;
 composer = () => original_composer()
@@ -94,45 +98,46 @@ render = (options = {}) => {
 const safe_media_src = src => typeof src === 'string' && (/^\/api\/v1\/media\/[a-f0-9-]{36}\.(?:png|jpg)$/i.test(src) || /^\/storage\/[a-z0-9/_-]+\.(?:png|jpg|jpeg)$/i.test(src));
 const safe_link_url = url => typeof url === 'string' && /^https?:\/\//i.test(url);
 const interactive_styles = `
-:root{color-scheme:dark;--bg:#0b0c10;--surface:#14161c;--raised:#1b1e26;--ink:#eef1f7;--muted:#9aa1b2;--line:rgba(255,255,255,.11);--accent:#a9c2ff;--good:#9fe0b0;--warn:#f2c98a;--bad:#f29a9a;--radius:14px}
+:root{color-scheme:dark;--bg:#050505;--surface:#09090a;--raised:#121214;--ink:#f2f2f0;--muted:#9b9b9e;--line:#ffffff1c;--accent:#e8e8e5;--accent-ink:#0a0a0a;--accent-soft:#ffffff14;--focus-ring:#5f70ad;--good:#9fe0b0;--warn:#f2c98a;--bad:#f29a9a;--radius:12px}
 *{box-sizing:border-box}
 html{background:transparent}
-body{margin:0;padding:16px;background:radial-gradient(900px 320px at 15% -20%,rgba(169,194,255,.09),transparent 65%),#0b0c10;color:var(--ink);font:13.5px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}
-h1,h2,h3,h4{margin:0 0 8px;color:#f6f8fd;letter-spacing:-.03em;line-height:1.25}
+body{margin:0;padding:18px;background:transparent;color:var(--ink);font:13.5px/1.58 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}
+h1,h2,h3,h4{margin:0 0 9px;color:#f6f6f4;letter-spacing:-.03em;line-height:1.24}
 h1{font-size:20px}h2{font-size:17px}h3{font-size:14.5px}
-p{margin:0 0 10px;color:#c6cad6}
+p{margin:0 0 10px;color:#c7c7c9}
 small,.hint,.muted{color:var(--muted);font-size:11.5px}
-label{display:block;font-size:11.5px;color:var(--muted);font-weight:600;letter-spacing:.01em;margin-bottom:4px}
-button,.button{appearance:none;font:inherit;font-weight:600;color:#eaf0ff;background:linear-gradient(180deg,#232838,#1a1e2a);border:1px solid rgba(169,194,255,.24);border-radius:10px;padding:7px 12px;cursor:pointer;transition:background .16s ease,border-color .16s ease,transform .16s ease}
-button:hover{border-color:rgba(169,194,255,.5);background:linear-gradient(180deg,#2b3143,#202533)}
-button:active{transform:translateY(1px)}
-button[aria-pressed=true],button.active,.chip.active{background:rgba(169,194,255,.2);border-color:rgba(169,194,255,.55);color:#f4f8ff}
-button.primary{background:var(--accent);border-color:rgba(169,194,255,.7);color:#10141c}
-input,select,textarea{font:inherit;color:var(--ink);background:#0f1117;border:1px solid var(--line);border-radius:9px;padding:7px 9px;min-height:34px;width:100%}
-input[type=range]{padding:0;border:0;background:transparent;min-height:auto;height:28px;accent-color:var(--accent)}
+label{display:block;font-size:11.5px;color:var(--muted);font-weight:600;letter-spacing:.01em;margin-bottom:5px}
+button,.button{appearance:none;font:inherit;font-weight:600;font-size:12.5px;color:#e8e8ea;background:#1b1b21;border:0;border-radius:9px;padding:8px 12px;cursor:pointer;transition:background .16s ease,transform .12s ease}
+button:hover:not(:disabled){background:#26262e}
+button:disabled{opacity:.45;cursor:default}
+button.primary,.button.primary{background:#2b2b34;color:#fff}
+button[aria-pressed="true"],button.active,.chip.active{background:#30303a;color:#fff}
+input,select,textarea{font:inherit;font-size:13px;color:var(--ink);background:#0c0c0e;border:1px solid #ffffff38;border-radius:9px;padding:8px 10px;min-height:36px;width:100%}
+input[type=range]{padding:0;border:0;background:transparent;min-height:24px}
 input[type=checkbox],input[type=radio]{width:auto;min-height:auto;accent-color:var(--accent)}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 output{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:700}
 canvas,svg{max-width:100%}
-canvas{display:block;width:100%;border:1px solid var(--line);border-radius:12px;background:#0e1016}
-.card,.panel{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));border:1px solid var(--line);border-radius:var(--radius);padding:12px}
-.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.card,.panel{background:#0c0c10;border:0;border-radius:var(--radius);padding:14px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.stack{display:grid;gap:8px}
+.stack{display:grid;gap:10px}
 table{width:100%;border-collapse:collapse;font-size:12px}
-th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--muted);font-weight:600;font-size:11px}
+th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:10.5px;letter-spacing:.03em;text-transform:uppercase}
 code,kbd,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
-pre{padding:10px;background:#0e1016;border:1px solid var(--line);border-radius:10px;overflow:auto}
-.badge,.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#cfe0ff;background:rgba(169,194,255,.14);border:1px solid rgba(169,194,255,.3)}
+pre{padding:11px 12px;background:#08080a;border:0;border-radius:8px;overflow:auto}
+.badge,.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#e4e4e2;background:#1c1c23;border:0}
 .good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
 ::-webkit-scrollbar{width:9px;height:9px}
-::-webkit-scrollbar-thumb{background:#2a2e3a;border-radius:999px}
+::-webkit-scrollbar-thumb{background:#ffffff22;border-radius:999px}
 ::-webkit-scrollbar-track{background:transparent}
 @media (max-width:560px){body{padding:12px}.grid{grid-template-columns:1fr!important}.row{gap:6px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `;
-const interactive_document = (html, title) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; media-src data:; font-src data:; connect-src 'none'"><title>${esc(title)}</title><style>${interactive_styles}</style></head><body>${html}<script>(()=>{let last=0;const send=()=>{try{const h=Math.ceil(Math.max(document.body.scrollHeight,document.documentElement.scrollHeight));if(h!==last){last=h;parent.postMessage({type:'pagelm:embed-height',height:h},'*')}}catch{}};if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(send);ro.observe(document.documentElement);if(document.body)ro.observe(document.body)}window.addEventListener('load',send);window.addEventListener('resize',send);setTimeout(send,60);setTimeout(send,300)})();</script></body></html>`;
+const interactive_host = typeof location !== 'undefined' && location.origin && location.origin !== 'null' ? location.origin : '';
+const interactive_base = interactive_host ? interactive_host + '/workspace-preview/' : '/workspace-preview/';
+const interactive_document = (html, title) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'${interactive_host ? ' ' + interactive_host : ''}; script-src 'unsafe-inline'${interactive_host ? ' ' + interactive_host : ''}; img-src data:; media-src data:; font-src data:; connect-src 'none'"><title>${esc(title)}</title><link rel="stylesheet" href="${interactive_base}lesson-kit.css"><style>${interactive_styles}</style><script>window.__PAGELM_THREE_SRC__=${JSON.stringify(interactive_base + 'vendor/three.min.js')};</script><script src="${interactive_base}lesson-kit.js"></script><script src="${interactive_base}lesson-kit-components.js"></script></head><body>${html}<script>(()=>{let last=0;const send=()=>{try{const h=Math.ceil(Math.max(document.body.scrollHeight,document.documentElement.scrollHeight));if(h!==last){last=h;parent.postMessage({type:'pagelm:embed-height',height:h},'*')}}catch{}};if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(send);ro.observe(document.documentElement);if(document.body)ro.observe(document.body)}window.addEventListener('load',send);window.addEventListener('resize',send);setTimeout(send,60);setTimeout(send,300)})();</script></body></html>`;
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('message', event => {
     const data = event?.data;
@@ -141,12 +146,12 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
     for (const frame of document.querySelectorAll('.interactive-embed iframe')) {
       if (frame.contentWindow !== event.source) continue;
       const base = Number(frame.getAttribute?.('height')) || 240;
-      const height = Math.max(base, Math.min(760, Math.round(data.height)));
+      const height = Math.max(base, Math.min(900, Math.round(data.height)));
       frame.style.height = `${height}px`;
     }
   });
 }
-const stream_skeleton = () => '<div class="stream-skeleton" aria-hidden="true"><i></i><i></i><i class="short"></i></div>';
+const stream_skeleton = () => '<div class="loading-lines stream-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>';
 const parse_partial_json = raw => {
   if (typeof raw !== 'string') return null;
   let text = raw.replace(/^\s*```(?:json)?\s*/i, '');
@@ -231,14 +236,20 @@ const render_lesson = (value, streaming) => {
       const caption = typeof block.caption === 'string' ? block.caption : '';
       const credit = typeof block.credit === 'string' ? block.credit : '';
       const credit_name = credit || (typeof block.license === 'string' ? block.license : '');
-      const credit_html = credit_name ? (safe_link_url(block.sourceUrl) ? `<a href="${esc(block.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(credit_name)}</a>` : esc(credit_name)) : '';
-      const meta = [caption ? esc(caption) : '', credit_html].filter(Boolean).join(' · ');
-      return `<figure class="lesson-figure"><img src="${esc(block.src)}" alt="${esc(typeof block.alt === 'string' && block.alt ? block.alt : caption || 'Reference image')}" loading="lazy" decoding="async" referrerpolicy="no-referrer">${meta ? `<figcaption>${meta}</figcaption>` : ''}</figure>`;
+      const source = safe_link_url(block.sourceUrl) ? block.sourceUrl : '';
+      const image_html = `<img src="${esc(block.src)}" alt="${esc(typeof block.alt === 'string' && block.alt ? block.alt : caption || 'Reference image')}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+      const media_html = source
+        ? `<a class="lesson-figure-link" href="${esc(source)}" target="_blank" rel="noopener noreferrer" aria-label="Open image source in a new tab">${image_html}</a>`
+        : image_html;
+      const credit_html = credit_name ? (source ? `<a href="${esc(source)}" target="_blank" rel="noopener noreferrer">${esc(credit_name)}</a>` : esc(credit_name)) : '';
+      const source_html = source ? `<a class="lesson-figure-source" href="${esc(source)}" target="_blank" rel="noopener noreferrer">Image source ↗</a>` : '';
+      const meta = [caption ? esc(caption) : '', credit_html, source_html].filter(Boolean).join(' · ');
+      return `<figure class="lesson-figure">${media_html}${meta ? `<figcaption>${meta}</figcaption>` : ''}</figure>`;
     }
     if (block.type === 'html' && typeof block.html === 'string' && block.html.trim() && (!streaming || /<\/html>/i.test(block.html))) {
       const title = typeof block.title === 'string' && block.title.trim() ? block.title.trim() : 'Interactive example';
       const caption = typeof block.caption === 'string' ? block.caption : '';
-      const height = Math.max(240, Math.min(640, Number.isFinite(Number(block.height)) ? Math.round(Number(block.height)) : 420));
+      const height = Math.max(260, Math.min(640, Number.isFinite(Number(block.height)) ? Math.round(Number(block.height)) : 460));
       return `<figure class="interactive-embed"><div class="interactive-head"><span class="interactive-title"><span class="interactive-mark" aria-hidden="true"></span>${esc(title)}</span><small>Interactive</small></div><iframe sandbox="allow-scripts" srcdoc="${esc(interactive_document(block.html, title))}" title="${esc(title)}" height="${height}" scrolling="auto" loading="lazy" referrerpolicy="no-referrer"></iframe>${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}</figure>`;
     }
     return '';
@@ -256,7 +267,17 @@ const render_lesson = (value, streaming) => {
   const flashcards = Array.isArray(value.flashcards) ? value.flashcards.filter(card => card && typeof card === 'object' && typeof card.question === 'string' && card.question.trim() && (!streaming || typeof card.answer === 'string')).map(card => `<details class="lesson-flashcard"><summary>${esc(card.question)}</summary><p>${esc(string(card.answer))}</p>${typeof card.tag === 'string' && card.tag.trim() ? `<small>${esc(card.tag.trim())}</small>` : ''}</details>`).join('') : '';
   const flashcards_html = flashcards ? `<h3>Flashcards</h3><div class="lesson-flashcards">${flashcards}</div>` : '';
   const sources = Array.isArray(value.sources) ? value.sources.filter(item => item && typeof item === 'object' && safe_link_url(item.url)) : [];
-  const sources_html = sources.length ? `<h3>Sources consulted</h3><ul class="lesson-sources">${sources.map(item => `<li><a href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${esc(typeof item.title === 'string' && item.title.trim() ? item.title : item.url)}</a></li>`).join('')}</ul>` : '';
+  const sources_html = sources.length ? `<h3>Sources consulted</h3><ul class="lesson-sources">${sources.map(item => {
+    const url = item.url;
+    let domain = typeof item.domain === 'string' ? item.domain.trim() : '';
+    if (!domain) { try { domain = new URL(url).hostname; } catch { domain = ''; } }
+    const title = typeof item.title === 'string' && item.title.trim() ? item.title.trim() : url;
+    const id = typeof item.id === 'string' ? item.id.trim() : '';
+    const snippet = typeof item.snippet === 'string' ? item.snippet.trim() : '';
+    const excerpt = typeof item.excerpt === 'string' ? item.excerpt.trim() : '';
+    const detail = snippet || excerpt;
+    return `<li class="lesson-source"${id ? ` data-source-id="${esc(id)}"` : ''} data-source-domain="${esc(domain)}" data-source-snippet="${esc(snippet)}" data-source-excerpt="${esc(excerpt)}"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a><span class="lesson-source-meta">${id || domain ? `<span class="lesson-source-domain">${esc([id ? `[${id}]` : '', domain].filter(Boolean).join(' · '))}</span>` : ''}${detail ? `<span class="lesson-source-snippet">${esc(detail.length > 320 ? `${detail.slice(0, 317)}…` : detail)}</span>` : ''}<span class="lesson-source-url">${esc(url)}</span></span></li>`;
+  }).join('')}</ul>` : '';
   const head = title || !streaming ? `<h2>${esc(title)}</h2>` : '';
   const intro_html = !streaming || intro ? `<p>${esc(intro)}</p>` : '';
   return `${head}${intro_html}${sections}${terms.length ? `<h3>Important terms</h3><p>${terms.map(esc).join(' · ')}</p>` : ''}${questions ? `<h3>Test your understanding</h3>${questions}` : ''}${flashcards_html}${sources_html}`;
@@ -300,11 +321,244 @@ const message_has_flashcards = message => {
     return Array.isArray(value?.flashcards) && value.flashcards.length >= 10;
   } catch { return false; }
 };
+const chat_loader_samples = {
+  '01': 'Thinking through your sources…',
+  '02': 'Reading 4 files…',
+  '03': 'Thinking,Reading,Connecting,Answering',
+  '04': 'Reading the context|Connecting the details|Shaping the explanation|Writing the answer',
+  '05': 'Generating',
+  '06': 'Churning',
+  '09': 'Searching workspace|Reading notes.pdf|Comparing 3 sources',
+  '23': 'Generating lesson',
+  '24': 'Generating answer'
+};
+const chat_loader_active_id = () => chat_loaders.some(item => item.id === prefs.loader) ? prefs.loader : default_chat_loader;
+const chat_loader_plain = value => String(value || '').replace(/\s*(?:…|\.{3})\s*$/, '').trim() || 'Generating answer';
+const chat_loader_letters = word => Array.from(word).map((char, index) => `<span style="--i:${index}">${esc(char)}</span>`).join('');
+const chat_loader_wave_markup = words => `<div class="cl-wave">${words.map((word, word_index) => `<span class="cl-wave-item${word_index === 0 ? ' is-active' : ''}">${Array.from(word).map((char, index) => `<span style="--i:${index}">${esc(char)}</span>`).join('')}</span>`).join('')}</div>`;
+const chat_loader_phrases = (phrases, extra_class = 'cl-shiny-text') => `<div class="cl-reason-swap">${phrases.map((phrase, index) => `<span class="cl-reason-phrase ${extra_class}${index === 0 ? ' is-active' : ''}">${esc(phrase)}</span>`).join('')}</div>`;
+function chat_loader_markup(id, phase = 'generating', options = {}) {
+  const preview = !!options.preview;
+  const raw = String(options.text || (phase === 'researching' ? 'Searching the web…' : 'Generating answer…')).trim() || 'Generating answer…';
+  const plain = chat_loader_plain(raw);
+  if (id === '01') {
+    const label = preview ? chat_loader_samples['01'] : raw;
+    return `<div class="chat-loader cl-shiny" data-cl-kind="01" aria-hidden="true"><span class="cl-shiny-text">${esc(label)}</span></div>`;
+  }
+  if (id === '02') {
+    const label = preview ? chat_loader_samples['02'] : raw;
+    return `<div class="chat-loader cl-marker" data-cl-kind="02" aria-hidden="true"><span class="cl-marker-spin"></span><span class="cl-shiny-text">${esc(label)}</span></div>`;
+  }
+  if (id === '03') {
+    const words = preview || phase !== 'researching'
+      ? ['Thinking', 'Reading', 'Connecting', 'Answering']
+      : ['Searching', 'Reading', 'Comparing', 'Answering'];
+    return `<div class="chat-loader" data-cl-kind="03" aria-hidden="true">${chat_loader_wave_markup(words)}</div>`;
+  }
+  if (id === '04') {
+    const phrases = preview || phase !== 'researching'
+      ? ['Reading the context', 'Connecting the details', 'Shaping the explanation', 'Writing the answer']
+      : ['Searching your sources', 'Reading the references', 'Comparing the details', 'Shaping the answer'];
+    return `<div class="chat-loader cl-reason" data-cl-kind="04" aria-hidden="true"><div class="cl-reason-kicker"><span class="cl-reason-dot"></span>Reasoning</div>${chat_loader_phrases(phrases)}</div>`;
+  }
+  if (id === '05') {
+    const word = preview || phase !== 'researching' ? 'Generating' : 'Researching';
+    return `<div class="chat-loader cl-glow" data-cl-kind="05" aria-hidden="true"><i class="cl-glow-orb" style="--cl-glow-travel:${word.length * 11}px"></i><span class="cl-glow-word">${chat_loader_letters(word)}</span></div>`;
+  }
+  if (id === '06') {
+    const verb = preview || phase !== 'researching' ? 'Churning' : 'Searching';
+    return `<div class="chat-loader cl-aprog" data-cl-kind="06" aria-hidden="true"><span class="cl-aprog-glyph"><i></i><i></i><i></i><i></i></span><span class="cl-aprog-verb">${verb}</span><span class="cl-aprog-timer" data-cl-timer>0:00</span></div>`;
+  }
+  if (id === '09') {
+    const names = preview
+      ? chat_loader_samples['09'].split('|')
+      : phase === 'researching'
+        ? ['Searching workspace', 'Reading your files', 'Comparing 3 sources']
+        : ['Thinking through it', 'Shaping the explanation', 'Writing the answer'];
+    return `<div class="chat-loader cl-toolcall" data-cl-kind="09" data-cl-phase="${phase === 'researching' ? 'researching' : 'generating'}" data-cl-tools="${esc(names.join('|'))}" aria-hidden="true">
+      <div class="cl-tool-main">
+        <span class="cl-tool-ico"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg></span>
+        <span class="cl-tool-name"><span data-cl-tool-text>${esc(names[0])}</span></span>
+        <span class="cl-tool-elapsed" data-cl-timer>0:00</span>
+      </div>
+      <span class="cl-tool-sweep"><i></i></span>
+    </div>`;
+  }
+  if (id === '23') {
+    const label = preview ? chat_loader_samples['23'] : plain;
+    return `<div class="chat-loader cl-griddemo" data-cl-kind="23" aria-hidden="true"><canvas class="cl-gridscan" data-cl-gridscan></canvas><div class="cl-gridword">${mark(18)}<span>${esc(label)}</span></div></div>`;
+  }
+  if (id === '24') {
+    const label = preview ? chat_loader_samples['24'] : plain;
+    return `<div class="chat-loader cl-shimmerbtn" data-cl-kind="24" aria-hidden="true"><span class="cl-shimmerbtn-core"><span class="cl-shimmerbtn-dot"></span>${esc(label)}</span></div>`;
+  }
+  return chat_loader_markup(default_chat_loader, phase, options);
+}
+const chat_loader_motion = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+const chat_loader_still = () => !!(chat_loader_motion && chat_loader_motion.matches);
+const chat_loader_visible = node => !!(node && node.isConnected && node.getClientRects().length);
+const chat_loader_interval = (loader, ms, callback) => {
+  const timer = window.setInterval(() => {
+    if (!chat_loader_visible(loader)) { window.clearInterval(timer); return; }
+    if (chat_loader_still()) return;
+    callback();
+  }, ms);
+};
+function init_chat_grid_scan(canvas) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  let width = 0;
+  let height = 0;
+  let phase = chat_loader_still() ? 0.44 : 0;
+  let drawn = -1;
+  let last = 0;
+  let observer = null;
+  const draw = () => {
+    if (!width || !height) return;
+    ctx.clearRect(0, 0, width, height);
+    const cell = 12;
+    const gap = 3;
+    const step = cell + gap;
+    const cols = Math.max(1, Math.floor((width + gap) / step));
+    const rows = Math.max(1, Math.floor((height + gap) / step));
+    const originX = (width - (cols * step - gap)) / 2;
+    const originY = (height - (rows * step - gap)) / 2;
+    const span = (cols - 1) + (rows - 1) * 0.72;
+    const band = phase * (span + 5) - 2.5;
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const diag = col + row * 0.72;
+        const k = Math.max(0, Math.min(1, 1 - Math.abs(diag - band) / 2.5));
+        const alpha = k > 0.02 ? 0.05 + 0.86 * Math.pow(k, 1.9) : 0.035;
+        if (k > 0.62) {
+          ctx.shadowBlur = 9 * k;
+          ctx.shadowColor = `rgba(169,194,255,${(0.5 * k).toFixed(2)})`;
+        } else {
+          ctx.shadowBlur = 0;
+        }
+        const red = Math.round(255 - 72 * k);
+        const green = Math.round(255 - 54 * k);
+        ctx.fillStyle = `rgba(${red},${green},255,${alpha.toFixed(3)})`;
+        const x = originX + col * step;
+        const y = originY + row * step;
+        if (ctx.roundRect) {
+          ctx.beginPath();
+          ctx.roundRect(x, y, cell, cell, 2);
+          ctx.fill();
+        } else {
+          ctx.fillRect(x, y, cell, cell);
+        }
+      }
+    }
+    ctx.shadowBlur = 0;
+    drawn = phase;
+  };
+  const resize = () => {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    width = Math.round(rect.width);
+    height = Math.round(rect.height);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.max(1, Math.round(width * dpr));
+    canvas.height = Math.max(1, Math.round(height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawn = -1;
+    draw();
+  };
+  const stop = () => {
+    if (observer) observer.disconnect();
+    window.removeEventListener('resize', resize);
+  };
+  const loop = now => {
+    if (!chat_loader_visible(canvas)) { stop(); return; }
+    if (!last) last = now;
+    const dt = Math.min(64, Math.max(0, now - last));
+    last = now;
+    if (!chat_loader_still()) phase = (phase + dt / 4400) % 1;
+    if (drawn !== phase) draw();
+    window.requestAnimationFrame(loop);
+  };
+  if (typeof ResizeObserver === 'function') {
+    observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  window.requestAnimationFrame(loop);
+}
+const mounted_chat_loaders = new WeakSet();
+function mount_chat_loaders(root = document) {
+  if (!root || typeof root.querySelectorAll !== 'function') return;
+  for (const loader of root.querySelectorAll('.chat-loader[data-cl-kind]')) {
+    if (mounted_chat_loaders.has(loader)) continue;
+    mounted_chat_loaders.add(loader);
+    const kind = loader.dataset.clKind;
+    if (kind === '03') {
+      const items = Array.from(loader.querySelectorAll('.cl-wave-item'));
+      if (items.length < 2) continue;
+      let index = 0;
+      chat_loader_interval(loader, 1600, () => {
+        items[index]?.classList.remove('is-active');
+        index = (index + 1) % items.length;
+        items[index]?.classList.add('is-active');
+      });
+    } else if (kind === '04') {
+      const items = Array.from(loader.querySelectorAll('.cl-reason-phrase'));
+      if (items.length < 2) continue;
+      let index = 0;
+      let out_timer = 0;
+      chat_loader_interval(loader, 1700, () => {
+        const previous = items[index];
+        previous.classList.remove('is-active');
+        previous.classList.add('is-out');
+        index = (index + 1) % items.length;
+        const current = items[index];
+        current.classList.remove('is-out');
+        current.classList.add('is-active');
+        window.clearTimeout(out_timer);
+        out_timer = window.setTimeout(() => previous.classList.remove('is-out'), 430);
+      });
+    } else if (kind === '09') {
+      const text_el = loader.querySelector('[data-cl-tool-text]');
+      const names = String(loader.dataset.clTools || '').split('|').map(name => name.trim()).filter(Boolean);
+      if (text_el && names.length > 1) {
+        let index = 0;
+        let swap_timer = 0;
+        chat_loader_interval(loader, 1700, () => {
+          text_el.classList.add('is-swap');
+          window.clearTimeout(swap_timer);
+          swap_timer = window.setTimeout(() => {
+            if (!chat_loader_visible(loader)) return;
+            index = (index + 1) % names.length;
+            text_el.textContent = names[index];
+            text_el.classList.remove('is-swap');
+          }, 220);
+        });
+      }
+    } else if (kind === '23') {
+      const canvas = loader.querySelector('canvas[data-cl-gridscan]');
+      if (canvas) init_chat_grid_scan(canvas);
+    }
+    if (kind === '06' || kind === '09') {
+      const timer_els = Array.from(loader.querySelectorAll('[data-cl-timer]'));
+      if (!timer_els.length) continue;
+      const started_at = performance.now();
+      const paint = () => {
+        const total = Math.max(0, Math.floor((performance.now() - started_at) / 1000));
+        const text = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+        for (const el of timer_els) if (el.textContent !== text) el.textContent = text;
+      };
+      paint();
+      chat_loader_interval(loader, 250, paint);
+    }
+  }
+}
 messageView = (message, index) => {
   if (message.who === 'user') return `<div class="message user"><div class="user-text">${esc(message.text)}</div></div>`;
   if (message.who === 'status') {
     const phase = message.phase === 'researching' ? 'researching' : message.phase === 'generating' ? 'generating' : /research|search/i.test(message.text) ? 'researching' : 'generating';
-    return `<div class="message assistant status-message" data-phase="${phase}" role="status" aria-live="polite"><span class="thinking-dot" aria-hidden="true"></span><span class="thinking-text">${esc(message.text)}</span>${phase === 'generating' ? '<span class="thinking-line" aria-hidden="true"></span>' : ''}</div>`;
+    const text = String(message.text || '').trim() || (phase === 'researching' ? 'Searching the web…' : 'Generating answer…');
+    return `<div class="message assistant status-message" data-phase="${phase}" data-chat-loader="${chat_loader_active_id()}" role="status" aria-live="polite" aria-atomic="true"><span class="chat-loader-sr">${esc(text)}</span>${chat_loader_markup(chat_loader_active_id(), phase, { text })}</div>`;
   }
   if (message.who === 'error') return `<div class="message assistant" role="alert">${esc(message.text)}</div>`;
   if (message.streaming) return `<article class="message assistant streaming-message"><div class="assistant-id"><span class="mini-mark">${mark(22)}</span>PageLM<span class="stream-state">Writing</span></div><div class="lesson streaming-lesson">${render_streaming_answer(message.text)}<span class="stream-cursor" aria-hidden="true"></span></div></article>`;
@@ -349,7 +603,13 @@ answerText = message => {
   }
   if (Array.isArray(value.sources)) {
     const sources = value.sources.filter(item => item && typeof item === 'object' && safe_link_url(item.url));
-    if (sources.length) lines.push(`Sources consulted\n${sources.map(item => `- ${text(item.title) || item.url} (${item.url})`).join('\n')}`);
+    if (sources.length) lines.push(`Sources consulted\n${sources.map((item, index) => {
+      let domain = text(item.domain);
+      if (!domain) { try { domain = new URL(item.url).hostname; } catch { domain = ''; } }
+      const detail = text(item.snippet) || text(item.excerpt);
+      const meta = [text(item.id), domain].filter(Boolean).join(' · ');
+      return `[${index + 1}] ${text(item.title) || item.url}${meta ? ` — ${meta}` : ''}\n${item.url}${detail ? `\n${detail}` : ''}`;
+    }).join('\n')}`);
   }
   return lines.filter(Boolean).join('\n\n');
 };
@@ -486,7 +746,7 @@ const schedule_stream_paint = session => {
 const watch_chat = (session, url) => {
   const ws = new WebSocket(url);
   session.socket = ws;
-  let answered = false, failed = false, error_received = false;
+  let answered = false, failed = false, error_received = false, tokens_started = false;
   const clear_draft = () => {
     stop_stream_paint(session);
     const had = session.messages.some(message => message.streaming);
@@ -499,17 +759,26 @@ const watch_chat = (session, url) => {
       const item = JSON.parse(event.data);
       if (item.type === 'token') {
         if (item.reset === true) {
-          const had = clear_draft();
-          if (had && state.active === session.id && state.route === 'learn') render({ keep: true });
+          const had_draft = clear_draft();
+          tokens_started = false;
+          let changed = had_draft;
+          if (!answered && !error_received && !session.messages.some(message => message.who === 'error') && !session.messages.some(message => message.who === 'status')) {
+            session.messages.push({ who: 'status', text: 'Generating answer…', phase: 'generating' });
+            changed = true;
+          }
+          if (changed && state.active === session.id && state.route === 'learn') render({ keep: true });
           return;
         }
         if (typeof item.text !== 'string' || !item.text || answered || error_received) return;
+        const had_status = session.messages.some(message => message.who === 'status');
+        if (had_status) session.messages = session.messages.filter(message => message.who !== 'status');
         let draft = session.messages.find(message => message.streaming);
         const created = !draft;
         if (!draft) { draft = { who: 'assistant', text: '', streaming: true }; session.messages.push(draft); }
         draft.text += item.text;
+        tokens_started = true;
         if (state.active === session.id && state.route === 'learn') {
-          if (created) render({ keep: true });
+          if (created || had_status) render({ keep: true });
           else schedule_stream_paint(session);
         }
         return;
@@ -517,7 +786,7 @@ const watch_chat = (session, url) => {
       if (item.type === 'phase' && typeof item.value === 'string') {
         const label = item.value === 'researching' ? 'Searching the web…' : item.value === 'generating' ? 'Generating answer…' : item.value === 'upload_start' ? 'Reading your files…' : '';
         const phase = item.value === 'researching' ? 'researching' : item.value === 'generating' || item.value === 'upload_start' ? 'generating' : '';
-        if (label) {
+        if (label && !tokens_started) {
           const existing = session.messages.find(message => message.who === 'status');
           if (existing) { existing.text = label; existing.phase = phase; }
           else if (!answered && !error_received && !session.messages.some(message => message.who === 'error')) session.messages.push({ who: 'status', text: label, phase });
@@ -860,11 +1129,56 @@ let quiz_items = [], quiz_topic = '', quiz_busy = false, quiz_error = '', quiz_c
 state.quiz = { index: 0, answers: {}, checked: false, finished: false, hint: false };
 tools.find(item => item[0] === 'podcast')[3] = 'Listen to a generated lesson';
 tools.find(item => item[0] === 'transcript')[3] = 'Transcribe a recording';
+const studio_groups = [
+  ['create', 'Create', 'notes report video mindmap'],
+  ['study', 'Study & review', 'companion transcript learning'],
+  ['practice', 'Practise & listen', 'exam podcast debate'],
+  ['organise', 'Plan & configure', 'planner models']
+];
+let studio_query = '', studio_category = 'all';
+const studio_tool_group = route => studio_groups.find(([, , routes]) => routes.split(' ').includes(route))?.[0] || 'organise';
+const studio_tool_matches = () => {
+  const query = studio_query.trim().toLowerCase();
+  return tools.filter(([route, label, , desc]) => (studio_category === 'all' || studio_tool_group(route) === studio_category) && (!query || `${label} ${desc} ${route}`.toLowerCase().includes(query)));
+};
+const filter_studio_tools = () => {
+  const query = studio_query.trim().toLowerCase();
+  let visible = 0;
+  for (const card of document.querySelectorAll('[data-studio-tool]')) {
+    const match = (studio_category === 'all' || card.dataset.studioGroup === studio_category) && (!query || card.dataset.studioSearch.includes(query));
+    card.hidden = !match;
+    if (match) visible++;
+  }
+  for (const section of document.querySelectorAll('[data-studio-section]')) {
+    const any = [...section.querySelectorAll('[data-studio-tool]')].some(card => !card.hidden);
+    section.hidden = !any;
+  }
+  const count = document.getElementById('studioToolCount'), empty = document.getElementById('studioToolEmpty');
+  if (count) count.textContent = `${visible} of ${tools.length} tools`;
+  if (empty) { empty.hidden = visible > 0; empty.textContent = `No studio tools match “${studio_query.trim()}”.`; }
+};
 views.practice = () => {
   const reviewed = deck.map((_, i) => Object.hasOwn(state.ratings, i));
   const checked = quiz_items.map((_, i) => !!quiz_checked[i]);
-  return page(head(prefs.layout === 'workspace' ? 'Studio' : 'Practice', 'Your study tools') + `<div class="practice-lead study-practice"><button class="practice-tile texture-surface" data-route="cards"><div class="practice-widget-body"><div class="tile-top">${icon('card', 23)}<span>Flashcards</span></div><div class="tile-bottom"><span class="study-readout">${reviewed.filter(Boolean).length}/${deck.length}</span><p>Cards reviewed</p></div>${ledProgress(deck.length, reviewed, 'Cards reviewed')}</div><span class="widget-arrow">${icon('right', 23)}</span></button><button class="practice-tile secondary texture-surface" data-route="quiz"><div class="practice-widget-body"><div class="tile-top">${icon('quiz', 23)}<span>Practice quiz</span></div><div class="tile-bottom"><span class="study-readout">${checked.filter(Boolean).length}/${quiz_items.length}</span><p>Questions checked</p></div>${ledProgress(quiz_items.length, checked, 'Questions checked')}</div><span class="widget-arrow">${icon('right', 23)}</span></button></div><div class="section-title">Study tools</div><div class="tools-list">${tools.map(([route, label, k, desc]) => `<button class="tool-link" data-route="${route}">${icon(k, 24)}<span><strong>${esc(label)}</strong><small>${esc(desc)}</small></span>${icon('chevron', 15)}</button>`).join('')}</div>`);
+  const visible = studio_tool_matches();
+  const group_markup = studio_groups.map(([id, label, routes]) => {
+    const list = visible.filter(([route]) => routes.split(' ').includes(route));
+    if (!list.length) return '';
+    return `<section class="studio-group" data-studio-section><div class="studio-group-head"><h2>${esc(label)}</h2><span>${list.length} tool${list.length === 1 ? '' : 's'}</span></div><div class="tools-list">${list.map(([route, label, k, desc]) => `<button class="tool-link" data-route="${route}" data-studio-tool data-studio-group="${studio_tool_group(route)}" data-studio-search="${esc(`${label} ${desc} ${route}`.toLowerCase())}">${icon(k, 24)}<span><strong>${esc(label)}</strong><small>${esc(desc)}</small></span>${icon('chevron', 15)}</button>`).join('')}</div></section>`;
+  }).join('');
+  return page(head(prefs.layout === 'workspace' ? 'Studio' : 'Practice', 'Everything you need to create, practise and organise your learning') + `<div class="practice-lead study-practice"><button class="practice-tile texture-surface" data-route="cards"><div class="practice-widget-body"><div class="tile-top">${icon('card', 23)}<span>Flashcards</span></div><div class="tile-bottom"><span class="study-readout">${reviewed.filter(Boolean).length}/${deck.length}</span><p>Cards reviewed</p></div>${ledProgress(deck.length, reviewed, 'Cards reviewed')}</div><span class="widget-arrow">${icon('right', 23)}</span></button><button class="practice-tile secondary texture-surface" data-route="quiz"><div class="practice-widget-body"><div class="tile-top">${icon('quiz', 23)}<span>Practice quiz</span></div><div class="tile-bottom"><span class="study-readout">${checked.filter(Boolean).length}/${quiz_items.length}</span><p>Questions checked</p></div>${ledProgress(quiz_items.length, checked, 'Questions checked')}</div><span class="widget-arrow">${icon('right', 23)}</span></button></div><div class="studio-toolbar"><div><div class="section-title" style="margin-bottom:4px">Studio toolkit</div><p class="studio-toolbar-count" id="studioToolCount">${visible.length} of ${tools.length} tools</p></div><label class="studio-search"><span class="sr-only">Search studio tools</span>${icon('search', 18)}<input id="studioToolSearch" type="search" placeholder="Search tools…" autocomplete="off" value="${esc(studio_query)}"></label></div><div class="studio-filters" role="group" aria-label="Filter studio tools by category">${[['all', 'All tools'], ...studio_groups.map(([id, label]) => [id, label])].map(([id, label]) => `<button class="studio-filter ${studio_category === id ? 'active' : ''}" type="button" data-studio-category="${id}" aria-pressed="${studio_category === id}">${esc(label)}</button>`).join('')}</div><div id="studioGroups">${group_markup}</div><p class="studio-empty" id="studioToolEmpty" ${visible.length ? 'hidden' : ''}>No studio tools match your search.</p>`);
 };
+document.addEventListener('input', event => {
+  if (event.target?.id !== 'studioToolSearch') return;
+  studio_query = String(event.target.value || '');
+  filter_studio_tools();
+});
+document.addEventListener('click', event => {
+  const button = event.target?.closest?.('[data-studio-category]');
+  if (!button) return;
+  studio_category = button.dataset.studioCategory || 'all';
+  if (state.route === 'practice') render({ keep: true });
+});
 views.quiz = () => {
   const q = state.quiz, item = quiz_items[q.index];
   const form = `<form id="liveQuizForm" class="inline-form card-generator"><input name="topic" aria-label="Quiz topic" placeholder="What would you like to practise?" maxlength="4000" value="${esc(quiz_topic)}" required ${quiz_busy ? 'disabled' : ''}><button class="action primary" type="submit" ${quiz_busy ? 'disabled' : ''}>${quiz_busy ? 'Generating…' : 'Generate quiz'}</button></form>`;
@@ -955,6 +1269,13 @@ document.addEventListener('click', event => {
 
 let server_tasks = [], tasks_loaded = false, tasks_busy = false, tasks_error = '', source_task = '';
 let tasks_revision = 0, tasks_refresh_timer = null, tasks_redraw_pending = false;
+let source_filter = 'all', source_query = '', source_sort = 'newest', source_task_filter = 'all', source_group_by = 'none';
+let source_storage = null, source_reader = null;
+const source_previews = new Map(), source_selected = new Set();
+const read_source_storage = value => {
+  const used = Number(value?.used), limit = Number(value?.limit);
+  return Number.isFinite(used) && used >= 0 && Number.isFinite(limit) && limit > 0 ? { used, limit } : null;
+};
 let task_draft = { title: '', due: '', minutes: '60' };
 state.tasks = [];
 const load_tasks = async () => {
@@ -967,8 +1288,21 @@ const load_tasks = async () => {
     if (revision !== tasks_revision) return;
     if (!Array.isArray(data.tasks)) throw new Error('Could not load tasks and sources.');
     server_tasks = data.tasks;
-    state.sources = server_tasks.flatMap(task => (Array.isArray(task.files) ? task.files : []).map(file => ({ id: file.id, task_id: task.id, task: task.title, name: file.originalName, mime: file.mimeType, bytes: file.size, size: `${Math.max(1, Math.ceil(file.size / 1024))} KB · ${task.title}` })));
+    state.sources = server_tasks.flatMap(task => (Array.isArray(task.files) ? task.files : []).map(file => ({
+      id: file.id, task_id: task.id, task: task.title, name: file.originalName, mime: file.mimeType,
+      bytes: file.size, size: `${Math.max(1, Math.ceil(file.size / 1024))} KB · ${task.title}`,
+      uploadedAt: typeof file.uploadedAt === 'string' ? file.uploadedAt : '',
+      task_status: typeof task.status === 'string' ? task.status : '',
+      task_due: typeof task.dueAt === 'string' ? task.dueAt : '',
+      task_est: Number.isFinite(Number(task.estMins)) ? Number(task.estMins) : 0,
+      task_course: typeof task.course === 'string' ? task.course : ''
+    })));
+    source_storage = read_source_storage(data.storage);
+    const known_ids = new Set(state.sources.map(source => source.id));
+    for (const id of [...source_selected]) if (!known_ids.has(id)) source_selected.delete(id);
+    for (const id of [...source_previews.keys()]) if (!known_ids.has(id)) source_previews.delete(id);
     if (!server_tasks.some(task => task.id === source_task)) source_task = '';
+    if (source_task_filter !== 'all' && !server_tasks.some(task => task.id === source_task_filter)) source_task_filter = 'all';
     tasks_loaded = true;
   } catch (error) { if (revision === tasks_revision) throw error; }
 };
@@ -1003,7 +1337,11 @@ const update_tasks = async (url, method, body) => {
     }
     await load_tasks(); return true;
   } catch (error) { tasks_error = error instanceof Error ? error.message : 'Could not update tasks or sources.'; return false; }
-  finally { tasks_busy = false; if (['planner', 'library', 'notes', 'companion'].includes(state.route)) render({ keep: true }); else renderNav(); }
+  finally {
+    tasks_busy = false;
+    if (state.dialog === 'source') draw_source_dialog();
+    if (['planner', 'library', 'notes', 'companion'].includes(state.route)) render({ keep: true }); else renderNav();
+  }
 };
 const prior_go = go;
 go = (route, options = {}) => {
@@ -1022,6 +1360,18 @@ views.planner = () => {
 const before_planner_render = render;
 render = (options = {}) => {
   before_planner_render(options);
+  if (state.route === 'library') {
+    const search = $('librarySearch');
+    if (search) search.oninput = event => {
+      source_query = event.target.value;
+      const list = $('libraryList');
+      if (list) list.innerHTML = libraryList(source_query);
+      const summary = $('sourceSummary');
+      if (summary) summary.innerHTML = source_summary();
+    };
+    const drop = $('libraryDrop');
+    if (drop) bindDrop(drop, 'source');
+  }
   if (state.route !== 'planner') return;
   $('taskForm').onsubmit = event => {
     event.preventDefault();
@@ -1035,7 +1385,6 @@ render = (options = {}) => {
   };
 };
 
-let source_filter = 'all', source_query = '';
 const source_ext = name => {
   const clean = String(name || '');
   return clean.includes('.') ? clean.split('.').pop().toUpperCase().slice(0, 5) : 'FILE';
@@ -1056,15 +1405,247 @@ const source_size_label = bytes => {
   if (!Number.isFinite(value) || value <= 0) return '—';
   return value >= 1048576 ? `${(value / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.ceil(value / 1024))} KB`;
 };
+const source_used_label = bytes => {
+  const value = Number(bytes);
+  if (!Number.isFinite(value) || value <= 0) return '0 KB';
+  return value >= 1048576 ? `${(value / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.ceil(value / 1024))} KB`;
+};
+const source_date_label = value => {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+};
+const source_datetime_label = value => {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+};
+const source_status_labels = { todo: 'To do', doing: 'In progress', done: 'Done', blocked: 'Blocked' };
+const source_status = source => Object.hasOwn(source_status_labels, source.task_status) ? source.task_status : '';
+const source_path = source => source?.task_id ? `/tasks/${encodeURIComponent(source.task_id)}/files/${encodeURIComponent(source.id)}` : '';
+const source_reading_label = words => {
+  const count = Number(words);
+  if (!Number.isFinite(count) || count <= 0) return 'No words detected';
+  return `About ${Math.max(1, Math.round(count / 200))} min read`;
+};
+const source_filter_labels = { all: 'All', pdf: 'PDFs', notes: 'Notes & docs', other: 'Other' };
+const source_has_filters = () => source_filter !== 'all' || Boolean(source_query.trim()) || source_task_filter !== 'all';
+const source_visible = () => {
+  const query = source_query.trim().toLowerCase();
+  const rows = state.sources.filter(source => {
+    const group_ok = source_filter === 'all' || source_group(source) === source_filter;
+    const task_ok = source_task_filter === 'all' || source.task_id === source_task_filter;
+    const text_ok = `${source.name} ${source.task || ''} ${source.task_course || ''}`.toLowerCase().includes(query);
+    return group_ok && task_ok && text_ok;
+  });
+  const time = source => {
+    const value = Date.parse(source.uploadedAt || '');
+    return Number.isFinite(value) ? value : 0;
+  };
+  return rows.slice().sort((a, b) => {
+    if (source_sort === 'oldest') return time(a) - time(b) || a.name.localeCompare(b.name);
+    if (source_sort === 'name') return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    if (source_sort === 'size') return (Number(b.bytes) || 0) - (Number(a.bytes) || 0) || a.name.localeCompare(b.name);
+    return time(b) - time(a) || a.name.localeCompare(b.name);
+  });
+};
+const source_summary = () => {
+  const visible = source_visible().length, total = state.sources.length;
+  const chips = [];
+  if (source_query.trim()) chips.push(`Search: ${source_query.trim()}`);
+  if (source_filter !== 'all') chips.push(`Type: ${source_filter_labels[source_filter] || source_filter}`);
+  if (source_task_filter !== 'all') {
+    const task = server_tasks.find(item => item.id === source_task_filter);
+    chips.push(`Task: ${task?.title || 'Selected task'}`);
+  }
+  const has_filters = source_has_filters();
+  return `<div class="source-summary-row"><span class="source-count">${visible} of ${total} material${total === 1 ? '' : 's'} shown</span>${chips.length ? `<span class="source-chips">${chips.map(chip => `<span class="source-chip">${esc(chip)}</span>`).join('')}</span>` : ''}${has_filters ? `<button class="source-clear" type="button" data-source-clear-filters>Clear filters</button>` : ''}</div>`;
+};
+const source_storage_state = () => {
+  const local = state.sources.reduce((sum, source) => sum + Math.max(0, Number(source.bytes) || 0), 0);
+  if (!source_storage) return { used: local, limit: 0, reported: false, percent: 0, remaining: 0 };
+  const used = Math.max(0, source_storage.used), limit = source_storage.limit;
+  return { used, limit, reported: true, percent: Math.max(0, Math.min(100, used / limit * 100)), remaining: Math.max(0, limit - used) };
+};
+const source_task_line = source => {
+  const bits = [];
+  if (source.task) bits.push(`<span class="source-task-name">${esc(source.task)}</span>`);
+  const status = source_status(source), status_label = status ? source_status_labels[status] : '';
+  if (status_label) bits.push(`<span class="source-status status-${esc(status)}">${esc(status_label)}</span>`);
+  const due = source_datetime_label(source.task_due);
+  if (due) bits.push(`<span>Due ${esc(due)}</span>`);
+  return bits.join('<span class="source-sep" aria-hidden="true">·</span>');
+};
+function refresh_source_ui(source_id) {
+  if (state.route === 'library') {
+    const list = $('libraryList');
+    if (list) list.innerHTML = libraryList(source_query);
+    const summary = $('sourceSummary');
+    if (summary) summary.innerHTML = source_summary();
+  }
+  if (state.dialog === 'source' && source_reader?.id === source_id) draw_source_dialog();
+}
+const render_source_controls = focus_id => {
+  if (state.route !== 'library') return;
+  render({ keep: true });
+  if (focus_id && typeof $(focus_id)?.focus === 'function') $(focus_id).focus({ preventScroll: true });
+};
+const load_source_preview = (source, force = false) => {
+  if (!source?.id) return Promise.resolve();
+  const existing = source_previews.get(source.id);
+  if (!force && existing && ['loading', 'ready'].includes(existing.status)) return existing.promise || Promise.resolve();
+  const entry = { status: 'loading', preview: null, error: '', promise: null };
+  source_previews.set(source.id, entry);
+  refresh_source_ui(source.id);
+  const run = (async () => {
+    try {
+      if (!source.task_id) throw new Error('Preview is unavailable for this source.');
+      await ensure_session();
+      const response = await fetch(`/tasks/${encodeURIComponent(source.task_id)}/files/${encodeURIComponent(source.id)}/preview`, { cache: 'no-store' });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        const code = data && typeof data.error === 'string' ? data.error : '';
+        if (response.status === 413) throw new Error('This source is too large to preview.');
+        if (response.status === 415) throw new Error('Preview is unavailable for this file type.');
+        if (response.status === 422 && code === 'source has no readable text') throw new Error('No readable text was found in this source.');
+        if (response.status === 400 && code === 'request aborted') throw new Error('Preview was interrupted. Try again.');
+        if (response.status === 422) throw new Error('Could not read a preview of this source.');
+        throw new Error('Could not load the source preview.');
+      }
+      const p = data?.preview;
+      if (!p || typeof p.text !== 'string' || typeof p.name !== 'string' || !Number.isInteger(p.chars) || !Number.isInteger(p.words) || typeof p.truncated !== 'boolean') throw new Error('Could not read the source preview.');
+      if (source_previews.get(source.id) !== entry) return;
+      entry.status = 'ready';
+      entry.preview = {
+        name: p.name,
+        mime: typeof p.mime === 'string' ? p.mime : source.mime,
+        uploadedAt: typeof p.uploadedAt === 'string' ? p.uploadedAt : source.uploadedAt,
+        taskId: typeof p.taskId === 'string' ? p.taskId : source.task_id,
+        taskTitle: typeof p.taskTitle === 'string' ? p.taskTitle : source.task,
+        text: p.text,
+        chars: Math.max(0, p.chars),
+        words: Math.max(0, p.words),
+        truncated: p.truncated
+      };
+    } catch (error) {
+      if (source_previews.get(source.id) !== entry) return;
+      entry.status = 'error';
+      entry.error = error instanceof Error && error.message ? error.message : 'Could not load the source preview.';
+    }
+    refresh_source_ui(source.id);
+  })();
+  entry.promise = run;
+  return run;
+};
+const copy_source_text = async source => {
+  const entry = source_previews.get(source.id);
+  const text = entry?.status === 'ready' ? entry.preview.text : '';
+  if (!text) return;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      toast('Extracted text copied.');
+      return;
+    }
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    if (typeof area.select === 'function') area.select();
+    const copied = typeof document.execCommand === 'function' && document.execCommand('copy');
+    area.remove();
+    if (!copied) throw new Error('copy failed');
+    toast('Extracted text copied.');
+  } catch { toast('Could not copy the preview text.'); }
+};
+function draw_source_dialog(reset_focus = false) {
+  if (state.dialog !== 'source' || !source_reader) return;
+  const panel = $('dialog');
+  if (!panel) return;
+  const source = state.sources.find(item => item.id === source_reader.id);
+  if (!source) {
+    panel.setAttribute('aria-label', 'Source unavailable');
+    panel.innerHTML = dialogHead('Source unavailable') + '<div class="source-reader"><p class="source-reader-note">This source is no longer available. Close this dialog to continue.</p></div>';
+    return;
+  }
+  const ext = source_ext(source.name), group = source_group(source), path = source_path(source);
+  const entry = source_previews.get(source.id) || null;
+  const preview = entry?.status === 'ready' ? entry.preview : null;
+  const loading = !entry || entry.status === 'loading';
+  const uploaded = source_date_label(source.uploadedAt || preview?.uploadedAt);
+  const meta = [`${ext} file`, source_used_label(source.bytes)];
+  if (uploaded) meta.push(`Added ${uploaded}`);
+  if (source.task_course) meta.push(source.task_course);
+  const task_line = source_task_line(source);
+  const stats = preview
+    ? `<div class="source-reader-stats"><span>${Number(preview.chars).toLocaleString()} characters</span><span>${Number(preview.words).toLocaleString()} words</span><span>${esc(source_reading_label(preview.words))}</span>${preview.truncated ? '<span>Preview limited</span>' : ''}</div>`
+    : `<span class="source-reader-hint">${loading ? 'Extracting text…' : 'Extracted text unavailable'}</span>`;
+  const copy_button = preview && preview.text ? `<button class="action secondary source-copy" type="button" data-live-source-copy="${esc(source.id)}">${icon('copy', 15)} Copy text</button>` : '';
+  const download = path ? `<a class="action secondary" href="${path}" download>${icon('download', 15)} Download</a>` : '';
+  let body = '';
+  if (loading) {
+    body = `<div class="source-reader-state" role="status"><span class="source-reader-spinner" aria-hidden="true"></span><div><strong>Reading this source</strong><p>Extracting readable text for preview. Larger files may take a moment.</p></div></div>`;
+  } else if (entry.status === 'error') {
+    body = `<div class="source-reader-state source-reader-error" role="alert"><div><strong>Could not load preview</strong><p>${esc(entry.error || 'Could not load the source preview.')}</p></div><button class="action secondary" type="button" data-source-preview-retry="${esc(source.id)}">Try again</button></div>`;
+  } else {
+    const text = preview.text;
+    const long = text.length > 1800;
+    const expanded = Boolean(source_reader.expanded);
+    let shown = text;
+    if (long && !expanded) {
+      shown = text.slice(0, 1800);
+      const cut = shown.lastIndexOf(' ');
+      if (cut > 1400) shown = shown.slice(0, cut);
+      shown += '…';
+    }
+    body = `<pre class="source-preview-text" id="sourcePreviewText" tabindex="0" aria-label="Extracted text from ${esc(source.name)}">${esc(shown)}</pre>${long ? `<button class="source-reader-toggle" type="button" data-source-preview-toggle="${esc(source.id)}" aria-expanded="${expanded}" aria-controls="sourcePreviewText">${expanded ? 'Show less' : `Show full preview (${Number(text.length).toLocaleString()} characters)`}</button>` : ''}${preview.truncated ? '<p class="source-reader-note">This preview is limited to the first 200,000 characters. Download the file to read all of it.</p>' : ''}`;
+  }
+  panel.setAttribute('aria-label', `Source: ${source.name}`);
+  panel.innerHTML = dialogHead(source.name) + `<div class="source-reader">
+    <div class="source source-dialog-card source-reader-card">
+      <span class="file-icon file-${esc(group)}"><b>${esc(ext)}</b></span>
+      <span class="file-text">
+        <b>${esc(source.name)}</b>
+        <span class="source-meta">${meta.map(item => `<span>${esc(item)}</span>`).join('')}</span>
+        ${task_line ? `<small class="source-task-line">${task_line}</small>` : ''}
+      </span>
+    </div>
+    <div class="source-reader-toolbar">${stats}<div class="source-reader-tools">${copy_button}${download}</div></div>
+    ${body}
+    <div class="bottom-actions source-dialog-actions source-reader-actions">
+      <button class="action secondary" type="button" data-live-source-quiz="${esc(source.id)}" ${tasks_busy ? 'disabled' : ''}>${icon('quiz', 17)} Quiz</button>
+      <button class="action secondary" type="button" data-live-source-cards="${esc(source.id)}" ${tasks_busy ? 'disabled' : ''}>${icon('card', 17)} Flashcards</button>
+      ${path ? `<button class="action secondary" type="button" data-live-source-notes="${esc(source.id)}" ${tasks_busy ? 'disabled' : ''}>${icon('notes', 17)} SmartNotes</button>` : ''}
+      <button class="action primary" type="button" data-live-source-ask="${esc(source.id)}" ${tasks_busy ? 'disabled' : ''}>${icon('learn', 18)} Ask about this source</button>
+    </div>
+  </div>`;
+  if (reset_focus) panel.querySelector('button')?.focus({ preventScroll: true });
+}
 sourceRow = (source, removable = false) => {
   const ext = source_ext(source.name);
   const group = source_group(source);
   const can_fetch = Boolean(source.task_id);
-  const topic = source_study_topic(source), path = can_fetch ? `/tasks/${encodeURIComponent(source.task_id)}/files/${encodeURIComponent(source.id)}` : '';
-  return `<div class="library-row source-card" data-source-card="${esc(source.id)}">
+  const path = source_path(source);
+  const entry = source_previews.get(source.id);
+  const preview = entry?.status === 'ready' ? entry.preview : null;
+  const selected = source_selected.has(source.id);
+  const uploaded = source_date_label(source.uploadedAt || preview?.uploadedAt);
+  const meta = [source_used_label(source.bytes)];
+  if (uploaded) meta.push(`Added ${uploaded}`);
+  if (source.task_course) meta.push(source.task_course);
+  const task_line = source_task_line(source);
+  let snippet = '';
+  if (preview?.text) {
+    const flat = preview.text.replace(/\s+/g, ' ').trim();
+    snippet = `<span class="source-snippet">${esc(flat.slice(0, 220))}${flat.length > 220 ? '…' : ''}</span>`;
+  }
+  return `<div class="library-row source-card ${selected ? 'selected' : ''}" data-source-card="${esc(source.id)}">
+    <label class="source-select-wrap" title="${selected ? 'Deselect source' : 'Select source'}"><input class="source-select" type="checkbox" data-source-select="${esc(source.id)}" aria-label="Select ${esc(source.name)}" ${selected ? 'checked' : ''}></label>
     <button class="source" data-source="${esc(source.id)}" aria-label="Open ${esc(source.name)}">
       <span class="file-icon file-${esc(group)}"><b>${esc(ext)}</b></span>
-      <span class="file-text"><b>${esc(source.name)}</b><small>${esc(source.size)}${source.task && !String(source.size).includes(source.task) ? ` · <span class="source-task-name">${esc(source.task)}</span>` : ''}</small></span>
+      <span class="file-text"><b>${esc(source.name)}</b><span class="source-meta">${meta.map(item => `<span>${esc(item)}</span>`).join('')}</span>${task_line ? `<small class="source-task-line">${task_line}</small>` : ''}${snippet}</span>
       ${icon('chevron', 15)}
     </button>
     <div class="source-actions" role="group" aria-label="Study actions for ${esc(source.name)}">
@@ -1078,38 +1659,74 @@ sourceRow = (source, removable = false) => {
 };
 libraryList = (filter = source_query) => {
   source_query = String(filter || '');
-  const query = source_query.trim().toLowerCase();
-  const rows = state.sources.filter(source => {
-    const group_ok = source_filter === 'all' || source_filter === 'other' || source_group(source) === source_filter;
-    const text_ok = `${source.name} ${source.task || ''}`.toLowerCase().includes(query);
-    return group_ok && text_ok;
-  });
-  if (rows.length) return rows.map(source => sourceRow(source, true)).join('');
+  const rows = source_visible();
   if (!state.sources.length) return `<div class="source-empty"><span class="source-empty-mark">${icon('file', 28)}</span><strong>Your source shelf is empty</strong><p>Attach a PDF, DOCX, TXT or Markdown file to a planner task, then turn it into quizzes, flashcards or SmartNotes.</p></div>`;
-  return `<div class="source-empty"><span class="source-empty-mark">${icon('search', 26)}</span><strong>No matching materials</strong><p>Try a different search or clear the filter.</p></div>`;
+  if (!rows.length) return `<div class="source-empty"><span class="source-empty-mark">${icon('search', 26)}</span><strong>No matching materials</strong><p>Try a different search or clear the filter.</p>${source_has_filters() ? '<button class="action secondary" type="button" data-source-clear-filters>Clear filters</button>' : ''}</div>`;
+  if (source_group_by === 'task') {
+    const groups = new Map();
+    for (const source of rows) {
+      const key = source.task_id || '';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(source);
+    }
+    return [...groups.entries()].map(([task_id, items]) => {
+      const first = items[0], title = first.task || 'Untitled task';
+      const bits = [`${items.length} material${items.length === 1 ? '' : 's'}`];
+      const status = source_status(first);
+      if (status) bits.push(source_status_labels[status]);
+      const due = source_datetime_label(first.task_due);
+      if (due) bits.push(`Due ${due}`);
+      return `<section class="source-group" aria-label="${esc(title)}"><div class="source-group-head"><strong>${esc(title)}</strong><span>${esc(bits.join(' · '))}</span></div>${items.map(source => sourceRow(source, true)).join('')}</section>`;
+    }).join('');
+  }
+  return rows.map(source => sourceRow(source, true)).join('');
 };
 views.library = () => {
   const title = prefs.layout === 'workspace' ? 'Sources' : 'Library';
   const task_count = new Set(state.sources.map(source => source.task_id).filter(Boolean)).size;
   const pdf_count = state.sources.filter(source => source_group(source) === 'pdf').length;
-  const total_bytes = state.sources.reduce((sum, source) => sum + (Number(source.bytes) || 0), 0);
+  const quota = source_storage_state();
   const filters = [['all', 'All'], ['pdf', 'PDFs'], ['notes', 'Notes & docs'], ['other', 'Other']];
+  const task_name = server_tasks.find(task => task.id === source_task)?.title || '';
+  const selected_count = source_selected.size;
+  const visible_count = source_visible().length;
+  const storage_small = quota.reported
+    ? `${Math.round(quota.percent)}% of ${source_used_label(quota.limit)} used · ${source_used_label(quota.remaining)} remaining`
+    : 'Up to 4 files per upload';
+  const storage_bar = quota.reported
+    ? `<span class="source-quota" role="progressbar" aria-label="Source storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(quota.percent)}"><span style="width:${quota.percent.toFixed(1)}%"></span></span>`
+    : '';
+  const drop_title = source_task ? `Drop study materials for ${task_name}` : 'Drop study materials here';
+  const drop_hint = source_task ? 'or choose PDF, DOCX, TXT or Markdown files · up to 1 MB each' : 'Choose a planner task above, then add files · up to 1 MB each';
   return page(head(title, state.sources.length ? `${state.sources.length} study material${state.sources.length === 1 ? '' : 's'} ready for active recall` : '0 study materials', button('Add files', 'add-source', 'plus', 'primary')) + `<div class="sources-shell">
     <div class="sources-stats" aria-label="Source summary">
       <div class="source-stat"><span>Materials</span><strong>${state.sources.length}</strong><small>${pdf_count} PDF${pdf_count === 1 ? '' : 's'} · ${state.sources.length - pdf_count} other</small></div>
       <div class="source-stat"><span>Planner tasks</span><strong>${task_count}</strong><small>${task_count ? 'Sources linked to your week' : 'Attach a source to a task'}</small></div>
-      <div class="source-stat"><span>Stored</span><strong>${source_size_label(total_bytes)}</strong><small>Up to 4 files per upload</small></div>
+      <div class="source-stat source-stat-storage"><span>Stored</span><strong>${source_used_label(quota.used)}</strong>${storage_bar}<small>${esc(storage_small)}</small></div>
     </div>
     <section class="source-intake glass-panel" aria-label="Add study material">
       <div class="source-intake-head"><div><strong>Add study material</strong><small>PDF, DOCX, TXT or Markdown · up to 1 MB each</small></div>${icon('plus', 18)}</div>
       <label class="live-source-task"><span>Attach to planner task</span><select id="sourceTask" ${tasks_busy ? 'disabled' : ''}><option value="">Choose a task</option>${server_tasks.map(task => `<option value="${esc(task.id)}" ${source_task === task.id ? 'selected' : ''}>${esc(task.title)}</option>`).join('')}</select></label>
       ${tasks_error ? `<p role="alert">${esc(tasks_error)}</p>` : ''}
-      <button class="drop-area texture-surface glass-drop" id="libraryDrop" data-action="add-source"><span class="drop-art"><i>${icon('file', 24)}</i><i>${icon('plus', 23)}</i></span><div><strong>Drop study materials here</strong><span>or choose PDF, DOCX, TXT or Markdown files</span></div></button>
+      <button class="drop-area texture-surface glass-drop" id="libraryDrop" data-action="add-source"><span class="drop-art"><i>${icon('file', 24)}</i><i>${icon('plus', 23)}</i></span><div><strong>${esc(drop_title)}</strong><span>${esc(drop_hint)}</span></div></button>
     </section>
     <div class="sources-toolbar">
       <label class="search-field source-search">${icon('search', 18)}<input type="search" id="librarySearch" aria-label="Search your materials" placeholder="Search your materials" value="${esc(source_query)}"></label>
       <div class="source-filters" role="group" aria-label="Filter materials">${filters.map(([value, label]) => `<button type="button" class="source-filter ${source_filter === value ? 'active' : ''}" data-source-filter="${value}" aria-pressed="${source_filter === value}">${esc(label)}</button>`).join('')}</div>
     </div>
+    <div class="sources-controls" aria-label="Source controls">
+      <label class="source-control"><span>Sort</span><select id="sourceSort"><option value="newest" ${source_sort === 'newest' ? 'selected' : ''}>Newest first</option><option value="oldest" ${source_sort === 'oldest' ? 'selected' : ''}>Oldest first</option><option value="name" ${source_sort === 'name' ? 'selected' : ''}>Name A–Z</option><option value="size" ${source_sort === 'size' ? 'selected' : ''}>Largest first</option></select></label>
+      <label class="source-control"><span>Task</span><select id="sourceTaskFilter"><option value="all">All tasks</option>${server_tasks.map(task => `<option value="${esc(task.id)}" ${source_task_filter === task.id ? 'selected' : ''}>${esc(task.title)}</option>`).join('')}</select></label>
+      <label class="source-control"><span>Group</span><select id="sourceGroupBy"><option value="none" ${source_group_by === 'none' ? 'selected' : ''}>No grouping</option><option value="task" ${source_group_by === 'task' ? 'selected' : ''}>By planner task</option></select></label>
+    </div>
+    <div class="source-bulk-bar" aria-label="Bulk source actions">
+      <span class="source-bulk-count" role="status">${selected_count ? `${selected_count} selected` : 'Select sources to remove several at once'}</span>
+      <div class="source-bulk-actions">
+        <button class="source-filter" type="button" data-source-select-all ${!visible_count ? 'disabled' : ''}>Select all shown</button>
+        ${selected_count ? `<button class="source-filter" type="button" data-source-clear-selection ${tasks_busy ? 'disabled' : ''}>Clear selection</button><button class="source-filter source-bulk-delete" type="button" data-source-bulk-delete ${tasks_busy ? 'disabled' : ''}>${icon('trash', 14)} Delete selected</button>` : ''}
+      </div>
+    </div>
+    <div class="source-summary" id="sourceSummary" role="status">${source_summary()}</div>
     <div class="list source-list" id="libraryList">${libraryList(source_query)}</div>
     <p class="source-footnote">Attach files to a planner task to use them in chat, quizzes, flashcards and SmartNotes.</p>
   </div>`);
@@ -1155,7 +1772,8 @@ const load_study = async (study, more = false) => {
 openDialog = (type, data) => {
   prior_dialog(type, data);
   if (type === 'settings') {
-    open_settings_dialog(data?.tab === 'providers' ? 'providers' : 'appearance', data?.provider || '', true);
+    const settings_tab_value = ['providers', 'instructions', 'usage', 'cost'].includes(data?.tab) ? data.tab : 'appearance';
+    open_settings_dialog(settings_tab_value, data?.provider || '', true);
     return;
   }
   if (type === 'task-materials') {
@@ -1181,8 +1799,11 @@ openDialog = (type, data) => {
     return;
   }
   if (type !== 'source') return;
-  const path = `/tasks/${encodeURIComponent(data.task_id)}/files/${encodeURIComponent(data.id)}`;
-  $('dialog').innerHTML = dialogHead(data.name) + `<div class="source source-dialog-card"><span class="file-icon file-${esc(source_group(data))}"><b>${esc(source_ext(data.name))}</b></span><span class="file-text"><b>${esc(data.name)}</b><small>${esc(data.size)}</small></span></div><div class="bottom-actions source-dialog-actions"><a class="action secondary" href="${path}">Download</a><button class="action secondary" data-live-source-quiz="${esc(data.id)}">${icon('quiz', 17)} Quiz</button><button class="action secondary" data-live-source-cards="${esc(data.id)}">${icon('card', 17)} Flashcards</button><button class="action secondary" data-live-source-notes="${esc(data.id)}">${icon('notes', 17)} SmartNotes</button><button class="action primary" data-live-source-ask="${esc(data.id)}">${icon('learn', 18)} Ask about this source</button></div>`;
+  if (!data?.id) return;
+  source_reader = { id: data.id, expanded: false };
+  $('dialog').setAttribute('aria-label', `Source: ${data.name || 'Source'}`);
+  draw_source_dialog();
+  void load_source_preview(data);
   $('dialog').querySelector('button')?.focus({ preventScroll: true });
 };
 const prior_action = action;
@@ -1199,7 +1820,8 @@ action = name => {
 const prior_add_files = addFiles;
 addFiles = (files, target) => {
   if (target !== 'source') return prior_add_files(files, target);
-  if (!source_task || tasks_busy) return toast('Choose a planner task first.');
+  if (!source_task) return toast('Choose a planner task first.');
+  if (tasks_busy) return;
   const types = { txt: 'text/plain', md: 'text/markdown', pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
   const selected = Array.from(files), form = new FormData();
   if (!selected.length) return;
@@ -1213,7 +1835,16 @@ addFiles = (files, target) => {
 };
 document.addEventListener('change', event => {
   const target = event.target;
-  if (target.id === 'sourceTask') { source_task = target.value; return; }
+  if (target.id === 'sourceTask') { source_task = target.value; render_source_controls('sourceTask'); return; }
+  if (target.id === 'sourceSort') { source_sort = ['newest', 'oldest', 'name', 'size'].includes(target.value) ? target.value : 'newest'; render_source_controls('sourceSort'); return; }
+  if (target.id === 'sourceTaskFilter') { source_task_filter = server_tasks.some(task => task.id === target.value) ? target.value : 'all'; render_source_controls('sourceTaskFilter'); return; }
+  if (target.id === 'sourceGroupBy') { source_group_by = target.value === 'task' ? 'task' : 'none'; render_source_controls('sourceGroupBy'); return; }
+  if (target.dataset?.sourceSelect) {
+    const id = target.dataset.sourceSelect;
+    if (target.checked) source_selected.add(id); else source_selected.delete(id);
+    render_source_controls();
+    return;
+  }
   if (target.form?.id === 'liveStudyStart' && target.name === 'slot' && study_dialog) study_dialog.slot = target.value;
   if (target.form?.dataset?.studyStop && target.name === 'completed' && study_dialog?.drafts[target.form.dataset.studyStop]) study_dialog.drafts[target.form.dataset.studyStop].completed = target.checked;
   if (target.dataset.liveSlot && target.dataset.liveSlotTask) void update_tasks(`/slots/${encodeURIComponent(target.dataset.liveSlotTask)}/${encodeURIComponent(target.dataset.liveSlot)}`, 'PATCH', { done: target.checked });
@@ -1290,6 +1921,53 @@ document.addEventListener('click', event => {
   if (data.sourceFilter !== undefined) {
     source_filter = ['all', 'pdf', 'notes', 'other'].includes(data.sourceFilter) ? data.sourceFilter : 'all';
     if (state.route === 'library') render({ keep: true });
+    return;
+  }
+  if (data.sourceClearFilters !== undefined) {
+    source_filter = 'all'; source_query = ''; source_task_filter = 'all';
+    if (state.route === 'library') render({ keep: true });
+    return;
+  }
+  if (data.sourceSelectAll !== undefined) {
+    for (const source of source_visible()) source_selected.add(source.id);
+    if (state.route === 'library') render_source_controls();
+    return;
+  }
+  if (data.sourceClearSelection !== undefined) {
+    source_selected.clear();
+    if (state.route === 'library') render_source_controls();
+    return;
+  }
+  if (data.sourceBulkDelete !== undefined) {
+    const selected = state.sources.filter(source => source_selected.has(source.id));
+    if (!selected.length || tasks_busy) return;
+    if (!window.confirm(`Delete ${selected.length} selected source${selected.length === 1 ? '' : 's'}? This cannot be undone.`)) return;
+    void (async () => {
+      for (const source of selected) {
+        const ok = await update_tasks(`/tasks/${encodeURIComponent(source.task_id)}/files/${encodeURIComponent(source.id)}`, 'DELETE');
+        if (!ok) break;
+        source_selected.delete(source.id);
+      }
+      if (state.route === 'library') render_source_controls();
+    })();
+    return;
+  }
+  if (data.sourcePreviewRetry) {
+    const source = state.sources.find(item => item.id === data.sourcePreviewRetry);
+    if (source) { source_previews.delete(source.id); void load_source_preview(source, true); }
+    return;
+  }
+  if (data.sourcePreviewToggle) {
+    if (source_reader && source_reader.id === data.sourcePreviewToggle) {
+      source_reader.expanded = !source_reader.expanded;
+      draw_source_dialog();
+      $('dialog')?.querySelector('[data-source-preview-toggle]')?.focus({ preventScroll: true });
+    }
+    return;
+  }
+  if (data.liveSourceCopy) {
+    const source = state.sources.find(item => item.id === data.liveSourceCopy);
+    if (source) void copy_source_text(source);
     return;
   }
   if (data.liveSourceQuiz || data.liveSourceCards || data.liveSourceNotes) {
@@ -1479,11 +2157,139 @@ document.addEventListener('click', event => {
   void fetch(saved_path(kind, id), { method: 'DELETE' }).then(response => {
     if (!response.ok) throw new Error('delete failed');
     if (kind === 'notes' && notes_file === saved_path(kind, id)) { notes_file = ''; notes_status = ''; }
-    if (kind === 'podcast' && podcast_file === saved_path(kind, id)) { podcast_file = ''; podcast_status = ''; }
+    if (kind === 'podcast' && podcast_file === saved_path(kind, id)) { podcast_file = ''; podcast_data = null; podcast_status = ''; }
     saved.busy = false; return load_saved(kind);
   }).catch(() => { saved.busy = false; saved.error = 'Could not delete the file.'; if (saved.refresh) { saved.refresh = false; void load_saved(kind); } if (state.route === kind) render({ keep: true }); });
 });
 let notes_mode = 'topic', notes_topic = '', notes_attachment = '', notes_theme = 'auto', notes_illustrations = true, notes_busy = false, notes_file = '', notes_error = '', notes_status = '';
+let notes_pdf_style = '', notes_styles = [], notes_styles_default = '', notes_styles_loading = false, notes_styles_loaded = false, notes_styles_error = '', notes_styles_query = '', notes_styles_category = 'all';
+const notes_style_id = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,79}$/i.test(value);
+const notes_style_text = (value, limit) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, limit) : '';
+const notes_style_search_text = item => `${item.name} ${item.category} ${item.description} ${item.id}`.toLowerCase();
+const notes_style_matches = (category, search, query, active) => (!query || search.includes(query)) && (active === 'all' || category === active);
+const notes_style_categories = () => {
+  const counts = new Map();
+  for (const item of notes_styles) counts.set(item.category, (counts.get(item.category) || 0) + 1);
+  return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b));
+};
+const notes_style_count_text = shown => {
+  const total = notes_styles.length;
+  return shown === total ? `${total} style${total === 1 ? '' : 's'}` : `${shown} of ${total} styles shown`;
+};
+const notes_style_preview_markup = () => {
+  const selected = notes_styles.find(item => item.id === notes_pdf_style);
+  if (!selected) return `<span class="notes-style-preview-mark" aria-hidden="true">${icon('notes', 18)}</span><div class="notes-style-preview-copy"><div class="notes-style-preview-top"><strong>Standard PageLM layout</strong></div><p>Pick a component style to preview its category and description here.</p></div>`;
+  return `<span class="notes-style-preview-mark" aria-hidden="true">${icon('notes', 18)}</span><div class="notes-style-preview-copy"><div class="notes-style-preview-top"><strong>${esc(selected.name)}</strong><span class="notes-style-badge">${esc(selected.category)}</span></div><p>${esc(selected.description)}</p></div>`;
+};
+const update_notes_style_preview = () => {
+  const preview = document.getElementById('notesStylePreview');
+  if (preview) preview.innerHTML = notes_style_preview_markup();
+};
+const filter_notes_styles = () => {
+  const list = document.getElementById('notesStyleList');
+  if (!list || typeof list.querySelectorAll !== 'function') return;
+  const query = notes_styles_query.trim().toLowerCase();
+  let shown = 0;
+  for (const option of list.querySelectorAll('.notes-style-option')) {
+    const match = notes_style_matches(option.dataset?.notesStyleCategory || '', option.dataset?.notesStyleSearch || '', query, notes_styles_category);
+    option.hidden = !match;
+    if (match) shown++;
+  }
+  for (const group of list.querySelectorAll('.notes-style-group')) {
+    const options = typeof group.querySelectorAll === 'function' ? Array.from(group.querySelectorAll('.notes-style-option')) : [];
+    group.hidden = !options.some(option => !option.hidden);
+  }
+  const count = document.getElementById('notesStyleCount');
+  if (count) count.textContent = notes_style_count_text(shown);
+  const empty = document.getElementById('notesStyleEmpty');
+  if (empty) empty.hidden = shown > 0;
+};
+const reset_notes_style_filters = () => {
+  notes_styles_query = ''; notes_styles_category = 'all';
+  const form = document.getElementById('liveNotesForm');
+  const search = form?.querySelector?.('input[name="notes_style_search"]');
+  if (search) search.value = '';
+  const category = form?.querySelector?.('select[name="notes_style_category"]');
+  if (category) category.value = 'all';
+  filter_notes_styles();
+  search?.focus?.();
+};
+const load_notes_styles = async (show_loading = false) => {
+  if (notes_styles_loading || notes_styles_loaded) return;
+  notes_styles_loading = true; notes_styles_error = '';
+  if (show_loading && state.route === 'notes') render({ keep: true });
+  try {
+    await ensure_session();
+    const response = await fetch('/smartnotes/styles', { cache: 'no-store' });
+    if (!response.ok) throw new Error('styles failed');
+    const data = await response.json();
+    if (!data || data.ok === false || !Array.isArray(data.styles)) throw new Error('invalid styles');
+    const seen = new Set(), styles = [];
+    for (const item of data.styles.slice(0, 500)) {
+      if (!item || typeof item !== 'object') continue;
+      const id = typeof item.id === 'string' ? item.id.trim() : '';
+      if (!notes_style_id(id) || seen.has(id)) continue;
+      const name = notes_style_text(item.name, 80);
+      if (!name) continue;
+      const category = notes_style_text(item.category, 48) || 'Other';
+      const description = notes_style_text(item.description, 280) || 'A distinct PageLM layout for headings, callouts, tables and worked examples.';
+      seen.add(id); styles.push({ id, name, category, description });
+    }
+    if (!styles.length) throw new Error('empty styles');
+    notes_styles = styles;
+    const preferred = typeof data.defaultStyle === 'string' ? data.defaultStyle.trim() : '';
+    notes_styles_default = notes_style_id(preferred) && seen.has(preferred) ? preferred : styles[0].id;
+    if (!styles.some(item => item.id === notes_pdf_style)) notes_pdf_style = notes_styles_default;
+    if (notes_styles_category !== 'all' && !styles.some(item => item.category === notes_styles_category)) notes_styles_category = 'all';
+    notes_styles_loaded = true;
+  } catch { notes_styles_error = 'Could not load PDF component styles.'; }
+  finally {
+    notes_styles_loading = false;
+    if (state.route === 'notes') render({ keep: true });
+  }
+};
+const ensure_notes_styles = () => {
+  if (state.route !== 'notes' || notes_styles_loaded || notes_styles_loading || notes_styles_error) return;
+  void load_notes_styles();
+};
+const notes_styles_view = () => {
+  if (notes_styles_loading) return `<div class="notes-style-state is-loading" role="status"><span class="notes-style-spinner" aria-hidden="true"></span><span>Loading PDF component styles…</span></div>`;
+  if (!notes_styles.length) {
+    if (notes_styles_error) return `<div class="notes-style-state is-error" role="status">${icon('info', 17)}<span>${esc(notes_styles_error)} You can still generate with the default layout.</span><button type="button" class="action secondary notes-style-retry" data-notes-style-retry>Retry</button></div>`;
+    return `<div class="notes-style-state is-loading" role="status"><span class="notes-style-spinner" aria-hidden="true"></span><span>Loading PDF component styles…</span></div>`;
+  }
+  const categories = notes_style_categories();
+  if (notes_styles_category !== 'all' && !categories.some(([name]) => name === notes_styles_category)) notes_styles_category = 'all';
+  const active = notes_styles_category, query = notes_styles_query.trim().toLowerCase();
+  let shown = 0;
+  const groups = categories.map(([category]) => {
+    const items = notes_styles.filter(item => item.category === category);
+    let visible = false;
+    const options = items.map(item => {
+      const search = notes_style_search_text(item), match = notes_style_matches(category, search, query, active);
+      if (match) { shown++; visible = true; }
+      return `<label class="notes-style-option" data-notes-style-category="${esc(category)}" data-notes-style-search="${esc(search)}" ${match ? '' : 'hidden'}><input type="radio" name="pdf_style" value="${esc(item.id)}" ${item.id === notes_pdf_style ? 'checked' : ''}><span class="notes-style-card"><span class="notes-style-card-top"><b>${esc(item.name)}</b><span class="notes-style-check" aria-hidden="true">${icon('check', 12)}</span></span><span class="notes-style-cat">${esc(category)}</span><span class="notes-style-desc">${esc(item.description)}</span></span></label>`;
+    }).join('');
+    return `<section class="notes-style-group" ${visible ? '' : 'hidden'}><h2 class="notes-style-group-title">${esc(category)}</h2><div class="notes-style-grid">${options}</div></section>`;
+  }).join('');
+  return `<fieldset class="notes-style-picker" ${notes_busy ? 'disabled' : ''}>
+    <legend class="notes-style-legend">PDF component style</legend>
+    <div class="notes-style-shell">
+      <div class="notes-style-head">
+        <p>Pick the layout system for headings, callouts, tables, worked examples and diagrams.</p>
+        <span class="notes-style-total">${notes_styles.length} styles · ${categories.length} families</span>
+      </div>
+      <div class="notes-style-controls">
+        <label class="notes-style-control notes-style-search"><span>Search styles</span><span class="notes-style-field">${icon('search', 15)}<input type="search" name="notes_style_search" value="${esc(notes_styles_query)}" maxlength="80" placeholder="Try “table”, “editorial” or “dark”" autocomplete="off" spellcheck="false"></span></label>
+        <label class="notes-style-control notes-style-category"><span>Category</span><select name="notes_style_category"><option value="all" ${active === 'all' ? 'selected' : ''}>All categories (${notes_styles.length})</option>${categories.map(([name, count]) => `<option value="${esc(name)}" ${active === name ? 'selected' : ''}>${esc(name)} (${count})</option>`).join('')}</select></label>
+      </div>
+      <div class="notes-style-meta"><span id="notesStyleCount" aria-live="polite">${esc(notes_style_count_text(shown))}</span></div>
+      <div class="notes-style-list" id="notesStyleList">${groups}</div>
+      <p class="notes-style-empty" id="notesStyleEmpty" ${shown ? 'hidden' : ''}>No styles match these filters. <button type="button" class="notes-style-clear" data-notes-style-reset>Clear filters</button></p>
+      <div class="notes-style-preview" id="notesStylePreview" aria-label="Selected style preview">${notes_style_preview_markup()}</div>
+    </div>
+  </fieldset>`;
+};
 const before_notes_go = go;
 go = (route, options = {}) => {
   before_notes_go(route, options);
@@ -1493,10 +2299,11 @@ go = (route, options = {}) => {
   }
 };
 views.notes = () => {
+  ensure_notes_styles();
   const source = notes_mode === 'topic' ? `<label>Topic<input name="topic" maxlength="4000" value="${esc(notes_topic)}" placeholder="e.g. the water cycle" ${notes_busy ? 'disabled' : ''}></label>` : notes_mode === 'attachment' ? `<label>Planner attachment<select name="attachment" ${notes_busy ? 'disabled' : ''}><option value="">Choose a file</option>${state.sources.map(source => { const path = `/tasks/${source.task_id}/files/${source.id}`; return `<option value="${esc(path)}" ${notes_attachment === path ? 'selected' : ''}>${esc(source.task)} · ${esc(source.name)}</option>`; }).join('')}</select></label>${!state.sources.length ? `<p>${esc(tasks_error || 'Add a source to a planner task first.')}</p>` : ''}` : '<p>Generate from the notes in the editor below.</p>';
   const style = `<label>Style<select name="theme" ${notes_busy ? 'disabled' : ''}>${[['auto', 'Auto'], ['ocean', 'Ocean'], ['forest', 'Forest'], ['sunset', 'Sunset'], ['violet', 'Violet'], ['graphite', 'Graphite']].map(([value, label]) => `<option value="${value}" ${notes_theme === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`;
   const art = `<label class="check"><input type="checkbox" name="illustrations" ${notes_illustrations ? 'checked' : ''} ${notes_busy ? 'disabled' : ''}> Generate a cover illustration</label>`;
-  return page(back() + head('SmartNotes', 'Turn a topic or study material into a rich, illustrated revision guide', button('Export text', 'export-notes', 'download', 'secondary')) + `<form id="liveNotesForm" class="live-card-form"><label>Start with<select name="mode" ${notes_busy ? 'disabled' : ''}><option value="topic" ${notes_mode === 'topic' ? 'selected' : ''}>A topic</option><option value="notes" ${notes_mode === 'notes' ? 'selected' : ''}>My notes</option><option value="attachment" ${notes_mode === 'attachment' ? 'selected' : ''}>A planner attachment</option></select></label>${source}<div class="live-form-row">${style}${art}</div><button class="action primary" type="submit" ${notes_busy ? 'disabled' : ''}>${notes_busy ? 'Generating…' : 'Generate PDF'}</button><small>The PDF font supports Latin, Greek, Cyrillic and many symbols; other scripts may not be supported.</small></form>${notes_status ? `<p role="status">${esc(notes_status)}</p>` : ''}${notes_error ? `<p role="alert">${esc(notes_error)}</p>` : ''}${notes_file ? `<a class="action secondary" href="${esc(notes_file)}" download>Download PDF</a>` : ''}${saved_view('notes')}<div class="section-title">Notes editor</div><textarea id="notesEditor" class="editor" aria-label="Edit your notes" maxlength="50000" placeholder="Write or paste your notes…">${esc(state.notes)}</textarea>`);
+  return page(back() + head('SmartNotes', 'Turn a topic or study material into a rich, illustrated revision guide', button('Export text', 'export-notes', 'download', 'secondary')) + `<form id="liveNotesForm" class="live-card-form"><label>Start with<select name="mode" ${notes_busy ? 'disabled' : ''}><option value="topic" ${notes_mode === 'topic' ? 'selected' : ''}>A topic</option><option value="notes" ${notes_mode === 'notes' ? 'selected' : ''}>My notes</option><option value="attachment" ${notes_mode === 'attachment' ? 'selected' : ''}>A planner attachment</option></select></label>${source}<div class="live-form-row">${style}${art}</div>${notes_styles_view()}<button class="action primary" type="submit" ${notes_busy ? 'disabled' : ''}>${notes_busy ? 'Generating…' : 'Generate PDF'}</button><small>The PDF font supports Latin, Greek, Cyrillic and many symbols; other scripts may not be supported.</small></form>${notes_status ? `<p role="status">${esc(notes_status)}</p>` : ''}${notes_error ? `<p role="alert">${esc(notes_error)}</p>` : ''}${notes_file ? `<a class="action secondary" href="${esc(notes_file)}" download>Download PDF</a>` : ''}${saved_view('notes')}<div class="section-title">Notes editor</div><textarea id="notesEditor" class="editor" aria-label="Edit your notes" maxlength="50000" placeholder="Write or paste your notes…">${esc(state.notes)}</textarea>`);
 };
 
 document.addEventListener('change', event => {
@@ -1506,10 +2313,35 @@ document.addEventListener('change', event => {
   if (target.name === 'attachment') notes_attachment = target.value;
   if (target.name === 'theme') notes_theme = target.value;
   if (target.name === 'illustrations') notes_illustrations = target.checked;
+  if (target.name === 'pdf_style' && !notes_busy) {
+    const chosen = notes_styles.find(item => item.id === target.value);
+    if (chosen) { notes_pdf_style = chosen.id; update_notes_style_preview(); }
+  }
+  if (target.name === 'notes_style_category') {
+    const category = typeof target.value === 'string' ? target.value : '';
+    notes_styles_category = category === 'all' || notes_style_categories().some(([name]) => name === category) ? category : 'all';
+    filter_notes_styles();
+  }
 });
 document.addEventListener('input', event => {
   const target = event.target;
-  if (target.form?.id === 'liveNotesForm' && target.name === 'topic') notes_topic = target.value;
+  if (target.form?.id !== 'liveNotesForm') return;
+  if (target.name === 'topic') notes_topic = target.value;
+  if (target.name === 'notes_style_search') {
+    notes_styles_query = typeof target.value === 'string' ? target.value.slice(0, 80) : '';
+    filter_notes_styles();
+  }
+});
+document.addEventListener('keydown', event => {
+  const target = event.target;
+  if (target?.form?.id !== 'liveNotesForm' || event.key !== 'Enter') return;
+  if (target.name === 'notes_style_search' || target.name === 'notes_style_category') event.preventDefault();
+});
+document.addEventListener('click', event => {
+  const target = event.target;
+  if (typeof target?.closest !== 'function') return;
+  if (target.closest('[data-notes-style-reset]')) { reset_notes_style_filters(); return; }
+  if (target.closest('[data-notes-style-retry]') && !notes_styles_loading) void load_notes_styles(true);
 });
 document.addEventListener('submit', event => {
   if (event.target.id !== 'liveNotesForm') return;
@@ -1518,6 +2350,7 @@ document.addEventListener('submit', event => {
   const source = notes_mode === 'topic' ? { topic: notes_topic.trim() } : notes_mode === 'notes' ? { notes: state.notes.trim() } : { filePath: notes_attachment };
   if (!Object.values(source)[0]) return toast('Choose material for your notes first.');
   const input = { ...source, theme: notes_theme, illustrations: notes_illustrations };
+  if (notes_styles_loaded && notes_pdf_style && notes_styles.some(item => item.id === notes_pdf_style)) input.style = notes_pdf_style;
   notes_busy = true; notes_error = ''; notes_file = ''; notes_status = 'Writing notes…'; render({ keep: true });
   void (async () => {
     try {
@@ -1608,10 +2441,35 @@ document.addEventListener('submit', event => {
 if (state.route === 'notes' && !tasks_loaded) void load_tasks().then(() => render({ keep: true })).catch(() => { tasks_error = 'Could not load planner attachments.'; render({ keep: true }); });
 
 let map_topic = '', generated_map = null, map_busy = false, map_error = '';
+const mindmap_outline = () => {
+  if (!generated_map) return '';
+  const lines = [generated_map.topic, generated_map.summary, ''];
+  generated_map.branches.forEach((branch, index) => lines.push(`${index + 1}. ${branch.title}`, `   ${branch.description}`, ''));
+  return lines.join('\n').trim() + '\n';
+};
 views.mindmap = () => {
   const current = generated_map?.branches[state.map];
-  return page(back() + head('Mind map', 'Connect key concepts') + `<form id="liveMapForm" class="inline-form"><input name="topic" aria-label="Mind map topic" placeholder="What would you like to map?" maxlength="4000" value="${esc(map_topic)}" required ${map_busy ? 'disabled' : ''}><button class="action primary" type="submit" ${map_busy ? 'disabled' : ''}>${map_busy ? 'Generating…' : 'Generate map'}</button></form>${map_busy ? '<p role="status">Mapping concepts…</p>' : ''}${map_error ? `<p role="alert">${esc(map_error)}</p>` : ''}${generated_map ? `<div class="mindmap"><div class="map-center texture-surface"><span>${esc(generated_map.topic)}</span></div>${generated_map.branches.map((branch, i) => `<button class="map-node ${i === state.map ? 'selected' : ''}" data-map="${i}" aria-pressed="${i === state.map}">${icon('map', 25)}<strong>${esc(branch.title)}</strong></button>`).join('')}</div><div class="notice">${icon('info', 20)}<p><strong>${esc(current?.title || generated_map.topic)}</strong><br>${esc(current?.description || generated_map.summary)}</p></div>` : '<p>Choose a topic to generate a mind map.</p>'}`);
+  const total = generated_map?.branches.length || 0;
+  const actions = generated_map ? `<div class="map-actions"><button class="action secondary" type="button" data-map-copy-outline>${icon('notes', 16)}<span>Copy outline</span></button><button class="action secondary" type="button" data-map-download-outline>${icon('download', 16)}<span>Download outline</span></button></div>` : '';
+  const nav = generated_map ? `<div class="map-toolbar"><span class="map-progress">Branch ${Math.min(total, Math.max(1, state.map + 1))} of ${total}</span><div class="studio-actions"><button class="action secondary" type="button" data-map="${Math.max(0, state.map - 1)}" ${state.map <= 0 ? 'disabled' : ''}>Previous</button><button class="action secondary" type="button" data-map="${Math.min(total - 1, state.map + 1)}" ${state.map >= total - 1 ? 'disabled' : ''}>Next</button></div></div>` : '';
+  return page(back() + head('Mind map', 'Turn a topic into connected concepts and a reviewable outline', actions) + `<form id="liveMapForm" class="inline-form"><input name="topic" aria-label="Mind map topic" placeholder="What would you like to map?" maxlength="4000" value="${esc(map_topic)}" required ${map_busy ? 'disabled' : ''}><button class="action primary" type="submit" ${map_busy ? 'disabled' : ''}>${map_busy ? 'Generating…' : 'Generate map'}</button></form>${map_busy ? '<p role="status">Mapping concepts…</p>' : ''}${map_error ? `<p role="alert">${esc(map_error)}</p>` : ''}${generated_map ? nav + `<div class="mindmap"><div class="map-center texture-surface"><span>${esc(generated_map.topic)}</span><small>${esc(generated_map.summary)}</small></div>${total ? generated_map.branches.map((branch, i) => `<button class="map-node ${i === state.map ? 'selected' : ''}" data-map="${i}" aria-pressed="${i === state.map}">${icon('map', 25)}<strong>${esc(branch.title)}</strong><small>${esc(branch.description)}</small></button>`).join('') : ''}</div><div class="notice map-detail">${icon('info', 20)}<p><strong>${esc(current?.title || generated_map.topic)}</strong><br>${esc(current?.description || generated_map.summary)}</p></div>` : '<p>Choose a topic to generate a mind map.</p>'}`);
 };
+document.addEventListener('click', event => {
+  const button = event.target?.closest?.('button');
+  if (!button) return;
+  if (button.dataset && 'mapCopyOutline' in button.dataset) {
+    const text = mindmap_outline();
+    if (!text) return;
+    if (!navigator.clipboard?.writeText) { toast('Clipboard is unavailable in this browser.'); return; }
+    void navigator.clipboard.writeText(text).then(() => toast('Outline copied.')).catch(() => toast('Could not copy the outline.'));
+    return;
+  }
+  if (button.dataset && 'mapDownloadOutline' in button.dataset) {
+    if (!generated_map) return;
+    const name = generated_map.topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'mindmap';
+    download_text_file(`${name}-outline.txt`, mindmap_outline());
+  }
+});
 document.addEventListener('input', event => { if (event.target.form?.id === 'liveMapForm' && event.target.name === 'topic') map_topic = event.target.value; });
 document.addEventListener('submit', event => {
   if (event.target.id !== 'liveMapForm') return;
@@ -1632,19 +2490,133 @@ document.addEventListener('submit', event => {
   })();
 });
 
-let podcast_topic = '', podcast_data = null, podcast_file = '', podcast_busy = false, podcast_error = '', podcast_status = '';
-views.podcast = () => page(back() + head('Podcast', 'Turn a topic into a conversation you can listen to') + `<form id="livePodcastForm" class="inline-form"><input name="topic" aria-label="Podcast topic" placeholder="What would you like to explore?" maxlength="4000" value="${esc(podcast_topic)}" required ${podcast_busy ? 'disabled' : ''}><button class="action primary" type="submit" ${podcast_busy ? 'disabled' : ''}>${podcast_busy ? 'Generating…' : 'Generate podcast'}</button></form>${podcast_status ? `<p role="status">${esc(podcast_status)}</p>` : ''}${podcast_error ? `<p role="alert">${esc(podcast_error)}</p>` : ''}${podcast_data ? `<div class="audio-player"><div class="audio-art texture-surface">${icon('audio', 30)}</div><div class="audio-info"><h2>${esc(podcast_data.title)}</h2><p>${esc(podcast_data.summary)}</p>${podcast_file ? `<audio controls preload="metadata" src="${esc(podcast_file)}">Your browser does not support audio playback.</audio><a class="action secondary" href="${esc(podcast_file)}" download>Download audio</a>` : ''}</div></div><div class="section-title">Transcript</div><div class="list">${podcast_data.segments.map(segment => `<div class="row"><span class="grow"><h3>Speaker ${esc(segment.spk)}</h3><p>${esc(segment.md)}</p></span></div>`).join('')}</div>` : ''}${saved_view('podcast')}`);
-document.addEventListener('input', event => { if (event.target.form?.id === 'livePodcastForm' && event.target.name === 'topic') podcast_topic = event.target.value; });
+const podcast_styles_ui = [
+  ['explainer', 'Explainer', 'Clear, structured walkthrough of the core ideas'],
+  ['deep-dive', 'Deep dive', 'Mechanisms, evidence, examples and misconceptions'],
+  ['quick-review', 'Quick review', 'Focused, high-yield revision of the essentials'],
+  ['exam-prep', 'Exam prep', 'Likely exam questions, model answers and traps'],
+  ['story', 'Story', 'A narrative thread with concrete scenes and examples'],
+  ['debate', 'Debate', 'Two hosts test interpretations and weigh evidence']
+];
+const podcast_lengths_ui = [['short', 'Short', '8 tight segments'], ['standard', 'Standard', '10–12 segments'], ['long', 'Long', '14–16 segments']];
+const podcast_style_label = id => podcast_styles_ui.find(item => item[0] === id)?.[1] || 'Explainer';
+const podcast_length_label = id => podcast_lengths_ui.find(item => item[0] === id)?.[1] || 'Standard';
+let podcast_topic = '', podcast_style = 'explainer', podcast_length = 'standard', podcast_data = null, podcast_file = '', podcast_busy = false, podcast_error = '', podcast_status = '', podcast_progress = 0;
+let podcast_rate = 1, podcast_transcript_query = '', podcast_library_query = '', podcast_opening = '';
+const podcast_transcript_text = () => podcast_data ? `${podcast_data.title}\n${podcast_data.summary}\n\n${podcast_data.segments.map(segment => `Speaker ${segment.spk}: ${segment.md}`).join('\n\n')}` : '';
+const podcast_words = () => podcast_data ? podcast_data.segments.reduce((sum, segment) => sum + segment.md.trim().split(/\s+/).length, 0) : 0;
+const podcast_saved_library = () => {
+  const saved = saved_files.podcast, query = podcast_library_query.trim().toLowerCase();
+  const rows = saved.rows.filter(file => {
+    if (!query) return true;
+    return `${file.title || ''} ${file.topic || ''} ${file.style || ''} ${new Date(file.created).toLocaleDateString()}`.toLowerCase().includes(query);
+  });
+  const cards = rows.map(file => {
+    const size = `${Math.max(1, Math.ceil(file.size / 1024))} KB`;
+    const actions = `<div class="podcast-library-actions">${file.title ? `<button class="action secondary" data-open-podcast="${esc(file.id)}" ${podcast_opening === file.id ? 'disabled' : ''}>${podcast_opening === file.id ? 'Opening…' : 'Open'}</button>` : ''}<a class="action secondary" href="${esc(saved_path('podcast', file.id))}" download>Download</a><button class="action secondary" data-delete-saved="podcast:${esc(file.id)}" ${saved.busy ? 'disabled' : ''}>Delete</button></div>`;
+    const copy = file.title
+      ? `<div class="podcast-library-copy"><strong>${esc(file.title)}</strong><small>${esc(file.topic || '')}${file.topic ? ' · ' : ''}${esc(podcast_style_label(file.style))} · ${esc(podcast_length_label(file.length))} · ${esc(new Date(file.created).toLocaleString())} · ${esc(size)}</small></div>`
+      : `<div class="podcast-library-copy"><strong>Audio-only episode</strong><small>${esc(new Date(file.created).toLocaleString())} · ${esc(size)}</small></div>`;
+    return `<div class="podcast-library-row" data-podcast-saved-item>${copy}${actions}</div>`;
+  }).join('');
+  const empty = saved.rows.length ? 'No saved podcasts match that search.' : 'No saved podcasts yet. Generate one above and it will appear here.';
+  return `<details class="podcast-library" data-saved-files="podcast" ${saved.open ? 'open' : ''}><summary>Saved podcasts (${saved.rows.length}${saved.next ? '+' : ''})</summary><div class="podcast-library-body"><label class="podcast-library-search"><span class="sr-only">Search saved podcasts</span>${icon('search', 16)}<input type="search" id="podcastLibrarySearch" placeholder="Search by title, topic or format…" value="${esc(podcast_library_query)}"></label>${saved.error ? `<p role="alert">${esc(saved.error)}</p><button class="action secondary" data-retry-saved="podcast">Try again</button>` : ''}<div class="podcast-library-list">${cards || `<p class="podcast-library-empty">${empty}</p>`}</div>${saved.next ? `<button class="action secondary" data-more-saved="podcast" ${saved.busy ? 'disabled' : ''}>Load more</button>` : ''}</div></details>`;
+};
+views.podcast = () => page(back() + head('Podcast', 'Turn any topic into a styled two-host audio lesson with a searchable transcript') + `<div class="podcast-studio"><form id="livePodcastForm" class="podcast-form"><label class="podcast-topic-field"><span>What should the hosts explore?</span><input name="topic" aria-label="Podcast topic" placeholder="e.g. How enzymes catalyse reactions" maxlength="4000" value="${esc(podcast_topic)}" required ${podcast_busy ? 'disabled' : ''}></label><div class="podcast-options"><label><span>Format</span><select name="style" ${podcast_busy ? 'disabled' : ''}>${podcast_styles_ui.map(([id, label]) => `<option value="${id}" ${id === podcast_style ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select></label><label><span>Episode length</span><select name="length" ${podcast_busy ? 'disabled' : ''}>${podcast_lengths_ui.map(([id, label, desc]) => `<option value="${id}" ${id === podcast_length ? 'selected' : ''}>${esc(label)} · ${esc(desc)}</option>`).join('')}</select></label><button class="action primary" type="submit" ${podcast_busy ? 'disabled' : ''}>${podcast_busy ? 'Generating…' : 'Generate podcast'}</button></div><small class="podcast-form-note">${esc(podcast_styles_ui.find(item => item[0] === podcast_style)?.[2] || '')}. Your script and saved episode are kept in your library.</small></form>${podcast_busy || podcast_status ? `<div class="podcast-progress ${podcast_busy ? 'active' : ''}" role="status" aria-live="polite"><p>${esc(podcast_status || (podcast_busy ? 'Preparing your script…' : 'Ready to listen.'))}</p><div class="podcast-progress-track" aria-hidden="true"><i style="width:${podcast_progress}%"></i></div></div>` : ''}${podcast_error ? `<p role="alert" class="podcast-error">${esc(podcast_error)}</p>` : ''}${podcast_data ? `<article class="podcast-episode"><div class="audio-player"><div class="audio-art texture-surface">${icon('audio', 30)}</div><div class="audio-info"><div class="podcast-meta"><span class="podcast-chip">${esc(podcast_style_label(podcast_style))}</span><span class="podcast-chip">${esc(podcast_length_label(podcast_length))}</span><span>${podcast_data.segments.length} segments · ~${Math.max(1, Math.round(podcast_words() / 150))} min read</span></div><h2>${esc(podcast_data.title)}</h2><p>${esc(podcast_data.summary)}</p>${podcast_file ? `<audio id="podcastAudio" controls preload="metadata" src="${esc(podcast_file)}">Your browser does not support audio playback.</audio><div class="podcast-player-actions"><div class="podcast-rate-group" role="group" aria-label="Playback speed">${[0.8, 1, 1.25, 1.5].map(rate => `<button type="button" class="podcast-rate ${podcast_rate === rate ? 'active' : ''}" data-podcast-rate="${rate}" aria-pressed="${podcast_rate === rate}">${rate}×</button>`).join('')}</div><a class="action secondary" href="${esc(podcast_file)}" download>${icon('download', 16)}<span>Download audio</span></a></div>` : ''}</div></div><div class="podcast-transcript-head"><div><h2>Transcript</h2><p>${podcast_data.segments.length} speaker turns · ${podcast_words()} words</p></div><div class="podcast-transcript-actions"><button class="action secondary" type="button" data-podcast-copy-transcript>${icon('notes', 16)}<span>Copy</span></button><button class="action secondary" type="button" data-podcast-download-transcript>${icon('download', 16)}<span>Download .txt</span></button></div></div><label class="podcast-transcript-search"><span class="sr-only">Search transcript</span>${icon('search', 16)}<input type="search" id="podcastTranscriptSearch" placeholder="Search this transcript…" value="${esc(podcast_transcript_query)}"></label><div class="podcast-transcript" id="podcastTranscript">${podcast_data.segments.map((segment, index) => `<div class="podcast-segment ${segment.spk === 'A' ? 'speaker-a' : 'speaker-b'}" data-podcast-segment><div class="podcast-segment-head"><span class="podcast-speaker">Speaker ${esc(segment.spk)}</span><span>${String(index + 1).padStart(2, '0')}</span></div><p>${esc(segment.md)}</p></div>`).join('')}</div><p class="podcast-transcript-empty" id="podcastTranscriptEmpty" hidden>No transcript lines match that search.</p></article>` : ''}${podcast_saved_library()}</div>`);
+const filter_podcast_transcript = () => {
+  const query = podcast_transcript_query.trim().toLowerCase();
+  let shown = 0;
+  for (const segment of document.querySelectorAll('[data-podcast-segment]')) {
+    const match = !query || segment.textContent.toLowerCase().includes(query);
+    segment.hidden = !match;
+    if (match) shown++;
+  }
+  const empty = document.getElementById('podcastTranscriptEmpty');
+  if (empty) empty.hidden = shown > 0;
+};
+const filter_podcast_library = () => {
+  const query = podcast_library_query.trim().toLowerCase();
+  let shown = 0;
+  for (const row of document.querySelectorAll('[data-podcast-saved-item]')) {
+    const match = !query || row.textContent.toLowerCase().includes(query);
+    row.hidden = !match;
+    if (match) shown++;
+  }
+};
+const download_text_file = (name, text) => {
+  if (typeof Blob !== 'function' || typeof URL.createObjectURL !== 'function') { toast('Downloads are unavailable in this browser.'); return; }
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url; link.download = name; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+document.addEventListener('input', event => {
+  if (event.target.form?.id === 'livePodcastForm' && event.target.name === 'topic') podcast_topic = event.target.value;
+  if (event.target.id === 'podcastTranscriptSearch') { podcast_transcript_query = String(event.target.value || ''); filter_podcast_transcript(); }
+  if (event.target.id === 'podcastLibrarySearch') { podcast_library_query = String(event.target.value || ''); filter_podcast_library(); }
+});
+document.addEventListener('change', event => {
+  if (event.target.form?.id !== 'livePodcastForm') return;
+  if (event.target.name === 'style') { podcast_style = podcast_styles_ui.some(item => item[0] === event.target.value) ? event.target.value : 'explainer'; if (state.route === 'podcast') render({ keep: true }); }
+  if (event.target.name === 'length') { podcast_length = podcast_lengths_ui.some(item => item[0] === event.target.value) ? event.target.value : 'standard'; if (state.route === 'podcast') render({ keep: true }); }
+});
+document.addEventListener('click', event => {
+  const button = event.target?.closest?.('button');
+  if (!button) return;
+  if (button.dataset.podcastRate) {
+    const rate = Number(button.dataset.podcastRate);
+    if (!Number.isFinite(rate) || rate <= 0 || rate > 3) return;
+    podcast_rate = rate;
+    const audio = document.getElementById('podcastAudio');
+    if (audio) audio.playbackRate = rate;
+    for (const chip of document.querySelectorAll('[data-podcast-rate]')) {
+      const active = Number(chip.dataset.podcastRate) === rate;
+      chip.classList.toggle('active', active); chip.setAttribute('aria-pressed', String(active));
+    }
+    return;
+  }
+  if (button.dataset && 'podcastCopyTranscript' in button.dataset) {
+    const text = podcast_transcript_text();
+    if (!text) return;
+    if (!navigator.clipboard?.writeText) { toast('Clipboard is unavailable in this browser.'); return; }
+    void navigator.clipboard.writeText(text).then(() => toast('Transcript copied.')).catch(() => toast('Could not copy the transcript.'));
+    return;
+  }
+  if (button.dataset && 'podcastDownloadTranscript' in button.dataset) {
+    if (podcast_data) download_text_file(`${podcast_data.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'podcast'}-transcript.txt`, podcast_transcript_text());
+    return;
+  }
+  if (button.dataset.openPodcast) {
+    const id = button.dataset.openPodcast;
+    if (podcast_busy || podcast_opening || !/^[a-f0-9-]{36}$/i.test(id)) return;
+    podcast_opening = id; podcast_error = ''; if (state.route === 'podcast') render({ keep: true });
+    void (async () => {
+      try {
+        await ensure_session();
+        const response = await fetch(`/podcast/${encodeURIComponent(id)}`, { cache: 'no-store' });
+        if (!response.ok) throw new Error(response.status === 404 ? 'This saved episode has no transcript metadata.' : 'Could not open this saved podcast.');
+        const payload = await response.json(), record = payload.podcast;
+        if (!record || !record.script || typeof record.script.title !== 'string' || typeof record.script.summary !== 'string' || !Array.isArray(record.script.segments) || !record.script.segments.length || record.script.segments.length > 16 || !record.script.segments.every(item => item && ['A', 'B'].includes(item.spk) && typeof item.md === 'string')) throw new Error('Could not read this saved podcast.');
+        podcast_data = { title: record.script.title, summary: record.script.summary, segments: record.script.segments };
+        podcast_file = saved_path('podcast', id); podcast_topic = record.topic || ''; podcast_style = podcast_styles_ui.some(item => item[0] === record.style) ? record.style : 'explainer'; podcast_length = podcast_lengths_ui.some(item => item[0] === record.length) ? record.length : 'standard'; podcast_status = 'Playing saved episode.'; podcast_progress = 100; podcast_transcript_query = '';
+      } catch (error) { podcast_error = error instanceof Error ? error.message : 'Could not open this saved podcast.'; }
+      finally { podcast_opening = ''; if (state.route === 'podcast') render({ resetScroll: true }); }
+    })();
+  }
+});
 document.addEventListener('submit', event => {
   if (event.target.id !== 'livePodcastForm') return;
   event.preventDefault();
-  const topic = String(new FormData(event.target).get('topic') || '').trim();
+  const form = new FormData(event.target);
+  const topic = String(form.get('topic') || '').trim();
+  const style = podcast_styles_ui.some(item => item[0] === form.get('style')) ? form.get('style') : podcast_style;
+  const length = podcast_lengths_ui.some(item => item[0] === form.get('length')) ? form.get('length') : podcast_length;
   if (!topic || podcast_busy) return;
-  podcast_topic = topic; podcast_busy = true; podcast_data = null; podcast_file = ''; podcast_error = ''; podcast_status = 'Preparing your script…'; render({ keep: true });
+  podcast_topic = topic; podcast_style = style; podcast_length = length; podcast_busy = true; podcast_data = null; podcast_file = ''; podcast_error = ''; podcast_status = 'Preparing your script…'; podcast_progress = 0; podcast_transcript_query = ''; render({ keep: true });
   void (async () => {
     try {
       await ensure_session();
-      const response = await fetch('/podcast', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic }) });
+      const response = await fetch('/podcast', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic, style, length }) });
       if (!response.ok) throw new Error(response.status === 409 ? 'Generated-file storage is full. Delete saved files or contact the administrator.' : response.status === 429 ? 'Podcast generation is busy. Try again shortly.' : 'Could not start the podcast.');
       const job = await response.json(), url = new URL(job.stream, location.href);
       if (url.origin !== location.origin || url.pathname !== '/ws/podcast' || url.searchParams.get('pid') !== job.pid || !/^[a-f0-9-]{36}$/i.test(job.pid)) throw new Error('Invalid podcast stream.');
@@ -1658,12 +2630,12 @@ document.addEventListener('submit', event => {
             if (!script || typeof script.title !== 'string' || typeof script.summary !== 'string' || !Array.isArray(script.segments) || script.segments.length > 16 || !script.segments.every(item => item && ['A', 'B'].includes(item.spk) && typeof item.md === 'string')) throw new Error('invalid script');
             podcast_data = script; podcast_status = 'Recording audio…';
           }
-          if (value.type === 'audio_progress' && Number.isInteger(value.i) && Number.isInteger(value.len) && value.len > 0) podcast_status = `Recording part ${value.i + 1} of ${value.len}…`;
+          if (value.type === 'audio_progress' && Number.isInteger(value.i) && Number.isInteger(value.len) && value.len > 0) { podcast_progress = Math.max(0, Math.min(100, Math.round((value.i + 1) / value.len * 100))); podcast_status = `Recording part ${value.i + 1} of ${value.len}…`; }
           if (value.type === 'audio') {
             if (value.file !== `/podcast/download/${job.pid}/podcast.mp3`) throw new Error('invalid audio');
-            received = true; podcast_file = value.file; podcast_status = 'Ready to listen.'; void load_saved('podcast');
+            received = true; podcast_file = value.file; podcast_progress = 100; podcast_status = 'Ready to listen.'; void load_saved('podcast');
           }
-          if (value.type === 'error') { failed = true; podcast_error = value.error === 'storage full' ? 'Generated-file storage is full. Delete saved files or contact the administrator.' : 'Could not generate the podcast. Check your model and speech settings.'; podcast_status = ''; }
+          if (value.type === 'error') { failed = true; podcast_error = value.error === 'storage full' ? 'Generated-file storage is full. Delete saved files or contact the administrator.' : 'Could not generate the podcast. Check your model and speech settings.'; podcast_status = ''; podcast_progress = 0; }
           if (state.route === 'podcast') render({ keep: true });
         } catch { failed = true; podcast_error = 'Could not read the podcast response.'; podcast_status = ''; socket.close(); }
       };
@@ -2633,7 +3605,7 @@ function composer_model_switch_markup() {
   const label = model || (models_summary_loading ? 'Loading model…' : 'Choose model');
   const title = id ? `Chat model: ${provider?.label || provider_name(id)}${model ? ` · ${model}` : ''}` : 'Choose a chat model';
   const mark = provider ? setup_provider_mark(provider, 'model-switch-mark') : `<span class="model-switch-glyph" aria-hidden="true">${icon('learn', 15)}</span>`;
-  return `<button class="control model-switch" type="button" data-model-switcher aria-haspopup="dialog" aria-expanded="${model_picker_open}" title="${esc(title)}" aria-label="${esc(title)}">${mark}<span class="model-switch-label">${esc(label)}</span>${icon('down', 12)}</button>`;
+  return `<button class="control model-switch" type="button" data-model-switcher aria-haspopup="menu" aria-expanded="${model_picker_open}" title="${esc(title)}" aria-label="${esc(title)}">${mark}<span class="model-switch-label">${esc(label)}</span>${icon('down', 12)}</button>`;
 }
 function sync_composer_model_switch() {
   const button = document.querySelector?.('[data-model-switcher]');
@@ -2698,7 +3670,7 @@ const load_model_provider = async provider => {
   }
 };
 const load_models_page = async (force = false) => {
-  if (models_summary_loading || (models_loaded && !force && models_data)) return;
+  if (models_loaded && !force && models_data) return;
   models_error = '';
   if (state.route === 'models') render({ keep: true });
   if (!models_loaded || force || !models_summary) await refresh_model_summary(force);
@@ -2793,9 +3765,9 @@ document.addEventListener('click', event => {
 const before_models_go = go;
 go = (route, options = {}) => {
   before_models_go(route, options);
-  if (route === 'models' && !models_loaded && !models_summary_loading) void load_models_page();
+  if (route === 'models' && !models_loading && (!models_loaded || (!models_data && !models_provider))) void load_models_page();
 };
-if (state.route === 'models' && !models_loaded && !models_summary_loading) void load_models_page();
+if (state.route === 'models' && !models_loading && (!models_loaded || (!models_data && !models_provider))) void load_models_page();
 
 // Chat model picker and provider settings dialog
 function model_picker_list_markup() {
@@ -2817,7 +3789,7 @@ function model_picker_list_markup() {
     const label = provider.label || provider.id;
     const status = provider.configured ? (provider.selected ? `Active · ${models_summary?.activeModel || 'No model'}` : 'Configured') : (provider.keyRequired ? 'Not connected' : 'Local server');
     return `<div class="model-picker-group ${open ? 'open' : ''}">
-      <button type="button" class="model-picker-provider ${open ? 'open' : ''} ${provider.selected ? 'selected' : ''}" data-picker-provider="${esc(provider.id)}" aria-expanded="${open}">
+      <button type="button" class="model-picker-provider ${open ? 'open' : ''} ${provider.selected ? 'selected' : ''}" data-picker-provider="${esc(provider.id)}" role="menuitem" aria-expanded="${open}">
         ${setup_provider_mark(provider, 'model-picker-mark')}
         <span class="model-picker-provider-copy"><strong>${esc(label)}</strong><small>${esc(status)}</small></span>
         <span class="model-picker-status ${provider.selected ? 'active' : provider.configured ? 'ready' : ''}">${esc(provider.selected ? 'Active' : provider.configured ? 'Ready' : 'Setup')}</span>
@@ -2846,13 +3818,21 @@ function model_picker_models_markup(provider) {
   const rows = models.map(model => {
     const active = activeProvider === provider.id && activeModel === model.id;
     const name = model.name && model.name !== model.id ? model.name : model.id;
-    return `<button type="button" class="model-picker-model ${active ? 'active' : ''}" data-picker-model="${esc(model.id)}" data-picker-model-provider="${esc(provider.id)}" ${model_picker_busy ? 'disabled' : ''} aria-pressed="${active}">
+    return `<button type="button" class="model-picker-model ${active ? 'active' : ''}" data-picker-model="${esc(model.id)}" data-picker-model-provider="${esc(provider.id)}" ${model_picker_busy ? 'disabled' : ''} role="menuitemradio" aria-checked="${active}">
       <span class="model-picker-model-copy"><strong>${esc(name)}</strong>${name !== model.id ? `<small>${esc(model.id)}</small>` : ''}</span>
       <span class="model-source ${esc(model.source)}">${esc(model_source_labels[model.source] || model.source)}</span>
       <span class="model-picker-check" aria-hidden="true">${active ? icon('check', 13) : ''}</span>
     </button>`;
   }).join('');
   return `${data?.remoteError ? `<p class="model-picker-warning">Live provider list unavailable: ${esc(data.remoteError)}</p>` : ''}<div class="model-picker-options">${rows}</div>`;
+}
+function position_model_picker() {
+  const host = document.getElementById('modelPicker');
+  const trigger = document.querySelector('[data-model-switcher]');
+  if (!host || !trigger) return;
+  const rect = trigger.getBoundingClientRect();
+  host.style.setProperty('--picker-left', `${Math.round(rect.left)}px`);
+  host.style.setProperty('--picker-bottom', `${Math.round(window.innerHeight - rect.top + 8)}px`);
 }
 function render_model_picker() {
   if (!model_picker_open) return;
@@ -2863,24 +3843,41 @@ function render_model_picker() {
     host.className = 'model-picker-layer';
     document.body.appendChild(host);
   }
+  const previous = document.activeElement;
+  const focusKey = host.contains(previous) ? (
+    previous.id === 'modelPickerSearch' ? 'search' :
+    previous.dataset.pickerModel ? `model:${previous.dataset.pickerModelProvider}:${previous.dataset.pickerModel}` :
+    previous.dataset.pickerProvider ? `provider:${previous.dataset.pickerProvider}` :
+    previous.dataset.pickerAction ? `action:${previous.dataset.pickerAction}` : ''
+  ) : '';
   document.querySelector('[data-model-switcher]')?.setAttribute('aria-expanded', 'true');
   const activeId = models_summary?.activeProvider || '';
   const activeLabel = activeId ? `${provider_name(activeId)}${models_summary?.activeModel ? ` · ${models_summary.activeModel}` : ''}` : 'Not selected';
   host.innerHTML = `<div class="model-picker-scrim" data-picker-close></div>
-    <section class="model-picker-panel" role="dialog" aria-modal="true" aria-label="Choose a chat model">
-      <header class="model-picker-head">
-        <div><span class="model-picker-kicker">Chat model</span><h2>Choose a model</h2></div>
-        <button type="button" class="icon-button" data-picker-close aria-label="Close model picker">${icon('close', 18)}</button>
-      </header>
-      <label class="model-picker-search">${icon('search', 16)}<input id="modelPickerSearch" type="search" value="${esc(model_picker_filter)}" placeholder="Search providers or models" aria-label="Search providers or models" autocomplete="off"></label>
+    <section class="model-picker-panel" role="menu" aria-label="Choose a chat model">
+      <header class="model-picker-head"><h2>Chat model</h2><button type="button" class="icon-button" data-picker-close aria-label="Close model picker">${icon('close', 16)}</button></header>
+      <label class="model-picker-search">${icon('search', 15)}<input id="modelPickerSearch" type="search" value="${esc(model_picker_filter)}" placeholder="Search models" aria-label="Search providers or models" autocomplete="off"></label>
       ${model_picker_error ? `<p class="model-picker-error" role="alert">${esc(model_picker_error)}</p>` : ''}
       <div class="model-picker-list" id="modelPickerList">${model_picker_list_markup()}</div>
-      <footer class="model-picker-foot"><span>Active: <strong>${esc(activeLabel)}</strong></span><button type="button" class="model-picker-settings" data-picker-action="settings">Manage providers ${icon('right', 13)}</button></footer>
+      <footer class="model-picker-foot"><span title="${esc(activeLabel)}">Active: <strong>${esc(activeLabel)}</strong></span><button type="button" class="model-picker-settings" data-picker-action="settings" aria-label="Manage providers">${icon('settings', 14)}<span class="sr-only">Manage providers</span></button></footer>
     </section>`;
+  position_model_picker();
+  if (focusKey === 'search') host.querySelector('#modelPickerSearch')?.focus({ preventScroll: true });
+  else if (focusKey.startsWith('model:')) {
+    const value = focusKey.slice(6), separator = value.indexOf(':');
+    const provider = value.slice(0, separator), model = value.slice(separator + 1);
+    const item = Array.from(host.querySelectorAll('[data-picker-model]')).find(el => el.dataset.pickerModelProvider === provider && el.dataset.pickerModel === model);
+    item?.focus({ preventScroll: true });
+  } else if (focusKey.startsWith('provider:')) {
+    host.querySelector(`[data-picker-provider="${CSS.escape(focusKey.slice(9))}"]`)?.focus({ preventScroll: true });
+  } else if (focusKey.startsWith('action:')) {
+    host.querySelector(`[data-picker-action="${CSS.escape(focusKey.slice(7))}"]`)?.focus({ preventScroll: true });
+  }
 }
 function open_model_picker() {
   if (model_picker_open) { close_model_picker(); return; }
   if (typeof closeMenu === 'function') closeMenu();
+  model_picker_restore_focus = document.querySelector('[data-model-switcher]');
   model_picker_open = true;
   model_picker_filter = '';
   model_picker_error = '';
@@ -2894,13 +3891,19 @@ function open_model_picker() {
 }
 function close_model_picker() {
   if (!model_picker_open) return;
+  const trigger = model_picker_restore_focus?.isConnected
+    ? model_picker_restore_focus
+    : document.querySelector('[data-model-switcher]');
+  model_picker_restore_focus = null;
   model_picker_open = false;
   model_picker_filter = '';
   model_picker_error = '';
   model_picker_busy = false;
   document.getElementById('modelPicker')?.remove();
-  document.querySelector?.('[data-model-switcher]')?.setAttribute('aria-expanded', 'false');
+  trigger?.setAttribute('aria-expanded', 'false');
+  trigger?.focus({ preventScroll: true });
 }
+window.addEventListener('resize', position_model_picker);
 async function load_picker_models(provider) {
   const meta = models_providers().find(item => item.id === provider);
   if (!provider || !meta?.configured) { render_model_picker(); return; }
@@ -2964,10 +3967,17 @@ async function choose_picker_model(provider, model) {
   }
 }
 function settings_tabs_markup() {
-  return `<div class="settings-tabs" role="tablist" aria-label="Settings sections">
-    <button type="button" role="tab" id="settingsTabAppearance" aria-selected="${settings_tab === 'appearance'}" aria-controls="settingsAppearancePanel" class="${settings_tab === 'appearance' ? 'active' : ''}" data-settings-tab="appearance">Appearance</button>
-    <button type="button" role="tab" id="settingsTabProviders" aria-selected="${settings_tab === 'providers'}" aria-controls="settingsProvidersPanel" class="${settings_tab === 'providers' ? 'active' : ''}" data-settings-tab="providers">AI providers</button>
-  </div>`;
+  const tabs = [
+    ['appearance', 'Appearance', 'settingsAppearancePanel'],
+    ['providers', 'AI providers', 'settingsProvidersPanel'],
+    ['instructions', 'Instructions', 'settingsInstructionsPanel'],
+    ['usage', 'Token usage', 'settingsUsagePanel'],
+    ['cost', 'Estimated cost', 'settingsCostPanel']
+  ];
+  return `<div class="settings-tabs" role="tablist" aria-label="Settings sections">${tabs.map(([id, label, panel]) => {
+    const tab_id = 'settingsTab' + id.charAt(0).toUpperCase() + id.slice(1);
+    return `<button type="button" role="tab" id="${tab_id}" aria-selected="${settings_tab === id}" aria-controls="${panel}" class="${settings_tab === id ? 'active' : ''}" data-settings-tab="${id}">${label}</button>`;
+  }).join('')}</div>`;
 }
 function decorate_appearance_dialog() {
   const panel = $('dialog');
@@ -2987,6 +3997,34 @@ function decorate_appearance_dialog() {
     while (tabs.nextSibling) panelBody.appendChild(tabs.nextSibling);
     tabs.after(panelBody);
   }
+  const panelBody = panel.querySelector('#settingsAppearancePanel');
+  if (panelBody && !panelBody.querySelector('.chat-loader-settings')) {
+    const anchor = Array.from(panelBody.querySelectorAll('.settings-label')).find(label => label.textContent.trim() === 'Background material');
+    const holder = document.createElement('div');
+    holder.innerHTML = chat_loader_settings_markup();
+    const section = holder.firstElementChild;
+    if (section) {
+      if (anchor) anchor.before(section);
+      else panelBody.append(section);
+    }
+  }
+  mount_chat_loaders(panel);
+}
+function chat_loader_settings_markup() {
+  return `<div class="chat-loader-settings"><div class="settings-label">Chat loader</div><p class="chat-loader-hint">Animation shown while PageLM searches your sources and writes.</p><div class="loader-options" role="group" aria-label="Chat loader">${chat_loaders.map(item => `<button type="button" class="loader-option${prefs.loader === item.id ? ' active' : ''}" data-loader-choice="${item.id}" aria-pressed="${prefs.loader === item.id}"><span class="loader-option-stage">${chat_loader_markup(item.id, 'generating', { preview: true })}</span><span class="loader-option-meta"><b>${esc(item.name)}</b><i>${item.id}</i></span></button>`).join('')}</div></div>`;
+}
+function set_chat_loader(id) {
+  if (!chat_loaders.some(item => item.id === id)) return;
+  prefs.loader = id;
+  save();
+  const panel = $('dialog');
+  if (!panel) return;
+  for (const el of panel.querySelectorAll('[data-loader-choice]')) {
+    const selected = el.dataset.loaderChoice === id;
+    el.classList.toggle('active', selected);
+    el.setAttribute('aria-pressed', String(selected));
+  }
+  if (state.route === 'learn') render({ keep: true });
 }
 function settings_current_model_markup() {
   const activeId = models_summary?.activeProvider || '';
@@ -3171,6 +4209,110 @@ async function save_task_choice(task_id, payload) {
   }
 }
 
+let tts_data = null, tts_loaded = false, tts_loading = false, tts_busy = false, tts_error = '', tts_provider_id = '', tts_values = {};
+function tts_provider_meta(id = tts_provider_id) {
+  return (tts_data?.providers || []).find(item => item.id === id) || null;
+}
+function reset_tts_values(meta = tts_provider_meta()) {
+  tts_values = {};
+  for (const field of meta?.fields || []) tts_values[field.key] = field.secret ? '' : (meta.values?.[field.key] || '');
+}
+function sync_tts_fields() {
+  document.querySelectorAll?.('#liveTtsForm [data-tts-field]').forEach(input => {
+    tts_values[input.dataset.ttsField] = input.value || '';
+  });
+}
+async function load_tts_settings(force = false) {
+  if (tts_loading || (tts_loaded && !force && tts_data)) return;
+  tts_loading = true;
+  tts_error = '';
+  if (settings_providers_open()) draw_settings_providers_dialog();
+  try {
+    const response = await fetch('/api/v1/tts', { cache: 'no-store' });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data?.success || !data.data) throw new Error(model_error_message(data, 'Could not load speech providers.'));
+    tts_data = data.data;
+    tts_loaded = true;
+    const providers = Array.isArray(tts_data.providers) ? tts_data.providers : [];
+    if (!providers.some(item => item.id === tts_provider_id)) {
+      tts_provider_id = providers.some(item => item.id === tts_data.active) ? tts_data.active : (providers[0]?.id || '');
+      reset_tts_values(tts_provider_meta());
+    } else if (!Object.keys(tts_values).length) {
+      reset_tts_values(tts_provider_meta());
+    }
+  } catch (error) {
+    tts_loaded = true;
+    tts_error = error instanceof Error && error.message ? error.message : 'Could not load speech providers.';
+  } finally {
+    tts_loading = false;
+    if (settings_providers_open()) draw_settings_providers_dialog();
+  }
+}
+async function submit_tts() {
+  sync_tts_fields();
+  const meta = tts_provider_meta();
+  if (!meta) { tts_error = 'Choose a speech provider first.'; draw_settings_providers_dialog(); return; }
+  tts_busy = true;
+  tts_error = '';
+  draw_settings_providers_dialog();
+  try {
+    const response = await fetch('/api/v1/tts', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ provider: tts_provider_id, values: tts_values })
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data?.success || !data.data) throw new Error(model_error_message(data, 'Could not save speech provider.'));
+    tts_data = data.data;
+    tts_loaded = true;
+    reset_tts_values(tts_provider_meta());
+    tts_busy = false;
+    toast('Speech provider saved.');
+  } catch (error) {
+    tts_busy = false;
+    tts_error = error instanceof Error && error.message ? error.message : 'Could not save speech provider.';
+  }
+  if (settings_providers_open()) draw_settings_providers_dialog();
+}
+function tts_settings_markup() {
+  if ((tts_loading || !tts_loaded) && !tts_data) {
+    return `<section class="settings-speech" aria-labelledby="settingsSpeechTitle"><div class="inline-loading" role="status">${pixel_loader_markup()}<span>Loading speech providers…</span></div></section>`;
+  }
+  if (tts_error && !tts_data) {
+    return `<section class="settings-speech" aria-labelledby="settingsSpeechTitle"><div class="setup-section-head"><div class="setup-section-copy"><h3 id="settingsSpeechTitle">Speech &amp; podcast provider</h3></div></div><div class="setup-error" role="alert">${icon('info', 15)}<span>${esc(tts_error)}</span></div><div class="setup-actions"><button type="button" class="action primary" data-tts-action="retry">${icon('right', 16)}<span>Try again</span></button></div></section>`;
+  }
+  if (!tts_data) return '';
+  const providers = Array.isArray(tts_data.providers) ? tts_data.providers : [];
+  const meta = tts_provider_meta();
+  const cards = providers.map(provider => {
+    const active = provider.id === tts_provider_id;
+    return `<button type="button" role="radio" aria-checked="${active}" tabindex="${active ? '0' : '-1'}" class="setup-provider ${active ? 'active' : ''}" data-tts-provider="${esc(provider.id)}">
+      ${setup_provider_mark({ id: provider.id, label: provider.label })}
+      <span class="setup-provider-copy"><strong>${esc(provider.label || provider.id)}</strong><small class="${provider.configured ? 'ready' : ''}">${provider.configured ? 'Configured' : 'Needs setup'}</small></span>
+      ${active ? '<span class="setup-provider-check" aria-hidden="true">✓</span>' : ''}
+    </button>`;
+  }).join('');
+  const fields = (meta?.fields || []).map(field => {
+    const value = tts_values[field.key] ?? (field.secret ? '' : (meta.values?.[field.key] || ''));
+    const saved = field.secret && meta.values?.[`${field.key}Set`];
+    const placeholder = saved ? 'Saved — leave blank to keep' : (field.placeholder || '');
+    return `<label class="setup-field"><span>${esc(field.label || field.key)}${field.required ? ' <em aria-hidden="true">*</em>' : ''}</span><input type="${field.secret ? 'password' : 'text'}" name="${esc(field.key)}" data-tts-field="${esc(field.key)}" value="${esc(field.secret ? '' : value)}" placeholder="${esc(placeholder)}" autocomplete="${field.secret ? 'new-password' : 'off'}" ${field.required ? 'required' : ''} ${tts_busy ? 'disabled' : ''}><small class="setup-field-hint">${esc(field.hint || (saved ? 'A key is already saved. Leave blank to keep it.' : ''))}</small></label>`;
+  }).join('');
+  return `<section class="settings-speech" aria-labelledby="settingsSpeechTitle">
+    <div class="setup-section-head">
+      <div class="setup-section-copy"><h3 id="settingsSpeechTitle">Speech &amp; podcast provider</h3><p>Choose the text-to-speech provider used for podcast audio. Credentials are written to <code>.env</code> and never shown again.</p></div>
+      ${meta ? `<span class="setup-state ${meta.configured ? 'ready' : ''}"><span class="setup-state-dot" aria-hidden="true"></span>${meta.configured ? 'Configured' : 'Needs setup'}</span>` : ''}
+    </div>
+    <p class="settings-tab-lead">Active provider: <strong>${esc(providers.find(item => item.id === tts_data.active)?.label || tts_data.active || 'edge')}</strong></p>
+    ${tts_loading ? `<div class="inline-loading" role="status">${pixel_loader_markup()}<span>Refreshing speech providers…</span></div>` : ''}
+    <div class="setup-provider-grid settings-speech-grid" role="radiogroup" aria-label="Speech providers">${cards}</div>
+    ${meta ? `<form id="liveTtsForm" class="settings-speech-form" autocomplete="off">
+      <div class="settings-speech-head"><strong>${esc(meta.label)}</strong><small>${esc(meta.description || '')}</small></div>
+      ${tts_error ? `<div class="setup-error" role="alert">${icon('info', 15)}<span>${esc(tts_error)}</span></div>` : ''}
+      <div class="setup-field-grid">${fields}</div>
+      <div class="setup-actions"><button class="action primary" type="submit" ${tts_busy ? 'disabled' : ''}>${tts_busy ? 'Saving…' : 'Save speech provider'}</button></div>
+    </form>` : ''}
+  </section>`;
+}
 function settings_providers_markup() {
   if ((setup_loading || !setup_loaded) && !setup_providers_list.length) {
     return `<div class="settings-providers" id="settingsProvidersPanel" role="tabpanel" aria-labelledby="settingsTabProviders"><div class="settings-panel-loading" role="status">${pixel_loader_markup()}<div><strong>Loading provider options…</strong><p>Checking the providers PageLM can connect to.</p></div></div></div>`;
@@ -3185,6 +4327,7 @@ function settings_providers_markup() {
       ${setup_loading ? `<div class="inline-loading" role="status">${pixel_loader_markup()}<span>Refreshing provider options…</span></div>` : ''}
       ${setup_form_fields(true)}
     </form>
+    ${tts_settings_markup()}
     ${settings_task_models_markup()}
     ${settings_provider_models_markup()}
   </div>`;
@@ -3198,10 +4341,21 @@ function draw_settings_providers_dialog() {
   panel.innerHTML = dialogHead('Settings') + settings_tabs_markup() + settings_providers_markup();
 }
 function open_settings_dialog(tab = 'appearance', provider = '', already_drawn = false) {
-  settings_tab = tab === 'providers' ? 'providers' : 'appearance';
+  settings_tab = ['appearance', 'providers', 'instructions', 'usage', 'cost'].includes(tab) ? tab : 'appearance';
   if (settings_tab === 'appearance') {
     if (!already_drawn) prior_dialog('settings');
     decorate_appearance_dialog();
+    return;
+  }
+  if (settings_tab === 'instructions') {
+    draw_settings_instructions_dialog();
+    void load_instructions_data();
+    return;
+  }
+  if (settings_tab === 'usage' || settings_tab === 'cost') {
+    usage_error = '';
+    if (settings_tab === 'usage') draw_settings_usage_dialog(); else draw_settings_cost_dialog();
+    void load_usage_data();
     return;
   }
   const wanted = provider || (setup_provider_id ? '' : (models_summary?.activeProvider || ''));
@@ -3225,6 +4379,7 @@ function open_settings_dialog(tab = 'appearance', provider = '', already_drawn =
   routing_data = null;
   routing_error = '';
   draw_settings_providers_dialog();
+  void load_tts_settings();
   void load_routing();
   if (!models_summary && !models_summary_loading) void refresh_model_summary();
   if (!setup_loaded && !setup_loading) {
@@ -3329,12 +4484,289 @@ async function add_settings_manual_model(form) {
     draw_settings_providers_dialog();
   }
 }
+function settings_tool_open(tab) {
+  return state.dialog === 'settings' && settings_tab === tab && $('overlay') && !$('overlay').hidden;
+}
+function draw_settings_tool_panel(tab, body) {
+  const panel = $('dialog');
+  if (!panel) return;
+  const ids = {
+    instructions: ['settingsInstructionsPanel', 'settingsTabInstructions'],
+    usage: ['settingsUsagePanel', 'settingsTabUsage'],
+    cost: ['settingsCostPanel', 'settingsTabCost']
+  };
+  const [panel_id, tab_id] = ids[tab] || ids.instructions;
+  panel.setAttribute('aria-label', 'Settings');
+  panel.setAttribute('data-dialog', 'settings');
+  panel.setAttribute('data-settings-tab', tab);
+  panel.innerHTML = dialogHead('Settings') + settings_tabs_markup() + `<div class="settings-tool-panel" id="${panel_id}" role="tabpanel" aria-labelledby="${tab_id}">${body}</div>`;
+}
+function settings_loading_panel(title, copy) {
+  return `<div class="settings-panel-loading" role="status">${pixel_loader_markup()}<div><strong>${esc(title)}</strong><p>${esc(copy)}</p></div></div>`;
+}
+function settings_error_panel(message, retry_attr) {
+  return `<div class="setup-error" role="alert">${icon('info', 15)}<span>${esc(message)}</span></div><div class="setup-actions"><button type="button" class="action primary" ${retry_attr}>${icon('right', 16)}<span>Try again</span></button></div>`;
+}
+function settings_instructions_markup() {
+  if (!instructions_data) {
+    if (instructions_error && !instructions_loading) return settings_error_panel(instructions_error, 'data-instructions-retry');
+    return settings_loading_panel('Loading custom instructions…', 'Checking your saved instructions and templates.');
+  }
+  const active_text = instructions_draft_text.trim();
+  const templates = Array.isArray(instructions_templates) ? instructions_templates : [];
+  return `<div class="settings-instructions">
+    <p class="settings-tab-lead">Add standing instructions that apply to chats and study responses. Pick a template to start, then edit it to fit how you learn. Required output formats and schemas still take priority.</p>
+    <section class="instruction-section">
+      <div class="settings-section-head"><div><h3>Instruction templates</h3><p>Select a template to load it into the editor below.</p></div></div>
+      <div class="instruction-templates">${templates.map(template => {
+        const active = !!active_text && active_text === String(template.text || '').trim();
+        return `<button type="button" class="instruction-template${active ? ' active' : ''}" data-instruction-template="${esc(template.id)}" aria-pressed="${active}" ${instructions_busy ? 'disabled' : ''}><strong>${esc(template.title)}</strong><small>${esc(template.description)}</small></button>`;
+      }).join('')}</div>
+    </section>
+    <section class="instruction-editor">
+      <div class="instruction-editor-head"><div><h3>Your custom instructions</h3><p>Up to 8,000 characters. Saved on this PageLM server and added to future model requests.</p></div><label class="instruction-toggle"><input type="checkbox" data-instruction-enabled ${instructions_draft_enabled ? 'checked' : ''} ${instructions_busy ? 'disabled' : ''}><span>Enabled</span></label></div>
+      <textarea data-instruction-text maxlength="8000" placeholder="Example: Explain each concept with a concrete everyday example before defining the technical term." aria-label="Custom instructions" ${instructions_busy ? 'disabled' : ''}>${esc(instructions_draft_text)}</textarea>
+      ${instructions_error ? `<p class="settings-inline-error" role="alert">${esc(instructions_error)}</p>` : ''}
+      <div class="instruction-footer"><small id="instructionCount">${instructions_draft_text.length} / 8000 characters</small><div class="instruction-actions">${instructions_draft_text ? `<button type="button" class="action secondary" data-instructions-clear ${instructions_busy ? 'disabled' : ''}>Clear</button>` : ''}<button type="button" class="action primary" data-instructions-save ${instructions_busy ? 'disabled' : ''}>${instructions_busy ? `${pixel_loader_markup()}<span>Saving…</span>` : 'Save instructions'}</button></div></div>
+      <p class="instruction-note">${instructions_data.settings?.updated ? `Last saved ${esc(new Date(instructions_data.settings.updated).toLocaleString())}.` : 'Instructions have not been saved yet.'}</p>
+    </section>
+  </div>`;
+}
+function draw_settings_instructions_dialog() {
+  if (!settings_tool_open('instructions')) return;
+  draw_settings_tool_panel('instructions', settings_instructions_markup());
+}
+async function load_instructions_data(force = false) {
+  if (instructions_loading) return;
+  if (instructions_data && !force) {
+    draw_settings_instructions_dialog();
+    return;
+  }
+  instructions_loading = true;
+  instructions_error = '';
+  draw_settings_instructions_dialog();
+  try {
+    const response = await fetch('/api/v1/instructions', { cache: 'no-store' });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data?.success || !data.data) throw new Error(model_error_message(data, 'Could not load custom instructions.'));
+    instructions_data = data.data;
+    instructions_templates = Array.isArray(data.data.templates) ? data.data.templates : [];
+    if (!instructions_draft_ready) {
+      instructions_draft_text = String(data.data.settings?.text || '');
+      instructions_draft_enabled = data.data.settings?.enabled !== false;
+      instructions_draft_ready = true;
+    }
+  } catch (err) {
+    instructions_error = err instanceof Error && err.message ? err.message : 'Could not load custom instructions.';
+  } finally {
+    instructions_loading = false;
+    draw_settings_instructions_dialog();
+  }
+}
+function select_instruction_template(id) {
+  const template = instructions_templates.find(item => item.id === id);
+  if (!template || instructions_busy) return;
+  instructions_draft_text = String(template.text || '');
+  instructions_draft_enabled = true;
+  instructions_draft_ready = true;
+  instructions_error = '';
+  draw_settings_instructions_dialog();
+  $('dialog')?.querySelector('[data-instruction-text]')?.focus({ preventScroll: true });
+}
+async function save_instructions(enabled_input, text_input) {
+  if (instructions_busy) return;
+  const enabled = typeof enabled_input === 'boolean' ? enabled_input : instructions_draft_enabled;
+  const text = typeof text_input === 'string' ? text_input : instructions_draft_text;
+  if (text.length > 8000) {
+    instructions_error = 'Custom instructions must be 8000 characters or fewer.';
+    draw_settings_instructions_dialog();
+    return;
+  }
+  if (enabled && !text.trim()) {
+    instructions_error = 'Write an instruction or choose a template before enabling custom instructions.';
+    draw_settings_instructions_dialog();
+    return;
+  }
+  instructions_busy = true;
+  instructions_error = '';
+  draw_settings_instructions_dialog();
+  try {
+    const response = await fetch('/api/v1/instructions', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ enabled, text })
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data?.success || !data.data) throw new Error(model_error_message(data, 'Could not save custom instructions.'));
+    instructions_data = data.data;
+    instructions_templates = Array.isArray(data.data.templates) ? data.data.templates : instructions_templates;
+    instructions_draft_text = String(data.data.settings?.text || '');
+    instructions_draft_enabled = data.data.settings?.enabled === true;
+    instructions_draft_ready = true;
+    instructions_busy = false;
+    toast(enabled && text.trim() ? 'Custom instructions saved.' : 'Custom instructions cleared.');
+    draw_settings_instructions_dialog();
+  } catch (err) {
+    instructions_busy = false;
+    instructions_error = err instanceof Error && err.message ? err.message : 'Could not save custom instructions.';
+    draw_settings_instructions_dialog();
+  }
+}
+function clear_instructions() {
+  if (instructions_busy) return;
+  instructions_draft_text = '';
+  instructions_draft_enabled = false;
+  instructions_draft_ready = true;
+  void save_instructions(false, '');
+}
+function format_tokens(value) {
+  const number = Number(value || 0);
+  return (Number.isFinite(number) ? number : 0).toLocaleString('en-US');
+}
+function format_usd(value) {
+  const number = Number(value || 0);
+  const safe = Number.isFinite(number) ? number : 0;
+  const digits = safe > 0 && safe < 0.01 ? 4 : 2;
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: digits, maximumFractionDigits: 6 }).format(safe);
+}
+function usage_provider_label(provider) {
+  try { return provider_name(provider) || provider || 'Unknown provider'; }
+  catch { return provider || 'Unknown provider'; }
+}
+function settings_usage_markup() {
+  if (!usage_data) {
+    if (usage_error && !usage_loading) return settings_error_panel(usage_error, 'data-usage-retry');
+    return settings_loading_panel('Loading token usage…', 'Reading the local usage ledger recorded from model requests.');
+  }
+  const totals = usage_data.totals || {};
+  const models = Array.isArray(usage_data.models) ? usage_data.models : [];
+  const recent = Array.isArray(usage_data.recent) ? usage_data.recent : [];
+  return `<div class="settings-usage">
+    <p class="settings-tab-lead">Token usage recorded on this PageLM server from completed chats and study responses. When a provider omits usage data, PageLM estimates the tokens and marks the request.</p>
+    <div class="usage-toolbar"><span>${usage_data.generated_at ? `Updated ${esc(new Date(usage_data.generated_at).toLocaleString())}` : ''}</span><button type="button" class="action secondary" data-usage-refresh ${usage_loading ? 'disabled' : ''}>${usage_loading ? `${pixel_loader_markup()}<span>Refreshing…</span>` : 'Refresh'}</button></div>
+    ${usage_error ? `<p class="settings-inline-error" role="alert">${esc(usage_error)}</p>` : ''}
+    <div class="usage-summary">
+      <div class="usage-stat"><span>Total tokens</span><strong>${format_tokens(totals.total_tokens)}</strong><small>All recorded requests</small></div>
+      <div class="usage-stat"><span>Input tokens</span><strong>${format_tokens(totals.input_tokens)}</strong><small>Prompts and context</small></div>
+      <div class="usage-stat"><span>Output tokens</span><strong>${format_tokens(totals.output_tokens)}</strong><small>Model completions</small></div>
+      <div class="usage-stat"><span>Requests</span><strong>${format_tokens(totals.requests)}</strong><small>${Number(totals.estimated_requests || 0) ? `${format_tokens(totals.estimated_requests)} estimated` : 'Provider-reported usage'}</small></div>
+    </div>
+    <section class="usage-section">
+      <div class="settings-section-head"><div><h3>Usage by model</h3><p>Input, output and total tokens grouped by provider and model.</p></div></div>
+      ${models.length ? `<div class="usage-table-wrap"><table class="usage-table"><thead><tr><th>Model</th><th>Requests</th><th>Input</th><th>Output</th><th>Total</th></tr></thead><tbody>${models.map(row => `<tr><td><strong>${esc(row.model)}</strong><small>${esc(usage_provider_label(row.provider))}</small>${Number(row.estimated_requests || 0) ? '<span class="usage-badge">estimated tokens</span>' : ''}</td><td>${format_tokens(row.requests)}</td><td>${format_tokens(row.input_tokens)}</td><td>${format_tokens(row.output_tokens)}</td><td><strong>${format_tokens(row.total_tokens)}</strong></td></tr>`).join('')}</tbody></table></div>` : '<p class="learning-empty">No token usage has been recorded yet. Start a chat or use a study tool, then refresh this page.</p>'}
+    </section>
+    ${recent.length ? `<section class="usage-section"><div class="settings-section-head"><div><h3>Recent requests</h3><p>The latest recorded completions on this server.</p></div></div><div class="usage-recent-list">${recent.slice(0, 12).map(item => `<div class="usage-recent-row"><div><strong>${esc(item.model)}</strong><small>${esc(usage_provider_label(item.provider))} · ${esc(new Date(item.at).toLocaleString())}</small></div><span>${format_tokens(item.total_tokens)} tokens${item.estimated ? ' · estimated' : ''}</span></div>`).join('')}</div></section>` : ''}
+  </div>`;
+}
+function draw_settings_usage_dialog() {
+  if (!settings_tool_open('usage')) return;
+  draw_settings_tool_panel('usage', settings_usage_markup());
+}
+function settings_cost_markup() {
+  if (!usage_data) {
+    if (usage_error && !usage_loading) return settings_error_panel(usage_error, 'data-usage-retry');
+    return settings_loading_panel('Loading estimated cost…', 'Reading token usage and saved pricing rates.');
+  }
+  const totals = usage_data.totals || {};
+  const models = Array.isArray(usage_data.models) ? usage_data.models : [];
+  const pricing = usage_data.pricing || {};
+  const default_rate = pricing.default || { input_per_million: 0.5, output_per_million: 1.5 };
+  return `<div class="settings-cost">
+    <p class="settings-tab-lead">Estimated model spend in USD, calculated from recorded tokens and editable rates per 1M tokens. Rates begin as reference estimates — adjust them to match your provider invoice.</p>
+    <div class="cost-total"><div><span>Estimated total cost</span><strong>${format_usd(totals.estimated_cost_usd)}</strong><small>${format_tokens(totals.total_tokens)} tokens · ${format_tokens(totals.requests)} requests${Number(totals.estimated_requests || 0) ? ` · ${format_tokens(totals.estimated_requests)} estimated` : ''}</small></div><span class="cost-formula">input ÷ 1M × input rate + output ÷ 1M × output rate</span></div>
+    ${usage_error ? `<p class="settings-inline-error" role="alert">${esc(usage_error)}</p>` : ''}
+    <section class="cost-section">
+      <div class="settings-section-head"><div><h3>Model rates</h3><p>USD per 1 million tokens. Saving recalculates the estimate immediately.</p></div><button type="button" class="action secondary" data-usage-refresh ${usage_loading ? 'disabled' : ''}>${usage_loading ? `${pixel_loader_markup()}<span>Refreshing…</span>` : 'Refresh'}</button></div>
+      ${models.length ? `<div class="rate-list">${models.map(row => `<form class="rate-row" data-rate-form data-provider="${esc(row.provider)}" data-model="${esc(row.model)}" autocomplete="off"><div class="rate-model"><strong>${esc(row.model)}</strong><small>${esc(usage_provider_label(row.provider))} · ${format_tokens(row.total_tokens)} tokens · ${format_usd(row.cost_usd)}${row.custom_rate ? ' · custom rate' : ' · reference rate'}</small></div><label>Input / 1M<input type="number" name="input_per_million" min="0" max="10000" step="0.01" value="${esc(row.input_per_million)}" required ${pricing_busy ? 'disabled' : ''}></label><label>Output / 1M<input type="number" name="output_per_million" min="0" max="10000" step="0.01" value="${esc(row.output_per_million)}" required ${pricing_busy ? 'disabled' : ''}></label><div class="rate-actions"><button type="submit" class="action primary" data-pricing-save ${pricing_busy ? 'disabled' : ''}>Save</button>${row.custom_rate ? `<button type="button" class="action secondary" data-pricing-reset ${pricing_busy ? 'disabled' : ''}>Reset</button>` : ''}</div></form>`).join('')}</div>` : '<p class="learning-empty">No model usage yet. Your first recorded response will appear here with an estimated cost.</p>'}
+    </section>
+    <section class="cost-section">
+      <div class="settings-section-head"><div><h3>Default fallback rate</h3><p>Used only when a model has no matching reference or custom rate.</p></div></div>
+      <form class="rate-row" data-rate-default autocomplete="off"><div class="rate-model"><strong>Fallback rate</strong><small>${pricing.default_custom ? 'Custom default rate' : 'Reference default rate'}</small></div><label>Input / 1M<input type="number" name="input_per_million" min="0" max="10000" step="0.01" value="${esc(default_rate.input_per_million)}" required ${pricing_busy ? 'disabled' : ''}></label><label>Output / 1M<input type="number" name="output_per_million" min="0" max="10000" step="0.01" value="${esc(default_rate.output_per_million)}" required ${pricing_busy ? 'disabled' : ''}></label><div class="rate-actions"><button type="submit" class="action primary" data-pricing-save ${pricing_busy ? 'disabled' : ''}>Save</button>${pricing.default_custom ? `<button type="button" class="action secondary" data-pricing-reset-default ${pricing_busy ? 'disabled' : ''}>Reset</button>` : ''}</div></form>
+    </section>
+    <p class="instruction-note">Costs are estimates based on reported or estimated token counts and your saved rates. Your provider's billing dashboard is authoritative.</p>
+  </div>`;
+}
+function draw_settings_cost_dialog() {
+  if (!settings_tool_open('cost')) return;
+  draw_settings_tool_panel('cost', settings_cost_markup());
+}
+async function load_usage_data(force = false) {
+  if (usage_loading) return;
+  if (usage_data && !force) {
+    if (settings_tool_open('usage')) draw_settings_usage_dialog();
+    else if (settings_tool_open('cost')) draw_settings_cost_dialog();
+    return;
+  }
+  usage_loading = true;
+  usage_error = '';
+  if (settings_tool_open('usage')) draw_settings_usage_dialog();
+  else if (settings_tool_open('cost')) draw_settings_cost_dialog();
+  try {
+    const response = await fetch('/api/v1/usage', { cache: 'no-store' });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data?.success || !data.data) throw new Error(model_error_message(data, 'Could not load token usage.'));
+    usage_data = data.data;
+  } catch (err) {
+    usage_error = err instanceof Error && err.message ? err.message : 'Could not load token usage.';
+  } finally {
+    usage_loading = false;
+    if (settings_tool_open('usage')) draw_settings_usage_dialog();
+    else if (settings_tool_open('cost')) draw_settings_cost_dialog();
+  }
+}
+async function save_pricing(form, reset = false) {
+  if (pricing_busy || !form) return;
+  const is_default = form.hasAttribute('data-rate-default');
+  const provider = form.dataset.provider || '';
+  const model = form.dataset.model || '';
+  const input = Number(form.querySelector('[name="input_per_million"]')?.value);
+  const output = Number(form.querySelector('[name="output_per_million"]')?.value);
+  if (!reset && (!Number.isFinite(input) || !Number.isFinite(output) || input < 0 || output < 0 || input > 10000 || output > 10000)) {
+    usage_error = 'Enter rates between 0 and 10,000 USD per 1M tokens.';
+    draw_settings_cost_dialog();
+    return;
+  }
+  const payload = reset
+    ? (is_default ? { default: true, reset: true } : { provider, model, reset: true })
+    : (is_default ? { default: true, input_per_million: input, output_per_million: output } : { provider, model, input_per_million: input, output_per_million: output });
+  pricing_busy = true;
+  usage_error = '';
+  draw_settings_cost_dialog();
+  try {
+    const response = await fetch('/api/v1/usage/pricing', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data?.success || !data.data) throw new Error(model_error_message(data, 'Could not update pricing.'));
+    usage_data = data.data;
+    pricing_busy = false;
+    toast(reset ? 'Pricing rate reset.' : 'Pricing rate saved.');
+    draw_settings_cost_dialog();
+  } catch (err) {
+    pricing_busy = false;
+    usage_error = err instanceof Error && err.message ? err.message : 'Could not update pricing.';
+    draw_settings_cost_dialog();
+  }
+}
 function open_provider_settings(provider = '') {
   close_model_picker();
   openDialog('settings', { tab: 'providers', provider: provider || '' });
 }
 if (document.addEventListener) {
+  document.addEventListener('change', event => {
+    if (event.target?.matches?.('[data-instruction-enabled]')) {
+      instructions_draft_enabled = !!event.target.checked;
+      instructions_draft_ready = true;
+    }
+  });
   document.addEventListener('input', event => {
+    if (event.target?.matches?.('[data-instruction-text]')) {
+      instructions_draft_text = event.target.value || '';
+      instructions_draft_ready = true;
+      const count = document.getElementById('instructionCount');
+      if (count) count.textContent = `${instructions_draft_text.length} / 8000 characters`;
+      return;
+    }
     if (event.target?.id === 'taskPickerSearch') {
       task_picker_filter = event.target.value || '';
       const task_list = document.getElementById('taskPickerList');
@@ -3361,6 +4793,8 @@ if (document.addEventListener) {
     }
     const tab = closest_data('.settings-tabs [data-settings-tab]', 'settingsTab');
     if (tab) { open_settings_dialog(tab.dataset.settingsTab || 'appearance'); return; }
+    const loader_choice = closest_data('[data-loader-choice]', 'loaderChoice');
+    if (loader_choice) { set_chat_loader(loader_choice.dataset.loaderChoice || ''); return; }
     const taskChange = closest_data('[data-task-change]', 'taskChange');
     if (taskChange) { open_task_picker(taskChange.dataset.taskChange || ''); return; }
     if (closest_data('[data-task-refresh]', 'taskRefresh')) { void load_routing(true); return; }
@@ -3415,15 +4849,61 @@ if (document.addEventListener) {
       if (command === 'remove') {
         void remove_settings_manual_model(settingsAction.dataset.provider || setup_provider_id, settingsAction.dataset.model || '');
       }
+      return;
+    }
+    const instructionTemplate = closest_data('[data-instruction-template]', 'instructionTemplate');
+    if (instructionTemplate) { select_instruction_template(instructionTemplate.dataset.instructionTemplate || ''); return; }
+    if (closest_data('[data-instructions-save]', 'instructionsSave')) { void save_instructions(); return; }
+    if (closest_data('[data-instructions-clear]', 'instructionsClear')) { clear_instructions(); return; }
+    if (closest_data('[data-instructions-retry]', 'instructionsRetry')) { void load_instructions_data(true); return; }
+    if (closest_data('[data-usage-refresh]', 'usageRefresh')) { void load_usage_data(true); return; }
+    if (closest_data('[data-usage-retry]', 'usageRetry')) { void load_usage_data(true); return; }
+    const pricingReset = closest_data('[data-pricing-reset]', 'pricingReset');
+    if (pricingReset) {
+      const form = pricingReset.closest('form[data-rate-form]');
+      if (form) void save_pricing(form, true);
+      return;
+    }
+    if (closest_data('[data-pricing-reset-default]', 'pricingResetDefault')) {
+      const form = closest_data('[data-rate-default]', 'rateDefault');
+      if (form) void save_pricing(form, true);
+      return;
     }
   });
   document.addEventListener('submit', event => {
+    const rate_form = event.target.closest?.('form[data-rate-form], form[data-rate-default]');
+    if (rate_form) {
+      event.preventDefault();
+      void save_pricing(rate_form, false);
+      return;
+    }
     const form = event.target.closest?.('#liveSettingsManualForm');
     if (!form || form.id !== 'liveSettingsManualForm') return;
     event.preventDefault();
     void add_settings_manual_model(form);
   });
   document.addEventListener('keydown', event => {
+    if (model_picker_open) {
+      const panel = document.querySelector('#modelPicker .model-picker-panel');
+      if (event.key === 'Escape') { event.preventDefault(); close_model_picker(); return; }
+      if (!panel) return;
+      const items = Array.from(panel.querySelectorAll('[role="menuitem"], [role="menuitemradio"]')).filter(item => !item.disabled);
+      if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) && items.length && document.activeElement?.id !== 'modelPickerSearch') {
+        event.preventDefault();
+        const current = items.indexOf(document.activeElement);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : event.key === 'ArrowDown' ? (current + 1 + items.length) % items.length : (current <= 0 ? items.length : current) - 1;
+        items[next]?.focus({ preventScroll: true });
+        return;
+      }
+      if (event.key === 'Tab') {
+        const controls = Array.from(panel.querySelectorAll('button:not(:disabled), input:not(:disabled)')).filter(item => item.getClientRects().length);
+        const first = controls[0], last = controls[controls.length - 1];
+        if (!controls.length) { event.preventDefault(); return; }
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+      return;
+    }
     if (event.key !== 'Escape') return;
     if (task_picker_open) { event.preventDefault(); close_task_picker(); return; }
     if (!model_picker_open) return;
@@ -3455,7 +4935,7 @@ function setup_provider_mark(provider, extra = '') {
   const accent = provider && typeof provider === 'object' && provider.accent ? provider.accent : '#a9c2ff';
   const initial = (label || id || '?').trim().slice(0, 1).toUpperCase();
   const glyph = `${logo ? `<img src="${esc(logo)}" alt="" loading="lazy" decoding="async" draggable="false">` : ''}<span class="setup-provider-fallback">${esc(initial)}</span>`;
-  return `<span class="setup-provider-mark${extra ? ` ${extra}` : ''}" data-brand="${esc(id)}" style="--brand:${esc(accent)};color:${esc(accent)}" aria-hidden="true">${glyph}</span>`;
+  return `<span class="setup-provider-mark${logo ? '' : ' is-fallback'}${extra ? ` ${extra}` : ''}" data-brand="${esc(id)}" style="--brand:${esc(accent)};color:${esc(accent)}" aria-hidden="true">${glyph}</span>`;
 }
 
 function setup_provider_meta(id = setup_provider_id) {
@@ -3793,13 +5273,29 @@ if (document.addEventListener) {
   }, true);
   document.addEventListener('submit', event => {
     const form = event.target;
-    if (!form || (form.id !== 'liveSetupForm' && form.id !== 'liveModelConnectionForm' && form.id !== 'liveSettingsProviderForm')) return;
+    if (!form || !['liveSetupForm', 'liveModelConnectionForm', 'liveSettingsProviderForm', 'liveTtsForm'].includes(form.id)) return;
     event.preventDefault();
+    if (form.id === 'liveTtsForm') { void submit_tts(); return; }
     void submit_setup(form.id === 'liveModelConnectionForm' || form.id === 'liveSettingsProviderForm');
   });
   document.addEventListener('click', event => {
     const target = event.target && event.target.closest ? event.target : null;
     if (!target) return;
+    const ttsProviderButton = target.closest('[data-tts-provider]');
+    if (ttsProviderButton) {
+      if (ttsProviderButton.dataset.ttsProvider === tts_provider_id) return;
+      sync_tts_fields();
+      tts_provider_id = ttsProviderButton.dataset.ttsProvider || '';
+      tts_error = '';
+      reset_tts_values(tts_provider_meta());
+      draw_settings_providers_dialog();
+      return;
+    }
+    const ttsActionButton = target.closest('[data-tts-action]');
+    if (ttsActionButton) {
+      if (ttsActionButton.dataset.ttsAction === 'retry') void load_tts_settings(true);
+      return;
+    }
     const providerButton = target.closest('[data-setup-provider]');
     if (providerButton) {
       if (providerButton.dataset.setupProvider === setup_provider_id) return;
@@ -3853,3 +5349,10 @@ if (document.addEventListener) {
     }
   });
 }
+
+const before_chat_loader_render = render;
+render = (options = {}) => {
+  before_chat_loader_render(options);
+  mount_chat_loaders();
+};
+if (typeof document !== 'undefined') mount_chat_loaders();

@@ -1,5 +1,7 @@
 import { settings as gemini } from '../gemini/index.ts';
-import { ProviderError, model_request_error, read_model_response, retryable_model_status } from './response.ts';
+import { ProviderError, model_request_error, read_model_response, retryable_model_status, type usage_metrics } from './response.ts';
+import { custom_instruction_block } from './instructions.ts';
+import { record_usage } from './usage.ts';
 import { catalog } from '../litellm/index.ts';
 import { ModelError, manual_env_names, runtime_state, type env } from './state.ts';
 
@@ -25,6 +27,8 @@ const compatible: Record<string, [string, string, string]> = {
   atlara: ['ATLARA', 'https://api.atlara.ai/v1', 'DeepSeek-V4.1-Flash'],
   atlascloud: ['ATLASCLOUD', 'https://api.atlascloud.ai/v1', 'deepseek-ai/deepseek-v4-flash'],
   bf16: ['BF16', 'https://api.bf16.ai/v1', 'deepseek/deepseek-v4.1-flash-uncensored-fast'],
+  b16a: ['B16A', 'https://b16a.cc/v1', 'deepseek-v4.1-flash'],
+  infistar: ['INFISTAR', 'https://infistar.cc/v1', 'gemini-3.5-flash'],
   cloudgpu: ['CLOUDGPU', 'https://cloudgpu.app/v1', 'deepseek-v4-flash'],
   groq: ['GROQ', 'https://api.groq.com/openai/v1', 'openai/gpt-oss-120b'],
   hopscotch: ['HOPSCOTCH', 'https://api.hopscotchlabs.ai/v1', 'z-ai/glm-5.3'],
@@ -55,6 +59,8 @@ const labels: Record<string, string> = {
 for (const [id, [prefix]] of Object.entries(compatible)) {
   labels[id] = ['BF16', 'GROQ', 'LLMTR'].includes(prefix) ? prefix : prefix.charAt(0) + prefix.slice(1).toLowerCase();
 }
+labels.b16a = 'B16A';
+labels.infistar = 'Infistar CC';
 
 const manual_env_extras: Record<string, string[]> = {
   claude: ['ANTHROPIC_MANUAL_MODELS'],
@@ -83,13 +89,23 @@ for (const [id, [prefix]] of Object.entries(compatible)) connection_envs[id] = {
   keys: [`${prefix}_API_KEY`], base: `${prefix}_BASE_URL`, model: `${prefix}_MODEL`, required: true
 };
 
-export const normalize_provider = (requested: string) =>
-  requested === 'api_route' || requested === 'api-route' ? 'apiroute' : requested === 'rapid-mlx' ? 'rapidmlx' : requested;
+export const normalize_provider = (requested: string) => {
+  const id = requested.trim().toLowerCase();
+  if (id === 'api_route' || id === 'api-route') return 'apiroute';
+  if (id === 'rapid-mlx') return 'rapidmlx';
+  if (['infistar_cc', 'infistar.cc', 'infistar-cc', 'infistarcc'].includes(id)) return 'infistar';
+  if (['b16a_cc', 'b16a.cc', 'b16a-cc'].includes(id)) return 'b16a';
+  return id;
+};
 
 export const provider_has = (provider: string) => Object.hasOwn(providers, normalize_provider(provider));
 export const provider_ids = () => Object.keys(providers);
 export const provider_connection_envs = (provider: string) => connection_envs[normalize_provider(provider)];
-export const provider_label = (provider: string) => labels[provider] || provider;
+export const provider_label = (provider: string) => labels[normalize_provider(provider)] || provider;
+export const provider_custom_base = (provider: string, env: env) => {
+  const base_env = connection_envs[normalize_provider(provider)]?.base;
+  return !!(base_env && env[base_env]);
+};
 export const provider_model_envs = model_envs;
 export const provider_manual_env_names = (provider: string) => manual_env_names(provider, model_envs[provider], manual_env_extras);
 export const provider_settings = (provider: string, env: env = process.env): { id: string; settings: settings } => {
@@ -98,7 +114,7 @@ export const provider_settings = (provider: string, env: env = process.env): { i
   return { id, settings: providers[id](env) };
 };
 
-export const generate_with = async (provider_input: string, model_input: string | undefined, prompt: string, topic: string, env: env = process.env, history: { role: string; content: string }[] = [], schema?: Record<string, unknown>, abort?: AbortSignal, on_token?: (text: string) => void) => {
+export const generate_with = async (provider_input: string, model_input: string | undefined, prompt: string, topic: string, env: env = process.env, history: { role: string; content: string }[] = [], schema?: Record<string, unknown>, abort?: AbortSignal, on_token?: (text: string) => void, on_usage?: (usage: usage_metrics) => void) => {
   const provider = normalize_provider(provider_input);
   if (!Object.hasOwn(providers, provider)) throw new Error('unsupported model provider');
   const raw_timeout = provider === 'groq' ? env.GROQ_TIMEOUT_MS || '60000' : '60000', duration = Number(raw_timeout);
@@ -113,7 +129,7 @@ export const generate_with = async (provider_input: string, model_input: string 
   let name = model_input ?? settings.name;
   const base = new URL(address);
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname);
-  if (base.username || base.password || base.search || base.hash || (base.protocol !== 'https:' && !((local || proxy || ((provider === 'openai' || provider === 'leaflow') && env[provider === 'leaflow' ? 'LEAFLOW_BASE_URL' : 'OPENAI_BASE_URL'])) && base.protocol === 'http:' && loopback))) throw new Error('invalid model url');
+  if (base.username || base.password || base.search || base.hash || (base.protocol !== 'https:' && !((local || proxy || provider_custom_base(provider, env)) && base.protocol === 'http:' && loopback))) throw new Error('invalid model url');
   if (!local && !key && !(proxy && loopback)) throw new Error('model credentials missing');
   if (provider === 'litellm') {
     let models: Awaited<ReturnType<typeof catalog>> | undefined;
@@ -126,7 +142,8 @@ export const generate_with = async (provider_input: string, model_input: string 
   }
   const url = new URL(base);
   url.pathname = local ? '/api/chat' : `${base.pathname.replace(/\/+$/, '')}/${protocol === 'claude' ? 'messages' : 'chat/completions'}`;
-  const messages = [{ role: 'system', content: prompt }, ...history, { role: 'user', content: topic }];
+  const effective_prompt = prompt + custom_instruction_block(env);
+  const messages = [{ role: 'system', content: effective_prompt }, ...history, { role: 'user', content: topic }];
   const reasoning = provider === 'groq' ? env.GROQ_REASONING_EFFORT || (/^openai\/gpt-oss-(20b|120b)$/i.test(name) ? 'low' : '') : '';
   if (reasoning && !['none', 'default', 'low', 'medium', 'high', 'xhigh'].includes(reasoning)) throw new Error('invalid GROQ_REASONING_EFFORT');
   const stream_requested = typeof on_token === 'function';
@@ -148,8 +165,8 @@ export const generate_with = async (provider_input: string, model_input: string 
     signal.throwIfAborted();
     const active_schema = plan.use_schema ? schema : undefined;
     const body = protocol === 'claude'
-      ? { model: name, system: prompt, messages: messages.slice(1), max_tokens: limit, stream: plan.stream, ...(active_schema && { output_config: { format: { type: 'json_schema', schema: active_schema } } }) }
-      : { model: name, messages, stream: plan.stream, ...(local ? { options: { num_predict: limit } } : provider === 'apiroute' || provider === 'leaflow' || proxy || Object.hasOwn(compatible, provider) ? { max_tokens: limit } : { max_completion_tokens: limit }), ...(routing && { provider: { require_parameters: true } }), ...(reasoning && { reasoning_effort: reasoning, include_reasoning: false }), ...(active_schema && (local ? { format: active_schema } : { response_format: { type: 'json_schema', json_schema: { name: 'lesson', strict: true, schema: active_schema } } })) };
+      ? { model: name, system: effective_prompt, messages: messages.slice(1), max_tokens: limit, stream: plan.stream, ...(active_schema && { output_config: { format: { type: 'json_schema', schema: active_schema } } }) }
+      : { model: name, messages, stream: plan.stream, ...(plan.stream && protocol === 'openai' && !local ? { stream_options: { include_usage: true } } : {}), ...(local ? { options: { num_predict: limit } } : provider === 'apiroute' || provider === 'leaflow' || proxy || Object.hasOwn(compatible, provider) ? { max_tokens: limit } : { max_completion_tokens: limit }), ...(routing && { provider: { require_parameters: true } }), ...(reasoning && { reasoning_effort: reasoning, include_reasoning: false }), ...(active_schema && (local ? { format: active_schema } : { response_format: { type: 'json_schema', json_schema: { name: 'lesson', strict: true, schema: active_schema } } })) };
     let response: Response;
     try {
       response = await fetch(url, {
@@ -166,22 +183,34 @@ export const generate_with = async (provider_input: string, model_input: string 
       if (retryable_model_status(response.status) && index < plans.length - 1) continue;
       throw model_request_error(response.status);
     }
-    return await read_model_response(response, { provider, protocol, local, schema: active_schema, on_token, stream: plan.stream });
+    let captured_usage: usage_metrics | undefined;
+    const capture_usage = (usage: usage_metrics) => {
+      captured_usage = { ...captured_usage, ...usage };
+      on_usage?.(usage);
+    };
+    const content = await read_model_response(response, { provider, protocol, local, schema: active_schema, on_token, on_usage: capture_usage, stream: plan.stream });
+    const estimate = (text: string) => Math.max(1, Math.ceil(text.length / 4));
+    const input_text = [effective_prompt, ...history.map(item => `${item.role}: ${item.content}`), topic].join('\n');
+    const input_tokens = captured_usage?.input_tokens ?? estimate(input_text);
+    const output_tokens = captured_usage?.output_tokens ?? estimate(content);
+    const total_tokens = captured_usage?.total_tokens ?? input_tokens + output_tokens;
+    const estimated = !captured_usage || captured_usage.input_tokens === undefined || captured_usage.output_tokens === undefined;
+    record_usage({ provider, model: name || 'default', input_tokens, output_tokens, total_tokens, estimated, source: 'text' }, env);
+    return content;
   }
   throw new ProviderError('model request failed', 'request');
 };
 
-export const generate = async (prompt: string, topic: string, env: env = process.env, history: { role: string; content: string }[] = [], schema?: Record<string, unknown>, abort?: AbortSignal, on_token?: (text: string) => void) => {
+export const generate = async (prompt: string, topic: string, env: env = process.env, history: { role: string; content: string }[] = [], schema?: Record<string, unknown>, abort?: AbortSignal, on_token?: (text: string) => void, on_usage?: (usage: usage_metrics) => void) => {
   if (env === process.env) {
     const saved = runtime_state();
     if (saved.provider && saved.model) {
       const saved_provider = normalize_provider(saved.provider);
-      const env_name = model_envs[saved_provider];
-      if (Object.hasOwn(providers, saved_provider) && env_name && saved.model.trim() && saved.model.length <= 200) {
-        env = { ...env, LLM_PROVIDER: saved_provider, [env_name]: saved.model };
+      if (Object.hasOwn(providers, saved_provider) && saved.model.trim() && saved.model.length <= 200) {
+        return generate_with(saved_provider, saved.model, prompt, topic, env, history, schema, abort, on_token, on_usage);
       }
     }
   }
   const requested = normalize_provider(env.LLM_PROVIDER || 'ollama');
-  return generate_with(requested, undefined, prompt, topic, env, history, schema, abort, on_token);
+  return generate_with(requested, undefined, prompt, topic, env, history, schema, abort, on_token, on_usage);
 };

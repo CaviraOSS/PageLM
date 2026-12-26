@@ -614,6 +614,13 @@ mkdirSync(join(dir, 'modules'));
       return new Response(tiny_png, { headers: { 'content-type': 'image/png' } });
     };
     assert.equal((await illustration('cover', { LEAFLOW_API_KEY: 'test' })).mime, 'image/png');
+    globalThis.fetch = async (address, options) => {
+      if (String(address) === 'https://llm.leaflow.cloud/v1/images/generations') return Response.json({ data: [{ url: 'https://cdn.example/pic.png?Expires=123&Signature=abc' }] });
+      assert.equal(String(address), 'https://cdn.example/pic.png?Expires=123&Signature=abc');
+      assert.equal(options.redirect, 'error');
+      return new Response(tiny_png, { headers: { 'content-type': 'image/png' } });
+    };
+    assert.equal((await illustration('cover', { LEAFLOW_API_KEY: 'test' })).mime, 'image/png');
     globalThis.fetch = async () => Response.json({ data: [{ b64_json: Buffer.from('not-image').toString('base64') }] });
     await assert.rejects(illustration('cover', { LEAFLOW_API_KEY: 'test' }), /invalid image/);
     globalThis.fetch = async address => String(address).endsWith('/images/generations') ? Response.json({ data: [{ url: 'https://cdn.example/pic.png' }] }) : new Response('html', { headers: { 'content-type': 'text/html' } });
@@ -751,14 +758,16 @@ try {
   }
   const original_model_fetch = globalThis.fetch;
   try {
-    const model_defaults = { gemini: 'gemini-3.5-flash-lite', claude: 'claude-sonnet-5-5', openrouter: 'google/gemini-3.5-flash-lite', grok: 'grok-4.7', leaflow: 'deepseek-v4.1-flash' };
-    for (const provider of ['ollama', 'openai', 'gemini', 'claude', 'openrouter', 'grok', 'requesty', 'cheaperinference', 'minimax', 'apiroute', 'leaflow', 'atlara', 'atlascloud', 'bf16', 'cloudgpu', 'groq', 'hopscotch', 'infer', 'llmtr', 'lunomi', 'martllm', 'opper', 'runcrate', 'worldrouter']) {
+    const model_defaults = { gemini: 'gemini-3.5-flash-lite', claude: 'claude-sonnet-5-5', openrouter: 'google/gemini-3.5-flash-lite', grok: 'grok-4.7', leaflow: 'deepseek-v4.1-flash', b16a: 'deepseek-v4.1-flash', infistar: 'gemini-3.5-flash' };
+    for (const provider of ['ollama', 'openai', 'gemini', 'claude', 'openrouter', 'grok', 'requesty', 'cheaperinference', 'minimax', 'apiroute', 'leaflow', 'b16a', 'infistar', 'atlara', 'atlascloud', 'bf16', 'cloudgpu', 'groq', 'hopscotch', 'infer', 'llmtr', 'lunomi', 'martllm', 'opper', 'runcrate', 'worldrouter']) {
       globalThis.fetch = async (_address, options) => {
         const body = JSON.parse(options.body);
-        assert.equal(provider === 'ollama' ? body.options.num_predict : ['claude', 'apiroute', 'leaflow', 'atlara', 'atlascloud', 'bf16', 'cloudgpu', 'groq', 'hopscotch', 'infer', 'llmtr', 'lunomi', 'martllm', 'opper', 'runcrate', 'worldrouter'].includes(provider) ? body.max_tokens : body.max_completion_tokens, 16384);
+        assert.equal(provider === 'ollama' ? body.options.num_predict : ['claude', 'apiroute', 'leaflow', 'b16a', 'infistar', 'atlara', 'atlascloud', 'bf16', 'cloudgpu', 'groq', 'hopscotch', 'infer', 'llmtr', 'lunomi', 'martllm', 'opper', 'runcrate', 'worldrouter'].includes(provider) ? body.max_tokens : body.max_completion_tokens, 16384);
         if (model_defaults[provider]) assert.equal(body.model, model_defaults[provider]);
         if (provider === 'grok') assert.equal(String(_address), 'https://api.grok.com/v1/chat/completions');
         if (provider === 'leaflow') assert.equal(String(_address), 'https://llm.leaflow.cloud/v1/chat/completions');
+        if (provider === 'b16a') assert.equal(String(_address), 'https://b16a.cc/v1/chat/completions');
+        if (provider === 'infistar') assert.equal(String(_address), 'https://infistar.cc/v1/chat/completions');
         const schema = provider === 'ollama' ? body.format : provider === 'claude' ? body.output_config.format.schema : body.response_format.json_schema.schema;
         assert.deepEqual(schema, answer_format);
         if (provider !== 'ollama' && provider !== 'claude') assert.equal(body.response_format.json_schema.strict, true);
@@ -2092,6 +2101,30 @@ try {
   assert.equal(downloaded.headers.get('x-content-type-options'), 'nosniff');
   assert.equal((await fetch(url2 + source_path, { headers: { cookie: other_cookie } })).status, 404);
   assert.equal((await fetch(url2 + source_path, { method: 'DELETE', headers: { cookie: other_cookie } })).status, 404);
+  const preview_path = `${source_path}/preview`;
+  const preview_response = await fetch(url2 + preview_path, { headers: { cookie } });
+  assert.equal(preview_response.status, 200);
+  const preview_body = await preview_response.json();
+  assert.equal(preview_body.ok, true);
+  assert.equal(preview_body.preview.name, 'study.txt');
+  assert.equal(preview_body.preview.mime, 'text/plain');
+  assert.equal(preview_body.preview.taskId, task_id);
+  assert.equal(preview_body.preview.taskTitle, 'private task');
+  assert.equal(preview_body.preview.text, 'private source text');
+  assert.equal(preview_body.preview.chars, 19);
+  assert.equal(preview_body.preview.words, 3);
+  assert.equal(preview_body.preview.truncated, false);
+  assert.ok(Date.parse(preview_body.preview.uploadedAt) > 0);
+  assert.equal((await fetch(url2 + preview_path)).status, 404);
+  assert.equal((await fetch(url2 + preview_path, { headers: { cookie: other_cookie } })).status, 404);
+  assert.equal((await fetch(url2 + `/tasks/${task_id}/files/${randomUUID()}/preview`, { headers: { cookie } })).status, 404);
+  assert.equal((await fetch(url2 + `/tasks/${task_id}/files/${source.id}/other`, { headers: { cookie } })).status, 404);
+  assert.equal((await fetch(url2 + `/tasks/${randomUUID()}/files/${source.id}/preview`, { headers: { cookie } })).status, 404);
+  const storage_response = await fetch(url2 + '/tasks', { headers: { cookie } });
+  assert.equal(storage_response.status, 200);
+  const storage_data = await storage_response.json();
+  assert.ok(Number.isFinite(storage_data.storage?.used) && storage_data.storage.used >= 19);
+  assert.ok(Number.isFinite(storage_data.storage?.limit) && storage_data.storage.limit > 0);
   const source_question = { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ question: 'Explain this', filePath: source_path }) };
   const locker = spawn(process.execPath, ['-e', "const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(process.argv[1]); db.exec('begin exclusive'); process.stdout.write('locked'); process.stdin.once('data', () => { db.exec('commit'); db.close(); });", join(dir, 'storage', 'planner.sqlite')], { stdio: ['pipe', 'pipe', 'ignore'] });
   try {

@@ -1,0 +1,3045 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PageLM · Motion catalog</title>
+<meta name="description" content="Sixteen researched interaction and motion patterns for PageLM — live, offline, vanilla HTML/CSS/JS.">
+<style>
+/* ==========================================================================
+   PageLM Motion Catalog — single-file showcase
+   1. Tokens & base          5. Demos: Controls & overlays
+   2. Top bar, hero, tokens  6. Demos: Learning & media
+   3. Sections, cards, stage 7. Demos: Motion graphics & page motion
+   4. Demos: AI & chat       8. Overlays, responsive, reduced motion
+   ========================================================================== */
+
+/* ---------- 1. Tokens & base ---------- */
+:root {
+  color-scheme: dark;
+  --bg: #0c0c0f;
+  --surface: #121216;
+  --surface-2: #17171c;
+  --stage: #0d0d11;
+  --line: #23232a;
+  --line-soft: #1d1d23;
+  --line-strong: #373742;
+  --text: #f2f2ef;
+  --text-soft: #d7d7d2;
+  --muted: #b9b9b6;
+  --dim: #8d8d93;
+  --primary: #f1f1ee;
+  --on-primary: #0c0c0f;
+  --ok: #a7d7b0;
+  --ok-bg: rgba(126, 196, 142, .11);
+  --ok-line: rgba(150, 212, 163, .5);
+  --bad: #f2a99f;
+  --bad-bg: rgba(226, 110, 96, .11);
+  --bad-line: rgba(238, 138, 124, .5);
+  --dur-1: 140ms;
+  --dur-2: 180ms;
+  --dur-3: 220ms;
+  --dur-4: 260ms;
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --ease-drawer: cubic-bezier(.32, .72, 0, 1);
+  --ease-pop: cubic-bezier(.34, 1.56, .64, 1);
+  --ease-swap: cubic-bezier(.23, 1, .32, 1);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --pad: 17px;
+  --maxw: 1280px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 84px; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-width: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+body:has(dialog[open]) { overflow: hidden; }
+::selection { background: var(--primary); color: var(--on-primary); }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+h1, h2, h3, p, figure, ol, ul { margin: 0; }
+svg.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sr-only {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+[hidden] { display: none !important; }
+.skip-link {
+  position: fixed; top: 10px; left: 10px; z-index: 100;
+  padding: 9px 14px; border-radius: 10px; background: var(--primary); color: var(--on-primary);
+  font-size: 12.5px; font-weight: 650; text-decoration: none;
+  translate: 0 -160%; transition: translate var(--dur-2) var(--ease-out);
+}
+.skip-link:focus-visible { translate: 0 0; }
+
+/* ---------- 2. Top bar, hero, tokens ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 40;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-in {
+  display: flex; align-items: center; gap: 10px 18px; flex-wrap: wrap;
+  max-width: var(--maxw); margin: 0 auto; padding: 11px var(--pad);
+}
+.brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; border-radius: 10px; flex: none; }
+.brand-mark {
+  width: 32px; height: 32px; flex: none; display: grid; place-items: center;
+  border-radius: 9px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text);
+}
+.brand-mark svg { width: 16px; height: 16px; }
+.brand-copy { display: grid; gap: 0; line-height: 1.25; }
+.brand-copy strong { font-size: 13px; font-weight: 650; letter-spacing: .01em; }
+.brand-copy small { font-size: 10.5px; color: var(--dim); }
+.topnav {
+  display: flex; align-items: center; gap: 4px; min-width: 0;
+  flex: 1 1 auto; overflow-x: auto; scrollbar-width: none;
+}
+.topnav::-webkit-scrollbar { display: none; }
+.topnav a {
+  flex: none; display: inline-flex; align-items: center; gap: 7px;
+  min-height: 30px; padding: 0 10px; border-radius: 99px;
+  color: var(--muted); text-decoration: none; font-size: 12px; font-weight: 550; white-space: nowrap;
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.topnav a:hover { background: var(--surface-2); color: var(--text); }
+.topnav .k { font-family: var(--font-mono); font-size: 10px; color: var(--dim); }
+
+.rm-toggle { display: inline-flex; align-items: center; gap: 9px; flex: none; cursor: pointer; user-select: none; margin-left: auto; }
+.rm-label { font-size: 12px; color: var(--muted); font-weight: 550; white-space: nowrap; }
+.rm-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.rm-track {
+  position: relative; width: 36px; height: 20px; flex: none; border-radius: 99px;
+  background: #2a2a33; border: 1px solid #3a3a46;
+  transition: background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out);
+}
+.rm-thumb {
+  position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: #9797a0;
+  transition: translate var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out);
+}
+.rm-input:checked + .rm-track { background: var(--primary); border-color: var(--primary); }
+.rm-input:checked + .rm-track .rm-thumb { translate: 16px 0; background: var(--on-primary); }
+.rm-input:focus-visible + .rm-track { outline: 2px solid var(--primary); outline-offset: 2px; }
+.rm-input:disabled + .rm-track { opacity: .7; cursor: default; }
+
+.wrap { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 var(--pad); }
+
+.hero { padding-top: clamp(36px, 5.5vw, 72px); padding-bottom: 26px; }
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+}
+.eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
+.hero h1 {
+  margin-top: 18px; max-width: 16ch;
+  font-size: clamp(38px, 7.4vw, 78px); line-height: .95; font-weight: 660;
+  letter-spacing: -.055em; text-wrap: balance;
+}
+.hero h1 em { font-style: normal; color: #9b9b99; }
+.hero-copy { margin-top: 20px; max-width: 66ch; color: var(--muted); font-size: 15px; line-height: 1.65; }
+.hero-copy strong { color: var(--text-soft); font-weight: 600; }
+.stats { display: flex; flex-wrap: wrap; gap: 12px 28px; margin-top: 24px; }
+.stat { display: grid; gap: 1px; min-width: 64px; }
+.stat strong { font-size: 20px; font-weight: 650; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--dim); font-size: 10.5px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; }
+
+.tokens {
+  width: calc(100% - 2 * var(--pad));
+  max-width: calc(var(--maxw) - 2 * var(--pad));
+  margin: 0 auto 6px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+  overflow: hidden;
+}
+.tokens-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap;
+  padding: 11px 14px 10px; border-bottom: 1px solid var(--line-soft);
+}
+.tokens-head strong { font-size: 12px; font-weight: 650; letter-spacing: .02em; }
+.tokens-head span { color: var(--dim); font-size: 11.5px; }
+.token-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px; background: var(--line-soft);
+}
+.token { display: grid; gap: 2px; padding: 10px 13px 11px; background: var(--surface); min-width: 0; align-content: start; }
+.token code { font-family: var(--font-mono); font-size: 11px; color: var(--text-soft); letter-spacing: -.02em; }
+.token .val { font-family: var(--font-mono); font-size: 10.5px; line-height: 1.45; color: var(--dim); overflow-wrap: anywhere; }
+.token-bar { display: block; margin-top: 6px; height: 3px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.token-bar i { display: block; height: 100%; width: var(--w, 50%); border-radius: inherit; background: var(--primary); }
+.token-curve { display: block; margin-top: 1px; width: 100%; max-width: 72px; height: 26px; overflow: visible; }
+.token-curve path { fill: none; stroke: var(--primary); stroke-width: 1.6; stroke-linecap: round; }
+.token-curve .axis { stroke: #34343e; stroke-width: 1; stroke-dasharray: 2 3; }
+
+/* ---------- 3. Sections, cards, stage ---------- */
+.catalog { padding-bottom: 40px; }
+.section { padding-top: 44px; }
+.sec-head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 14px;
+  padding-bottom: 13px; margin-bottom: 14px; border-bottom: 1px solid var(--line);
+}
+.sec-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sec-letter {
+  width: 36px; height: 36px; flex: none; display: grid; place-items: center;
+  border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface-2);
+  font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; color: var(--text-soft);
+}
+.sec-head h2 { font-size: clamp(19px, 2.4vw, 23px); font-weight: 650; letter-spacing: -.03em; line-height: 1.15; }
+.sec-head p { margin-top: 3px; color: var(--dim); font-size: 12.5px; line-height: 1.5; }
+.sec-count {
+  flex: none; padding: 4px 10px; border: 1px solid var(--line); border-radius: 99px;
+  color: var(--dim); font-family: var(--font-mono); font-size: 10.5px; white-space: nowrap;
+}
+.grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: stretch; }
+@media (min-width: 1120px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card--wide { grid-column: 1 / -1; }
+}
+
+.card {
+  display: flex; flex-direction: column; min-width: 0;
+  padding: 20px 20px 16px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
+  transition: border-color var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out);
+}
+.card:hover { border-color: #2c2c35; background: #131317; }
+.card-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.card-tag {
+  display: inline-flex; align-items: center; gap: 7px; min-width: 0;
+  font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--dim);
+}
+.card-tag::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #6f6f78; flex: none; }
+.card-num { font-family: var(--font-mono); font-size: 10.5px; color: #6e6e77; flex: none; }
+.card-title { margin-top: 10px; font-size: 18px; font-weight: 640; letter-spacing: -.022em; line-height: 1.25; text-wrap: balance; }
+.card-desc { margin-top: 6px; max-width: 64ch; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.card-src { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.src-link {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%;
+  padding: 4px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg);
+  color: var(--text-soft); text-decoration: none; font-size: 11px; font-weight: 550; line-height: 1.35;
+  transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.src-link:hover { border-color: #55555f; background: var(--surface-2); color: #fff; }
+.src-link .host { color: var(--dim); font-weight: 450; font-family: var(--font-mono); font-size: 9.5px; overflow-wrap: anywhere; }
+.src-link:hover .host { color: var(--muted); }
+.src-link svg.ic { width: 10px; height: 10px; opacity: .6; }
+.src-link:hover svg.ic { opacity: 1; }
+
+.stage {
+  position: relative; display: flex; flex-direction: column; justify-content: center;
+  flex: 1 0 auto; min-width: 0; margin-top: 16px; padding: 18px;
+  border: 1px solid var(--line-soft); border-radius: 12px; background: var(--stage);
+  overflow: hidden; isolation: isolate;
+}
+.stage--flush { padding: 0; }
+.card-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap;
+  margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-soft);
+}
+.spec {
+  flex: 1 1 200px; min-width: 0; color: var(--dim);
+  font-family: var(--font-mono); font-size: 10.5px; line-height: 1.6; letter-spacing: -.01em; overflow-wrap: anywhere;
+}
+.spec b { color: var(--muted); font-weight: 550; }
+.replay-btn {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  min-height: 30px; padding: 0 11px 0 9px;
+  border: 1px solid #2d2d36; border-radius: 8px; background: transparent;
+  color: var(--text-soft); font-size: 11.5px; font-weight: 600;
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), scale var(--dur-1) var(--ease-out);
+}
+.replay-btn svg.ic { width: 13px; height: 13px; }
+.replay-btn:hover { background: var(--surface-2); border-color: #474753; color: #fff; }
+.replay-btn:active { scale: .97; }
+
+/* Shared buttons */
+.btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 36px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 10px;
+  background: transparent; color: var(--text); font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  overflow: hidden; isolation: isolate;
+  transition: scale var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), opacity var(--dur-1) var(--ease-out);
+}
+.btn > * { position: relative; z-index: 1; }
+.btn:hover { background: var(--surface-2); border-color: #4b4b57; }
+.btn:active:not(:disabled) { scale: .97; }
+.btn:disabled { opacity: .42; cursor: default; }
+.btn--primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.btn--primary:hover { background: #fff; border-color: #fff; }
+.btn--sm { min-height: 30px; padding: 0 11px; font-size: 11.5px; border-radius: 8px; }
+.icon-btn {
+  display: inline-grid; place-items: center; width: 34px; height: 34px; flex: none;
+  border: 1px solid var(--line-strong); border-radius: 10px; background: transparent; color: var(--text-soft);
+  transition: scale var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), opacity var(--dur-1) var(--ease-out);
+}
+.icon-btn:hover { background: var(--surface-2); border-color: #4b4b57; color: #fff; }
+.icon-btn:active:not(:disabled) { scale: .94; }
+.icon-btn:disabled { opacity: .38; cursor: default; }
+.kbd {
+  display: inline-block; padding: 1px 6px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px;
+  background: var(--surface-2); color: var(--muted); font-family: var(--font-mono); font-size: 10.5px; line-height: 1.55;
+}
+
+/* Ripple (Animate UI pattern) */
+.ripple {
+  position: absolute; z-index: 0; border-radius: 50%; pointer-events: none;
+  background: rgb(255 255 255 / .2); scale: 0; opacity: 1;
+  animation: ripple 520ms var(--ease-out) forwards;
+}
+.btn--primary .ripple { background: rgb(0 0 0 / .16); }
+@keyframes ripple { to { scale: 1; opacity: 0; } }
+
+/* Shared one-shot keyframes (base states stay visible; keyframes provide the "from") */
+@keyframes rise-in { from { opacity: 0; translate: 0 6px; } }
+@keyframes panel-in { from { opacity: 0; translate: 0 4px; } }
+@keyframes pop { 50% { scale: 1.04; } }
+@keyframes shake { 25% { translate: -3px 0; } 75% { translate: 3px 0; } }
+@keyframes like-pop { 45% { scale: 1.28; } }
+
+/* ---------- 4. Demos: AI & chat ---------- */
+/* 01 Streaming answer */
+.stream { display: grid; gap: 10px; }
+.stream-status { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 13px; color: var(--text-soft); }
+.stream-spinner {
+  width: 14px; height: 14px; flex: none; border-radius: 50%;
+  border: 1.5px solid #3c3c47; border-top-color: var(--text-soft);
+  animation: spin .9s linear infinite;
+}
+.stream[data-state="idle"] .stream-spinner { opacity: .55; animation: none; }
+.stream[data-state="done"] .stream-spinner { display: none; }
+.stream-label { font-weight: 550; letter-spacing: -.005em; }
+.stream-chev { width: 14px; height: 14px; margin-left: -2px; color: var(--dim); transition: rotate var(--dur-2) var(--ease-out), color var(--dur-1) var(--ease-out); }
+.stream[data-state="idle"] .stream-chev { rotate: 0deg; color: transparent; transition: none; }
+.stream[data-state="done"] .stream-chev { rotate: 180deg; }
+.stream-body { min-height: 86px; font-size: 13.5px; line-height: 1.66; color: var(--text); }
+.stream-caret {
+  display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -.16em;
+  border-radius: 1px; background: var(--primary); animation: caret 1s steps(2, jump-none) infinite;
+}
+.stream[data-state="done"] .stream-caret, .stream[data-state="idle"] .stream-caret { display: none; }
+@keyframes caret { 50% { opacity: 0; } }
+@keyframes spin { to { rotate: 360deg; } }
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  .shimmer {
+    background: linear-gradient(100deg, currentColor 40%, #fff 50%, currentColor 60%) 100% 0 / 220% 100%;
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    animation: shimmer 1.8s linear infinite;
+  }
+}
+@keyframes shimmer { to { background-position: 0 0; } }
+
+/* 02 Message entrance + copy swap + ripple */
+.chat { display: grid; gap: 11px; }
+.bubble-user {
+  justify-self: end; max-width: 88%; padding: 8px 12px;
+  border: 1px solid var(--line); border-radius: 12px 12px 4px 12px;
+  background: var(--surface-2); color: var(--text-soft); font-size: 12.5px; line-height: 1.5;
+}
+.msg {
+  display: grid; gap: 11px; padding: 12px 13px 11px;
+  border: 1px solid var(--line); border-radius: 12px 12px 12px 4px; background: #111115;
+}
+.msg.enter { animation: rise-in var(--dur-3) var(--ease-out) both; }
+.msg-text { font-size: 13.5px; line-height: 1.62; color: var(--text); }
+.msg-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.copy-btn { position: relative; overflow: hidden; }
+.copy-ico {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  transition: opacity 150ms var(--ease-swap), scale 150ms var(--ease-swap), filter 150ms var(--ease-swap);
+}
+.copy-ico svg.ic { width: 15px; height: 15px; }
+.copy-ico--check { opacity: 0; scale: .5; filter: blur(2px); color: var(--primary); }
+.copy-btn[data-copied="true"] { border-color: #4c4c58; }
+.copy-btn[data-copied="true"] .copy-ico--copy { opacity: 0; scale: .5; filter: blur(2px); }
+.copy-btn[data-copied="true"] .copy-ico--check { opacity: 1; scale: 1; filter: blur(0); }
+.msg-hint { margin-left: auto; color: var(--dim); font-size: 11px; }
+
+/* 03 Suggestion chips + reaction pop */
+.suggest { display: grid; gap: 12px; }
+.suggest-reply { font-size: 13px; line-height: 1.55; color: var(--text-soft); }
+.chips-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 13px;
+  border: 1px solid var(--line-strong); border-radius: 99px; background: #131318; color: var(--text-soft);
+  font-size: 12px; font-weight: 550; line-height: 1.2; text-align: left;
+  transition: translate var(--dur-1) var(--ease-out), scale var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.chip:hover { border-color: #55555f; background: var(--surface-2); color: var(--text); }
+.chip:active { scale: .98; }
+@media (hover: hover) { .chip:hover { translate: 0 -1px; } }
+.chips-row.is-stagger .chip { animation: chip-in var(--dur-2) var(--ease-out) both; animation-delay: calc(min(var(--i), 6) * 20ms); }
+@keyframes chip-in { from { opacity: 0; translate: 0 4px; } }
+.chip.is-picked { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.picked-note { min-height: 18px; color: var(--dim); font-size: 11.5px; line-height: 1.5; }
+.picked-note b { color: var(--text-soft); font-weight: 600; }
+.react-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 11px; border-top: 1px solid var(--line-soft); }
+.react-btn {
+  display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 11px;
+  border: 1px solid var(--line-strong); border-radius: 10px; background: transparent; color: var(--text-soft);
+  font-size: 12px; font-weight: 600;
+  transition: scale var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.react-btn:hover { background: var(--surface-2); border-color: #4c4c58; color: var(--text); }
+.react-btn:active { scale: .96; }
+.react-ico { display: inline-grid; }
+.react-ico svg.ic { width: 15px; height: 15px; }
+.react-btn[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.react-btn[aria-pressed="true"] .react-ico { animation: like-pop 220ms var(--ease-pop) 1; }
+.react-note { color: var(--dim); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+
+/* ---------- 5. Demos: Controls & overlays ---------- */
+/* 04 Segmented control with measured thumb */
+.seg-wrap { display: grid; gap: 14px; min-width: 0; }
+.seg {
+  position: relative; display: flex; gap: 2px; align-self: flex-start; max-width: 100%;
+  padding: 3px; border: 1px solid var(--line); border-radius: 11px; background: #101014;
+  overflow-x: auto; scrollbar-width: none;
+}
+.seg::-webkit-scrollbar { display: none; }
+.seg-thumb {
+  position: absolute; top: 3px; bottom: 3px; left: 0; width: var(--w, 0px);
+  border: 1px solid #31313b; border-radius: 8px; background: var(--surface-2); pointer-events: none;
+  transform: translateX(var(--x, 0px));
+  transition: transform var(--dur-2) var(--ease-out), width var(--dur-2) var(--ease-out);
+}
+.seg.is-measuring .seg-thumb { transition: none; }
+.seg button {
+  position: relative; z-index: 1; flex: none; min-height: 32px; padding: 0 12px;
+  border: 0; border-radius: 8px; background: none; color: var(--dim);
+  font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  transition: color var(--dur-1) var(--ease-out);
+}
+.seg button:hover { color: var(--text-soft); }
+.seg button[aria-selected="true"] { color: var(--text); }
+.seg-panels { min-height: 112px; }
+.seg-panel { padding: 1px 2px 0; }
+.seg-panel.is-entering { animation: panel-in 160ms var(--ease-out) both; }
+.p-text { font-size: 13px; line-height: 1.62; color: var(--muted); max-width: 58ch; }
+.kv { display: grid; gap: 7px; list-style: none; padding: 0; }
+.kv li { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.kv b { color: var(--text-soft); font-weight: 600; }
+.kv span { flex: 1 1 160px; min-width: 0; }
+
+/* 05 Dialog + sheet triggers */
+.overlay-demo { display: grid; gap: 12px; justify-items: start; }
+.overlay-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.hint-line { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; color: var(--dim); font-size: 11.5px; line-height: 1.5; }
+
+/* 06 Command palette trigger area */
+.pal-demo { display: grid; gap: 11px; justify-items: start; min-width: 0; }
+.pal-demo p { color: var(--dim); font-size: 11.5px; line-height: 1.55; }
+.pal-last { min-height: 17px; color: var(--dim); font-size: 11.5px; }
+.pal-last b { color: var(--text-soft); font-weight: 600; }
+
+/* 07 Settings-style vertical tabs */
+.settings { display: grid; grid-template-columns: minmax(88px, 112px) minmax(0, 1fr); gap: 10px; min-height: 198px; align-items: start; }
+.vseg { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 11px; background: #101014; min-width: 0; }
+.vseg-thumb {
+  position: absolute; left: 3px; right: 3px; top: 0; height: var(--h, 0px);
+  border: 1px solid #31313b; border-radius: 8px; background: var(--surface-2); pointer-events: none;
+  transform: translateY(var(--y, 0px));
+  transition: transform var(--dur-2) var(--ease-out), height var(--dur-2) var(--ease-out);
+}
+.vseg.is-measuring .vseg-thumb { transition: none; }
+.vseg button {
+  position: relative; z-index: 1; display: flex; align-items: center; min-height: 36px; padding: 0 10px;
+  border: 0; border-radius: 8px; background: none; color: var(--dim);
+  font-size: 12.5px; font-weight: 600; text-align: left; white-space: nowrap;
+  transition: color var(--dur-1) var(--ease-out);
+}
+.vseg button:hover { color: var(--text-soft); }
+.vseg button[aria-selected="true"] { color: var(--text); }
+.set-panels { min-width: 0; min-height: 190px; padding: 2px 0; }
+.set-panel { display: grid; gap: 10px; padding: 1px 2px; }
+.set-panel.is-entering { animation: panel-in 160ms var(--ease-out) both; }
+.set-panel h4 { font-size: 12.5px; font-weight: 650; letter-spacing: .005em; color: var(--text); }
+.set-rows { display: grid; gap: 7px; }
+.set-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: 9px; background: #111115;
+  font-size: 12px; color: var(--muted); min-width: 0;
+}
+.set-row b { color: var(--text-soft); font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.set-keys { display: inline-flex; gap: 4px; flex: none; }
+.set-row .dot-ok { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); font-weight: 600; }
+.set-row .dot-ok::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* ---------- 6. Demos: Learning & media ---------- */
+/* 08 Flashcard flip + SRS */
+.fc { display: grid; gap: 11px; min-width: 0; }
+.fc-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11.5px; color: var(--dim); }
+.fc-progress { display: flex; align-items: center; gap: 9px; }
+.fc-bar { width: 76px; height: 3px; border-radius: 99px; background: #26262e; overflow: hidden; }
+.fc-bar i { display: block; height: 100%; background: var(--primary); transform-origin: left center; transition: transform var(--dur-4) var(--ease-out); }
+.fc-count { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .04em; white-space: nowrap; }
+.fc-swap.is-in { animation: rise-in var(--dur-3) var(--ease-out) both; }
+.flip { perspective: 1000px; }
+.flip-inner { display: grid; transform-style: preserve-3d; transition: transform var(--dur-4) var(--ease-out); }
+.flip[data-flipped="true"] .flip-inner { transform: rotateY(180deg); }
+.face {
+  grid-area: 1 / 1; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+  min-height: 164px; width: 100%; padding: 15px 16px; text-align: left; overflow: hidden;
+  border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface-2); color: var(--text);
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
+}
+.face:hover { border-color: #50505c; }
+.face-kicker { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.face-kicker svg.ic { width: 12px; height: 12px; }
+.face-q { font-size: 16px; font-weight: 600; line-height: 1.4; letter-spacing: -.015em; text-wrap: pretty; }
+.face-hint { font-size: 11px; color: var(--dim); }
+.face.back { transform: rotateY(180deg); background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.face.back .face-kicker, .face.back .face-hint { color: #55555c; }
+.face.back:hover { background: #fff; border-color: #fff; }
+.face.back .face-q { font-weight: 550; }
+.rate-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.rate {
+  display: grid; gap: 1px; justify-items: center; min-height: 46px; padding: 7px 4px 6px;
+  border: 1px solid var(--line-strong); border-radius: 10px; background: transparent; color: var(--text-soft);
+  font-size: 12px; font-weight: 600; line-height: 1.25;
+  transition: scale var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), opacity var(--dur-1) var(--ease-out);
+}
+.rate small { font-family: var(--font-mono); font-size: 10px; font-weight: 500; letter-spacing: -.01em; color: var(--dim); }
+.rate:hover { background: var(--surface-2); border-color: #4c4c58; color: var(--text); }
+.rate:active:not(:disabled) { scale: .97; }
+.rate[data-chosen] { animation: pop var(--dur-2) var(--ease-pop) 1; background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.rate[data-chosen] small { color: #4c4c52; }
+.rate:disabled { opacity: .45; cursor: default; }
+.fc-status { min-height: 18px; color: var(--dim); font-size: 11.5px; line-height: 1.5; }
+.fc-done { display: grid; gap: 9px; justify-items: start; padding: 6px 0; }
+.fc-done strong { font-size: 15px; font-weight: 640; letter-spacing: -.015em; }
+.fc-done p { color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+
+/* 09 Quiz option feedback */
+.quiz { display: grid; gap: 12px; min-width: 0; }
+.quiz fieldset { display: grid; gap: 11px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.quiz legend { padding: 0; font-size: 14px; font-weight: 600; line-height: 1.45; letter-spacing: -.01em; color: var(--text); }
+.quiz-qnum { display: block; margin-bottom: 4px; font-family: var(--font-mono); font-size: 10px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.quiz-opts { display: grid; gap: 7px; }
+.quiz-opt {
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 11px;
+  border: 1px solid var(--line-strong); border-radius: 10px; background: #111115; color: var(--text-soft);
+  font-size: 12.5px; line-height: 1.4; cursor: pointer;
+  transition: background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out);
+}
+.quiz-opt:hover { border-color: #4f4f5b; background: var(--surface-2); color: var(--text); }
+.quiz-opt input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.quiz-key {
+  width: 22px; height: 22px; flex: none; display: grid; place-items: center;
+  border: 1px solid var(--line-strong); border-radius: 6px; background: var(--stage);
+  font-family: var(--font-mono); font-size: 10.5px; color: var(--muted);
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.quiz-text { flex: 1; min-width: 0; }
+.quiz-mark { width: 18px; height: 18px; flex: none; display: grid; place-items: center; opacity: 0; scale: .6; transition: opacity var(--dur-2) var(--ease-out), scale var(--dur-2) var(--ease-pop); }
+.quiz-mark svg.ic { width: 14px; height: 14px; stroke-width: 2.2; }
+.quiz-mark .m-bad { display: none; }
+.quiz-opt[data-result="wrong"] .quiz-mark .m-ok { display: none; }
+.quiz-opt[data-result="wrong"] .quiz-mark .m-bad { display: block; }
+.quiz-opt:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.quiz-opt:has(input:checked) { border-color: #696975; background: var(--surface-2); color: var(--text); }
+.quiz-opt:has(input:checked) .quiz-key { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.quiz-opt.is-dim { opacity: .5; }
+.quiz-opt:is([data-result="correct"], .is-answer) { border-color: var(--ok-line); background: var(--ok-bg); color: var(--text); }
+.quiz-opt:is([data-result="correct"], .is-answer) .quiz-key { background: var(--ok); border-color: var(--ok); color: #0c0c0f; }
+.quiz-opt:is([data-result="correct"], .is-answer) .quiz-mark { opacity: 1; scale: 1; color: var(--ok); }
+.quiz-opt[data-result="correct"] { animation: ok-pulse 260ms var(--ease-out) 1; }
+.quiz-opt[data-result="wrong"] { border-color: var(--bad-line); background: var(--bad-bg); color: var(--text); animation: shake 200ms var(--ease-in-out) 1; }
+.quiz-opt[data-result="wrong"] .quiz-key { background: var(--bad); border-color: var(--bad); color: #0c0c0f; }
+.quiz-opt[data-result="wrong"] .quiz-mark { opacity: 1; scale: 1; color: var(--bad); }
+@keyframes ok-pulse { 50% { scale: 1.015; } }
+.quiz-explain { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 200ms var(--ease-out); }
+.quiz-explain.is-open { grid-template-rows: 1fr; }
+.quiz-explain-in { min-height: 0; overflow: hidden; opacity: 0; transition: opacity 200ms var(--ease-out); }
+.quiz-explain.is-open .quiz-explain-in { opacity: 1; }
+.quiz-explain-box { display: grid; gap: 3px; margin-top: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #111115; }
+.quiz-verdict { font-size: 12px; font-weight: 650; color: var(--text); }
+.quiz-verdict[data-kind="wrong"] { color: var(--bad); }
+.quiz-verdict[data-kind="correct"] { color: var(--ok); }
+.quiz-explain-box p { font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+.quiz-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; min-height: 32px; }
+.quiz-live { flex: 1 1 140px; min-width: 0; color: var(--dim); font-size: 11.5px; line-height: 1.5; }
+
+/* 10 Carousel with scroll-snap */
+.carousel { display: grid; gap: 11px; min-width: 0; }
+.car-view {
+  display: flex; gap: 12px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; border-radius: 12px;
+}
+.car-view::-webkit-scrollbar { display: none; }
+.car-slide { flex: 0 0 100%; min-width: 0; display: flex; scroll-snap-align: start; scroll-snap-stop: always; }
+.car-card {
+  flex: 1; display: grid; gap: 8px; align-content: space-between; min-height: 164px; padding: 15px 16px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2);
+  opacity: .72; transform: scale(.985);
+  transition: opacity var(--dur-3) var(--ease-out), transform var(--dur-3) var(--ease-out), border-color var(--dur-3) var(--ease-out);
+}
+.car-slide.is-active .car-card { opacity: 1; transform: scale(1); border-color: #34343e; }
+.car-kicker { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.car-card h4 { font-size: 17px; font-weight: 640; letter-spacing: -.022em; line-height: 1.25; }
+.car-card p { font-size: 12.5px; line-height: 1.56; color: var(--muted); max-width: 52ch; }
+.car-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.car-tag { padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 99px; font-size: 10.5px; color: var(--muted); }
+.car-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.car-dots { display: flex; align-items: center; gap: 2px; }
+.car-dot { width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 99px; background: none; }
+.car-dot::before { content: ""; width: 6px; height: 6px; border-radius: 99px; background: #4b4b56; transition: width var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out); }
+.car-dot:hover::before { background: #80808c; }
+.car-dot[aria-current="true"]::before { width: 18px; background: var(--primary); }
+.car-arrows { display: flex; gap: 6px; }
+.car-arrows .icon-btn { width: 32px; height: 32px; border-radius: 9px; }
+
+/* 11 Audio bar with equalizer + sliders */
+.audio { display: grid; gap: 11px; min-width: 0; }
+.audio-top { display: flex; align-items: center; gap: 12px; }
+.audio-play { width: 42px; height: 42px; border-radius: 50%; background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.audio-play:hover { background: #fff; border-color: #fff; color: var(--on-primary); }
+.audio-play svg.ic { width: 17px; height: 17px; }
+.audio-play .ico-pause { display: none; }
+.audio[data-playing="true"] .audio-play .ico-play { display: none; }
+.audio[data-playing="true"] .audio-play .ico-pause { display: block; }
+.audio-meta { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.audio-meta strong { font-size: 13px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.audio-meta span { color: var(--dim); font-size: 11.5px; }
+.eq { display: inline-flex; align-items: flex-end; gap: 3px; height: 22px; flex: none; color: var(--primary); }
+.eq-bar { display: block; width: 3px; height: 100%; border-radius: 2px; background: currentColor; transform-origin: bottom; scale: 1 .35; transition: scale var(--dur-1) var(--ease-out); }
+.audio[data-playing="true"] .eq-bar { animation: eq .9s var(--ease-in-out) infinite alternate; }
+.audio[data-playing="true"] .eq-bar:nth-child(2) { animation-delay: -.3s; animation-duration: 1.05s; }
+.audio[data-playing="true"] .eq-bar:nth-child(3) { animation-delay: -.6s; animation-duration: 1.1s; }
+.audio[data-playing="true"] .eq-bar:nth-child(4) { animation-delay: -.15s; animation-duration: .95s; }
+@keyframes eq { to { scale: 1 1; } }
+.audio-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.audio-time { font-family: var(--font-mono); font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.audio-time b { color: var(--text); font-weight: 550; }
+.range { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; margin: 0; background: transparent; cursor: pointer; --fill: 0%; }
+.range::-webkit-slider-runnable-track { height: 4px; border-radius: 99px; background: linear-gradient(to right, var(--primary) var(--fill), #2e2e37 var(--fill)); }
+.range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-top: -5px; border: 2px solid var(--bg); border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 1px var(--primary); transition: scale var(--dur-1) var(--ease-out); }
+.range:active::-webkit-slider-thumb { scale: 1.15; }
+.range::-moz-range-track { height: 4px; border-radius: 99px; background: #2e2e37; }
+.range::-moz-range-progress { height: 4px; border-radius: 99px; background: var(--primary); }
+.range::-moz-range-thumb { width: 12px; height: 12px; border: 2px solid var(--bg); border-radius: 50%; background: var(--primary); }
+.range:focus-visible { outline: none; }
+.range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--primary); outline-offset: 3px; }
+.range:focus-visible::-moz-range-thumb { outline: 2px solid var(--primary); outline-offset: 3px; }
+.audio-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; }
+.audio-vol { display: flex; align-items: center; gap: 8px; flex: 1 1 150px; min-width: 0; }
+.audio-vol svg.ic { color: var(--dim); width: 15px; height: 15px; }
+.audio-vol .range { max-width: 150px; }
+.audio-note { color: var(--dim); font-size: 11px; line-height: 1.45; }
+
+/* 12 Mindmap pan/zoom */
+.mm { display: grid; gap: 10px; min-width: 0; }
+.mm-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.mm-tools { display: flex; align-items: center; gap: 6px; }
+.mm-tools .icon-btn { width: 30px; height: 30px; border-radius: 8px; }
+.mm-tools .btn { min-height: 30px; padding: 0 11px; font-size: 11.5px; border-radius: 8px; }
+.mm-zoom { min-width: 44px; text-align: center; font-family: var(--font-mono); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mm-hint { color: var(--dim); font-size: 11px; line-height: 1.45; }
+.mm-view {
+  position: relative; height: 320px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+  background-color: #0a0a0d;
+  background-image: radial-gradient(rgba(255, 255, 255, .075) 1px, transparent 1.3px);
+  background-size: 18px 18px;
+  touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+}
+.mm-view.is-dragging { cursor: grabbing; }
+.world {
+  position: absolute; left: 0; top: 0; width: 640px; height: 360px;
+  transform-origin: 0 0; transform: translate3d(var(--x, 0px), var(--y, 0px), 0) scale(var(--k, 1));
+  will-change: transform;
+}
+.world.is-animating { transition: transform var(--dur-2) var(--ease-out); }
+.mm-edges { position: absolute; inset: 0; width: 640px; height: 360px; overflow: visible; pointer-events: none; }
+.mm-edge { fill: none; stroke: #4a4a56; stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.mm.is-revealing .mm-edge { animation: edge-draw 280ms var(--ease-out) both; animation-delay: calc(70ms + min(var(--i), 8) * 20ms); }
+@keyframes edge-draw { from { stroke-dashoffset: 1; } }
+.mm-node {
+  position: absolute; display: grid; place-items: center; height: 40px; padding: 0 10px;
+  border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface-2); color: var(--text-soft);
+  font-size: 12px; font-weight: 550; line-height: 1.2; text-align: center; white-space: nowrap;
+}
+.mm-node.is-root { height: 46px; border-radius: 12px; background: var(--primary); border-color: var(--primary); color: var(--on-primary); font-size: 13px; font-weight: 650; }
+.mm.is-revealing .mm-node { animation: rise-in var(--dur-2) var(--ease-out) both; animation-delay: calc(min(var(--i), 9) * 24ms); }
+.mm-outline { border: 1px solid var(--line-soft); border-radius: 10px; background: #101014; }
+.mm-outline summary { padding: 8px 11px; border-radius: 10px; color: var(--muted); font-size: 11.5px; font-weight: 600; cursor: pointer; user-select: none; }
+.mm-outline summary:hover { color: var(--text); }
+.mm-outline ul { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 11px 10px; list-style: none; }
+.mm-outline li { padding: 3px 8px; border: 1px solid var(--line); border-radius: 99px; color: var(--dim); font-size: 11px; }
+
+/* ---------- 7. Demos: Motion graphics & page motion ---------- */
+/* 13 View transitions demo */
+.vt { display: grid; gap: 11px; min-width: 0; }
+.vt-frame { border: 1px solid var(--line); border-radius: 12px; background: #0b0b0e; overflow: hidden; }
+.vt-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap; padding: 8px 10px; border-bottom: 1px solid var(--line-soft); background: #101014; }
+.vt-tabs { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: #0c0c0f; }
+.vt-tab { min-height: 28px; padding: 0 11px; border: 0; border-radius: 7px; background: none; color: var(--dim); font-size: 12px; font-weight: 600; transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+.vt-tab:hover { color: var(--text-soft); }
+.vt-tab[aria-selected="true"] { background: var(--primary); color: var(--on-primary); }
+.vt-api { padding-right: 3px; color: var(--dim); font-family: var(--font-mono); font-size: 10px; letter-spacing: .02em; white-space: nowrap; }
+.vt-page { view-transition-name: demo-vt-page; display: grid; gap: 12px; align-content: start; min-height: 176px; padding: 14px; }
+.vt-page:focus { outline: none; }
+.vt-page.is-fallback-in { animation: panel-in 200ms var(--ease-out) both; }
+.vt-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.vt-head h3 { font-size: 17px; font-weight: 640; letter-spacing: -.022em; line-height: 1.25; }
+.vt-head h3:focus { outline: none; }
+.vt-sub { margin-top: 2px; color: var(--dim); font-size: 11.5px; }
+.vt-chip { padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 99px; color: var(--muted); font-family: var(--font-mono); font-size: 10px; white-space: nowrap; }
+.vt-files { display: grid; gap: 6px; }
+.vt-file { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: 9px; background: #101014; color: var(--text-soft); font-size: 12px; }
+.vt-file svg.ic { width: 14px; height: 14px; color: var(--dim); }
+.vt-file span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vt-file em { margin-left: auto; flex: none; color: var(--dim); font-family: var(--font-mono); font-size: 10px; font-style: normal; }
+.vt-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.vt-tile { display: grid; gap: 2px; padding: 9px 11px; border: 1px solid var(--line-soft); border-radius: 9px; background: #101014; }
+.vt-tile strong { font-size: 12.5px; font-weight: 600; }
+.vt-tile span { color: var(--dim); font-family: var(--font-mono); font-size: 10px; }
+.vt-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; color: var(--dim); font-size: 11.5px; line-height: 1.5; }
+.vt-foot code { color: var(--muted); font-family: var(--font-mono); font-size: 10.5px; overflow-wrap: anywhere; }
+::view-transition-old(demo-vt-page) { animation: vt-out var(--dur-1) var(--ease-out) both; }
+::view-transition-new(demo-vt-page) { animation: vt-in 200ms var(--ease-out) both; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; translate: 0 4px; } }
+
+/* 14 Kinetic text / mask reveal */
+.km { display: grid; gap: 13px; min-width: 0; }
+.km-kicker { display: flex; align-items: center; gap: 8px; overflow: hidden; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.km-kicker-in { display: inline-block; }
+.km.is-playing .km-kicker-in { animation: rise-in 320ms var(--ease-out) both; }
+.km-head { display: grid; font-size: clamp(28px, 4.3vw, 41px); font-weight: 640; line-height: 1.06; letter-spacing: -.048em; }
+.km-line { display: block; overflow: hidden; padding-bottom: .07em; margin-bottom: -.07em; }
+.km-line-in { display: block; }
+.km.is-playing .km-line-in { animation: km-rise 560ms var(--ease-out) both; animation-delay: calc(80ms + min(var(--i), 5) * 70ms); }
+@keyframes km-rise { from { transform: translateY(110%); } }
+.km-line-in em { font-style: normal; color: #9b9b99; }
+.km-rule { height: 1px; background: #30303a; transform-origin: left center; }
+.km.is-playing .km-rule { animation: km-rule 520ms var(--ease-out) both; animation-delay: 300ms; }
+@keyframes km-rule { from { transform: scaleX(0); } }
+.km-byline { display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; color: var(--dim); font-size: 11.5px; }
+.km.is-playing .km-byline { animation: km-fade 300ms var(--ease-out) both; animation-delay: 460ms; }
+@keyframes km-fade { from { opacity: 0; } }
+
+/* 15 SVG line draw + staggered grid */
+.sg { display: grid; gap: 16px; min-width: 0; }
+.sg-top { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.sg-mark { width: 88px; height: 88px; flex: none; overflow: visible; }
+.sg-mark path { fill: none; stroke: var(--text); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.sg.is-playing .sg-mark path { animation: edge-draw 560ms var(--ease-out) both; animation-delay: calc(min(var(--i), 6) * 80ms); }
+.sg-copy { display: grid; gap: 4px; min-width: 0; }
+.sg-copy strong { font-size: 16px; font-weight: 640; letter-spacing: -.02em; line-height: 1.25; }
+.sg-copy span { color: var(--dim); font-size: 12px; line-height: 1.5; }
+.sg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sg-cell { display: grid; gap: 2px; align-content: start; min-height: 72px; padding: 10px 11px; border: 1px solid var(--line-soft); border-radius: 10px; background: #111115; }
+.sg-cell .n { font-family: var(--font-mono); font-size: 10px; letter-spacing: .06em; color: var(--dim); }
+.sg-cell strong { font-size: 12.5px; font-weight: 600; letter-spacing: -.005em; }
+.sg-cell .d { color: var(--dim); font-size: 10.5px; line-height: 1.4; }
+.sg.is-playing .sg-cell { animation: rise-in var(--dur-3) var(--ease-out) both; animation-delay: calc(160ms + min(var(--i), 6) * 24ms); }
+
+/* 16 Reading progress + quiet marquee */
+.prog { display: grid; gap: 14px; min-width: 0; }
+.prog-box { border: 1px solid var(--line-soft); border-radius: 11px; background: #101014; overflow: hidden; }
+.prog-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px 7px; color: var(--dim); font-size: 11px; }
+.prog-pct { color: var(--text-soft); font-family: var(--font-mono); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.prog-line { height: 2px; background: #202028; }
+.prog-fill { display: block; height: 100%; background: var(--primary); transform-origin: left center; transform: scaleX(0); will-change: transform; }
+.prog-scroll { height: 124px; padding: 12px 13px; overflow-y: auto; scroll-behavior: smooth; scrollbar-width: thin; scrollbar-color: #3c3c47 transparent; }
+.prog-scroll p { color: var(--muted); font-size: 12.5px; line-height: 1.62; }
+.prog-scroll p + p { margin-top: 10px; }
+.prog-scroll strong { color: var(--text-soft); font-weight: 600; }
+.marquee {
+  position: relative; padding: 11px 0; overflow: hidden; border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft);
+  border-radius: 4px; outline-offset: -2px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+}
+.marquee-track { display: flex; width: max-content; }
+.marquee.is-run .marquee-track { animation: marquee 26s linear infinite; }
+.marquee.is-run:hover .marquee-track, .marquee.is-run:focus-within .marquee-track, .marquee.is-run .marquee-track.is-paused { animation-play-state: paused; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+.marquee-list { display: flex; align-items: center; gap: 26px; padding: 0 13px; list-style: none; white-space: nowrap; }
+.marquee-list li { display: inline-flex; align-items: center; gap: 26px; color: var(--muted); font-size: 12px; font-weight: 550; letter-spacing: .012em; }
+.marquee-list li::after { content: ""; width: 4px; height: 4px; flex: none; border-radius: 50%; background: #55555f; }
+.prog-caption { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; color: var(--dim); font-size: 11px; line-height: 1.45; }
+
+/* ---------- 8. Overlays, responsive, reduced motion ---------- */
+/* Dialog + sheet (JS-driven enter/exit classes — no @starting-style dependency) */
+dialog.modal {
+  position: fixed; inset: 0; margin: auto; padding: 0; max-width: none; max-height: none; overflow: visible;
+  border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text);
+  opacity: 1; translate: 0 0; scale: 1;
+  transition: opacity var(--dur-3) var(--ease-out), translate var(--dur-3) var(--ease-out), scale var(--dur-3) var(--ease-out);
+}
+dialog.modal:not([open]) { display: none; }
+dialog.modal.is-entering, dialog.modal.is-closing { opacity: 0; translate: 0 8px; scale: .97; pointer-events: none; }
+dialog.modal.is-closing { transition-duration: 160ms; }
+dialog.modal::backdrop { background-color: rgb(0 0 0 / .6); transition: background-color var(--dur-2) var(--ease-out); }
+dialog.modal.is-entering::backdrop, dialog.modal.is-closing::backdrop { background-color: rgb(0 0 0 / 0); }
+#demoDialog { width: min(404px, calc(100% - 32px)); border-radius: 16px; }
+.modal-pad { display: grid; gap: 10px; padding: 19px 19px 17px; }
+.modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.modal-head h3 { font-size: 17px; font-weight: 650; letter-spacing: -.022em; line-height: 1.3; }
+.modal-head .icon-btn { width: 30px; height: 30px; margin: -3px -3px 0 0; border-radius: 8px; }
+.modal-pad p { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.modal-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+
+dialog.sheet {
+  position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(460px, 100%);
+  border-radius: 20px 20px 0 0; border-bottom: 0; overflow: hidden;
+  opacity: 1; translate: 0 0; scale: 1;
+  transition: opacity var(--dur-3) var(--ease-out), translate 240ms var(--ease-drawer);
+}
+dialog.sheet.is-entering { opacity: 1; translate: 0 100%; scale: 1; }
+dialog.sheet.is-closing { opacity: 1; translate: 0 100%; scale: 1; transition-duration: 160ms; transition-timing-function: var(--ease-drawer); }
+.sheet-grip { display: block; width: 38px; height: 4px; margin: 9px auto 4px; border-radius: 99px; background: #3c3c47; }
+.sheet-pad { display: grid; gap: 12px; padding: 6px 18px calc(18px + env(safe-area-inset-bottom, 0px)); }
+.sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sheet-head h3 { font-size: 17px; font-weight: 650; letter-spacing: -.022em; line-height: 1.3; }
+.sheet-head .icon-btn { width: 30px; height: 30px; margin: -2px -4px 0 0; border-radius: 8px; }
+.sheet-pad > p { color: var(--muted); font-size: 13px; line-height: 1.55; margin-top: -4px; }
+.sheet-rows { display: grid; gap: 6px; }
+.sheet-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 9px 11px;
+  border: 1px solid var(--line-soft); border-radius: 11px; background: #111115; color: var(--text-soft);
+  font-size: 12.5px; font-weight: 550; text-align: left;
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.sheet-row:hover { background: #18181e; border-color: #35353f; color: var(--text); }
+.sheet-row svg.ic { width: 15px; height: 15px; color: var(--dim); }
+.sheet-row span { flex: 1; min-width: 0; }
+
+/* Command palette (cmdk pattern) */
+dialog.palette {
+  position: fixed; inset: 0; margin: clamp(12px, 11vh, 104px) auto auto; padding: 0; max-width: none; max-height: none;
+  width: min(560px, calc(100% - 24px)); border: 1px solid #3b3b47; border-radius: 16px;
+  background: #15151a; color: var(--text); overflow: hidden;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .55);
+}
+dialog.palette:not([open]) { display: none; }
+dialog.palette[open]:not([data-instant]) { animation: pal-in 140ms var(--ease-out) both; }
+@keyframes pal-in { from { opacity: 0; scale: .98; translate: 0 -4px; } }
+dialog.palette::backdrop { background: rgb(0 0 0 / .6); }
+.pal-search { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 12px 0 14px; border-bottom: 1px solid var(--line); }
+.pal-search svg.ic { width: 17px; height: 17px; color: var(--dim); }
+.pal-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
+.pal-search input::placeholder { color: #7c7c85; }
+.pal-list { list-style: none; margin: 0; padding: 6px; max-height: min(336px, 46vh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3c3c47 transparent; }
+.pal-group { padding: 8px 9px 4px; color: var(--dim); font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.pal-item {
+  display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px;
+  color: var(--text-soft); font-size: 13px; cursor: pointer;
+  transition: background-color 70ms linear, color 70ms linear;
+}
+.pal-item svg.ic { width: 15px; height: 15px; color: var(--dim); }
+.pal-item .pal-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal-item .pal-meta { flex: none; color: var(--dim); font-family: var(--font-mono); font-size: 10px; }
+.pal-item:hover { background: #1c1c23; color: var(--text); }
+.pal-item.is-active { background: #26262e; color: var(--text); }
+.pal-item.is-active svg.ic { color: var(--text); }
+.pal-empty { padding: 22px 14px; color: var(--dim); font-size: 12.5px; text-align: center; }
+.pal-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 9px 12px; border-top: 1px solid var(--line); background: #111115; color: var(--dim); font-size: 11px; }
+.pal-foot span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+
+.page-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap;
+  margin-top: 46px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--dim); font-size: 11.5px; line-height: 1.6;
+}
+.page-foot p { max-width: 78ch; }
+.page-foot code { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); }
+
+/* Responsive: tablet and up get more breathing room */
+@media (min-width: 700px) {
+  :root { --pad: 28px; }
+  .card { padding: 22px 22px 17px; }
+  .stage { padding: 20px; }
+}
+@media (min-width: 1200px) {
+  :root { --pad: 40px; }
+}
+@media (max-width: 719px) {
+  html { scroll-padding-top: 112px; }
+  .topnav { order: 3; flex-basis: 100%; }
+  .topbar-in { row-gap: 8px; padding-top: 10px; padding-bottom: 9px; }
+  .token-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .card { padding: 16px 14px 14px; border-radius: 14px; }
+  .card-title { font-size: 17px; }
+  .stage { padding: 14px; }
+  .sec-head { align-items: flex-start; }
+  .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
+  .sec-letter { width: 32px; height: 32px; border-radius: 9px; }
+  .seg button { padding: 0 10px; font-size: 12px; }
+  .settings { grid-template-columns: 86px minmax(0, 1fr); gap: 8px; }
+  .vseg button { padding: 0 8px; font-size: 12px; }
+  .set-row { padding: 8px; font-size: 11.5px; }
+  .mm-view { height: 286px; }
+  .sg-top { gap: 12px; }
+  .sg-mark { width: 70px; height: 70px; }
+  .sg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .km-head { font-size: clamp(27px, 8.4vw, 36px); }
+  .face { min-height: 172px; }
+  .car-card { min-height: 182px; }
+  .audio-row { gap: 8px; }
+  .modal-pad { padding: 17px 16px 15px; }
+  .sheet-pad { padding-inline: 15px; }
+}
+
+/* Reduced motion (user toggle or OS pref synced to data-reduce-motion by JS) */
+html[data-reduce-motion="true"] { scroll-behavior: auto; }
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: .001ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important;
+  transition-duration: .001ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important;
+}
+html[data-reduce-motion="true"] .btn:active,
+html[data-reduce-motion="true"] .icon-btn:active,
+html[data-reduce-motion="true"] .chip:active,
+html[data-reduce-motion="true"] .chip:hover,
+html[data-reduce-motion="true"] .react-btn:active,
+html[data-reduce-motion="true"] .rate:active,
+html[data-reduce-motion="true"] .replay-btn:active { scale: 1 !important; translate: none !important; }
+html[data-reduce-motion="true"] .shimmer { background: none !important; -webkit-text-fill-color: currentColor !important; animation: none !important; }
+html[data-reduce-motion="true"] .stream-caret { display: none !important; }
+html[data-reduce-motion="true"] .eq-bar { animation: none !important; scale: 1 .35 !important; }
+html[data-reduce-motion="true"] .marquee { -webkit-mask-image: none; mask-image: none; overflow: visible; padding-inline: 0; }
+html[data-reduce-motion="true"] .marquee-track { width: auto; animation: none !important; transform: none !important; }
+html[data-reduce-motion="true"] .marquee-list[aria-hidden="true"] { display: none; }
+html[data-reduce-motion="true"] .marquee-list { flex-wrap: wrap; row-gap: 8px; padding: 0; white-space: normal; }
+html[data-reduce-motion="true"] .marquee-list li { white-space: normal; }
+html[data-reduce-motion="true"] .world.is-animating { transition: none !important; }
+html[data-reduce-motion="true"] .copy-ico { filter: none !important; scale: 1 !important; }
+html[data-reduce-motion="true"] dialog.modal.is-entering { opacity: 0; translate: 0 0; scale: 1; }
+html[data-reduce-motion="true"] dialog.sheet.is-entering { opacity: 1; translate: 0 0; }
+html[data-reduce-motion="true"] dialog.modal.is-closing { opacity: 0; translate: 0 0; scale: 1; }
+html[data-reduce-motion="true"] dialog.sheet.is-closing { opacity: 0; translate: 0 0; }
+
+/* Reduced motion: safety net before JS syncs data-reduce-motion */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: .001ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important;
+  }
+  .shimmer { background: none !important; -webkit-text-fill-color: currentColor !important; }
+  .marquee-track { animation: none !important; transform: none !important; }
+  .eq-bar { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M5.5 15.5V6.5a2 2 0 0 1 2-2h9"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-3.6L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.6 3.6L20 15"/><path d="M20 20v-5h-5"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 5h5v5"/><path d="M19 5 10.5 13.5"/><path d="M18 14.5V18a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V7.5A1.5 1.5 0 0 1 6 6h3.5"/></symbol>
+  <symbol id="i-thumb" viewBox="0 0 24 24"><path d="M7 10v10H4.5A1.5 1.5 0 0 1 3 18.5v-6A1.5 1.5 0 0 1 4.5 11H7Z"/><path d="M7 10.2 11.2 4a1.6 1.6 0 0 1 2.9 1.1L13.5 10h4.8a2 2 0 0 1 2 2.4l-1.3 6A2 2 0 0 1 17 20H7"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
+  <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
+  <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 5.6v12.8L19 12 8.5 5.6Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="7" y="5.5" width="3.4" height="13" rx="1" fill="currentColor" stroke="none"/><rect x="13.6" y="5.5" width="3.4" height="13" rx="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5h3l4.5-3.5v12L7 14.5H4Z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.8 4.8"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5Z"/><path d="M14 3.5v4h4"/><path d="M8.5 12h7M8.5 15.5h5"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7.5 4.5 4.5 5v13c3-.5 5.5 0 7.5 1.5 2-1.5 4.5-2 7.5-1.5V5c-3-.5-5.5 0-7.5 1.5Z"/><path d="M12 6.5v13"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 3.5V15A2.5 2.5 0 0 1 5 12.5Z"/><path d="M8.5 8.5h7M8.5 11.5h4"/></symbol>
+  <symbol id="i-cards" viewBox="0 0 24 24"><rect x="4" y="7" width="12" height="13" rx="2.2"/><path d="M8 4.5h9.5A2.5 2.5 0 0 1 20 7v9.5"/></symbol>
+  <symbol id="i-quiz" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.4 9.4a2.7 2.7 0 1 1 3.9 2.4c-.8.4-1.3 1-1.3 1.9"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5"/><path d="m7.5 9 4.5-4.5L16.5 9"/><path d="M5 15.5V18a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18v-2.5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.2M12 18.8V21M4.8 7.5l1.9 1.1M17.3 15.4l1.9 1.1M4.8 16.5l1.9-1.1M17.3 8.6l1.9-1.1"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.3 1.3"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.3-1.3"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.2"/><circle cx="17.5" cy="6" r="2.2"/><circle cx="17.5" cy="18" r="2.2"/><path d="m8 11 7.5-4M8 13l7.5 4"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 0 1 13-5.1L19 8.5"/><path d="M19 4.5v4h-4"/><path d="M19.5 12a7.5 7.5 0 0 1-13 5.1L5 15.5"/><path d="M5 19.5v-4h4"/></symbol>
+  <symbol id="i-upload-file" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5Z"/><path d="M12 16.5v-6"/><path d="m9.5 12.5 2.5-2.5 2.5 2.5"/></symbol>
+</svg>
+
+<a class="skip-link" href="#catalog">Skip to demos</a>
+
+<header class="topbar" id="top">
+  <div class="topbar-in">
+    <a class="brand" href="#top" aria-label="PageLM motion catalog, back to top">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7.5h14M5 12h9M5 16.5h11"/><circle cx="18.2" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>
+      </span>
+      <span class="brand-copy"><strong>PageLM</strong><small>Motion catalog</small></span>
+    </a>
+    <nav class="topnav" aria-label="Jump to section">
+      <a href="#ai-chat"><span class="k">A</span>AI &amp; chat</a>
+      <a href="#controls"><span class="k">B</span>Controls</a>
+      <a href="#learning"><span class="k">C</span>Learning</a>
+      <a href="#graphics"><span class="k">D</span>Graphics</a>
+    </nav>
+    <label class="rm-toggle" title="Make every demo static or instant">
+      <span class="rm-label">Reduce motion</span>
+      <input class="rm-input" type="checkbox" id="reduceToggle" role="switch">
+      <span class="rm-track" aria-hidden="true"><span class="rm-thumb"></span></span>
+    </label>
+  </div>
+</header>
+
+<main id="catalog">
+  <div class="wrap hero">
+    <p class="eyebrow">Motion research · December 2026</p>
+    <h1>Motion that carries<br><em>its own weight.</em></h1>
+    <p class="hero-copy">Sixteen interaction and motion patterns researched for PageLM — streaming answers, sliding indicators, sheets, flashcards, view transitions and a few editorial motion pieces. <strong>Every demo is live</strong>, built in vanilla HTML, CSS and JS, and runs offline from a single file.</p>
+    <div class="stats" aria-label="Catalog summary">
+      <div class="stat"><strong id="statDemos">16</strong><span>live demos</span></div>
+      <div class="stat"><strong id="statSections">4</strong><span>sections</span></div>
+      <div class="stat"><strong id="statSources">14</strong><span>sources</span></div>
+      <div class="stat"><strong>0</strong><span>dependencies</span></div>
+    </div>
+  </div>
+
+  <section class="tokens" aria-label="Motion tokens">
+    <div class="tokens-head">
+      <strong>Motion tokens</strong>
+      <span>Exits run faster than entrances · 260ms is the ceiling · loops only while state keeps moving</span>
+    </div>
+    <div class="token-grid">
+      <div class="token"><code>--dur-1</code><span class="val">140ms · presses, icons</span><span class="token-bar" aria-hidden="true"><i style="--w:54%"></i></span></div>
+      <div class="token"><code>--dur-2</code><span class="val">180ms · thumbs, pops</span><span class="token-bar" aria-hidden="true"><i style="--w:69%"></i></span></div>
+      <div class="token"><code>--dur-3</code><span class="val">220ms · messages, dialogue</span><span class="token-bar" aria-hidden="true"><i style="--w:85%"></i></span></div>
+      <div class="token"><code>--dur-4</code><span class="val">260ms · flips, ceiling</span><span class="token-bar" aria-hidden="true"><i style="--w:100%"></i></span></div>
+      <div class="token"><code>--ease-out</code><span class="val">cubic-bezier(.22,1,.36,1)</span><svg class="token-curve" viewBox="-1 -6 46 30" aria-hidden="true"><path class="axis" d="M0 22H44"/><path d="M0 22C9.7 6 15.8 6 44 6"/></svg></div>
+      <div class="token"><code>--ease-in-out</code><span class="val">cubic-bezier(.65,0,.35,1)</span><svg class="token-curve" viewBox="-1 -6 46 30" aria-hidden="true"><path class="axis" d="M0 22H44"/><path d="M0 22C28.6 22 15.4 6 44 6"/></svg></div>
+      <div class="token"><code>--ease-drawer</code><span class="val">cubic-bezier(.32,.72,0,1)</span><svg class="token-curve" viewBox="-1 -6 46 30" aria-hidden="true"><path class="axis" d="M0 22H44"/><path d="M0 22C14.1 10.5 0 6 44 6"/></svg></div>
+      <div class="token"><code>--ease-pop</code><span class="val">cubic-bezier(.34,1.56,.64,1)</span><svg class="token-curve" viewBox="-1 -6 46 30" aria-hidden="true"><path class="axis" d="M0 22H44"/><path d="M0 22C15 -3 28.2 6 44 6"/></svg></div>
+    </div>
+  </section>
+
+  <div class="wrap catalog">
+
+    <!-- ============ SECTION A ============ -->
+    <section class="section" id="ai-chat" aria-labelledby="h-ai">
+      <div class="sec-head">
+        <div class="sec-title">
+          <span class="sec-letter" aria-hidden="true">A</span>
+          <div><h2 id="h-ai">AI &amp; chat motion</h2><p>Status language, message actions and the smallest feedback loops in a conversation.</p></div>
+        </div>
+        <span class="sec-count">3 demos</span>
+      </div>
+      <div class="grid">
+
+        <article class="card card--wide" data-demo="stream">
+          <div class="card-meta"><span class="card-tag">AI &amp; chat · Streaming</span><span class="card-num">01 / 16</span></div>
+          <h3 class="card-title">Streaming answer with a status that settles</h3>
+          <p class="card-desc">A reasoning row shimmers while the model “thinks”, then swaps once to a settled summary with the chevron turned. The answer streams token by token behind a blinking caret, and <code>aria-busy</code> stays on until it finishes.</p>
+          <div class="card-src">
+            <a class="src-link" href="https://ui.shadcn.com/docs/utils/shimmer" target="_blank" rel="noopener noreferrer">shadcn/ui Shimmer<span class="host">ui.shadcn.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+            <a class="src-link" href="https://ui.shadcn.com/docs/ai-elements/base/reasoning" target="_blank" rel="noopener noreferrer">AI Elements Reasoning<span class="host">ui.shadcn.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+          </div>
+          <div class="stage">
+            <div class="stream" data-role="stream" data-state="idle">
+              <div class="stream-status" role="status" aria-live="polite">
+                <span class="stream-spinner" aria-hidden="true"></span>
+                <span class="stream-label shimmer" data-role="label">Thinking…</span>
+                <svg class="ic stream-chev" aria-hidden="true"><use href="#i-chev-down"/></svg>
+              </div>
+              <div class="stream-body" data-role="body" aria-busy="false" aria-live="off"><span data-role="text"></span><span class="stream-caret" aria-hidden="true"></span></div>
+            </div>
+          </div>
+          <div class="card-foot">
+            <p class="spec"><b>shimmer</b> 1.8s linear, background-clip:text · <b>caret</b> 1s steps(2) · <b>tokens</b> ≈48ms · <b>status</b> swaps once, chevron 180° --dur-2</p>
+            <button type="button" class="replay-btn" data-replay><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Replay</button>
+          </div>
+        </article>
+
+        <article class="card" data-demo="message">
+          <div class="card-meta"><span class="card-tag">AI &amp; chat · Message</span><span class="card-num">02 / 16</span></div>
+          <h3 class="card-title">Message entrance, copy swap &amp; press ripple</h3>
+          <p class="card-desc">A new reply rises 6px as it fades in over 220ms. Copy swaps to a check with a quick blur-scale, while the primary Regenerate button shows the press scale and pointer ripple reserved for main actions.</p>
+          <div class="card-src">
+            <a class="src-link" href="https://animate-ui.com/docs/primitives/animate-ui/copy-button" target="_blank" rel="noopener noreferrer">Animate UI Copy Button<span class="host">animate-ui.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+            <a class="src-link" href="https://animate-ui.com/docs/primitives/buttons/ripple" target="_blank" rel="noopener noreferrer">Animate UI Ripple Button<span class="host">animate-ui.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+          </div>
+          <div class="stage">
+            <div class="chat">
+              <div class="bubble-user">Explain osmosis in one sentence.</div>
+              <div class="msg" data-role="msg">
+                <p class="msg-text">Osmosis is the diffusion of water across a semi-permeable membrane, from a dilute solution toward a more concentrated one.</p>
+                <div class="msg-actions">
+                  <button type="button" class="icon-btn copy-btn" data-role="copy" aria-label="Copy answer" data-copied="false">
+                    <span class="copy-ico copy-ico--copy" aria-hidden="true"><svg class="ic"><use href="#i-copy"/></svg></span>
+                    <span class="copy-ico copy-ico--check" aria-hidden="true"><svg class="ic"><use href="#i-check"/></svg></span>
+                  </button>
+                  <button type="button" class="btn btn--primary btn--sm btn--ripple" data-role="regen"><span>Regenerate</span></button>
+                  <span class="msg-hint" data-role="hint">Regenerate replays the entrance</span>
+                </div>
+                <span class="sr-only" role="status" aria-live="polite" data-role="live"></span>
+              </div>
+            </div>
+          </div>
+          <div class="card-foot">
+            <p class="spec"><b>message</b> opacity 0→1, translateY 6px→0 · 220ms --ease-out · <b>copy</b> 150ms, blur 2px, scale .5→1 · <b>ripple</b> 520ms, pointer only · press .97</p>
+            <button type="button" class="replay-btn" data-replay><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Replay</button>
+          </div>
+        </article>
+
+        <article class="card" data-demo="chips">
+          <div class="card-meta"><span class="card-tag">AI &amp; chat · Suggestions</span><span class="card-num">03 / 16</span></div>
+          <h3 class="card-title">Suggestion chips, staggered once</h3>
+          <p class="card-desc">Follow-up chips arrive with a 20ms stagger capped at six, lift 1px on hover and press to 0.98. Thumbs-up toggles <code>aria-pressed</code> and pops its icon only when the reaction turns on.</p>
+          <div class="card-src">
+            <a class="src-link" href="https://ai-sdk.dev/elements/components/suggestion" target="_blank" rel="noopener noreferrer">Vercel AI Elements Suggestion<span class="host">ai-sdk.dev</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+            <a class="src-link" href="https://animate-ui.com/docs/primitives/buttons/ripple" target="_blank" rel="noopener noreferrer">Animate UI press physics<span class="host">animate-ui.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+          </div>
+          <div class="stage">
+            <div class="suggest">
+              <p class="suggest-reply">Nice — osmosis is water moving toward the solute. Where should we go next?</p>
+              <div class="chips-row" data-role="chips">
+                <button type="button" class="chip" style="--i:0">Make flashcards</button>
+                <button type="button" class="chip" style="--i:1">Quiz me</button>
+                <button type="button" class="chip" style="--i:2">Summarize key terms</button>
+                <button type="button" class="chip" style="--i:3">Draw a concept map</button>
+                <button type="button" class="chip" style="--i:4">Give a worked example</button>
+              </div>
+              <p class="picked-note" data-role="picked" aria-live="polite">Pick a follow-up to add it to the composer.</p>
+              <div class="react-row">
+                <button type="button" class="react-btn" data-role="like" aria-pressed="false">
+                  <span class="react-ico" aria-hidden="true"><svg class="ic"><use href="#i-thumb"/></svg></span>Helpful
+                </button>
+                <span class="react-note" data-role="count">12 found this helpful</span>
+              </div>
+            </div>
+          </div>
+          <div class="card-foot">
+            <p class="spec"><b>chips</b> 180ms, 4px rise, 20ms stagger capped at 6 · press .98 · hover −1px · <b>reaction</b> pop 1→1.28→1, 220ms --ease-pop, on only</p>
+            <button type="button" class="replay-btn" data-replay><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Replay</button>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ============ SECTION B ============ -->
+    <section class="section" id="controls" aria-labelledby="h-controls">
+      <div class="sec-head">
+        <div class="sec-title">
+          <span class="sec-letter" aria-hidden="true">B</span>
+          <div><h2 id="h-controls">Controls &amp; overlays</h2><p>Measured indicators, cancelable overlays and a palette that keeps the keyboard first.</p></div>
+        </div>
+        <span class="sec-count">4 demos</span>
+      </div>
+      <div class="grid">
+
+        <article class="card" data-demo="segment">
+          <div class="card-meta"><span class="card-tag">Controls · Segmented control</span><span class="card-num">04 / 16</span></div>
+          <h3 class="card-title">Sliding indicator across unequal tabs</h3>
+          <p class="card-desc">A measured thumb glides between tabs of different widths in 180ms while the panel fades up 4px. The tablist keeps roving tabindex plus arrow, Home and End keys.</p>
+          <div class="card-src">
+            <a class="src-link" href="https://motion-primitives.com/docs/animated-background" target="_blank" rel="noopener noreferrer">Motion Primitives Animated Background<span class="host">motion-primitives.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+            <a class="src-link" href="https://motion-primitives.com/docs/transition-panel" target="_blank" rel="noopener noreferrer">Transition Panel<span class="host">motion-primitives.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+          </div>
+          <div class="stage">
+            <div class="seg-wrap">
+              <div class="seg is-measuring" role="tablist" aria-label="Lesson views" data-role="seg">
+                <span class="seg-thumb" aria-hidden="true"></span>
+                <button type="button" role="tab" id="seg-t1" aria-selected="true" aria-controls="seg-p1" tabindex="0">Overview</button>
+                <button type="button" role="tab" id="seg-t2" aria-selected="false" aria-controls="seg-p2" tabindex="-1">Key concepts</button>
+                <button type="button" role="tab" id="seg-t3" aria-selected="false" aria-controls="seg-p3" tabindex="-1">Practice quiz</button>
+              </div>
+              <div class="seg-panels">
+                <div class="seg-panel" role="tabpanel" id="seg-p1" aria-labelledby="seg-t1" tabindex="0">
+                  <p class="p-text">Osmosis is water crossing a semi-permeable membrane toward the side with more solute. It needs no energy — only a concentration difference.</p>
+                </div>
+                <div class="seg-panel" role="tabpanel" id="seg-p2" aria-labelledby="seg-t2" tabindex="0" hidden>
+                  <ul class="kv">
+                    <li><b>Water potential</b><span>Water flows from high potential to low.</span></li>
+                    <li><b>Semi-permeable</b><span>Water passes; solutes stay put.</span></li>
+                    <li><b>Tonicity</b><span>The relative solute concentration outside a cell.</span></li>
+                  </ul>
+                </div>
+                <div class="seg-panel" role="tabpanel" id="seg-p3" aria-labelledby="seg-t3" tabindex="0" hidden>
+                  <p class="p-text">A red blood cell is placed in very salty water. Predict what happens to its volume, then check your reasoning in the quiz below this lesson.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card-foot">
+            <p class="spec"><b>thumb</b> transform + width · 180ms --ease-out · measured --x/--w · <b>panel</b> opacity + 4px rise · 160ms · ← → Home End</p>
+            <button type="button" class="replay-btn" data-replay><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Replay</button>
+          </div>
+        </article>
+
+        <article class="card" data-demo="overlays">
+          <div class="card-meta"><span class="card-tag">Controls · Dialog &amp; sheet</span><span class="card-num">05 / 16</span></div>
+          <h3 class="card-title">Dialog and bottom sheet with real exits</h3>
+          <p class="card-desc">Native dialogs give focus trapping and Esc for free; JS enter/exit classes make both directions cancelable. The bottom sheet borrows Vaul’s drawer curve and settles in 240ms.</p>
+          <div class="card-src">
+            <a class="src-link" href="https://base-ui.com/react/handbook/animation" target="_blank" rel="noopener noreferrer">Base UI Animation<span class="host">base-ui.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+            <a class="src-link" href="https://github.com/emilkowalski/vaul" target="_blank" rel="noopener noreferrer">Vaul<span class="host">github.com/emilkowalski</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+            <a class="src-link" href="https://motion-primitives.com/docs/dialog" target="_blank" rel="noopener noreferrer">Motion Primitives Dialog<span class="host">motion-primitives.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+          </div>
+          <div class="stage">
+            <div class="overlay-demo">
+              <div class="overlay-actions">
+                <button type="button" class="btn btn--primary" data-role="open-dialog">Open dialog</button>
+                <button type="button" class="btn" data-role="open-sheet">Open bottom sheet</button>
+              </div>
+              <p class="hint-line"><span class="kbd">Esc</span> or a backdrop click closes either one · focus returns to the button that opened it</p>
+            </div>
+          </div>
+          <div class="card-foot">
+            <p class="spec"><b>dialog</b> opacity + 8px rise + scale .97→1 · enter 220ms, exit 160ms · <b>sheet</b> translateY 100%→0 · 240ms --ease-drawer, exit 160ms</p>
+            <button type="button" class="replay-btn" data-replay><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Replay</button>
+          </div>
+        </article>
+
+        <article class="card" data-demo="palette">
+          <div class="card-meta"><span class="card-tag">Controls · Command palette</span><span class="card-num">06 / 16</span></div>
+          <h3 class="card-title">A command palette the keyboard never waits for</h3>
+          <p class="card-desc">Ctrl/⌘ K opens it instantly with no entrance; a pointer click fades in over 140ms. Type to filter, move with arrows, Home and End, run with Enter and dismiss with Esc.</p>
+          <div class="card-src">
+            <a class="src-link" href="https://github.com/pacocoursey/cmdk" target="_blank" rel="noopener noreferrer">cmdk<span class="host">github.com/pacocoursey</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+            <a class="src-link" href="https://emilkowal.ski/ui/great-animations" target="_blank" rel="noopener noreferrer">Emil Kowalski · Great Animations<span class="host">emilkowal.ski</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+          </div>
+          <div class="stage">
+            <div class="pal-demo">
+              <p>Press <span class="kbd">Ctrl</span> / <span class="kbd">⌘</span> + <span class="kbd">K</span> anywhere on the page, or use the button. Keyboard opens skip the entrance animation.</p>
+              <button type="button" class="btn" data-role="open-palette"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>Open command palette</button>
+              <p class="pal-last" data-role="last" role="status" aria-live="polite">No command run yet.</p>
+            </div>
+          </div>
+          <div class="card-foot">
+            <p class="spec"><b>pointer open</b> fade + scale .98 + −4px · 140ms · <b>keyboard open</b> instant · filtering uses [hidden], no option entrance · aria-activedescendant</p>
+            <button type="button" class="replay-btn" data-replay><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Replay</button>
+          </div>
+        </article>
+
+        <article class="card" data-demo="settings">
+          <div class="card-meta"><span class="card-tag">Controls · Settings tabs</span><span class="card-num">07 / 16</span></div>
+          <h3 class="card-title">Vertical settings tabs with a sliding pill</h3>
+          <p class="card-desc">The measured-indicator idea turned on its side: a pill slides down the sidebar while the settings panel fades and rises into place. Up/Down arrows, Home and End all work.</p>
+          <div class="card-src">
+            <a class="src-link" href="https://motion-primitives.com/docs/animated-background" target="_blank" rel="noopener noreferrer">Motion Primitives Animated Background<span class="host">motion-primitives.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+            <a class="src-link" href="https://base-ui.com/react/components/tabs" target="_blank" rel="noopener noreferrer">Base UI Tabs<span class="host">base-ui.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+          </div>
+          <div class="stage">
+            <div class="settings">
+              <div class="vseg is-measuring" role="tablist" aria-label="Settings sections" aria-orientation="vertical" data-role="vseg">
+                <span class="vseg-thumb" aria-hidden="true"></span>
+                <button type="button" role="tab" id="set-t1" aria-selected="true" aria-controls="set-p1" tabindex="0">Appearance</button>
+                <button type="button" role="tab" id="set-t2" aria-selected="false" aria-controls="set-p2" tabindex="-1">Study</button>
+                <button type="button" role="tab" id="set-t3" aria-selected="false" aria-controls="set-p3" tabindex="-1">Providers</button>
+                <button type="button" role="tab" id="set-t4" aria-selected="false" aria-controls="set-p4" tabindex="-1">Shortcuts</button>
+              </div>
+              <div class="set-panels">
+                <div class="set-panel" role="tabpanel" id="set-p1" aria-labelledby="set-t1" tabindex="0">
+                  <h4>Appearance</h4>
+                  <div class="set-rows">
+                    <div class="set-row"><span>Theme</span><b>Dark neutral</b></div>
+                    <div class="set-row"><span>Density</span><b>Comfortable</b></div>
+                    <div class="set-row"><span>Motion ceiling</span><b>260 ms</b></div>
+                  </div>
+                </div>
+                <div class="set-panel" role="tabpanel" id="set-p2" aria-labelledby="set-t2" tabindex="0" hidden>
+                  <h4>Study</h4>
+                  <div class="set-rows">
+                    <div class="set-row"><span>Cards per session</span><b>20</b></div>
+                    <div class="set-row"><span>New cards per day</span><b>10</b></div>
+                    <div class="set-row"><span>Rating order</span><b>Again · Hard · Good · Easy</b></div>
+                  </div>
+                </div>
+                <div class="set-panel" role="tabpanel" id="set-p3" aria-labelledby="set-t3" tabindex="0" hidden>
+                  <h4>Providers</h4>
+                  <div class="set-rows">
+                    <div class="set-row"><span>Leaflow</span><span class="dot-ok">Active</span></div>
+                    <div class="set-row"><span>Chat model</span><b>deepseek-v4.1-flash</b></div>
+                    <div class="set-row"><span>Embeddings</span><b>text-embedding-v4</b></div>
+                  </div>
+                </div>
+                <div class="set-panel" role="tabpanel" id="set-p4" aria-labelledby="set-t4" tabindex="0" hidden>
+                  <h4>Shortcuts</h4>
+                  <div class="set-rows">
+                    <div class="set-row"><span>Command palette</span><span class="set-keys"><span class="kbd">Ctrl</span><span class="kbd">K</span></span></div>
+                    <div class="set-row"><span>Flip card</span><span class="set-keys"><span class="kbd">Space</span></span></div>
+                    <div class="set-row"><span>Rate card</span><span class="set-keys"><span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span><span class="kbd">4</span></span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card-foot">
+            <p class="spec"><b>pill</b> translateY + height · 180ms --ease-out · measured --y · <b>panel</b> opacity + 4px rise · 160ms · ↑ ↓ Home End</p>
+            <button type="button" class="replay-btn" data-replay><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Replay</button>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ============ SECTION C ============ -->
+    <section class="section" id="learning" aria-labelledby="h-learning">
+      <div class="sec-head">
+        <div class="sec-title">
+          <span class="sec-letter" aria-hidden="true">C</span>
+          <div><h2 id="h-learning">Learning &amp; media</h2><p>Study interactions where feedback has a cause: flips, ratings, answers, slides, audio and maps.</p></div>
+        </div>
+        <span class="sec-count">5 demos</span>
+      </div>
+      <div class="grid">
+
+        <article class="card" data-demo="flashcard">
+          <div class="card-meta"><span class="card-tag">Learning · Flashcard</span><span class="card-num">08 / 16</span></div>
+          <h3 class="card-title">3D flip with spaced-repetition ratings</h3>
+          <p class="card-desc">Each face is its own button, and the hidden face sits behind <code>inert</code> while the card turns 180°. Rating pops the chosen interval, announces the next review and raises the next card 6px. Space flips; 1–4 rate.</p>
+          <div class="card-src">
+            <a class="src-link" href="https://css.dev/how-to/flip-card" target="_blank" rel="noopener noreferrer">css.dev · Flip card<span class="host">css.dev</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+            <a class="src-link" href="https://purecss.com/3d-card-flip" target="_blank" rel="noopener noreferrer">Pure CSS 3D Card Flip<span class="host">purecss.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+          </div>
+          <div class="stage">
+            <div class="fc" data-role="fc" tabindex="0" role="group" aria-label="Flashcard practice. Press Space to flip, or keys 1 to 4 to rate.">
+              <div class="fc-top">
+                <span>Biology · Cell transport</span>
+                <span class="fc-progress"><span class="fc-bar" aria-hidden="true"><i data-role="bar"></i></span><span class="fc-count" data-role="count">Card 1 / 3</span></span>
+              </div>
+              <div class="fc-swap" data-role="swap">
+                <div class="flip" data-role="flip" data-flipped="false">
+                  <div class="flip-inner">
+                    <button type="button" class="face front" data-role="front" aria-label="Flashcard front. Activate to flip and reveal the answer.">
+                      <span class="face-kicker"><svg class="ic" aria-hidden="true"><use href="#i-cards"/></svg>Question</span>
+                      <span class="face-q" data-role="question"></span>
+                      <span class="face-hint">Click, or press Space, to flip</span>
+                    </button>
+                    <button type="button" class="face back" data-role="back" inert aria-label="Flashcard back. Activate to flip back to the question.">
+                      <span class="face-kicker"><svg class="ic" aria-hidden="true"><use href="#i-flip"/></svg>Answer</span>
+                      <span class="face-q" data-role="answer"></span>
+                      <span class="face-hint">Rate your recall with 1–4</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="rate-row" role="group" aria-label="Rate your recall">
+                <button type="button" class="rate" data-rate="0" data-label="Again" data-interval="1 minute">Again<small>1 min</small></button>
+                <button type="button" class="rate" data-rate="1" data-label="Hard" data-interval="2 days">Hard<small>2 days</small></button>
+                <button type="button" class="rate" data-rate="2" data-label="Good" data-interval="5 days">Good<small>5 days</small></button>
+                <button type="button" class="rate" data-rate="3" data-label="Easy" data-interval="12 days">Easy<small>12 days</small></button>
+              </div>
+              <p class="fc-status" data-role="status" role="status" aria-live="polite">Flip the card, then rate your recall.</p>
+              <div class="fc-done" data-role="done" hidden>
+                <strong>Deck complete — 3 of 3 reviewed.</strong>
+                <p data-role="summary"></p>
+                <button type="button" class="btn btn--sm" data-role="restart"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Restart deck</button>
+              </div>
+            </div>
+          </div>
+          <div class="card-foot">
+            <p class="spec"><b>flip</b> perspective 1000px, rotateY 180° · 260ms --ease-out · hidden face inert · <b>rate</b> pop 1.04 · 180ms --ease-pop · <b>next card</b> 6px rise · 220ms</p>
+            <button type="button" class="replay-btn" data-replay><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Replay</button>
+          </div>
+        </article>
+
+        <article class="card" data-demo="quiz">
+          <div class="card-meta"><span class="card-tag">Learning · Quiz</span><span class="card-num">09 / 16</span></div>
+          <h3 class="card-title">Quiz feedback: shake once, pulse once, explain</h3>
+          <p class="card-desc">A wrong pick shakes ±3px once, then names the mistake with an icon and text; the right pick pulses. The explanation expands from 0fr to 1fr and the result is announced in a live region.</p>
+          <div class="card-src">
+            <a class="src-link" href="https://paragon-ui.com/docs/quiz-question" target="_blank" rel="noopener noreferrer">Paragon UI · Quiz Question<span class="host">paragon-ui.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+            <a class="src-link" href="https://www.w3.org/WAI/tutorials/forms/notifications" target="_blank" rel="noopener noreferrer">W3C WAI · Notifications<span class="host">w3.org</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+          </div>
+          <div class="stage">
+            <form class="quiz" data-role="quiz" novalidate>
+              <fieldset>
+                <legend><span class="quiz-qnum" data-role="qnum"></span><span data-role="question"></span></legend>
+                <div class="quiz-opts" data-role="opts"></div>
+              </fieldset>
+              <div class="quiz-explain" data-role="explain">
+                <div class="quiz-explain-in">
+                  <div class="quiz-explain-box">
+                    <strong class="quiz-verdict" data-role="verdict"></strong>
+                    <p data-role="answer"></p>
+                  </div>
+                </div>
+              </div>
+              <div class="quiz-foot">
+                <p class="quiz-live" role="status" aria-live="polite" data-role="live"></p>
+                <button type="button" class="btn btn--sm" data-role="next" hidden><span data-role="next-label">Next question</span><svg class="ic" aria-hidden="true"><use href="#i-chev-right"/></svg></button>
+              </div>
+            </form>
+          </div>
+          <div class="card-foot">
+            <p class="spec"><b>wrong</b> shake ±3px · 200ms --ease-in-out, once · <b>correct</b> pulse 1.015 · 260ms · <b>explanation</b> grid-template-rows 0fr→1fr · 200ms · role=status</p>
+            <button type="button" class="replay-btn" data-replay><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Replay</button>
+          </div>
+        </article>
+
+        <article class="card" data-demo="carousel">
+          <div class="card-meta"><span class="card-tag">Learning · Carousel</span><span class="card-num">10 / 16</span></div>
+          <h3 class="card-title">Carousel built on native scroll-snap</h3>
+          <p class="card-desc">Viewport overflow, flex slides and scroll-snap do the heavy lifting. Buttons scroll to a slide, dots follow the nearest one, and the active card settles in on its inner wrapper. No autoplay — arrows work once the carousel has focus.</p>
+          <div class="card-src">
+            <a class="src-link" href="https://www.embla-carousel.com/docs/guides/required-setup" target="_blank" rel="noopener noreferrer">Embla · Required setup<span class="host">embla-carousel.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+            <a class="src-link" href="https://ui.shadcn.com/docs/components/base/carousel" target="_blank" rel="noopener noreferrer">shadcn/ui Carousel<span class="host">ui.shadcn.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+          </div>
+          <div class="stage">
+            <div class="carousel" data-role="carousel" role="region" aria-roledescription="carousel" aria-label="Study set highlights" tabindex="0">
+              <div class="car-view" data-role="view">
+                <div class="car-slide" role="group" aria-roledescription="slide" aria-label="1 of 4">
+                  <div class="car-card">
+                    <div><div class="car-kicker"><span>Biology · Ch. 4</span><span>01 / 04</span></div><h4>Photosynthesis</h4></div>
+                    <p>Light-dependent reactions split water and store energy as ATP and NADPH; the Calvin cycle spends it on sugar.</p>
+                    <div class="car-meta"><span class="car-tag">12 cards</span><span class="car-tag">Due today</span></div>
+                  </div>
+                </div>
+                <div class="car-slide" role="group" aria-roledescription="slide" aria-label="2 of 4">
+                  <div class="car-card">
+                    <div><div class="car-kicker"><span>Biology · Ch. 5</span><span>02 / 04</span></div><h4>Cellular respiration</h4></div>
+                    <p>Glycolysis, the Krebs cycle and the electron transport chain turn glucose into ATP, with CO₂ and water left over.</p>
+                    <div class="car-meta"><span class="car-tag">9 cards</span><span class="car-tag">4 min read</span></div>
+                  </div>
+                </div>
+                <div class="car-slide" role="group" aria-roledescription="slide" aria-label="3 of 4">
+                  <div class="car-card">
+                    <div><div class="car-kicker"><span>Biology · Ch. 6</span><span>03 / 04</span></div><h4>Mitosis</h4></div>
+                    <p>Prophase, metaphase, anaphase, telophase — one cell divides into two identical daughter cells.</p>
+                    <div class="car-meta"><span class="car-tag">8 cards</span><span class="car-tag">Diagrams included</span></div>
+                  </div>
+                </div>
+                <div class="car-slide" role="group" aria-roledescription="slide" aria-label="4 of 4">
+                  <div class="car-card">
+                    <div><div class="car-kicker"><span>Physics · Ch. 2</span><span>04 / 04</span></div><h4>Newton’s laws</h4></div>
+                    <p>Inertia, F = ma, and equal-and-opposite pairs — each with a one-line example you can picture.</p>
+                    <div class="car-meta"><span class="car-tag">10 cards</span><span class="car-tag">Due Friday</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="car-controls">
+                <div class="car-dots" role="group" aria-label="Choose slide">
+                  <button type="button" class="car-dot" data-go="0" aria-label="Go to slide 1" aria-current="true"></button>
+                  <button type="button" class="car-dot" data-go="1" aria-label="Go to slide 2"></button>
+                  <button type="button" class="car-dot" data-go="2" aria-label="Go to slide 3"></button>
+                  <button type="button" class="car-dot" data-go="3" aria-label="Go to slide 4"></button>
+                </div>
+                <div class="car-arrows">
+                  <button type="button" class="icon-btn" data-dir="-1" aria-label="Previous slide"><svg class="ic" aria-hidden="true"><use href="#i-chev-left"/></svg></button>
+                  <button type="button" class="icon-btn" data-dir="1" aria-label="Next slide"><svg class="ic" aria-hidden="true"><use href="#i-chev-right"/></svg></button>
+                </div>
+              </div>
+              <p class="sr-only" role="status" aria-live="polite" data-role="live">Slide 1 of 4</p>
+            </div>
+          </div>
+          <div class="card-foot">
+            <p class="spec"><b>track</b> overflow-x:auto + scroll-snap-type:x mandatory · <b>buttons</b> scrollTo smooth (auto when reduced) · <b>active card</b> opacity .72→1, scale .985→1 · 220ms · no autoplay</p>
+            <button type="button" class="replay-btn" data-replay><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Replay</button>
+          </div>
+        </article>
+
+        <article class="card" data-demo="audio">
+          <div class="card-meta"><span class="card-tag">Learning · Audio</span><span class="card-num">11 / 16</span></div>
+          <h3 class="card-title">Equalizer that only runs while playing</h3>
+          <p class="card-desc">Four bars pulse <code>scaleY(.35→1)</code> only in the playing state and rest flat when paused. Seek and volume are styled native range inputs with tabular time labels. A silent UI demo — no audio file is loaded.</p>
+          <div class="card-src">
+            <a class="src-link" href="https://codefronts.com/components/css-play-pause-buttons/equaliser-bars" target="_blank" rel="noopener noreferrer">CodeFronts · Equalizer bars<span class="host">codefronts.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+          </div>
+          <div class="stage">
+            <div class="audio" data-role="audio" data-playing="false">
+              <div class="audio-top">
+                <button type="button" class="icon-btn audio-play" data-role="play" aria-label="Play audio summary">
+                  <svg class="ic ico-play" aria-hidden="true"><use href="#i-play"/></svg>
+                  <svg class="ic ico-pause" aria-hidden="true"><use href="#i-pause"/></svg>
+                </button>
+                <div class="audio-meta"><strong>Osmosis — audio summary</strong><span>Lesson 04 · 3 min 45 sec</span></div>
+                <span class="eq" aria-hidden="true"><i class="eq-bar"></i><i class="eq-bar"></i><i class="eq-bar"></i><i class="eq-bar"></i></span>
+              </div>
+              <div class="audio-row">
+                <span class="audio-time"><b data-role="cur">1:12</b> / 3:45</span>
+                <input class="range" type="range" min="0" max="225" step="1" value="72" data-role="seek" aria-label="Seek through audio summary" aria-valuetext="1:12 of 3:45">
+                <span class="audio-time" data-role="remaining">−2:33</span>
+              </div>
+              <div class="audio-foot">
+                <div class="audio-vol">
+                  <svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg>
+                  <input class="range" type="range" min="0" max="100" step="1" value="65" data-role="vol" aria-label="Volume" aria-valuetext="65 percent">
+                </div>
+                <span class="audio-note" data-role="note">Paused · silent UI demo</span>
+              </div>
+            </div>
+          </div>
+          <div class="card-foot">
+            <p class="spec"><b>equalizer</b> 4 bars · scaleY .35→1 · .9–1.1s alternate, negative delays · only while data-playing="true" · static when paused or reduced · <b>sliders</b> native range + --fill</p>
+            <button type="button" class="replay-btn" data-replay><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Replay</button>
+          </div>
+        </article>
+
+        <article class="card card--wide" data-demo="mindmap">
+          <div class="card-meta"><span class="card-tag">Learning · Mindmap</span><span class="card-num">12 / 16</span></div>
+          <h3 class="card-title">Concept map with pan, zoom and a reveal that plays once</h3>
+          <p class="card-desc">A single transformed world layer holds SVG edges and nine nodes. Drag to pan, scroll or use the buttons to zoom around the cursor, and Fit recentres in 180ms. Nodes stagger in once and edges draw with <code>stroke-dashoffset</code>; the text outline below is the screen-reader equivalent.</p>
+          <div class="card-src">
+            <a class="src-link" href="https://reactflow.dev/learn/advanced-use/performance" target="_blank" rel="noopener noreferrer">React Flow · Performance guide<span class="host">reactflow.dev</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+            <a class="src-link" href="https://github.com/xyflow/xyflow" target="_blank" rel="noopener noreferrer">xyflow<span class="host">github.com/xyflow</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+          </div>
+          <div class="stage">
+            <div class="mm" data-role="mm">
+              <div class="mm-bar">
+                <div class="mm-tools" role="group" aria-label="Map view controls">
+                  <button type="button" class="icon-btn" data-role="zoom-out" aria-label="Zoom out"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
+                  <span class="mm-zoom" data-role="zoom-label">100%</span>
+                  <button type="button" class="icon-btn" data-role="zoom-in" aria-label="Zoom in"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+                  <button type="button" class="btn" data-role="fit"><svg class="ic" aria-hidden="true"><use href="#i-fit"/></svg>Fit</button>
+                </div>
+                <span class="mm-hint">Drag to pan · scroll or buttons to zoom · arrows pan when focused</span>
+              </div>
+              <div class="mm-view" data-role="view" tabindex="0" role="group" aria-roledescription="pan and zoom canvas" aria-label="Osmosis concept map. Drag or use arrow keys to pan, plus and minus to zoom, 0 to fit.">
+                <div class="world" data-role="world">
+                  <svg class="mm-edges" viewBox="0 0 640 360" aria-hidden="true">
+                    <path class="mm-edge" pathLength="1" style="--i:0" d="M320 174 C 250 174 210 60 99 60"/>
+                    <path class="mm-edge" pathLength="1" style="--i:1" d="M320 174 C 240 174 200 180 109 180"/>
+                    <path class="mm-edge" pathLength="1" style="--i:2" d="M320 174 C 250 174 190 308 84 308"/>
+                    <path class="mm-edge" pathLength="1" style="--i:3" d="M320 174 C 390 174 430 56 530 56"/>
+                    <path class="mm-edge" pathLength="1" style="--i:4" d="M320 174 C 400 174 440 132 532 132"/>
+                    <path class="mm-edge" pathLength="1" style="--i:5" d="M320 174 C 400 174 440 246 532 246"/>
+                    <path class="mm-edge" pathLength="1" style="--i:6" d="M320 174 C 390 174 430 320 525 320"/>
+                    <path class="mm-edge" pathLength="1" style="--i:7" d="M320 174 C 320 230 335 260 335 320"/>
+                  </svg>
+                  <div class="mm-node is-root" style="--i:0; left:245px; top:151px; width:150px">Osmosis</div>
+                  <div class="mm-node" style="--i:1; left:24px; top:40px; width:150px">Water potential</div>
+                  <div class="mm-node" style="--i:2; left:24px; top:160px; width:170px">Solute concentration</div>
+                  <div class="mm-node" style="--i:3; left:24px; top:288px; width:120px">Tonicity</div>
+                  <div class="mm-node" style="--i:4; left:470px; top:36px; width:120px">Hypertonic</div>
+                  <div class="mm-node" style="--i:5; left:480px; top:112px; width:104px">Isotonic</div>
+                  <div class="mm-node" style="--i:6; left:480px; top:226px; width:104px">Hypotonic</div>
+                  <div class="mm-node" style="--i:7; left:450px; top:300px; width:150px">Osmotic pressure</div>
+                  <div class="mm-node" style="--i:8; left:228px; top:300px; width:214px">Semi-permeable membrane</div>
+                </div>
+              </div>
+              <details class="mm-outline">
+                <summary>Text outline of the map</summary>
+                <ul>
+                  <li>Water potential</li><li>Solute concentration</li><li>Tonicity</li><li>Hypertonic</li><li>Isotonic</li><li>Hypotonic</li><li>Osmotic pressure</li><li>Semi-permeable membrane</li>
+                </ul>
+              </details>
+            </div>
+          </div>
+          <div class="card-foot">
+            <p class="spec"><b>world</b> translate3d + scale, origin 0 0 · pan via pointer capture · zoom around cursor, clamp .45–2.2 · Fit 180ms --ease-out · <b>reveal</b> 24ms stagger capped at 10 · edges dashoffset 280ms, once</p>
+            <button type="button" class="replay-btn" data-replay><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Replay</button>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ============ SECTION D ============ -->
+    <section class="section" id="graphics" aria-labelledby="h-graphics">
+      <div class="sec-head">
+        <div class="sec-title">
+          <span class="sec-letter" aria-hidden="true">D</span>
+          <div><h2 id="h-graphics">Motion graphics &amp; page motion</h2><p>Editorial page transitions and a few loop-free motion pieces that feel premium, not flashy.</p></div>
+        </div>
+        <span class="sec-count">4 demos</span>
+      </div>
+      <div class="grid">
+
+        <article class="card" data-demo="viewtransition">
+          <div class="card-meta"><span class="card-tag">Page motion · View transitions</span><span class="card-num">13 / 16</span></div>
+          <h3 class="card-title">Mini app with a same-document view transition</h3>
+          <p class="card-desc">Switching between Library and Studio runs inside <code>document.startViewTransition</code> when the browser supports it: the old page fades out in 140ms and the new one fades up 4px in 200ms. A newer switch skips the previous transition, and reduced motion swaps instantly.</p>
+          <div class="card-src">
+            <a class="src-link" href="https://developer.chrome.com/docs/web-platform/view-transitions/same-document" target="_blank" rel="noopener noreferrer">Chrome · Same-document view transitions<span class="host">developer.chrome.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+            <a class="src-link" href="https://developer.mozilla.org/en-US/docs/Web/API/Document/startViewTransition" target="_blank" rel="noopener noreferrer">MDN · startViewTransition<span class="host">developer.mozilla.org</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+          </div>
+          <div class="stage">
+            <div class="vt" data-role="vt">
+              <div class="vt-frame">
+                <div class="vt-bar">
+                  <div class="vt-tabs" role="tablist" aria-label="Demo pages">
+                    <button type="button" class="vt-tab" role="tab" id="vt-tab-library" aria-selected="true" aria-controls="vtPage" data-page="library">Library</button>
+                    <button type="button" class="vt-tab" role="tab" id="vt-tab-studio" aria-selected="false" aria-controls="vtPage" data-page="studio" tabindex="-1">Studio</button>
+                  </div>
+                  <span class="vt-api" data-role="api">View Transitions API</span>
+                </div>
+                <div class="vt-page" id="vtPage" role="tabpanel" aria-labelledby="vt-tab-library" tabindex="-1" data-role="page"></div>
+              </div>
+              <div class="vt-foot">
+                <span data-role="announce" role="status" aria-live="polite">Page: Library</span>
+                <code data-role="hash">#library</code>
+              </div>
+            </div>
+          </div>
+          <div class="card-foot">
+            <p class="spec"><b>old page</b> fade-out · 140ms --ease-out · <b>new page</b> fade + 4px rise · 200ms --ease-out · view-transition-name on one element · keyboard/rapid switches skip or skipTransition()</p>
+            <button type="button" class="replay-btn" data-replay><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Replay</button>
+          </div>
+        </article>
+
+        <article class="card" data-demo="kinetic">
+          <div class="card-meta"><span class="card-tag">Motion graphics · Kinetic type</span><span class="card-num">14 / 16</span></div>
+          <h3 class="card-title">Editorial headline revealed line by line</h3>
+          <p class="card-desc">Three headline lines rise out of overflow-hidden masks with a 70ms stagger, then a hairline rule draws and the byline fades. It plays once when scrolled into view; Replay runs it again.</p>
+          <div class="card-src">
+            <a class="src-link" href="https://motion-primitives.com/docs/text-effect" target="_blank" rel="noopener noreferrer">Motion Primitives · Text Effect<span class="host">motion-primitives.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+            <a class="src-link" href="https://magicui.design/docs/components/text-animate" target="_blank" rel="noopener noreferrer">Magic UI · Text Animate<span class="host">magicui.design</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+          </div>
+          <div class="stage">
+            <figure class="km" data-role="km">
+              <figcaption class="km-kicker"><span class="km-kicker-in">Biology · Lesson 04 — Osmosis</span></figcaption>
+              <p class="km-head">
+                <span class="km-line"><span class="km-line-in" style="--i:0">Water moves</span></span>
+                <span class="km-line"><span class="km-line-in" style="--i:1">toward where the</span></span>
+                <span class="km-line"><span class="km-line-in" style="--i:2"><em>solute</em> is.</span></span>
+              </p>
+              <div class="km-rule" aria-hidden="true"></div>
+              <div class="km-byline"><span>Osmosis, in one sentence</span><span>12 sec read</span></div>
+            </figure>
+          </div>
+          <div class="card-foot">
+            <p class="spec"><b>line</b> translateY 110%→0 inside overflow:hidden mask · 560ms --ease-out · stagger 70ms capped at 5 · <b>rule</b> scaleX 0→1 · 520ms · plays once on enter</p>
+            <button type="button" class="replay-btn" data-replay><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Replay</button>
+          </div>
+        </article>
+
+        <article class="card" data-demo="svgdraw">
+          <div class="card-meta"><span class="card-tag">Motion graphics · Line draw</span><span class="card-num">15 / 16</span></div>
+          <h3 class="card-title">Line-drawn mark and a six-card grid that arrives once</h3>
+          <p class="card-desc">A book mark draws itself path by path with <code>stroke-dashoffset</code>, then six study steps rise in with a 24ms stagger. The sequence plays once on scroll; Replay starts it over.</p>
+          <div class="card-src">
+            <a class="src-link" href="https://css-tricks.com/svg-line-animation-works/" target="_blank" rel="noopener noreferrer">CSS-Tricks · How SVG line animation works<span class="host">css-tricks.com</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+            <a class="src-link" href="https://motion.dev/docs/scroll" target="_blank" rel="noopener noreferrer">Motion · Scroll<span class="host">motion.dev</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+          </div>
+          <div class="stage">
+            <div class="sg" data-role="sg">
+              <div class="sg-top">
+                <svg class="sg-mark" viewBox="0 0 96 96" aria-hidden="true">
+                  <path pathLength="1" style="--i:0" d="M48 30C38 22 24 22 14 26v44c10-4 24-4 34 4c10-8 24-8 34-4V26C72 22 58 22 48 30Z"/>
+                  <path pathLength="1" style="--i:1" d="M48 30v44"/>
+                  <path pathLength="1" style="--i:2" d="M24 41c6-1 12 0 16 2"/>
+                  <path pathLength="1" style="--i:3" d="M56 43c4-2 10-3 16-2"/>
+                  <path pathLength="1" style="--i:4" d="M24 53c6-1 12 0 16 2"/>
+                  <path pathLength="1" style="--i:5" d="M56 55c4-2 10-3 16-2"/>
+                </svg>
+                <div class="sg-copy">
+                  <strong>From page to recall, in six strokes.</strong>
+                  <span>A loop-free line draw for empty states, lesson covers and completion moments — drawn, not faded.</span>
+                </div>
+              </div>
+              <div class="sg-grid">
+                <div class="sg-cell" style="--i:0"><span class="n">01</span><strong>Read</strong><span class="d">Skim for shape</span></div>
+                <div class="sg-cell" style="--i:1"><span class="n">02</span><strong>Recall</strong><span class="d">Close the page first</span></div>
+                <div class="sg-cell" style="--i:2"><span class="n">03</span><strong>Connect</strong><span class="d">Link to what you know</span></div>
+                <div class="sg-cell" style="--i:3"><span class="n">04</span><strong>Practice</strong><span class="d">Retrieve it cold</span></div>
+                <div class="sg-cell" style="--i:4"><span class="n">05</span><strong>Review</strong><span class="d">Space it out</span></div>
+                <div class="sg-cell" style="--i:5"><span class="n">06</span><strong>Master</strong><span class="d">Teach it back</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="card-foot">
+            <p class="spec"><b>mark</b> 6 paths · stroke-dashoffset 1→0 · 560ms --ease-out, 80ms stagger · <b>grid</b> opacity + 6px rise · 220ms · 24ms stagger capped at 6 · once on enter</p>
+            <button type="button" class="replay-btn" data-replay><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Replay</button>
+          </div>
+        </article>
+
+        <article class="card" data-demo="progress">
+          <div class="card-meta"><span class="card-tag">Motion graphics · Reading progress</span><span class="card-num">16 / 16</span></div>
+          <h3 class="card-title">Scroll-linked progress line and a quiet marquee</h3>
+          <p class="card-desc">A <code>scaleX</code> line follows the sample’s scroll position without animating layout. Below it, a technique marquee drifts at 26s per loop, pauses on hover or keyboard focus, stops while off-screen and becomes a static wrapped list under reduced motion.</p>
+          <div class="card-src">
+            <a class="src-link" href="https://motion.dev/docs/scroll" target="_blank" rel="noopener noreferrer">Motion · Scroll<span class="host">motion.dev</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+            <a class="src-link" href="https://magicui.design/docs/components/marquee" target="_blank" rel="noopener noreferrer">Magic UI · Marquee<span class="host">magicui.design</span><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+          </div>
+          <div class="stage">
+            <div class="prog" data-role="prog">
+              <div class="prog-box">
+                <div class="prog-head"><span>Reading sample · scroll inside the box</span><span class="prog-pct" data-role="pct">0% read</span></div>
+                <div class="prog-line" aria-hidden="true"><span class="prog-fill" data-role="fill"></span></div>
+                <div class="prog-scroll" data-role="scroll" tabindex="0" role="region" aria-label="Reading sample about retrieval practice">
+                  <p><strong>Testing yourself is not the same as checking your notes.</strong> Rereading feels fluent, but fluency is a poor guide to what you can actually recall when the page is closed.</p>
+                  <p>The testing effect is stubborn: a short quiz after reading beats another pass over the same chapter, even when the quiz is hard and the reread feels easy.</p>
+                  <p>Spacing matters too. Coming back to osmosis tomorrow, after a night of sleep and a little forgetting, asks more of your memory than five minutes of cramming ever will.</p>
+                  <p>Interleaving adds another useful difficulty. Mixing tonicity, diffusion and membrane transport in one session trains you to pick the right idea, not just repeat the last one.</p>
+                  <p>So the next time a chapter feels familiar, close it and write down what it said. The effort you feel is the learning doing its work.</p>
+                </div>
+              </div>
+              <div class="marquee" data-role="marquee" tabindex="0" role="group" aria-label="Study techniques marquee. Hover or focus to pause.">
+                <div class="marquee-track" data-role="track">
+                  <ul class="marquee-list">
+                    <li>Retrieval practice</li><li>Spaced review</li><li>Interleaving</li><li>Elaboration</li><li>Dual coding</li><li>Concrete examples</li>
+                  </ul>
+                  <ul class="marquee-list" aria-hidden="true">
+                    <li>Retrieval practice</li><li>Spaced review</li><li>Interleaving</li><li>Elaboration</li><li>Dual coding</li><li>Concrete examples</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="prog-caption"><span>Hover or focus the strip to pause · it rests while off-screen.</span><span>26s linear</span></div>
+            </div>
+          </div>
+          <div class="card-foot">
+            <p class="spec"><b>progress</b> transform: scaleX(0→1), 1:1 with scrollTop, rAF-throttled · <b>marquee</b> translateX 0→−50% · 26s linear · paused on hover, focus-within and off-screen · static when reduced</p>
+            <button type="button" class="replay-btn" data-replay><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Replay</button>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <footer class="page-foot">
+      <p>Reference showcase only — no PageLM app files were touched. Every pattern is an original vanilla CSS/JS adaptation of the cited open-source technique; the links open the real sources in a new tab. Total shipped: 16 demos, zero dependencies.</p>
+      <code>animations-catalog.html</code>
+    </footer>
+  </div>
+</main>
+
+<!-- ============ ROOT OVERLAYS ============ -->
+<dialog class="modal" id="demoDialog" aria-labelledby="dlgTitle">
+  <div class="modal-pad">
+    <div class="modal-head">
+      <h3 id="dlgTitle">Regenerate this answer?</h3>
+      <button type="button" class="icon-btn" data-close aria-label="Close dialog"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <p>This is the same action the primary button would trigger. Focus stays inside the dialog, Esc and backdrop clicks close it, and focus returns to the button that opened it.</p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn--sm" data-close>Cancel</button>
+      <button type="button" class="btn btn--sm btn--primary" data-close data-confirm>Regenerate</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="modal sheet" id="demoSheet" aria-labelledby="sheetTitle">
+  <span class="sheet-grip" aria-hidden="true"></span>
+  <div class="sheet-pad">
+    <div class="sheet-head">
+      <h3 id="sheetTitle">Share this lesson</h3>
+      <button type="button" class="icon-btn" data-close aria-label="Close sheet"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <p>Bottom sheets are where Vaul’s drawer curve earns its keep: they enter from below with <code>--ease-drawer</code> in 240ms, and exit in 160ms.</p>
+    <div class="sheet-rows">
+      <button type="button" class="sheet-row" data-close><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg><span>Copy link</span></button>
+      <button type="button" class="sheet-row" data-close><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><span>Share with study group</span></button>
+      <button type="button" class="sheet-row" data-close><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg><span>Export as PDF</span></button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="palette" id="demoPalette" aria-label="Command palette">
+  <div class="pal-search">
+    <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+    <input type="text" role="combobox" id="palInput" aria-expanded="true" aria-controls="palList" aria-autocomplete="list" aria-activedescendant="" aria-label="Search commands" placeholder="Type a command or search…" autocomplete="off" spellcheck="false">
+    <button type="button" class="icon-btn" data-close aria-label="Close command palette" style="width:28px;height:28px;border-radius:8px"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </div>
+  <ul class="pal-list" id="palList" role="listbox" aria-label="Commands"></ul>
+  <div class="pal-foot">
+    <span><span class="kbd">↑</span><span class="kbd">↓</span> navigate</span>
+    <span><span class="kbd">Enter</span> run</span>
+    <span><span class="kbd">Esc</span> close</span>
+  </div>
+</dialog>
+
+<noscript><p style="max-width:720px;margin:24px auto;padding:0 17px;color:#b9b9b6">This showcase needs JavaScript for its live demos. Every card still explains the motion in its spec line.</p></noscript>
+
+<!-- Demo behaviour: one IIFE, one init function per demo.
+     Every demo keeps the same rules: resting DOM = final state; one-shots re-trigger via
+     remove class → reflow → add class; Replay timers are guarded by a run token;
+     isReduced() short-circuits to the end state. -->
+<script>
+(() => {
+  'use strict';
+
+  const doc = document;
+  const root = doc.documentElement;
+  const $ = (sel, ctx = doc) => ctx.querySelector(sel);
+  const $$ = (sel, ctx = doc) => Array.from(ctx.querySelectorAll(sel));
+  const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const isReduced = () => root.dataset.reduceMotion === 'true';
+  const raf2 = (fn) => requestAnimationFrame(() => requestAnimationFrame(fn));
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const pad2 = (n) => String(n).padStart(2, '0');
+
+  function restartClass(el, cls) {
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+  }
+
+  function whenVisible(el, cb, threshold = 0.3) {
+    if (!('IntersectionObserver' in window)) { cb(); return; }
+    const io = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) { io.disconnect(); cb(); return; }
+      }
+    }, { threshold });
+    io.observe(el);
+  }
+
+  function initStats() {
+    const urls = new Set($$('.src-link').map((a) => a.href));
+    const hosts = new Set($$('.src-link').map((a) => a.querySelector('.host')?.textContent.trim()).filter(Boolean));
+    const set = (id, v) => { const el = doc.getElementById(id); if (el && v != null) el.textContent = String(v); };
+    set('statDemos', $$('[data-demo]').length);
+    set('statSections', $$('main section.section').length);
+    set('statSources', urls.size);
+  }
+
+  function initReduceMotion() {
+    const toggle = doc.getElementById('reduceToggle');
+    let userChoice = null;
+
+    function sync() {
+      const os = mq.matches;
+      const on = os || userChoice === true;
+      root.dataset.reduceMotion = on ? 'true' : 'false';
+      toggle.checked = on;
+      toggle.disabled = os;
+      window.dispatchEvent(new CustomEvent('pageml:reducechange', { detail: { reduced: on } }));
+    }
+
+    toggle.addEventListener('change', () => { userChoice = toggle.checked; sync(); });
+    if (typeof mq.addEventListener === 'function') mq.addEventListener('change', sync);
+    else if (typeof mq.addListener === 'function') mq.addListener(sync);
+    sync();
+  }
+
+  /* ---------- A1 · Streaming answer ---------- */
+  function initStream() {
+    const card = $('[data-demo="stream"]');
+    const box = $('[data-role="stream"]', card);
+    const label = $('[data-role="label"]', card);
+    const body = $('[data-role="body"]', card);
+    const textEl = $('[data-role="text"]', card);
+    const ANSWER = 'Osmosis is the movement of water across a semi-permeable membrane, from a region of higher water potential to one of lower water potential. The membrane lets water pass but blocks most solutes, so water effectively moves toward the more concentrated solution until both sides are balanced.';
+    const tokens = ANSWER.match(/\S+\s*/g) || [ANSWER];
+    // Audit hook: what the aria-busy value was on every state change, so a test can prove it toggles.
+    box.dataset.busyLog = '';
+    const timers = new Set();
+    let run = 0;
+
+    function clearTimers() { for (const t of timers) clearTimeout(t); timers.clear(); }
+    function setBusy(v) {
+      body.setAttribute('aria-busy', String(v));
+      box.dataset.busyLog = (box.dataset.busyLog ? box.dataset.busyLog + ',' : '') + String(v);
+    }
+    function finish(id) {
+      if (id !== run) return;
+      textEl.textContent = ANSWER;
+      label.textContent = 'Thought for 2.3s';
+      box.dataset.state = 'done';
+      setBusy(false);
+    }
+    function play() {
+      clearTimers();
+      const id = ++run;
+      box.dataset.state = 'thinking';
+      label.textContent = 'Thinking…';
+      textEl.textContent = '';
+      setBusy(true);
+      if (isReduced()) { finish(id); return; }
+
+      const THINK_MS = 950;
+      const TOKEN_MS = 38;
+      // Status row swaps once, while the first tokens are already arriving.
+      timers.add(setTimeout(() => {
+        if (id !== run) return;
+        label.textContent = 'Thought for 2.3s';
+        box.dataset.state = 'streaming';
+      }, THINK_MS - 120));
+
+      tokens.forEach((_, i) => {
+        timers.add(setTimeout(() => {
+          if (id !== run) return;
+          textEl.textContent = tokens.slice(0, i + 1).join('');
+          if (i === tokens.length - 1) finish(id);
+        }, THINK_MS + i * TOKEN_MS));
+      });
+    }
+
+    $('[data-replay]', card).addEventListener('click', play);
+    // If the user turns on reduced motion mid-stream, settle immediately.
+    window.addEventListener('pageml:reducechange', (e) => {
+      if (e.detail.reduced && box.dataset.state !== 'done') { clearTimers(); finish(run); }
+    });
+    play();
+  }
+
+  /* ---------- A2 · Message entrance, copy swap, ripples ---------- */
+  function initMessage() {
+    const card = $('[data-demo="message"]');
+    const msg = $('[data-role="msg"]', card);
+    const copyBtn = $('[data-role="copy"]', card);
+    const regenBtn = $('[data-role="regen"]', card);
+    const hint = $('[data-role="hint"]', card);
+    const live = $('[data-role="live"]', card);
+    const answer = $('.msg-text', card).textContent.trim();
+    let copyTimer = 0;
+    let run = 0;
+    let seen = false;
+
+    function enter() { restartClass(msg, 'enter'); }
+
+    function resetCopy() {
+      copyBtn.dataset.copied = 'false';
+      copyBtn.setAttribute('aria-label', 'Copy answer');
+    }
+
+    // The reply enters once when it scrolls into view; Replay and Regenerate run it again.
+    whenVisible(card, () => { if (!seen) { seen = true; enter(); } }, 0.25);
+
+    copyBtn.addEventListener('click', () => {
+      let copied = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(answer).then(() => {}, () => {});
+          copied = true;
+        }
+      } catch (_) { copied = false; }
+      copyBtn.dataset.copied = 'true';
+      copyBtn.setAttribute('aria-label', 'Copied');
+      live.textContent = copied ? 'Answer copied to clipboard.' : 'Answer copied.';
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(resetCopy, 1800);
+    });
+
+    regenBtn.addEventListener('click', () => {
+      const id = ++run;
+      live.textContent = 'Regenerating answer.';
+      enter();
+      if (isReduced()) { live.textContent = 'Answer regenerated.'; return; }
+      setTimeout(() => { if (id === run) live.textContent = 'Answer regenerated.'; }, 230);
+    });
+
+    $('[data-replay]', card).addEventListener('click', () => {
+      resetCopy();
+      hint.textContent = 'Regenerate replays the entrance';
+      live.textContent = 'Reply entered.';
+      enter();
+    });
+  }
+
+  // Ripple for primary actions — pointer only, skipped for keyboard and reduced motion.
+  function initRipples() {
+    doc.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.pointerType === '') return;
+      const btn = e.target.closest('.btn--ripple');
+      if (!btn || btn.disabled || isReduced()) return;
+      const rect = btn.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height) * 2.2;
+      const ink = doc.createElement('span');
+      ink.className = 'ripple';
+      ink.style.width = ink.style.height = size + 'px';
+      ink.style.left = (e.clientX - rect.left - size / 2) + 'px';
+      ink.style.top = (e.clientY - rect.top - size / 2) + 'px';
+      btn.appendChild(ink);
+      const remove = () => ink.remove();
+      ink.addEventListener('animationend', remove, { once: true });
+      setTimeout(remove, 900);
+    });
+  }
+
+  /* ---------- A3 · Suggestion chips + reaction pop ---------- */
+  function initChips() {
+    const card = $('[data-demo="chips"]');
+    const row = $('[data-role="chips"]', card);
+    const picked = $('[data-role="picked"]', card);
+    const like = $('[data-role="like"]', card);
+    const count = $('[data-role="count"]', card);
+    const chips = $$('.chip', row);
+    let seen = false;
+    let likes = 0;
+
+    function stagger() { restartClass(row, 'is-stagger'); }
+
+    chips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        chips.forEach((c) => c.classList.toggle('is-picked', c === chip));
+        picked.textContent = 'Picked: ';
+        const strong = doc.createElement('b');
+        strong.textContent = chip.textContent;
+        picked.append(strong, ' — added to the composer.');
+      });
+    });
+
+    like.addEventListener('click', () => {
+      const on = like.getAttribute('aria-pressed') !== 'true';
+      like.setAttribute('aria-pressed', String(on));
+      likes += on ? 1 : -1;
+      count.textContent = (12 + likes) + (likes === 1 ? ' person found this helpful' : ' found this helpful');
+    });
+
+    whenVisible(row, () => { if (!seen) { seen = true; stagger(); } }, 0.4);
+    $('[data-replay]', card).addEventListener('click', stagger);
+  }
+
+  /* ---------- B4 + B7 · Measured tablists (horizontal + vertical) ---------- */
+  function initTablist({ card, list, vertical }) {
+    const tabs = $$('[role="tab"]', list);
+    const thumb = list.querySelector(vertical ? '.vseg-thumb' : '.seg-thumb');
+    let active = Math.max(0, tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true'));
+
+    function measure() {
+      const tab = tabs[active];
+      if (!tab) return;
+      const box = list.getBoundingClientRect();
+      const r = tab.getBoundingClientRect();
+      if (vertical) {
+        thumb.style.setProperty('--y', (r.top - box.top - list.clientTop + list.scrollTop) + 'px');
+        thumb.style.setProperty('--h', r.height + 'px');
+      } else {
+        thumb.style.setProperty('--x', (r.left - box.left - list.clientLeft + list.scrollLeft) + 'px');
+        thumb.style.setProperty('--w', r.width + 'px');
+      }
+    }
+
+    function select(i, { focus = false, force = false } = {}) {
+      const next = (i + tabs.length) % tabs.length;
+      const changed = next !== active;
+      active = next;
+      tabs.forEach((t, k) => {
+        const on = k === next;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        const panel = doc.getElementById(t.getAttribute('aria-controls'));
+        if (!panel) return;
+        if (on) {
+          panel.hidden = false;
+          if (changed || force) restartClass(panel, 'is-entering');
+        } else {
+          panel.hidden = true;
+          panel.classList.remove('is-entering');
+        }
+      });
+      measure();
+      if (focus) tabs[next].focus();
+    }
+
+    list.addEventListener('click', (e) => {
+      const tab = e.target.closest('[role="tab"]');
+      if (tab) select(tabs.indexOf(tab));
+    });
+
+    list.addEventListener('keydown', (e) => {
+      const cur = tabs.indexOf(doc.activeElement);
+      if (cur < 0) return;
+      let next = null;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = cur + 1;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = cur - 1;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = tabs.length - 1;
+      if (next === null) return;
+      e.preventDefault();
+      select(next, { focus: true });
+    });
+
+    if ('ResizeObserver' in window) new ResizeObserver(measure).observe(list);
+    window.addEventListener('resize', measure);
+
+    // First paint: place the thumb without animating, then allow transitions.
+    select(active);
+    raf2(() => { list.classList.remove('is-measuring'); measure(); });
+
+    $('[data-replay]', card).addEventListener('click', () => select(0, { force: true }));
+  }
+
+  /* ---------- B5 · Dialog + bottom sheet (robust enter/exit classes) ---------- */
+  function initOverlays() {
+    const card = $('[data-demo="overlays"]');
+    const dialogEl = doc.getElementById('demoDialog');
+    const sheetEl = doc.getElementById('demoSheet');
+    const exitMs = 170; // 160ms exit + a frame of slack
+
+    function wire(dlg, trigger, enterAttr) {
+      let invoker = null;
+      let closeTimer = 0;
+
+      function open() {
+        if (dlg.open) return;
+        clearTimeout(closeTimer);
+        invoker = trigger || (doc.activeElement instanceof HTMLElement ? doc.activeElement : null);
+        dlg.classList.remove('is-closing');
+        dlg.classList.add('is-entering');
+        dlg.showModal(); // native modal: top layer, inert background, focus trap, Esc → cancel
+        if (isReduced()) { dlg.classList.remove('is-entering'); return; }
+        raf2(() => { dlg.classList.remove('is-entering'); });
+      }
+
+      function close() {
+        if (!dlg.open || dlg.classList.contains('is-closing')) return;
+        const finish = () => {
+          clearTimeout(closeTimer);
+          dlg.classList.remove('is-closing', 'is-entering');
+          if (dlg.open) dlg.close();
+        };
+        if (isReduced()) { finish(); return; }
+        dlg.classList.add('is-closing');
+        closeTimer = setTimeout(finish, exitMs);
+      }
+
+      trigger.addEventListener('click', open);
+      dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+      dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); }); // backdrop clicks target the dialog itself
+      dlg.addEventListener('close', () => {
+        dlg.classList.remove('is-closing', 'is-entering');
+        if (invoker && doc.contains(invoker)) invoker.focus({ preventScroll: true });
+      });
+      $$('[data-close]', dlg).forEach((btn) => btn.addEventListener('click', close));
+      dlg.openAnimated = open;
+      dlg.closeAnimated = close;
+      dlg.dataset.enter = enterAttr;
+    }
+
+    wire(dialogEl, $('[data-role="open-dialog"]', card), 'scale .97 + 8px rise + backdrop fade · 220ms');
+    wire(sheetEl, $('[data-role="open-sheet"]', card), 'translateY 100% + --ease-drawer · 240ms');
+
+    // Replay demonstrates the dialog entrance.
+    $('[data-replay]', card).addEventListener('click', () => dialogEl.openAnimated());
+  }
+
+  /* ---------- B6 · Command palette (cmdk pattern) ---------- */
+  function initPalette() {
+    const card = $('[data-demo="palette"]');
+    const dlg = doc.getElementById('demoPalette');
+    const input = doc.getElementById('palInput');
+    const list = doc.getElementById('palList');
+    const last = $('[data-role="last"]', card);
+    const openBtn = $('[data-role="open-palette"]', card);
+    const data = [
+      { group: 'Pages', items: [
+        { id: 'pal-open-library', icon: 'i-book', name: 'Open Library', meta: 'G then H' },
+        { id: 'pal-open-chat', icon: 'i-chat', name: 'Open Chat', meta: 'G then C' },
+        { id: 'pal-study-flashcards', icon: 'i-cards', name: 'Study flashcards', meta: 'G then F' },
+        { id: 'pal-start-quiz', icon: 'i-quiz', name: 'Start a quiz', meta: 'G then Q' },
+      ] },
+      { group: 'Actions', items: [
+        { id: 'pal-upload', icon: 'i-upload-file', name: 'Upload a document', meta: 'PDF' },
+        { id: 'pal-new-lesson', icon: 'i-plus', name: 'New lesson from page', meta: 'N' },
+        { id: 'pal-smartnotes', icon: 'i-doc', name: 'Generate SmartNotes', meta: 'S' },
+        { id: 'pal-share', icon: 'i-share', name: 'Share this lesson', meta: '' },
+      ] },
+      { group: 'Settings', items: [
+        { id: 'pal-settings', icon: 'i-settings', name: 'Open settings', meta: 'Ctrl + ,' },
+        { id: 'pal-motion', icon: 'i-refresh', name: 'Toggle reduce motion', meta: '', action: 'reduce' },
+      ] },
+    ];
+    const items = [];
+    const groups = [];
+    let visible = [];
+    let activeI = -1;
+    let invoker = null;
+    let closeTimer = 0;
+
+    data.forEach((g) => {
+      const head = doc.createElement('li');
+      head.className = 'pal-group';
+      head.setAttribute('role', 'presentation');
+      head.textContent = g.group;
+      list.appendChild(head);
+      const groupItems = [];
+      g.items.forEach((d) => {
+        const el = doc.createElement('li');
+        el.className = 'pal-item';
+        el.id = d.id;
+        el.setAttribute('role', 'option');
+        el.setAttribute('aria-selected', 'false');
+        el.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#' + d.icon + '"/></svg><span class="pal-name"></span>' +
+          (d.meta ? '<span class="pal-meta"></span>' : '');
+        $('.pal-name', el).textContent = d.name;
+        if (d.meta) $('.pal-meta', el).textContent = d.meta;
+        list.appendChild(el);
+        const item = { ...d, el };
+        items.push(item);
+        groupItems.push(item);
+      });
+      groups.push({ head, items: groupItems });
+    });
+    const empty = doc.createElement('li');
+    empty.className = 'pal-empty';
+    empty.setAttribute('role', 'presentation');
+    empty.hidden = true;
+    list.appendChild(empty);
+
+    function setActive(i, scroll = false) {
+      activeI = i;
+      items.forEach((it) => {
+        const on = visible[i] === it;
+        it.el.classList.toggle('is-active', on);
+        it.el.setAttribute('aria-selected', String(on));
+      });
+      const cur = visible[i];
+      if (cur) {
+        input.setAttribute('aria-activedescendant', cur.id);
+        if (scroll) cur.el.scrollIntoView({ block: 'nearest' });
+      } else {
+        input.removeAttribute('aria-activedescendant');
+      }
+    }
+
+    function filter() {
+      const q = input.value.trim().toLowerCase();
+      visible = [];
+      items.forEach((it) => {
+        const hit = !q || it.name.toLowerCase().includes(q);
+        it.el.hidden = !hit;
+        if (hit) visible.push(it);
+      });
+      groups.forEach((g) => {
+        g.head.hidden = !g.items.some((it) => !it.el.hidden);
+      });
+      empty.hidden = visible.length > 0;
+      empty.textContent = visible.length ? '' : 'No commands match “' + input.value.trim() + '”.';
+      setActive(visible.length ? 0 : -1);
+    }
+
+    function open(instant) {
+      if (dlg.open) return;
+      clearTimeout(closeTimer);
+      invoker = doc.activeElement instanceof HTMLElement ? doc.activeElement : openBtn;
+      input.value = '';
+      filter();
+      // Keyboard opens are instant; pointer opens get the 140ms fade.
+      if (instant) dlg.setAttribute('data-instant', '');
+      else dlg.removeAttribute('data-instant');
+      dlg.showModal();
+      input.setAttribute('aria-expanded', 'true');
+      input.focus();
+      list.scrollTop = 0;
+    }
+
+    function restoreFocus() {
+      if (invoker && doc.contains(invoker)) invoker.focus({ preventScroll: true });
+    }
+
+    function closeNow() {
+      if (!dlg.open) return;
+      dlg.close();
+    }
+
+    function run(it) {
+      const name = it.name;
+      if (it.action === 'reduce') {
+        const toggle = doc.getElementById('reduceToggle');
+        if (!toggle.disabled) toggle.click();
+      }
+      dlg.close();
+      last.textContent = 'Ran ';
+      const b = doc.createElement('b');
+      b.textContent = name;
+      last.append(b, '.');
+      restoreFocus();
+    }
+
+    input.addEventListener('input', filter);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!visible.length) return;
+        const dir = e.key === 'ArrowDown' ? 1 : -1;
+        setActive((activeI + dir + visible.length) % visible.length, true);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        if (visible.length) setActive(0, true);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        if (visible.length) setActive(visible.length - 1, true);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (visible[activeI]) run(visible[activeI]);
+      }
+    });
+    dlg.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); closeNow(); }
+    });
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); closeNow(); });
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) closeNow(); });
+    dlg.addEventListener('close', () => {
+      input.setAttribute('aria-expanded', 'false');
+      restoreFocus();
+    });
+
+    list.addEventListener('pointermove', (e) => {
+      const el = e.target.closest('.pal-item');
+      if (!el || el.hidden) return;
+      const idx = visible.findIndex((it) => it.el === el);
+      if (idx >= 0 && idx !== activeI) setActive(idx);
+    });
+    list.addEventListener('click', (e) => {
+      const el = e.target.closest('.pal-item');
+      if (!el || el.hidden) return;
+      const idx = visible.findIndex((it) => it.el === el);
+      if (idx >= 0) run(visible[idx]);
+    });
+    $$('[data-close]', dlg).forEach((b) => b.addEventListener('click', closeNow));
+
+    doc.addEventListener('keydown', (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if ((e.key || '').toLowerCase() !== 'k' && e.code !== 'KeyK') return;
+      if (doc.getElementById('demoDialog').open || doc.getElementById('demoSheet').open) return;
+      e.preventDefault();
+      if (dlg.open) closeNow();
+      else open(true);
+    });
+
+    openBtn.addEventListener('click', () => open(false));
+    // The card's Replay uses the pointer-style entrance so the 140ms fade can be seen.
+    $('[data-replay]', card).addEventListener('click', () => open(false));
+    input.setAttribute('aria-expanded', 'false');
+    dlg.paletteOpen = open;
+  }
+
+  /* ---------- C8 · Flashcard 3D flip + SRS rating ---------- */
+  function initFlashcards() {
+    const card = $('[data-demo="flashcard"]');
+    const fc = $('[data-role="fc"]', card);
+    const swap = $('[data-role="swap"]', card);
+    const flip = $('[data-role="flip"]', card);
+    const front = $('[data-role="front"]', card);
+    const back = $('[data-role="back"]', card);
+    const qEl = $('[data-role="question"]', card);
+    const aEl = $('[data-role="answer"]', card);
+    const countEl = $('[data-role="count"]', card);
+    const bar = $('[data-role="bar"]', card);
+    const status = $('[data-role="status"]', card);
+    const done = $('[data-role="done"]', card);
+    const summary = $('[data-role="summary"]', card);
+    const rateRow = $('.rate-row', card);
+    const rates = $$('.rate', card);
+    const INTRO = 'Flip the card, then rate your recall.';
+    const DECK = [
+      { q: 'What does a p-value actually measure?', a: 'The probability of seeing data at least this extreme, assuming the null hypothesis is true — not the probability that the null is true.' },
+      { q: 'In osmosis, which way does water move?', a: 'From the side with higher water potential (more dilute) to the side with lower water potential (more concentrated), across a semi-permeable membrane.' },
+      { q: 'What is opportunity cost?', a: 'The value of the next-best alternative you give up when you make a choice.' },
+    ];
+    let index = 0;
+    let flipped = false;
+    let busy = false;
+    let ratings = [];
+    let run = 0;
+    let timer = 0;
+
+    function setFlip(on) {
+      flipped = on;
+      flip.dataset.flipped = String(on);
+      front.inert = on;
+      back.inert = !on;
+    }
+
+    function resetButtons() {
+      rates.forEach((b) => { b.disabled = false; b.removeAttribute('data-chosen'); });
+    }
+
+    function showCard() {
+      const item = DECK[index];
+      qEl.textContent = item.q;
+      aEl.textContent = item.a;
+      countEl.textContent = 'Card ' + (index + 1) + ' / ' + DECK.length;
+      bar.style.transform = 'scaleX(' + (index / DECK.length) + ')';
+      setFlip(false);
+      resetButtons();
+    }
+
+    function toggleFlip() {
+      if (busy || !done.hidden) return;
+      const on = !flipped;
+      setFlip(on);
+      status.textContent = on
+        ? 'Answer shown. Rate your recall: 1 Again, 2 Hard, 3 Good, 4 Easy.'
+        : INTRO;
+    }
+
+    function rate(i) {
+      const btn = rates[i];
+      if (busy || !done.hidden || !btn) return;
+      busy = true;
+      const id = ++run;
+      ratings[index] = btn.dataset.label + ' (' + btn.dataset.interval + ')';
+      rates.forEach((b) => { b.disabled = true; });
+      btn.setAttribute('data-chosen', '');
+      status.textContent = 'Rated ' + btn.dataset.label + ' — next review in ' + btn.dataset.interval + '.';
+
+      const advance = () => {
+        if (id !== run) return;
+        busy = false;
+        btn.removeAttribute('data-chosen');
+        resetButtons();
+        index += 1;
+        if (index >= DECK.length) {
+          bar.style.transform = 'scaleX(1)';
+          swap.hidden = true;
+          rateRow.hidden = true;
+          done.hidden = false;
+          summary.textContent = 'Your ratings: ' + ratings.join(' · ') + '.';
+          status.textContent = 'Deck complete — ' + DECK.length + ' of ' + DECK.length + ' reviewed.';
+          return;
+        }
+        showCard();
+        restartClass(swap, 'is-in');
+        status.textContent = 'Card ' + (index + 1) + ' of ' + DECK.length + '. ' + INTRO;
+      };
+
+      if (isReduced()) advance();
+      else {
+        clearTimeout(timer);
+        timer = setTimeout(advance, 220);
+      }
+    }
+
+    function restartDeck(announce) {
+      clearTimeout(timer);
+      run += 1;
+      busy = false;
+      index = 0;
+      ratings = [];
+      done.hidden = true;
+      swap.hidden = false;
+      rateRow.hidden = false;
+      showCard();
+      restartClass(swap, 'is-in');
+      status.textContent = announce ? 'Deck restarted. ' + INTRO : INTRO;
+    }
+
+    front.addEventListener('click', () => { if (!flipped) toggleFlip(); });
+    back.addEventListener('click', () => { if (flipped) toggleFlip(); });
+    rates.forEach((b, i) => b.addEventListener('click', () => rate(i)));
+    $('[data-role="restart"]', card).addEventListener('click', () => {
+      restartDeck(true);
+      front.focus({ preventScroll: true });
+    });
+    fc.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.code === 'Space') {
+        if (e.target.closest('button')) return; // native button activation handles flips and ratings
+        e.preventDefault();
+        toggleFlip();
+      } else if (e.key >= '1' && e.key <= '4') {
+        e.preventDefault();
+        rate(Number(e.key) - 1);
+      }
+    });
+    $('[data-replay]', card).addEventListener('click', () => restartDeck(false));
+
+    showCard();
+  }
+
+  /* ---------- C9 · Quiz option feedback ---------- */
+  function initQuiz() {
+    const card = $('[data-demo="quiz"]');
+    const form = $('[data-role="quiz"]', card);
+    const qnum = $('[data-role="qnum"]', form);
+    const qEl = $('[data-role="question"]', form);
+    const optsEl = $('[data-role="opts"]', form);
+    const explain = $('[data-role="explain"]', form);
+    const verdict = $('[data-role="verdict"]', form);
+    const answerEl = $('[data-role="answer"]', form);
+    const live = $('[data-role="live"]', form);
+    const nextBtn = $('[data-role="next"]', form);
+    const nextLabel = $('[data-role="next-label"]', form);
+    const QUIZ = [
+      {
+        q: 'A red blood cell is placed in very salty water. What happens to it?',
+        opts: ['It swells and bursts', 'It shrinks', 'It stays the same size'],
+        answer: 1,
+        explanation: 'Very salty water is hypertonic to the cell: the solute concentration outside is higher, so water leaves the cell by osmosis and it shrinks (crenates).',
+      },
+      {
+        q: 'How do enzymes speed up a reaction?',
+        opts: ['They raise the temperature of the cell', 'They lower the activation energy needed', 'They are consumed as the reaction proceeds'],
+        answer: 1,
+        explanation: 'Enzymes provide an alternative pathway with a lower activation energy. They are catalysts, so they come out of the reaction unchanged.',
+      },
+    ];
+    let index = 0;
+    let locked = false;
+    let run = 0;
+
+    function render(announce) {
+      const item = QUIZ[index];
+      locked = false;
+      run += 1;
+      qnum.textContent = 'Question ' + (index + 1) + ' of ' + QUIZ.length;
+      qEl.textContent = item.q;
+      optsEl.textContent = '';
+      explain.classList.remove('is-open');
+      verdict.textContent = '';
+      verdict.removeAttribute('data-kind');
+      answerEl.textContent = '';
+      nextLabel.textContent = index === QUIZ.length - 1 ? 'Restart quiz' : 'Next question';
+      nextBtn.hidden = true;
+      live.textContent = announce ? 'Question ' + (index + 1) + ' of ' + QUIZ.length + '. ' + item.q : '';
+
+      item.opts.forEach((text, i) => {
+        const label = doc.createElement('label');
+        label.className = 'quiz-opt';
+        const input = doc.createElement('input');
+        input.type = 'radio';
+        input.name = 'quiz-q' + index;
+        input.value = String(i);
+        const key = doc.createElement('span');
+        key.className = 'quiz-key';
+        key.setAttribute('aria-hidden', 'true');
+        key.textContent = 'ABCD'.charAt(i);
+        const span = doc.createElement('span');
+        span.className = 'quiz-text';
+        span.textContent = text;
+        const mark = doc.createElement('span');
+        mark.className = 'quiz-mark';
+        mark.setAttribute('aria-hidden', 'true');
+        mark.innerHTML = '<svg class="ic m-ok"><use href="#i-check"/></svg><svg class="ic m-bad"><use href="#i-x"/></svg>';
+        label.append(input, key, span, mark);
+        optsEl.appendChild(label);
+        input.addEventListener('change', () => { if (!locked && input.checked) judge(i); });
+      });
+    }
+
+    function judge(chosen) {
+      if (locked) return;
+      locked = true;
+      const id = ++run;
+      const item = QUIZ[index];
+      const correct = chosen === item.answer;
+      const labels = $$('.quiz-opt', optsEl);
+
+      $$('input', optsEl).forEach((inp) => { inp.disabled = true; });
+      labels.forEach((l, k) => {
+        if (k === chosen) l.setAttribute('data-result', correct ? 'correct' : 'wrong');
+        else if (!correct && k === item.answer) l.classList.add('is-answer');
+        else l.classList.add('is-dim');
+      });
+
+      verdict.textContent = correct ? 'Correct' : 'Not quite';
+      verdict.setAttribute('data-kind', correct ? 'correct' : 'wrong');
+      answerEl.textContent = item.explanation;
+      explain.classList.add('is-open');
+      live.textContent = correct
+        ? 'Correct. ' + item.explanation
+        : 'Not quite. The correct answer is “' + item.opts[item.answer] + '”. ' + item.explanation;
+      nextLabel.textContent = index === QUIZ.length - 1 ? 'Restart quiz' : 'Next question';
+      nextBtn.hidden = false;
+
+      if (isReduced()) nextBtn.focus({ preventScroll: true });
+      else setTimeout(() => { if (id === run) nextBtn.focus({ preventScroll: true }); }, 210);
+    }
+
+    nextBtn.addEventListener('click', () => {
+      index = (index + 1) % QUIZ.length;
+      render(true);
+    });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!nextBtn.hidden) nextBtn.click();
+    });
+    $('[data-replay]', card).addEventListener('click', () => {
+      index = 0;
+      render(true);
+    });
+
+    render(false);
+  }
+
+  /* ---------- C10 · Carousel with native scroll-snap ---------- */
+  function initCarousel() {
+    const card = $('[data-demo="carousel"]');
+    const car = $('[data-role="carousel"]', card);
+    const view = $('[data-role="view"]', card);
+    const slides = $$('.car-slide', view);
+    const dots = $$('.car-dot', card);
+    const prev = $('[data-dir="-1"]', card);
+    const next = $('[data-dir="1"]', card);
+    const live = $('[data-role="live"]', card);
+    let index = 0;
+    let ticking = false;
+    let liveTimer = 0;
+
+    const leftOf = (i) => slides[i].offsetLeft - slides[0].offsetLeft;
+
+    function paint(nextIndex, announce) {
+      const changed = nextIndex !== index;
+      index = nextIndex;
+      slides.forEach((s, k) => s.classList.toggle('is-active', k === index));
+      dots.forEach((d, k) => {
+        if (k === index) d.setAttribute('aria-current', 'true');
+        else d.removeAttribute('aria-current');
+      });
+      prev.disabled = index === 0;
+      next.disabled = index === slides.length - 1;
+      if (changed && announce) {
+        clearTimeout(liveTimer);
+        liveTimer = setTimeout(() => {
+          live.textContent = 'Slide ' + (index + 1) + ' of ' + slides.length + ' — ' + (slides[index].querySelector('h4')?.textContent || '');
+        }, 150);
+      }
+    }
+
+    function nearest() {
+      const center = view.scrollLeft + view.clientWidth / 2;
+      let best = 0;
+      let bestDist = Infinity;
+      slides.forEach((s, k) => {
+        const mid = leftOf(k) + s.offsetWidth / 2;
+        const dist = Math.abs(mid - center);
+        if (dist < bestDist) { bestDist = dist; best = k; }
+      });
+      return best;
+    }
+
+    function goTo(i) {
+      const target = clamp(i, 0, slides.length - 1);
+      view.scrollTo({ left: leftOf(target), behavior: isReduced() ? 'instant' : 'smooth' });
+    }
+
+    view.addEventListener('scroll', () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        const near = nearest();
+        if (near !== index) paint(near, true);
+      });
+    }, { passive: true });
+
+    dots.forEach((d, i) => d.addEventListener('click', () => goTo(i)));
+    prev.addEventListener('click', () => goTo(index - 1));
+    next.addEventListener('click', () => goTo(index + 1));
+    car.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); goTo(index + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(index - 1); }
+      else if (e.key === 'Home') { e.preventDefault(); goTo(0); }
+      else if (e.key === 'End') { e.preventDefault(); goTo(slides.length - 1); }
+    });
+
+    if ('ResizeObserver' in window) {
+      let lastW = view.clientWidth;
+      new ResizeObserver(() => {
+        if (view.clientWidth === lastW) return;
+        lastW = view.clientWidth;
+        view.scrollTo({ left: leftOf(index), behavior: 'instant' });
+      }).observe(view);
+    }
+
+    $('[data-replay]', card).addEventListener('click', () => goTo(0));
+    paint(0, false);
+  }
+
+  /* ---------- C11 · Audio bar with equalizer + native ranges ---------- */
+  function initAudio() {
+    const card = $('[data-demo="audio"]');
+    const box = $('[data-role="audio"]', card);
+    const playBtn = $('[data-role="play"]', card);
+    const seek = $('[data-role="seek"]', card);
+    const vol = $('[data-role="vol"]', card);
+    const cur = $('[data-role="cur"]', card);
+    const remaining = $('[data-role="remaining"]', card);
+    const note = $('[data-role="note"]', card);
+    const TOTAL = 225;
+    const START = 72;
+    let playing = false;
+    let time = START;
+    let ticker = 0;
+
+    const fmt = (s) => Math.floor(s / 60) + ':' + pad2(Math.round(s) % 60);
+
+    function paintFill(input) {
+      const min = Number(input.min || 0);
+      const max = Number(input.max || 100);
+      const p = max > min ? ((Number(input.value) - min) / (max - min)) * 100 : 0;
+      input.style.setProperty('--fill', p.toFixed(2) + '%');
+    }
+
+    function render() {
+      seek.value = String(time);
+      paintFill(seek);
+      cur.textContent = fmt(time);
+      remaining.textContent = '−' + fmt(TOTAL - time);
+      seek.setAttribute('aria-valuetext', fmt(time) + ' of ' + fmt(TOTAL));
+      paintFill(vol);
+      vol.setAttribute('aria-valuetext', vol.value + ' percent');
+      note.textContent = playing ? 'Playing · silent UI demo' : 'Paused · silent UI demo';
+    }
+
+    function stopTicker() {
+      if (ticker) { clearInterval(ticker); ticker = 0; }
+    }
+
+    function setPlaying(on) {
+      playing = on;
+      box.dataset.playing = String(on);
+      playBtn.setAttribute('aria-label', on ? 'Pause audio summary' : 'Play audio summary');
+      stopTicker();
+      if (on) {
+        ticker = setInterval(() => {
+          time += 1;
+          if (time >= TOTAL) { time = TOTAL; setPlaying(false); return; }
+          render();
+        }, 1000);
+      }
+      render();
+    }
+
+    playBtn.addEventListener('click', () => {
+      if (!playing && time >= TOTAL) time = 0;
+      setPlaying(!playing);
+    });
+    seek.addEventListener('input', () => { time = clamp(Number(seek.value), 0, TOTAL); render(); });
+    vol.addEventListener('input', render);
+    $('[data-replay]', card).addEventListener('click', () => { time = START; setPlaying(false); });
+    render();
+  }
+
+  /* ---------- C12 · Mindmap pan / zoom / fit ---------- */
+  function initMindmap() {
+    const card = $('[data-demo="mindmap"]');
+    const mm = $('[data-role="mm"]', card);
+    const view = $('[data-role="view"]', card);
+    const world = $('[data-role="world"]', card);
+    const zoomLabel = $('[data-role="zoom-label"]', card);
+    const W = 640;
+    const H = 360;
+    const MIN_K = 0.45;
+    const MAX_K = 2.2;
+    let k = 1;
+    let x = 0;
+    let y = 0;
+    let animTimer = 0;
+    let dragging = false;
+    let startX = 0;
+    let startY = 0;
+    let seen = false;
+
+    // One transformed world layer: translate3d + scale, transform-origin 0 0.
+    function apply(animate) {
+      world.style.setProperty('--x', x.toFixed(2) + 'px');
+      world.style.setProperty('--y', y.toFixed(2) + 'px');
+      world.style.setProperty('--k', k.toFixed(4));
+      zoomLabel.textContent = Math.round(k * 100) + '%';
+      clearTimeout(animTimer);
+      if (animate && !isReduced()) {
+        world.classList.add('is-animating');
+        animTimer = setTimeout(() => world.classList.remove('is-animating'), 230);
+      } else {
+        world.classList.remove('is-animating');
+      }
+    }
+
+    function fit(animate = true) {
+      const vw = view.clientWidth;
+      const vh = view.clientHeight;
+      if (!vw || !vh) return;
+      const pad = 14;
+      k = clamp(Math.min((vw - pad * 2) / W, (vh - pad * 2) / H), MIN_K, 1.25);
+      x = (vw - W * k) / 2;
+      y = (vh - H * k) / 2;
+      apply(animate);
+    }
+
+    function zoomAt(factor, cx, cy, animate = false) {
+      const nextK = clamp(k * factor, MIN_K, MAX_K);
+      if (nextK === k) return;
+      const wx = (cx - x) / k;
+      const wy = (cy - y) / k;
+      x = cx - wx * nextK;
+      y = cy - wy * nextK;
+      k = nextK;
+      apply(animate);
+    }
+
+    function zoomCenter(factor) {
+      zoomAt(factor, view.clientWidth / 2, view.clientHeight / 2, true);
+    }
+
+    view.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const rect = view.getBoundingClientRect();
+      zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - rect.left, e.clientY - rect.top, false);
+    }, { passive: false });
+
+    view.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      dragging = true;
+      startX = e.clientX - x;
+      startY = e.clientY - y;
+      view.classList.add('is-dragging');
+      try { view.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    view.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      x = e.clientX - startX;
+      y = e.clientY - startY;
+      apply(false);
+    });
+    const endDrag = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      view.classList.remove('is-dragging');
+      try { view.releasePointerCapture(e.pointerId); } catch (_) {}
+    };
+    view.addEventListener('pointerup', endDrag);
+    view.addEventListener('pointercancel', endDrag);
+
+    view.addEventListener('keydown', (e) => {
+      const step = 36;
+      if (e.key === 'ArrowLeft') x += step;
+      else if (e.key === 'ArrowRight') x -= step;
+      else if (e.key === 'ArrowUp') y += step;
+      else if (e.key === 'ArrowDown') y -= step;
+      else if (e.key === '+' || e.key === '=') { zoomCenter(1.2); e.preventDefault(); return; }
+      else if (e.key === '-') { zoomCenter(1 / 1.2); e.preventDefault(); return; }
+      else if (e.key === '0') { fit(true); e.preventDefault(); return; }
+      else return;
+      e.preventDefault();
+      apply(false);
+    });
+
+    $('[data-role="zoom-in"]', card).addEventListener('click', () => zoomCenter(1.2));
+    $('[data-role="zoom-out"]', card).addEventListener('click', () => zoomCenter(1 / 1.2));
+    $('[data-role="fit"]', card).addEventListener('click', () => fit(true));
+
+    if ('ResizeObserver' in window) {
+      let lastW = 0;
+      let lastH = 0;
+      new ResizeObserver(() => {
+        if (view.clientWidth === lastW && view.clientHeight === lastH) return;
+        lastW = view.clientWidth;
+        lastH = view.clientHeight;
+        fit(false);
+      }).observe(view);
+    }
+
+    function reveal() { restartClass(mm, 'is-revealing'); }
+    whenVisible(view, () => { if (!seen) { seen = true; reveal(); } }, 0.3);
+    $('[data-replay]', card).addEventListener('click', () => { fit(false); reveal(); });
+
+    fit(false);
+  }
+
+  /* ---------- D13 · Same-document view transitions ---------- */
+  function initViewTransitions() {
+    const card = $('[data-demo="viewtransition"]');
+    const box = $('[data-role="vt"]', card);
+    const page = $('[data-role="page"]', box);
+    const tabs = $$('.vt-tab', box);
+    const tablist = $('.vt-tabs', box);
+    const announce = $('[data-role="announce"]', box);
+    const hashEl = $('[data-role="hash"]', box);
+    const apiEl = $('[data-role="api"]', box);
+    const supported = typeof doc.startViewTransition === 'function';
+    apiEl.textContent = supported ? 'View Transitions API' : 'Fallback transition';
+
+    const PAGES = {
+      library: {
+        label: 'Library', title: 'Your library', sub: '3 documents · synced 2 min ago', chip: 'library', kind: 'files',
+        body: [['Biology — Chapter 4.pdf', '24 pages'], ['Cell transport notes.pdf', '8 pages'], ['Osmosis lecture slides.pdf', '31 pages']],
+      },
+      studio: {
+        label: 'Studio', title: 'Study studio', sub: 'Osmosis · 3 learning sets', chip: 'studio', kind: 'tiles',
+        body: [['SmartNotes', '12 sections'], ['Flashcards', '24 cards'], ['Quiz', '10 questions'], ['Concept map', '9 nodes']],
+      },
+    };
+
+    let current = '';
+    let pending = '';
+    let lastAt = 0;
+    let active = null;
+    let runs = 0;
+
+    function render(name) {
+      const p = PAGES[name];
+      let body;
+      if (p.kind === 'files') {
+        body = '<div class="vt-files">' + p.body.map(([n, m]) =>
+          '<div class="vt-file"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg><span>' + n + '</span><em>' + m + '</em></div>').join('') + '</div>';
+      } else {
+        body = '<div class="vt-tiles">' + p.body.map(([n, m]) =>
+          '<div class="vt-tile"><strong>' + n + '</strong><span>' + m + '</span></div>').join('') + '</div>';
+      }
+      page.innerHTML =
+        '<div class="vt-head"><div><h3 data-role="vt-title" tabindex="-1">' + p.title + '</h3><p class="vt-sub">' + p.sub + '</p></div>' +
+        '<span class="vt-chip">#' + p.chip + '</span></div>' + body +
+        '<p class="vt-foot"><span>' + (p.kind === 'files' ? 'Pick a document to open it in Chat.' : 'All generated from one PDF.') + '</span></p>';
+      page.setAttribute('aria-labelledby', 'vt-tab-' + name);
+    }
+
+    function commit(name, updateHash) {
+      current = name;
+      render(name);
+      tabs.forEach((t) => {
+        const on = t.dataset.page === name;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+      });
+      box.dataset.page = name;
+      announce.textContent = 'Page: ' + PAGES[name].label;
+      hashEl.textContent = '#' + name;
+      if (updateHash) {
+        try { history.replaceState(null, '', '#' + name); } catch (_) { /* file:// in some browsers */ }
+      }
+    }
+
+    function skipActive() {
+      if (active) {
+        try { active.skipTransition(); } catch (_) {}
+        active = null;
+      }
+    }
+
+    function switchTo(name, { keyboard = false } = {}) {
+      // A transition's update callback runs a frame later, so the requested target counts as
+      // current immediately; otherwise a quick second click would be dropped as a no-op.
+      if (!PAGES[name] || name === (pending || current)) return;
+      const id = ++runs;
+      const now = performance.now();
+      const rapid = now - lastAt < 400;
+      lastAt = now;
+      page.classList.remove('is-fallback-in');
+      const useVT = supported && !isReduced() && !rapid && !keyboard;
+
+      if (useVT) {
+        pending = name;
+        skipActive();
+        try {
+          const t = doc.startViewTransition(() => {
+            // A newer switch may have landed before this callback ran; never overwrite it.
+            if (id !== runs) return;
+            pending = '';
+            commit(name, true);
+          });
+          active = t;
+          box.dataset.vt = 'view-transition';
+          t.ready.catch(() => {});
+          t.updateCallbackDone.catch(() => {});
+          t.finished.catch(() => {}).finally(() => {
+            if (active === t) active = null;
+            if (id === runs) box.dataset.vt = 'done';
+          });
+          return;
+        } catch (_) { /* fall through to the CSS fallback */ }
+      }
+
+      pending = '';
+      skipActive();
+      commit(name, true);
+      box.dataset.vt = 'fallback';
+      if (!isReduced()) restartClass(page, 'is-fallback-in');
+    }
+
+    tabs.forEach((t) => t.addEventListener('click', () => switchTo(t.dataset.page)));
+
+    tablist.addEventListener('keydown', (e) => {
+      const cur = tabs.indexOf(doc.activeElement);
+      if (cur < 0) return;
+      let next = null;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = cur + 1;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = cur - 1;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = tabs.length - 1;
+      if (next === null) return;
+      e.preventDefault();
+      const tab = tabs[(next + tabs.length) % tabs.length];
+      tab.focus();
+      switchTo(tab.dataset.page, { keyboard: true });
+    });
+
+    $('[data-replay]', card).addEventListener('click', () => switchTo(current === 'library' ? 'studio' : 'library'));
+
+    commit('library', false);
+  }
+
+  /* ---------- D14 · Kinetic type / mask reveal ---------- */
+  function initKinetic() {
+    const card = $('[data-demo="kinetic"]');
+    const km = $('[data-role="km"]', card);
+    let seen = false;
+    const play = () => restartClass(km, 'is-playing');
+    whenVisible(km, () => { if (!seen) { seen = true; play(); } }, 0.35);
+    $('[data-replay]', card).addEventListener('click', play);
+  }
+
+  /* ---------- D15 · SVG line draw + staggered grid ---------- */
+  function initSvgGrid() {
+    const card = $('[data-demo="svgdraw"]');
+    const sg = $('[data-role="sg"]', card);
+    let seen = false;
+    const play = () => restartClass(sg, 'is-playing');
+    whenVisible(sg, () => { if (!seen) { seen = true; play(); } }, 0.35);
+    $('[data-replay]', card).addEventListener('click', play);
+  }
+
+  /* ---------- D16 · Scroll-linked progress + quiet marquee ---------- */
+  function initProgress() {
+    const card = $('[data-demo="progress"]');
+    const box = $('[data-role="prog"]', card);
+    const scroller = $('[data-role="scroll"]', box);
+    const fill = $('[data-role="fill"]', box);
+    const pct = $('[data-role="pct"]', box);
+    const marquee = $('[data-role="marquee"]', box);
+    let ticking = false;
+    let marqueeVisible = false;
+
+    function paint() {
+      const max = scroller.scrollHeight - scroller.clientHeight;
+      const p = max > 0 ? clamp(scroller.scrollTop / max, 0, 1) : 0;
+      fill.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+      pct.textContent = Math.round(p * 100) + '% read';
+    }
+
+    scroller.addEventListener('scroll', () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => { ticking = false; paint(); });
+    }, { passive: true });
+
+    function syncMarquee() {
+      marquee.classList.toggle('is-run', marqueeVisible && !isReduced());
+    }
+
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        marqueeVisible = entries[0].isIntersecting;
+        syncMarquee();
+      }, { threshold: 0.25 });
+      io.observe(marquee);
+    } else {
+      marqueeVisible = true;
+      syncMarquee();
+    }
+    window.addEventListener('pageml:reducechange', syncMarquee);
+    window.addEventListener('resize', paint);
+
+    $('[data-replay]', card).addEventListener('click', () => {
+      scroller.scrollTo({ top: 0, behavior: 'instant' });
+      paint();
+    });
+    paint();
+  }
+
+  function boot() {
+    initStats();
+    initReduceMotion();
+    initStream();
+    initMessage();
+    initRipples();
+    initChips();
+    initTablist({ card: $('[data-demo="segment"]'), list: $('[data-demo="segment"] [data-role="seg"]'), vertical: false });
+    initTablist({ card: $('[data-demo="settings"]'), list: $('[data-demo="settings"] [data-role="vseg"]'), vertical: true });
+    initOverlays();
+    initPalette();
+    initFlashcards();
+    initQuiz();
+    initCarousel();
+    initAudio();
+    initMindmap();
+    initViewTransitions();
+    initKinetic();
+    initSvgGrid();
+    initProgress();
+    root.dataset.ready = 'true';
+  }
+
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+
+
+</body>
+</html>

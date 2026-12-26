@@ -1,7 +1,7 @@
 import { catalog } from '../litellm/index.ts';
 import { read_json } from '../http.ts';
 import {
-  provider_has, provider_ids, provider_label, provider_manual_env_names, provider_settings, provider_connection_envs, normalize_provider
+  provider_has, provider_ids, provider_label, provider_manual_env_names, provider_settings, provider_connection_envs, normalize_provider, provider_custom_base
 } from './index.ts';
 import { provider_branding } from './branding.ts';
 import {
@@ -19,7 +19,7 @@ const validate_discovery = (provider: string, settings: settings, env: env): URL
   try { base = new URL(settings.address); } catch { throw new ModelError('invalid model url'); }
   const local = settings.protocol === 'ollama', proxy = !!settings.proxy;
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname);
-  const custom_http = (provider === 'openai' || provider === 'leaflow') && env[provider === 'leaflow' ? 'LEAFLOW_BASE_URL' : 'OPENAI_BASE_URL'];
+  const custom_http = provider_custom_base(provider, env);
   if (base.username || base.password || base.search || base.hash || (base.protocol !== 'https:' && !((local || proxy || custom_http) && base.protocol === 'http:' && loopback))) throw new ModelError('invalid model url');
   if (!local && !settings.key && !(proxy && loopback)) throw new ModelError('model credentials missing');
   return base;

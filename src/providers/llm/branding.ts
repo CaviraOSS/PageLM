@@ -29,6 +29,8 @@ const accents: Record<string, string> = {
   atlara: '#f6c76b',
   atlascloud: '#7fb7ff',
   bf16: '#f0a6ca',
+  b16a: '#f6b85c',
+  infistar: '#7cc8ff',
   cloudgpu: '#74e0c1',
   hopscotch: '#ffd36e',
   infer: '#c3a6ff',
