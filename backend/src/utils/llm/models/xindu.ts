@@ -1,8 +1,6 @@
 import { ChatOpenAI } from '@langchain/openai'
 import { wrapChat } from './util'
-import type { MkLLM, Msg } from './types'
-
-export { makeEmbeddings } from './openai'
+import type { MkEmb, MkLLM, Msg } from './types'
 
 const XINDU_BASE_URL = 'https://xindu.xyz/v1'
 const XINDU_DEFAULT_MODEL = 'gpt-6.3-astra'
@@ -31,4 +29,9 @@ export const makeLLM: MkLLM = (cfg) => {
     return reply
   }
   return { invoke, call: invoke }
+}
+
+export const makeEmbeddings: MkEmb = () => {
+  // Chat-only providers defer to the model factory's EMB_PROVIDER selection.
+  throw new Error('xindu_chat_only')
 }

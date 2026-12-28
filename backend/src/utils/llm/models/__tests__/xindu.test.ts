@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { ChatOpenAI, OpenAIEmbeddings } from '@langchain/openai'
+import { OllamaEmbeddings } from '@langchain/ollama'
+import { config } from '../../../../config/env'
 import { makeModels } from '../index'
 import { makeLLM } from '../xindu'
 
@@ -8,10 +10,16 @@ vi.mock('@langchain/openai', () => ({
   OpenAIEmbeddings: vi.fn(),
 }))
 vi.mock('../../../../config/env', () => ({
-  config: { provider: 'xindu', xindu: ' xindu-key ', openai_embed: 'embedding-key' },
+  config: {
+    provider: 'xindu',
+    xindu: ' xindu-key ',
+    embeddings_provider: 'openai',
+    openai_embed: 'embedding-key',
+  },
 }))
 
 afterEach(() => {
+  config.embeddings_provider = 'openai'
   vi.clearAllMocks()
   vi.unstubAllEnvs()
 })
@@ -29,6 +37,13 @@ it('selects Xindu for chat and keeps embedding credentials separate', () => {
   expect(OpenAIEmbeddings).toHaveBeenCalledWith(
     expect.objectContaining({ apiKey: 'embedding-key' }),
   )
+})
+
+it('respects Ollama embeddings even when an OpenAI embedding key is present', () => {
+  config.embeddings_provider = 'ollama'
+  const { embeddings } = makeModels()
+  expect(embeddings).toBeInstanceOf(OllamaEmbeddings)
+  expect(OpenAIEmbeddings).not.toHaveBeenCalled()
 })
 
 it.each([undefined, '', '   '])(
