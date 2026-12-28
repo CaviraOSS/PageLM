@@ -32,7 +32,10 @@ it.each([
                   type: 'message',
                   role: 'assistant',
                   status: 'completed',
-                  content: [{ type: 'output_text', text: 'hello', annotations: [] }],
+                  content: [
+                    { type: 'output_text', text: 'hel', annotations: [] },
+                    { type: 'output_text', text: 'lo', annotations: [] },
+                  ],
                 },
               ],
             }
@@ -61,6 +64,7 @@ it.each([
       })
       const response = await llm.invoke([{ role: 'user', content: 'hi' }])
       expect(response.text).toBe('hello')
+      expect(response.content).toBe('hello')
       expect(requests).toEqual([['POST', path, 'Bearer xindu-test-key', model]])
     } finally {
       server.close()

@@ -1,6 +1,6 @@
 import { ChatOpenAI } from '@langchain/openai'
 import { wrapChat } from './util'
-import type { MkLLM } from './types'
+import type { MkLLM, Msg } from './types'
 
 export { makeEmbeddings } from './openai'
 
@@ -23,5 +23,12 @@ export const makeLLM: MkLLM = (cfg) => {
       project: null,
     },
   })
-  return wrapChat(llm)
+  const chat = wrapChat(llm)
+  const invoke = async (messages: Msg[]) => {
+    const reply = await chat.invoke(messages)
+    // Studio and ExamLab read content as a string. Responses can return several text blocks.
+    if (Array.isArray(reply.content)) reply.content = reply.text
+    return reply
+  }
+  return { invoke, call: invoke }
 }

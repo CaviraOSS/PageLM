@@ -190,6 +190,8 @@ All configuration is handled via environment variables:
 
 See `.env.example` for all options.
 
+For OpenAI embeddings, set `OPENAI_EMBED_API_KEY` only if you need a separate key. To reuse `OPENAI_API_KEY`, leave it blank and remove any `sk-xxxx` placeholder copied from an older example.
+
 To use Xindu, [get an API key](https://xindu.xyz) and set `LLM_PROVIDER=xindu` and `XINDU_API_KEY`. The default model, `gpt-6.3-astra`, uses the Responses API. Other `XINDU_MODEL` values use Chat Completions. Choose a model available to your key. Embeddings use the separate `OPENAI_EMBED_*` settings.
 
 For ModelBest VoxCPM podcasts, set `TTS_PROVIDER=voxcpm`, `VOXCPM_API_KEY`, and optionally `VOXCPM_MODEL` and `VOXCPM_BASE_URL`. The default model is `VoxCPM2`. This integration uses VoxCPM's default voice; reference-audio cloning is not included yet.
