@@ -76,6 +76,9 @@ const read_pdf = async (output: string) => {
   } finally { await file.close(); }
 };
 
+// We're feeding arbitrary lesson HTML to headless Chrome. Disable JS, block networking,
+// pin a temp profile and nuke the whole folder afterwards — don't let generated markup
+// phone home or leave a turd in the user's real browser profile.
 export async function print_notes_html(
   html: string,
   options: { executable?: string; timeout_ms?: number } = {}

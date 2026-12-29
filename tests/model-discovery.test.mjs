@@ -206,11 +206,13 @@ test('website and docs wire provider model discovery with manual fallback', () =
     assert.ok(live.includes(needle), `live.js should include ${needle}`);
   }
   for (const needle of ["['models'", "'models'", 'models']) assert.ok(app.includes(needle));
-  assert.match(css, /\.models-grid/);
-  assert.match(css, /\.model-list/);
-  assert.match(css, /\.model-source/);
-  assert.match(css, /\.model-picker-panel/);
-  assert.match(css, /#dialog\[data-dialog="settings"\]\[data-settings-tab="providers"\]/);
+  assert.match(css, /^\/\*! tailwindcss v4/);
+  for (const token of ['models-grid', 'model-list', 'model-source', 'model-picker-panel']) {
+    assert.match(live, new RegExp(`class="[^"]*\\b${token}\\b[^"]*#tw-sheet-`), token);
+  }
+  assert.match(app, /setAttribute\('data-dialog',type\)/);
+  assert.match(live, /data-settings-tab=/);
+  assert.match(css, /data-settings-tab/);
   assert.match(readme, /Settings → AI providers/);
   assert.match(readme, /chat composer/);
   assert.match(env, /LLM_MANUAL_MODELS/);

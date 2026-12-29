@@ -232,7 +232,7 @@ function AudioControls({
 
         <div className="pod-play-actions">
           <label className="pod-speed">
-            <span className="sr-only">Playback speed</span>
+            <span className="sr-only [&:where(*,#tw-sheet-amoled)]:[position:absolute] [&:where(*,#tw-sheet-amoled)]:[margin:-1px] [&:where(*,#tw-sheet-amoled)]:[height:1px] [&:where(*,#tw-sheet-amoled)]:[width:1px] [&:where(*,#tw-sheet-amoled)]:[overflow:hidden] [&:where(*,#tw-sheet-amoled)]:[padding:0px] [&:where(*,#tw-sheet-amoled)]:[clip:rect(0_0_0_0)] [&:where(*,#tw-sheet-amoled)]:[white-space:nowrap] [&:where(*,#tw-sheet-amoled)]:[border:0]">Playback speed</span>
             <select
               aria-label="Playback speed"
               value={rate}

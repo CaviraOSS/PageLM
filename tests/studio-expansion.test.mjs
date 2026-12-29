@@ -32,6 +32,7 @@ test('podcast API supports formats, lengths and saved episode metadata', () => {
 test('studio hub is React-owned and expanded tools remain wired in live.js', () => {
   const live = read('src/app/(workspace)/_runtime/live.js');
   const studio = read('src/app/(workspace)/workspace/studio/StudioPage.tsx');
+  const mindmap = read('src/app/(workspace)/workspace/mindmap/MindmapPage.tsx');
   for (const needle of ['studioGroups', 'studioToolSearch', 'studioToolCount', 'data-studio-category']) assert.ok(studio.includes(needle), needle);
   assert.match(live, /studioPageModel = /);
   for (const needle of [
@@ -60,10 +61,17 @@ test('studio hub is React-owned and expanded tools remain wired in live.js', () 
 
 test('studio expansion styles cover responsive layouts and podcast artwork', () => {
   const css = read('public/assets/workspace/style.css');
-  for (const needle of ['.studio-toolbar', '.studio-filters', '.studio-group .tools-list', '.studio-group .tool-link', '.map-toolbar']) assert.ok(css.includes(needle), needle);
+  const studio = read('src/app/(workspace)/workspace/studio/StudioPage.tsx');
+  const mindmap = read('src/app/(workspace)/workspace/mindmap/MindmapPage.tsx');
+  const runtime = read('src/app/(workspace)/_runtime/app.js') + read('src/app/(workspace)/_runtime/live.js');
+  assert.match(css, /^\/\*! tailwindcss v4/);
+  for (const token of ['studio-toolbar', 'studio-filters', 'tools-list', 'tool-link']) {
+    assert.match(studio, new RegExp(`${token}[^"<]*#tw-sheet-`), token);
+  }
+  assert.match(runtime, /map-toolbar[^"<]*#tw-sheet-style/);
+  assert.match(mindmap, /map-center[^"<]*@media\(max-width:640px\)/);
   const podcastCss = read('public/assets/workspace/areas/podcast.css');
   for (const needle of ['.pod-layout', '.pod-cover-bars', '.pod-format-grid', '.pod-library', '.pod-turn', '.pod-wave', '.pod-play']) assert.ok(podcastCss.includes(needle), needle);
   assert.match(podcastCss, /@media\s*\(min-width:\s*1120px\)/);
   assert.match(podcastCss, /@media\s*\(max-width:\s*600px\)/);
-  assert.match(css, /@media\s*\(max-width:\s*640px\)\s*\{[\s\S]*\.mindmap \.map-center/);
 });

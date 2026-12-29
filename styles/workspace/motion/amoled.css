@@ -1,0 +1,169 @@
+/* Motion pieces that Tailwind did not consume as utilities. */
+@keyframes am-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes am-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes am-topic-flash {
+  0%, 100% {
+    background: transparent;
+  }
+  18% {
+    background: #17264a;
+  }
+}
+@keyframes am-ripple {
+  to {
+    transform: translate(-50%, -50%) scale(2.6);
+    opacity: 0;
+  }
+}
+@keyframes am-sheen {
+  0%, 45% {
+    transform: translateX(-120%);
+  }
+  75%, 100% {
+    transform: translateX(120%);
+  }
+}
+@keyframes am-panel-rise {
+  from {
+    opacity: .001;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes am-dialog-in {
+  from {
+    opacity: .001;
+    transform: translateY(6px) scale(.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes am-sheet-in {
+  from {
+    opacity: .001;
+    transform: translateY(10px) scale(.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes am-menu-in {
+  from {
+    opacity: .001;
+    transform: translateY(-4px) scale(.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes am-toast-in {
+  from {
+    opacity: .001;
+    transform: translateY(8px) scale(.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes am-thinking-pulse {
+  0%, 100% {
+    opacity: .62;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes am-chip-in {
+  from {
+    opacity: .001;
+    transform: translateY(4px) scale(.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes am-suggest-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes am-card-flip {
+  0% {
+    transform: rotateX(-26deg) translateY(5px) scale(.985);
+    opacity: .25;
+  }
+  55% {
+    transform: rotateX(4deg) translateY(0) scale(1.004);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes am-card-sheen {
+  0% {
+    opacity: .8;
+    transform: translateX(-100%);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+@keyframes am-slide-in {
+  from {
+    opacity: .001;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes am-rec-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px #5a2b3322;
+  }
+  50% {
+    box-shadow: 0 0 0 5px #5a2b3311;
+  }
+}
+@keyframes am-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes source-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

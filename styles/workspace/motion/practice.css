@@ -1,0 +1,20 @@
+/* Motion pieces that Tailwind did not consume as utilities. */
+@keyframes practice-turn {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+@keyframes practice-sheen {
+  from {
+    background-position: 110% 0;
+  }
+  to {
+    background-position: -110% 0;
+  }
+}
+@keyframes practice-ring {
+  from {
+    --ring: 0;
+  }
+}

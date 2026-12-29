@@ -6,7 +6,6 @@ notes.txt
 .env
 .env.*
 !.env.example
-.longmemory/
 dist
 *.tmp
 tmp

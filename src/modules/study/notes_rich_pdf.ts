@@ -44,6 +44,8 @@ const list = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const item_text = (value: unknown, max = 500) => typeof value === 'string' ? value.trim().slice(0, max) : str(obj(value).title || obj(value).label || obj(value).text || obj(value).front || obj(value).question || obj(value).term, max);
 
 const entity_map: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', hellip: '…', times: '×', divide: '÷', deg: '°', plusmn: '±', copy: '©', reg: '®', trade: '™', rarr: '→', larr: '←', uarr: '↑', darr: '↓', bull: '•', micro: 'µ', pi: 'π', alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', theta: 'θ', lambda: 'λ', mu: 'μ', sigma: 'σ', omega: 'ω', Delta: 'Δ', Sigma: 'Σ', Omega: 'Ω', sum: '∑', radic: '√', infin: '∞', le: '≤', ge: '≥', ne: '≠', asymp: '≈' };
+// Model-generated HTML loves to smuggle entities and tags into "plain" text. Strip the
+// formatting shit and decode enough of the entity zoo that notes don't print "&amp;".
 const decode_entities = (value: string) => value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, body: string) => {
   if (body[0] === '#') {
     const point = body[1].toLowerCase() === 'x' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);

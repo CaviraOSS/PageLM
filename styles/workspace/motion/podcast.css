@@ -1,0 +1,9 @@
+/* Motion pieces that Tailwind did not consume as utilities. */
+@keyframes pod-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(285%);
+  }
+}

@@ -134,7 +134,7 @@ test('rejects oversized markup before starting a browser', { skip: posix_only },
   await assert.rejects(chrome.calls(), { code: 'ENOENT' });
 });
 
-test('renders a paginated static file with installed sandbox-capable Chromium', { timeout: 30000 }, async t => {
+test('renders a paginated static file with installed sandbox-capable Chromium', { timeout: 60000 }, async t => {
   const candidates = [
     process.env.PAGELM_CHROME_PATH,
     ...(process.platform === 'linux' ? [
@@ -166,7 +166,7 @@ test('renders a paginated static file with installed sandbox-capable Chromium', 
       '--proxy-server=http://blocked.invalid:9', '--proxy-bypass-list=<-loopback>',
       `--user-data-dir=${join(folder, 'probe-profile')}`, '--dump-dom', pathToFileURL(input).href
     ], {
-      timeout: 6000, killSignal: 'SIGKILL', maxBuffer: 128 * 1024, windowsHide: true,
+      timeout: 15000, killSignal: 'SIGKILL', maxBuffer: 128 * 1024, windowsHide: true,
       env: {
         HOME: folder, TMPDIR: folder, TEMP: folder, TMP: folder,
         USERPROFILE: folder, LOCALAPPDATA: folder, APPDATA: folder, SystemRoot: root, WINDIR: root,

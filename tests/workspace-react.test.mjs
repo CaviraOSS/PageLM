@@ -22,7 +22,11 @@ test('react background retains its original color, texture, intensity and black 
   stops.length=0;
   paintMaterial(canvas,'glass',0,.8,'violet',true);
   assert.match(stops[0][1], /^rgba\(158,113,240,0\.104/);
-  assert.match(read('styles/workspace/amoled.css'), /#atmosphere\s*\{\s*@apply opacity-100/);
+  const amoled = read('public/assets/workspace/amoled.css');
+  assert.match(amoled, /^\/\*! tailwindcss v4/);
+  assert.match(amoled, /#tw-sheet-amoled/);
+  assert.match(amoled, /#atmosphere[^{]*\{[^}]*opacity:\s*100%/);
+  assert.match(amoled, /\.session-chat #atmosphere\s*\{[^}]*visibility:\s*hidden/);
 });
 
 test('React owns migrated navigation and views without legacy HTML replacement', () => {

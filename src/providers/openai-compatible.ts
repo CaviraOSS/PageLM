@@ -12,6 +12,8 @@ type compatible_options = {
   aliases?: string[];
 };
 
+// Every OpenAI-compatible reseller gets the same adapter and parser. They all claim
+// compatibility; half of them lie about some detail we patch in discovery.
 export const openai_compatible = ({ id, label, prefix, address, model, accent, logo, aliases }: compatible_options): provider_definition => ({
   id,
   label,

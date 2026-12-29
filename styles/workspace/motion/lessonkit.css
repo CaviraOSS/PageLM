@@ -1,0 +1,11 @@
+/* Motion pieces that Tailwind did not consume as utilities. */
+@keyframes pl-fade {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

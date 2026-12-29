@@ -7,6 +7,9 @@ const strings = (value: unknown): string[] | undefined => {
   return result.length ? result.slice(0, 16) : undefined;
 };
 
+// Provider model catalogs are a zoo of differently named fields. Normalize what we can,
+// leave unknown metadata unknown, and for the love of god don't guess capability from the
+// model name like some braindead regex farmer.
 export const model_metadata = (raw: unknown): provider_model_metadata | undefined => {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const value = raw as Record<string, unknown>;
@@ -36,6 +39,8 @@ const get_json = async (url: string, settings: provider_settings, signal: AbortS
 
 const address_of = (settings: provider_settings) => settings.address.replace(/\/+$/, '');
 
+// OpenAI-compatible is a loose suggestion, not a spec. Pick whichever array the provider
+// felt like sending (`data` or `models`), skip junk entries, keep metadata if it exists.
 export const discover_openai_models = async (settings: provider_settings, signal: AbortSignal): Promise<provider_model[]> => {
   const data = await get_json(`${address_of(settings)}/models`, settings, signal) as { data?: unknown[]; models?: unknown[] };
   const items = Array.isArray(data?.data) ? data.data : Array.isArray(data?.models) ? data.models : null;
@@ -56,6 +61,8 @@ export const discover_openai_models = async (settings: provider_settings, signal
   return models;
 };
 
+// Ollama's /api/tags gives us names and a dusty `details` blob. Turn capabilities into
+// metadata; don't hallucinate the rest.
 export const discover_ollama_models = async (settings: provider_settings, signal: AbortSignal): Promise<provider_model[]> => {
   const data = await get_json(`${address_of(settings)}/api/tags`, settings, signal) as { models?: unknown[] };
   if (!data || !Array.isArray(data.models)) throw new Error('invalid model catalog');

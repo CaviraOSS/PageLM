@@ -166,7 +166,8 @@ test('workspace UI exposes studio reports, video overview and learning profile',
   assert.match(live, /views\.report\s*=/);
   assert.match(live, /views\.video\s*=/);
   assert.match(live, /views\.learning\s*=/);
-  assert.match(css, /\.report-sheet/);
-  assert.match(css, /\.video-stage/);
-  assert.match(css, /\.learning-grid/);
+  assert.match(css, /^\/\*! tailwindcss v4/);
+  for (const token of ['report-sheet', 'video-stage', 'learning-grid']) {
+    assert.match(live, new RegExp(`class="[^"]*\\b${token}\\b[^"]*#tw-sheet-`), token);
+  }
 });

@@ -201,32 +201,21 @@ test('routes, chats flag, wizard, styling and docs are wired', () => {
     assert.ok(live.includes(needle), `live.js should include ${needle}`);
   }
   assert.match(live, /renderNav\('Setup'\)/);
-  assert.match(css, /\.setup-layout/);
-  assert.match(css, /\.setup-panel/);
-  assert.match(css, /\.setup-provider/);
-  assert.match(css, /\.setup-provider-grid/);
-  assert.match(css, /\.setup-provider-mark/);
-  assert.match(css, /\.setup-provider-selected/);
-  assert.match(css, /\.setup-panel\s*\{[^}]*#09090b/);
-  assert.doesNotMatch(css, /\.setup-panel\s*\{[^}]*#181818/);
-  assert.match(css, /\.setup-model-list/);
-  assert.match(css, /\.setup-field-grid/);
+  assert.match(css, /^\/\*! tailwindcss v4/);
+  assert.match(css, /@layer utilities/);
+  assert.ok(css.includes('#tw-sheet-style'));
+  for (const token of ['setup-layout', 'setup-panel', 'setup-provider-grid', 'setup-provider-mark', 'setup-provider-selected', 'setup-model-list', 'setup-field-grid', 'pixel-loader', 'setup-provider-fallback', 'setup-section', 'setup-panel-chip', 'setup-provider-search']) {
+    assert.ok(live.includes(token), `setup markup should include ${token}`);
+  }
   assert.doesNotMatch(css, /body\.setup-mode [^{]*display:\s*none/);
-  assert.match(css, /\.pixel-loader/);
   assert.match(css, /@keyframes pixel-loader/);
   assert.match(css, /overflow-wrap: anywhere/);
   assert.match(live, /provider\.logo/);
   assert.match(live, /provider\.accent/);
   assert.match(live, /setup_provider_mark\(/);
-  assert.ok(live.includes('setup-provider-fallback'));
   assert.ok(live.includes('data-brand='));
   assert.ok(live.includes("icon('search', 15)"));
   assert.ok(live.includes('ArrowDown'));
-  assert.match(css, /\.setup-provider-mark img/);
-  assert.match(css, /\.setup-provider-fallback/);
-  assert.match(css, /\.setup-section/);
-  assert.match(css, /\.setup-panel-chip/);
-  assert.match(css, /\.setup-provider-search/);
   assert.match(css, /@keyframes setup-card-in/);
   assert.match(css, /@keyframes setup-check-pop/);
   assert.match(css, /@keyframes setup-model-in/);

@@ -52,7 +52,7 @@ export function PracticeProgress({
 
   return (
     <div
-      className="led-progress"
+      className="led-progress [&:where(*,#tw-sheet-style)]:[display:flex] [&:where(*,#tw-sheet-style)]:[height:9px] [&:where(*,#tw-sheet-style)]:[width:100%] [&:where(*,#tw-sheet-style)]:[max-width:100%] [&:where(*,#tw-sheet-style)]:[align-items:center] [&:where(*,#tw-sheet-style)]:[gap:7px] [&:where(*,#tw-sheet-style)_i]:[display:block] [&:where(*,#tw-sheet-style)_i]:[flex:none] [&:where(*,#tw-sheet-style)_i]:[height:7px] [&:where(*,#tw-sheet-style)_i]:[min-width:7px] [&:where(*,#tw-sheet-style)_i]:[border-radius:50%] [&:where(*,#tw-sheet-style)_i]:[background:#323232] [&:where(*,#tw-sheet-style)_i]:[border:1px_solid_#ffffff0f] [&:where(*,#tw-sheet-style)_i.lit]:[background:#dededb] [&:where(*,#tw-sheet-style)_i.lit]:[border-color:#dededb] [&:where(*,#tw-sheet-style)_i]:[width:7px] [&:where(*,#tw-sheet-style)_i]:[border-color:#ffffff16] [.practice-tile_&:where(*,#tw-sheet-amoled)]:[background:#ffffff30] [.practice-tile.secondary_&:where(*,#tw-sheet-amoled)]:[background:#ffffff12] [.practice-tile_&:where(*,#tw-sheet-amoled)_i.lit]:[background:currentColor] [&:where(*,#tw-sheet-amoled)]:[background:#1a1a1f] [&:where(*,#tw-sheet-amoled)]:[overflow:hidden] [&:where(*,#tw-sheet-amoled)]:[border-radius:99px] [&:where(*,#tw-sheet-amoled)_i.lit]:[background:#eef0ff]"
       role="progressbar"
       aria-label={label}
       aria-valuenow={done}

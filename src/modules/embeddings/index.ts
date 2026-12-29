@@ -43,6 +43,8 @@ export const embeddings = (env: env = process.env) => {
     default: throw new Error('unsupported embedding provider');
   }
   if (!name || (protocol === 'gemini' && !/^[a-zA-Z0-9._-]+$/.test(name))) throw new Error('invalid embedding model');
+  // Same paranoid URL rules as chat: no creds/query/hash nonsense, and plain http is only
+  // for loopback local proxies/custom bases we actually meant to hit.
   const base = new URL(address), loopback = ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname);
   const custom_http = (provider === 'leaflow' && env.LEAFLOW_BASE_URL) || (provider === 'infistar' && env.INFISTAR_BASE_URL) || (provider === 'b16a' && env.B16A_BASE_URL);
   if (base.username || base.password || base.search || base.hash || (base.protocol !== 'https:' && !((provider === 'ollama' || provider === 'litellm' || custom_http) && loopback && base.protocol === 'http:'))) throw new Error('invalid embedding url');
@@ -51,6 +53,8 @@ export const embeddings = (env: env = process.env) => {
   url.pathname = protocol === 'ollama' ? '/api/embed' : `${base.pathname.replace(/\/+$/, '')}/${protocol === 'gemini' ? `models/${name}:batchEmbedContents` : 'embeddings'}`;
   const fingerprint = createHash('sha256').update(JSON.stringify([provider, url.href, name])).digest('hex');
 
+  // Leaflow shits itself over batches bigger than 10; everyone else can take 16. Keep the
+  // chunk order intact when stitching vectors back together or search gets haunted.
   const batch_size = provider === 'leaflow' ? 10 : 16;
   const embed_batch = async (texts: string[], query: boolean, abort?: AbortSignal) => {
     const body = protocol === 'gemini'

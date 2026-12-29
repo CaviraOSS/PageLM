@@ -9,28 +9,44 @@ const app = read('src/app/(workspace)/_components/WorkspaceShell.tsx');
 test('first-party workspace and embedded styles are built by Tailwind without Preflight', () => {
   const entries = [...app.matchAll(/href="\/assets\/workspace\/([\w/-]+\.css)"/g)]
     .map(([, path]) => path)
-    .filter(path => !path.startsWith('vendor/'))
-    .concat('lesson-kit.css', 'lesson-frame.css');
+    .filter(path => path !== 'fonts.css' && !path.startsWith('vendor/'));
+  const ids = { 'style.css': 'style', 'amoled.css': 'amoled', 'refine.css': 'refine', 'areas/studio.css': 'studio', 'areas/notes-planner.css': 'notesplanner', 'areas/smartnotes.css': 'smartnotes', 'areas/practice.css': 'practice', 'areas/podcast.css': 'podcast' };
   for (const path of entries) {
-    const folder = path.startsWith('lesson-') ? 'lessons' : 'workspace';
-    const output = read(`public/assets/${folder}/${path}`);
+    const output = read(`public/assets/workspace/${path}`);
     assert.match(output, /^\/\*! tailwindcss v4/, path);
     assert.doesNotMatch(output, /@apply\s|@theme\s|box-sizing:\s*border-box;\s*border:\s*0 solid;/, path);
-    const source = read(`styles/workspace/${path}`);
-    assert.match(source, path === 'fonts.css' ? /@font-face/ : /@apply\s/, path);
+    assert.match(output, /@layer utilities\s*\{/, path);
+    assert.ok(output.includes(`#tw-sheet-${ids[path]}`), path);
   }
-  assert.match(read('scripts/studio-ui/style.css'), /@apply\s/);
+  for (const [path, id] of [['lesson-kit.css', 'lessonkit'], ['lesson-frame.css', 'lessonframe']]) {
+    const output = read(`public/assets/lessons/${path}`);
+    assert.match(output, /^\/\*! tailwindcss v4/, path);
+    assert.doesNotMatch(output, /@apply\s|@theme\s|box-sizing:\s*border-box;\s*border:\s*0 solid;/, path);
+    assert.match(output, /@layer utilities\s*\{/, path);
+    assert.ok(output.includes(`#tw-sheet-${id}`), path);
+  }
+  // Handwritten selector stylesheets are gone: the CSS sources only carry the Tailwind theme,
+  // fonts and the keyframes that utilities reference.
+  const sources = readdirSync(new URL('../styles/workspace', import.meta.url), { recursive: true }).filter(path => path.endsWith('.css'));
+  for (const path of sources) {
+    const source = read(`styles/workspace/${path}`);
+    if (path === 'theme.css') assert.match(source, /@theme/);
+    else if (path === 'fonts.css') assert.match(source, /@font-face/);
+    else if (path.startsWith('motion/')) assert.doesNotMatch(source, /(^|\n)\s*[.#[]/);
+    else assert.fail(`unexpected handwritten stylesheet: ${path}`);
+  }
+  assert.doesNotMatch(read('scripts/studio-ui/style.css'), /@apply\s/);
+  assert.match(read('scripts/studio-ui/style.css'), /@import "tailwindcss\/utilities\.css" layer\(utilities\);/);
   assert.match(read('public/assets/workspace/vendor/studio-ui.css'), /\.studio-tablist/);
 });
 
 test('Sessions and Sources use a scoped black palette while Studio keeps its own palette', () => {
   const css = read('public/assets/workspace/amoled.css');
-  const scope = css.match(/#main \.page-scroll:has\(\.session-stack, \.sources-shell\)\s*\{([^}]+)\}/)?.[1];
-  assert.ok(scope, 'Sessions and Sources need a shared route-local palette');
-  assert.match(scope, /--workspace-surface:\s*#000\b/);
-  assert.match(scope, /--workspace-control:\s*#000\b/);
+  const root = read('src/app/(workspace)/_components/tailwind-root.ts');
+  assert.match(root, /_#main_\.page-scroll:has\(\.session-stack,_\.sources-shell\)\]:\[--workspace-surface:#000\]/);
+  assert.match(root, /_#main_\.page-scroll:has\(\.session-stack,_\.sources-shell\)\]:\[--workspace-control:#000\]/);
   assert.doesNotMatch(css, /:has\(\.sources-shell, \.studio-toolbar\)/);
-  assert.match(css, /:has\(\.studio-toolbar\)\s*\{\s*--workspace-surface:\s*#060606\b/);
+  assert.match(root, /_#main_\.page-scroll:has\(\.studio-toolbar\)\]:\[--workspace-surface:#060606\]/);
 });
 
 test('no standalone HTML templates remain in the public workspace', () => {
@@ -45,12 +61,14 @@ test('no standalone HTML templates remain in the public workspace', () => {
 });
 
 test('session chat suppresses only the material while Studio has color-coded shortcut icons', () => {
-  const css = read('styles/workspace/amoled.css'), studio = read('styles/workspace/areas/studio.css');
+  const css = read('public/assets/workspace/amoled.css');
   const app = read('src/app/(workspace)/_runtime/app.js'), live = read('src/app/(workspace)/_runtime/live.js');
-  assert.match(css, /html\.session-chat #atmosphere\s*\{\s*@apply invisible/);
+  const root = read('src/app/(workspace)/_components/tailwind-root.ts');
+  assert.match(root, /html:where\(&:where\(\*,#tw-sheet-amoled\)\)\.session-chat_#atmosphere\]:\[visibility:hidden\]/);
+  assert.match(root, /_#main_\.page-scroll\]:\[background-color:transparent\]/);
+  assert.match(css, /visibility:\s*hidden/);
   assert.match(app, /classList\.toggle\('session-chat',state\.route==='learn'/);
-  assert.match(css, /#main \.page-scroll\s*\{\s*@apply bg-\[transparent\]/);
-  assert.match(studio, /data-route-color="podcast"/);
+  assert.match(live, /data-route-color="\$\{route\}"/);
   assert.match(live, /data-chat-studio-route/);
   assert.match(live, /podcast_topic=topic;podcast_create_request\+\+/);
   assert.match(live, /function unified_provider_grid\(/);
@@ -73,14 +91,14 @@ test('settings provider picker has one entry per provider and opens capability-s
   assert.match(markup,/aria-expanded="false"/);
   assert.equal((markup.match(/data-setup-provider="openai"/g)||[]).length,1);
   assert.doesNotMatch(markup,/data-tts-provider="openai"/);
-  assert.match(markup,/class="setup-provider-filter"/);
+  assert.match(markup,/class="[^"]*\bsetup-provider-filter\b[^"]*"/);
   assert.match(vm.runInContext('settings_provider_modes_markup()',ctx),/data-tts-provider="openai"/);
   vm.runInContext("settings_audio_selected='eleven';settings_provider_picker_open=true;setup_provider_filter='elevenlabs'",ctx);
   const audioMarkup=vm.runInContext('unified_provider_grid()',ctx);
   assert.match(audioMarkup,/aria-expanded="true"/);
   assert.match(audioMarkup,/aria-checked="true"[^>]+data-tts-provider="eleven"/);
   assert.match(audioMarkup,/data-total="4">1\/4/);
-  const css=read('styles/workspace/amoled.css');
-  assert.match(css,/\.settings-provider-catalog \.setup-provider-grid \{[^}]*@apply max-h-none; @apply overflow-visible/);
-  assert.match(css,/\.settings-provider-catalog \.setup-provider-filter \{[^}]*@apply w-full/);
+  assert.match(live, /setup-provider-grid\]:\[max-height:none\]/);
+  assert.match(live, /setup-provider-grid\]:\[overflow:visible\]/);
+  assert.match(live, /setup-provider-filter\]:\[width:100%\]/);
 });

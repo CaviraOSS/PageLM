@@ -83,7 +83,7 @@ assert.doesNotMatch(node('dialog').innerHTML, /Previous task result/);
 sandbox.fetch = before_materials_fetch;
 vm.runInContext('closeDialog(false); server_tasks = []', context);
 const composer_html = vm.runInContext('composer()', context);
-assert.ok(composer_html.indexOf('data-memory-settings') < composer_html.indexOf('class="composer-foot"'));
+assert.ok(composer_html.indexOf('data-memory-settings') < composer_html.indexOf('class="composer-foot'));
 assert.match(composer_html, /LongMemory settings, on/);
 const memory_button = { dataset: { memorySettings: '' } };
 for (const listener of listeners.click) listener({ target: { closest: selector => selector === 'button' || selector === '[data-memory-settings]' ? memory_button : null } });

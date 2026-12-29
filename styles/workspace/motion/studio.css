@@ -1,0 +1,6 @@
+/* Motion pieces that Tailwind did not consume as utilities. */
+@keyframes gl-rise {
+  from {
+    transform: translateY(4px);
+  }
+}

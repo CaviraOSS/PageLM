@@ -29,13 +29,16 @@ import { provider as worldrouter } from '../../providers/worldrouter/index.ts';
 import { manual_env_names } from './state.ts';
 import type { provider_definition, provider_env } from '../../providers/types.ts';
 
-// Order here is the order shown in setup and model pickers.
+// Order here is the order shown in setup and model pickers. Don't alphabetize this shit,
+// people expect the ones they actually use first, not whatever tidy bullshit a clanker picked.
 const definitions: provider_definition[] = [
   ollama, openai, gemini, litellm, rapidmlx, claude, openrouter, requesty, cheaperinference, grok, minimax, apiroute, leaflow,
   atlara, atlascloud, bf16, b16a, infistar, cloudgpu, groq, hopscotch, infer, llmtr, lunomi, martllm, opper, runcrate, worldrouter
 ];
 
 const by_id = new Map(definitions.map(provider => [provider.id, provider]));
+// Old configs and env files spell provider names like ass. Keep aliases so some poor
+// bastard's existing setup doesn't explode because they typed an underscore once.
 const aliases = new Map<string, string>();
 for (const provider of definitions) {
   for (const alias of provider.aliases || []) aliases.set(alias, provider.id);

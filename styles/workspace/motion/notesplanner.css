@@ -1,0 +1,17 @@
+/* Motion pieces that Tailwind did not consume as utilities. */
+@keyframes np-sweep {
+  to {
+    background-position: -60% 0, 0 0;
+  }
+}
+@keyframes np-breathe {
+  50% {
+    opacity: .45;
+  }
+}
+@keyframes np-turn {
+  from {
+    opacity: 0;
+    transform: translateX(-46px) rotate(-2deg);
+  }
+}

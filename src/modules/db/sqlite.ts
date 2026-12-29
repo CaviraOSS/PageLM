@@ -4,6 +4,8 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+// Local storage can get fucked by symlinks, loose permissions and runaway page counts.
+// No-follow + 0600 + size cap keep the DB from turning into a hostile little gremlin.
 export const open_db = (name: string, override?: string) => {
   const file = override ? resolve(override) : join(process.cwd(), 'storage', name);
   const dir = override ? dirname(file) : join(process.cwd(), 'storage');
@@ -62,6 +64,8 @@ export const files_full = (db: DatabaseSync, kind: 'notes' | 'podcasts', owner: 
   const usage = file_usage(db, kind, owner);
   return Number(usage?.count) >= file_limit('PAGELM_FILES_PER_KIND', 100) || Number(usage?.bytes) >= file_limit('PAGELM_FILE_BYTES_PER_KIND', 128 * 1048576);
 };
+// Check the quota and insert in one immediate transaction. Half-written PDF rows are a
+// shitty way to find out someone raced the limit.
 export const save_file = (db: DatabaseSync, kind: 'notes' | 'podcasts', owner: string, id: string, data: Uint8Array) => {
   const column = kind === 'notes' ? 'pdf' : 'audio';
   db.exec('begin immediate');

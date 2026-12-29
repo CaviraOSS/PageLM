@@ -80,6 +80,9 @@ const join_parts = (content: unknown): string | undefined => {
   return content.map((part: unknown) => typeof part === 'string' ? part : part && typeof part === 'object' && 'type' in part && part.type === 'text' && 'text' in part && typeof part.text === 'string' ? part.text : '').join('');
 };
 
+// Provider response quirk containment zone. Every vendor invents its own finish_reason,
+// refusal shape and "no, it's totally done, trust me" lie. If it's truncated or refused,
+// actually say so instead of handing back half a lobotomized answer.
 const extract_nonstream = (data: payload, protocol: 'ollama' | 'claude' | 'openai', local: boolean, response: provider_response | undefined, schema?: Record<string, unknown>) => {
   if (data?.done_reason === 'length' || data?.stop_reason === 'max_tokens' || data?.choices?.[0]?.finish_reason === 'length' || (schema && (data?.stop_reason === 'refusal' || data?.choices?.[0]?.finish_reason === 'content_filter' || data?.choices?.[0]?.message?.refusal))) throw new ProviderError('incomplete model response', 'incomplete');
   let content = local ? data?.message?.content : protocol === 'claude'
@@ -109,6 +112,9 @@ const stream_error = (error: unknown): ProviderError => {
   return new ProviderError('model request failed', 'request');
 };
 
+// SSE parsing hellscape: Claude sends event objects, Ollama sends blob-ish chunks, and
+// some providers forget [DONE] because why the fuck would they follow a spec. Buffer
+// lines, tolerate junk, and fail loudly if the stream dies mid-thought.
 const read_stream = async (response: Response, options: stream_options, limit = 256000) => {
   const reader = response.body?.getReader();
   if (!reader) throw new ProviderError('invalid model response', 'invalid');

@@ -3,6 +3,8 @@ import { output_format } from './schema.ts';
 import { lesson_recall_html, resolve_block, resolve_sections, type research_assets } from './assets.ts';
 import { lesson_skill_prompt } from './skills.ts';
 
+// Strict schemas exist because clankers love inventing extra keys, half-filled tables and
+// mystery blocks. Reject anything malformed instead of rendering cursed lessons.
 const text = (max: number) => z.string().trim().min(1).max(max);
 const block = z.discriminatedUnion('type', [
   z.object({ type: z.literal('paragraph'), text: text(4000) }).strict(),

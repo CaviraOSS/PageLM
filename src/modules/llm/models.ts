@@ -14,6 +14,9 @@ export { runtime_state } from './state.ts';
 
 type settings = { protocol: 'ollama' | 'claude' | 'openai'; address: string; name: string; key?: string; routing?: boolean; proxy?: boolean };
 
+// Paranoia in URL form: credentials in the URL, query/hash garbage, and plain http to
+// anything that isn't localhost/proxy/custom-base can all get fucked. This is the gate
+// between a saved setting and our server making a request somewhere stupid.
 const validate_discovery = (provider: string, settings: settings, env: env): URL => {
   let base: URL;
   try { base = new URL(settings.address); } catch { throw new ModelError('invalid model url'); }
@@ -83,6 +86,8 @@ export const list_models = async (provider: string, env: env = process.env, abor
     if (abort?.aborted) throw abort.reason ?? err;
     remoteError = err instanceof Error && err.message ? err.message : 'model list unavailable';
   }
+  // Remote catalogs fail like it's their job. Swallow that shit and still show hand-typed,
+  // env and config models so settings isn't a dead end when a provider flakes.
   const list: model_entry[] = [], seen = new Set<string>();
   for (const entry of remote) add_entry(list, seen, entry);
   const state = runtime_state();

@@ -1,5 +1,8 @@
 import type { IncomingMessage } from 'node:http';
 
+// Keep random websites and DNS-rebinding assholes from talking to localhost: Origin and
+// Host are checked against the actual local socket, and cross-site browser fetches are
+// rejected outright. Boring, paranoid, exactly what this needs.
 export const allowed_origin = (req: IncomingMessage) => {
   try {
     const scheme = 'encrypted' in req.socket && req.socket.encrypted ? 'https' : 'http';

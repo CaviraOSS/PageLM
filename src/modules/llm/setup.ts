@@ -52,6 +52,8 @@ const format_env_value = (value: string): string => {
   return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 };
 
+// Don't be a clanker about .env: keep comments/order, quote unsafe values, and write
+// through a 0600 temp file + rename so a crash doesn't leave someone half-configured.
 export const update_env_file = (directory: string, updates: Record<string, string | null>): void => {
   for (const [key, value] of Object.entries(updates)) {
     if (!ENV_KEY.test(key)) throw new Error('invalid env key');
@@ -99,6 +101,8 @@ const setup_strings = (input: setup_input, connection: NonNullable<ReturnType<ty
   return { provider, api_key, base_url };
 };
 
+// Validate the whole thing before touching disk or process.env. If this blows up halfway,
+// the user gets to restart the server and hate us forever.
 export const save_setup = (input: setup_input, environment: env = process.env) => {
   const id = normalize_provider(String(input.provider ?? '').trim());
   if (!provider_has(id)) throw new ModelError('unsupported model provider');

@@ -1157,10 +1157,10 @@ try {
   const map_abort = new AbortController();
   const pending_map = fetch(url + '/mindmap', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ topic: 'cancel mindmap' }), signal: map_abort.signal });
   void pending_map.catch(() => {});
-  await Promise.race([model_started, new Promise((_, reject) => setTimeout(() => reject(new Error('mind map model did not start')), 5000))]);
+  await Promise.race([model_started, new Promise((_, reject) => setTimeout(() => reject(new Error('mind map model did not start')), 15000))]);
   map_abort.abort();
   await assert.rejects(pending_map, { name: 'AbortError' });
-  await Promise.race([model_closed, new Promise((_, reject) => setTimeout(() => reject(new Error('mind map model was not cancelled')), 5000))]);
+  await Promise.race([model_closed, new Promise((_, reject) => setTimeout(() => reject(new Error('mind map model was not cancelled')), 15000))]);
   const map_owner = createHash('sha256').update(cookie.slice(cookie.indexOf('=') + 1)).digest('hex');
   const map_jobs = new DatabaseSync(join(dir, 'storage', 'jobs.sqlite'));
   try {

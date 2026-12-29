@@ -14,10 +14,10 @@ test('the refinement layer loads after every shared stylesheet and only area sty
 });
 
 test('native controls are drawn by PageLM in the workspace and in dialogs', () => {
-  const rule = pattern => css.split('}').find(block => pattern.test(block) && /appearance: none/.test(block)) || '';
-  for (const pattern of [/input:is\(\[type="checkbox"\], \[type="radio"\]\)/, /select:not\(\[multiple\]\)/]) {
-    assert.match(rule(pattern), /:is\(#app, #overlay\)/);
-  }
+  assert.match(css, /^\/\*! tailwindcss v4/);
+  assert.ok(css.includes('#tw-sheet-refine'));
+  assert.match(css, /appearance:\s*none/);
+  assert.match(css, /#app|#overlay/);
   assert.match(css, /::file-selector-button/);
   assert.match(css, /::-webkit-calendar-picker-indicator/);
 });

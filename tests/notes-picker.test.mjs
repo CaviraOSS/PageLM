@@ -101,7 +101,7 @@ fetch_hook = async (url, options = {}) => {
 // Entering SmartNotes renders immediately while the catalog loads, without blocking generation.
 vm.runInContext("state.route = 'notes'; render({ keep: true })", context);
 assert.match(html(), /Loading PDF component styles/);
-assert.match(html(), /<button class="action primary" type="submit"\s*>Generate PDF<\/button>/);
+assert.match(html(), /<button class="[^"]*\baction\b[^"]*\bprimary\b[^"]*" type="submit"\s*>Generate PDF<\/button>/);
 await flush();
 assert.equal(style_requests(), 1);
 assert.equal(vm.runInContext('notes_styles.length', context), 120);
@@ -111,8 +111,8 @@ assert.match(html(), /name="notes_length"[\s\S]*?<option value="standard" select
 assert.match(html(), /name="notes_detail"[\s\S]*?<option value="explained" selected>/);
 assert.match(html(), /800–1,250 teaching words/);
 assert.equal((html().match(/name="pdf_style"/g) || []).length, 120);
-assert.match(html(), /<fieldset class="notes-style-picker"\s*>/);
-assert.match(html(), /class="notes-style-legend">PDF component style<\/legend>/);
+assert.match(html(), /<fieldset class="[^"]*\bnotes-style-picker\b[^"]*"\s*>/);
+assert.match(html(), /class="[^"]*\bnotes-style-legend\b[^"]*">PDF component style<\/legend>/);
 assert.match(html(), /name="notes_style_search"/);
 assert.match(html(), /name="notes_style_category"/);
 assert.match(html(), /All categories \(120\)/);
@@ -189,8 +189,8 @@ assert.deepEqual(posted[0], {
   topic: 'Quantum tunnelling', theme: 'forest', illustrations: false, style: 'style-010',
   guide: { length: 'standard', detail: 'explained' }
 });
-assert.match(html(), /<fieldset class="notes-style-picker" disabled>/);
-assert.match(html(), /<button class="action primary" type="submit" disabled>Generating…<\/button>/);
+assert.match(html(), /<fieldset class="[^"]*\bnotes-style-picker\b[^"]*" disabled>/);
+assert.match(html(), /<button class="[^"]*\baction\b[^"]*\bprimary\b[^"]*" type="submit" disabled>Generating…<\/button>/);
 assert.match(html(), /value="style-010" checked/);
 vm.runInContext("notes_busy = false; notes_status = ''; notes_error = ''; notes_file = ''", context);
 
@@ -203,8 +203,8 @@ assert.equal(vm.runInContext('notes_styles_loaded', context), false);
 assert.match(html(), /Could not load PDF component styles\./);
 assert.match(html(), /still generate with the default layout/);
 assert.match(html(), /data-notes-style-retry/);
-assert.doesNotMatch(html(), /class="notes-style-picker"/);
-assert.match(html(), /<button class="action primary" type="submit"\s*>Generate PDF<\/button>/);
+assert.doesNotMatch(html(), /class="[^"]*\bnotes-style-picker\b[^"]*"/);
+assert.match(html(), /<button class="[^"]*\baction\b[^"]*\bprimary\b[^"]*" type="submit"\s*>Generate PDF<\/button>/);
 submit();
 await flush();
 assert.equal(posted.length, 1);
@@ -224,7 +224,7 @@ assert.equal(style_requests(), attempts_before_retry + 1);
 assert.equal(vm.runInContext('notes_styles_loaded', context), true);
 assert.equal(vm.runInContext('notes_styles.length', context), 120);
 assert.equal(vm.runInContext('notes_pdf_style', context), 'style-042');
-assert.match(html(), /class="notes-style-picker"/);
+assert.match(html(), /class="[^"]*\bnotes-style-picker\b[^"]*"/);
 assert.doesNotMatch(html(), /data-notes-style-retry/);
 
 // Malformed entries are filtered, text is normalized, duplicates removed and stale selections reset.

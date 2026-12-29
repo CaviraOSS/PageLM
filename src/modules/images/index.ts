@@ -9,6 +9,8 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const loopback = (url: URL) => ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
 const signal_for = (abort?: AbortSignal) => abort ? AbortSignal.any([abort, AbortSignal.timeout(60000)]) : AbortSignal.timeout(60000);
 const confirms_off = (env: env) => /^(off|false|0)$/i.test(env.SMARTNOTES_IMAGES || '');
+// Never trust content-type or base64 claims, they're both lying little shits. Check magic
+// bytes and the size cap so we don't hand a broken/oversized blob to notes PDFs.
 const magic = (bytes: Uint8Array): 'image/png' | 'image/jpeg' | null => bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
   ? 'image/png'
   : bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
@@ -57,6 +59,8 @@ const decode_base64 = (value: string): generated_image => {
   return from_bytes(Buffer.from(value, 'base64'));
 };
 
+// Provider-supplied image URLs are untrusted input. Same paranoid URL bullshit as chat:
+// no credentials/query/hash, no redirects, and http only for trusted local loopbacks.
 const openai_image = async (provider: string, model: string, prompt: string, env: env, signal: AbortSignal) => {
   const settings = provider_settings(provider, env).settings;
   if (provider_definition_for(provider)?.image?.adapter !== 'openai') throw new Error('image provider unsupported');
