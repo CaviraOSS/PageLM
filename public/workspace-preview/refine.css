@@ -249,7 +249,6 @@ body { letter-spacing: 0; }
   box-shadow: none !important;
 }
 #app .composer:has(textarea:focus) { border-color: var(--rf-ring) !important; }
-#app .composer-wrap .composer::before { display: none; }
 #app .composer > .am-composer-toolbar {
   padding-top: 8px;
   border-top: 1px solid var(--rf-rule);

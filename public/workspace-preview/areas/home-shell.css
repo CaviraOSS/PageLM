@@ -2,6 +2,24 @@
    Loaded after refine.css; uses its tokens. Sidebar colours are left alone. */
 
 /* ---------- home ---------- */
+@media screen and (forced-colors: none) {
+  html:not(.focus-mode, .artwork-off) #main:has(> .workbench, > .page-scroll .sources-shell) {
+    position: relative;
+    isolation: isolate;
+  }
+  html:not(.focus-mode, .artwork-off) #main:has(> .workbench, > .page-scroll .sources-shell)::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto auto;
+    width: min(80%, 960px);
+    height: min(58%, 510px);
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(circle, #639aff65 .75px, transparent 1.3px) 5px 5px / 12px 12px;
+    mask-image: radial-gradient(ellipse at 94% 6%, #000 5%, #000c 29%, transparent 72%);
+  }
+}
+
 .workspace-home .workspace-hero { padding-top: max(26px, calc((100dvh - 900px) * .3)); }
 #main .workspace-hero h1 { font-size: clamp(36px, 5vw, 60px); line-height: 1.08; letter-spacing: -.045em; }
 #main .workspace-home :is(.work-session, .work-source) { min-height: 64px; padding: 13px 15px; }

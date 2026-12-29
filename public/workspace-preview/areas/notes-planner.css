@@ -6,7 +6,7 @@
 #main #liveNotesForm .notes-style-page.is-inside img { transform: translateX(-50%); }
 #main #liveNotesForm .notes-style-page.is-missing { display: none; }
 
-#main #liveNotesForm .notes-style-preview { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 28px; padding: 22px 24px; overflow: hidden; }
+#main #liveNotesForm .notes-style-preview { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 28px; padding: 22px 24px; overflow: hidden; border-color: #23395b; border-inline-start-color: #639aff; background: #080f1c; }
 #main #liveNotesForm .notes-style-preview-copy:only-of-type { grid-column: 1 / -1; }
 #main #liveNotesForm .notes-style-preview:has(.notes-style-pages) .notes-style-preview-copy { grid-column: auto; }
 #main #liveNotesForm .notes-style-preview-copy small { margin-top: 10px; color: var(--rf-text-3); font-size: 12px; line-height: 1.5; max-width: 40ch; }
@@ -20,7 +20,8 @@
 #main #liveNotesForm .notes-style-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 #main #liveNotesForm .notes-style-card { gap: 0; padding: 8px 8px 13px; border-radius: 16px !important; }
 #main #liveNotesForm .notes-style-option:hover .notes-style-card { background: var(--control-hover) !important; }
-#main #liveNotesForm .notes-style-option input:checked + .notes-style-card { background: var(--selected) !important; border-inline-start-color: var(--state-mark) !important; }
+#main #liveNotesForm .notes-style-option input:checked + .notes-style-card { background: #0c1930 !important; border-color: #284674 !important; border-inline-start-color: #639aff !important; }
+#main #liveNotesForm .notes-style-option input:checked + .notes-style-card .notes-style-check { background-color: #244f9d; }
 #main #liveNotesForm .notes-style-card-top { padding: 11px 5px 0; }
 #main #liveNotesForm .notes-style-desc { padding: 0 5px; color: #8c8c8c; }
 #main #liveNotesForm .notes-style-thumb { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; overflow: hidden; border-radius: 10px; }
@@ -35,6 +36,8 @@
 #main #liveNotesForm .notes-style-state.is-error { background: #2a151e; color: #e9c3c7; }
 #main #liveNotesForm .live-form-row label.check { align-self: end; padding-bottom: 0; }
 #main #liveNotesForm > .action.primary { min-height: 44px; padding-inline: 20px; }
+#app #main #liveNotesForm > .action.primary { background: #123366 !important; border-color: #4476c7 !important; color: #eef5ff !important; }
+#app #main #liveNotesForm > .action.primary:hover:not(:disabled) { background: #1b4687 !important; border-color: #639aff !important; }
 
 .notes-result { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 18px; margin: 0 0 18px; padding: 16px 18px; border-radius: 16px; background: var(--pane); box-shadow: none; }
 .notes-result p { margin: 0; color: #ededf0; font-size: 14px; }

@@ -1,6 +1,37 @@
 /* Chat, Sessions and Sources. Loads after refine.css and uses its shared controls. */
 
 /* ---------- composer ---------- */
+@property --composer-tail-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 140deg;
+}
+
+@supports (mask-composite: exclude) {
+  @media screen and (forced-colors: none) {
+    #app .composer::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      padding: 1.5px;
+      border-radius: inherit;
+      pointer-events: none;
+      background: conic-gradient(from var(--composer-tail-angle, 140deg), transparent 0deg, #184594 22deg, #4e8fff 62deg, #a5ceff 79deg, transparent 87deg);
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      html:not(.motion-off, .perf-lite) #app .composer::before {
+        animation: composer-tail-orbit 7s linear infinite;
+      }
+    }
+  }
+}
+
+@keyframes composer-tail-orbit {
+  to { --composer-tail-angle: 500deg; }
+}
+
 #app .composer-controls .control:is(.active, [aria-pressed="true"], [aria-expanded="true"]) {
   background: var(--selected) !important; border-color: transparent !important; color: #fff !important;
   box-shadow: inset 0 -2px var(--state-mark) !important;
