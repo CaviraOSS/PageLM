@@ -13,3 +13,13 @@ tmp
 build
 /storage/
 .next/
+public/workspace-preview/amoled.css
+public/workspace-preview/areas/*.css
+public/workspace-preview/fonts.css
+public/workspace-preview/lesson-frame.css
+public/workspace-preview/lesson-kit.css
+public/workspace-preview/loaders.css
+public/workspace-preview/refine.css
+public/workspace-preview/style.css
+public/workspace-preview/vendor/studio-ui.css
+public/workspace-preview/vendor/studio-ui.js

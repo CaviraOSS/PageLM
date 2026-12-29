@@ -74,9 +74,10 @@ test('built studio bundle, stylesheet and third-party notices exist', () => {
   }
 
   const styles = read('public/workspace-preview/vendor/studio-ui.css');
-  for (const marker of ['.studio-tour-btn', '.studio-tablist', '--fc-classic-background:#000', '.studio-markmap', '.ts-wrapper', '.studio-upload', '.studio-wave', '.studio-reveal']) {
+  for (const marker of ['.studio-tour-btn', '.studio-tablist', '.studio-markmap', '.ts-wrapper', '.studio-upload', '.studio-wave', '.studio-reveal']) {
     assert.ok(styles.includes(marker), `stylesheet should include ${marker}`);
   }
+  assert.match(styles, /--fc-classic-background:\s*#000[;}]/);
 
   const notices = read('public/workspace-preview/vendor/studio-ui.LICENSES.txt');
   for (const name of ['@formkit/auto-animate', 'driver.js', 'tom-select', 'wavesurfer.js', '@uppy/core', '@markmap/view', 'fullcalendar', 'reveal.js', '@zag-js/tabs']) {

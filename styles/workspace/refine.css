@@ -11,33 +11,33 @@
 
 :is(#app, #overlay) input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.notes-style-option input) {
   -webkit-appearance: none; appearance: none;
-  flex: none; width: 18px; height: 18px; min-width: 18px; min-height: 18px; margin: 0; padding: 0;
-  border: 0 !important; border-radius: 6px; box-shadow: inset 0 0 0 1.5px #636363;
+  flex: none; @apply w-[18px] h-[18px] min-w-[18px] min-h-[18px] m-0 p-0;
+  border: 0 !important; @apply rounded-[6px]; box-shadow: inset 0 0 0 1.5px #636363;
   background: #000 center / 14px no-repeat !important;
-  cursor: pointer; transition: background-color .15s;
+  @apply cursor-pointer; transition: background-color .15s;
 }
-:is(#app, #overlay) input[type="radio"]:not(.sr-only):not(.notes-style-option input) { border-radius: 50%; }
+:is(#app, #overlay) input[type="radio"]:not(.sr-only):not(.notes-style-option input) { @apply rounded-[50%]; }
 :is(#app, #overlay) input[type="checkbox"]:not(.sr-only):not(.notes-style-option input):hover:not(:disabled) { background-color: var(--control-hover) !important; }
 :is(#app, #overlay) input[type="checkbox"]:not(.sr-only):not(.notes-style-option input):checked { box-shadow: inset 0 0 0 1px var(--state-mark); background-color: var(--rf-on) !important; background-image: var(--rf-tick) !important; }
 :is(#app, #overlay) input[type="checkbox"]:not(.sr-only):not(.notes-style-option input):indeterminate { box-shadow: inset 0 0 0 1px var(--state-mark); background-color: var(--rf-on) !important; background-image: linear-gradient(#fff, #fff) !important; background-size: 9px 2px !important; }
 :is(#app, #overlay) input[type="radio"]:not(.sr-only):not(.notes-style-option input):checked { box-shadow: inset 0 0 0 1px var(--state-mark); background: radial-gradient(circle, #fff 0 3px, var(--rf-on) 3.7px) !important; }
-:is(#app, #overlay) input:is([type="checkbox"], [type="radio"]):disabled { opacity: .45; cursor: not-allowed; }
+:is(#app, #overlay) input:is([type="checkbox"], [type="radio"]):disabled { @apply opacity-[.45] cursor-not-allowed; }
 
 :is(#app, #overlay) select:not([multiple]):not([size]) {
   -webkit-appearance: none; appearance: none;
-  padding-right: 36px;
+  @apply pr-[36px];
   border: 1px solid var(--control-edge) !important;
   background: var(--rf-chevron) right 11px center / 16px no-repeat, var(--field) !important;
 }
 :is(#app, #overlay) select option, :is(#app, #overlay) select optgroup { background: #000; color: #ececef; }
-input::-webkit-calendar-picker-indicator { width: 16px; height: 16px; padding: 4px; border-radius: 6px; background: var(--rf-calendar) center / 16px no-repeat; opacity: 1; cursor: pointer; }
+input::-webkit-calendar-picker-indicator { @apply w-[16px] h-[16px] p-[4px] rounded-[6px]; background: var(--rf-calendar) center / 16px no-repeat; @apply opacity-[1] cursor-pointer; }
 input::-webkit-calendar-picker-indicator:hover { background-color: #545454; }
 input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
-input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; @apply m-0; }
 input[type="search"]::-webkit-search-decoration, input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 input::file-selector-button {
-  margin: 0 12px 0 0; padding: 6px 12px; border: 0; border-radius: 8px;
-  background: #000; color: #ececef; font: 600 12px var(--font); cursor: pointer; transition: background-color .15s;
+  @apply m-[0_12px_0_0] p-[6px_12px]; border: 0; @apply rounded-[8px];
+  background: #000; color: #ececef; font: 600 12px var(--font); @apply cursor-pointer; transition: background-color .15s;
 }
 input::file-selector-button:hover { background: var(--control-hover); }
 

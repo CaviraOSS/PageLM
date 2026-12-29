@@ -101,47 +101,9 @@ render = (options = {}) => {
 
 const safe_media_src = src => typeof src === 'string' && (/^\/api\/v1\/media\/[a-f0-9-]{36}\.(?:png|jpg)$/i.test(src) || /^\/storage\/[a-z0-9/_-]+\.(?:png|jpg|jpeg)$/i.test(src));
 const safe_link_url = url => typeof url === 'string' && /^https?:\/\//i.test(url);
-const interactive_styles = `
-:root{color-scheme:dark;--bg:#050505;--surface:#09090a;--raised:#121214;--ink:#f2f2f0;--muted:#9b9b9e;--line:#ffffff1c;--accent:#e8e8e5;--accent-ink:#0a0a0a;--accent-soft:#ffffff14;--focus-ring:#5f70ad;--good:#9fe0b0;--warn:#f2c98a;--bad:#f29a9a;--radius:12px}
-*{box-sizing:border-box}
-html{background:transparent}
-body{margin:0;padding:18px;background:transparent;color:var(--ink);font:13.5px/1.58 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}
-h1,h2,h3,h4{margin:0 0 9px;color:#f6f6f4;letter-spacing:-.03em;line-height:1.24}
-h1{font-size:20px}h2{font-size:17px}h3{font-size:14.5px}
-p{margin:0 0 10px;color:#c7c7c9}
-small,.hint,.muted{color:var(--muted);font-size:11.5px}
-label{display:block;font-size:11.5px;color:var(--muted);font-weight:600;letter-spacing:.01em;margin-bottom:5px}
-button,.button{appearance:none;font:inherit;font-weight:600;font-size:12.5px;color:#e8e8ea;background:#1b1b21;border:0;border-radius:9px;padding:8px 12px;cursor:pointer;transition:background .16s ease,transform .12s ease}
-button:hover:not(:disabled){background:#26262e}
-button:disabled{opacity:.45;cursor:default}
-button.primary,.button.primary{background:#2b2b34;color:#fff}
-button[aria-pressed="true"],button.active,.chip.active{background:#30303a;color:#fff}
-input,select,textarea{font:inherit;font-size:13px;color:var(--ink);background:#0c0c0e;border:1px solid #ffffff38;border-radius:9px;padding:8px 10px;min-height:36px;width:100%}
-input[type=range]{padding:0;border:0;background:transparent;min-height:24px}
-input[type=checkbox],input[type=radio]{width:auto;min-height:auto;accent-color:var(--accent)}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
-output{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:700}
-canvas,svg{max-width:100%}
-.card,.panel{background:#0c0c10;border:0;border-radius:var(--radius);padding:14px}
-.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.stack{display:grid;gap:10px}
-table{width:100%;border-collapse:collapse;font-size:12px}
-th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--muted);font-weight:600;font-size:10.5px;letter-spacing:.03em;text-transform:uppercase}
-code,kbd,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
-pre{padding:11px 12px;background:#08080a;border:0;border-radius:8px;overflow:auto}
-.badge,.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#e4e4e2;background:#1c1c23;border:0}
-.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
-::-webkit-scrollbar{width:9px;height:9px}
-::-webkit-scrollbar-thumb{background:#ffffff22;border-radius:999px}
-::-webkit-scrollbar-track{background:transparent}
-@media (max-width:560px){body{padding:12px}.grid{grid-template-columns:1fr!important}.row{gap:6px}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-`;
 const interactive_host = typeof location !== 'undefined' && location.origin && location.origin !== 'null' ? location.origin : '';
 const interactive_base = interactive_host ? interactive_host + '/workspace-preview/' : '/workspace-preview/';
-const interactive_document = (html, title) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'${interactive_host ? ' ' + interactive_host : ''}; script-src 'unsafe-inline'${interactive_host ? ' ' + interactive_host : ''}; img-src data:; media-src data:; font-src data:; connect-src 'none'"><title>${esc(title)}</title><link rel="stylesheet" href="${interactive_base}lesson-kit.css"><style>${interactive_styles}</style><script>window.__PAGELM_THREE_SRC__=${JSON.stringify(interactive_base + 'vendor/three.min.js')};</script><script src="${interactive_base}lesson-kit.js"></script><script src="${interactive_base}lesson-kit-components.js"></script></head><body>${html}<script>(()=>{let last=0;const send=()=>{try{const h=Math.ceil(Math.max(document.body.scrollHeight,document.documentElement.scrollHeight));if(h!==last){last=h;parent.postMessage({type:'pagelm:embed-height',height:h},'*')}}catch{}};if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(send);ro.observe(document.documentElement);if(document.body)ro.observe(document.body)}window.addEventListener('load',send);window.addEventListener('resize',send);setTimeout(send,60);setTimeout(send,300)})();</script></body></html>`;
+const interactive_document = (html, title) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'${interactive_host ? ' ' + interactive_host : ''}; script-src 'unsafe-inline'${interactive_host ? ' ' + interactive_host : ''}; img-src data:; media-src data:; font-src data:; connect-src 'none'"><title>${esc(title)}</title><link rel="stylesheet" href="${interactive_base}lesson-kit.css"><link rel="stylesheet" href="${interactive_base}lesson-frame.css"><script>window.__PAGELM_THREE_SRC__=${JSON.stringify(interactive_base + 'vendor/three.min.js')};</script><script src="${interactive_base}lesson-kit.js"></script><script src="${interactive_base}lesson-kit-components.js"></script></head><body>${html}<script>(()=>{let last=0;const send=()=>{try{const h=Math.ceil(Math.max(document.body.scrollHeight,document.documentElement.scrollHeight));if(h!==last){last=h;parent.postMessage({type:'pagelm:embed-height',height:h},'*')}}catch{}};if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(send);ro.observe(document.documentElement);if(document.body)ro.observe(document.body)}window.addEventListener('load',send);window.addEventListener('resize',send);setTimeout(send,60);setTimeout(send,300)})();</script></body></html>`;
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('message', event => {
     const data = event?.data;

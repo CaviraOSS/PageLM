@@ -1,0 +1,209 @@
+/* SmartNotes, reports and planner. Loads after studio.css and uses its tokens. */
+
+/* ---------- SmartNotes: style pictures ---------- */
+#main #liveNotesForm .notes-style-page { @apply relative block overflow-hidden; background: #000; }
+#main #liveNotesForm .notes-style-page img { @apply block w-[200%]; max-width: none; height: auto; }
+#main #liveNotesForm .notes-style-page.is-inside img { transform: translateX(-50%); }
+#main #liveNotesForm .notes-style-page.is-missing { @apply hidden; }
+
+#main #liveNotesForm .notes-style-pages { @apply flex; }
+#main #liveNotesForm .notes-style-pages .notes-style-page { aspect-ratio: 360 / 466; }
+#main #liveNotesForm .notes-style-pages .is-cover { z-index: 1; }
+#main #liveNotesForm .notes-style-pages .is-inside { filter: brightness(.86); }
+
+#main #liveNotesForm .notes-style-list { max-height: none; @apply p-0 overflow-visible; }
+#main #liveNotesForm .notes-style-list.is-short .notes-style-group:nth-child(n + 3) { @apply hidden; }
+#main #liveNotesForm .notes-style-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); @apply gap-[10px]; }
+#main #liveNotesForm .notes-style-card { @apply gap-0 p-[8px_8px_13px] rounded-[16px]!; }
+#main #liveNotesForm .notes-style-option:hover .notes-style-card { background: var(--control-hover) !important; }
+#main #liveNotesForm .notes-style-option input:checked + .notes-style-card { background: #0c1930 !important; border-color: #284674 !important; border-inline-start-color: #639aff !important; }
+#main #liveNotesForm .notes-style-option input:checked + .notes-style-card .notes-style-check { background-color: #244f9d; }
+#main #liveNotesForm .notes-style-card-top { @apply p-[11px_5px_0]; }
+#main #liveNotesForm .notes-style-desc { @apply p-[0_5px]; color: #8c8c8c; }
+#main #liveNotesForm .notes-style-thumb { @apply grid; grid-template-columns: 1fr 1fr; @apply gap-[4px] overflow-hidden rounded-[10px]; }
+#main #liveNotesForm .notes-style-thumb .notes-style-page { aspect-ratio: 360 / 400; @apply rounded-[4px]; filter: brightness(.7); }
+#main #liveNotesForm .notes-style-thumb:has(.is-missing) { @apply hidden; }
+#main #liveNotesForm :is(.notes-style-option:hover, .notes-style-option:has(:checked), .notes-style-option:has(:focus-visible)) .notes-style-thumb .notes-style-page { filter: brightness(.84); }
+#main #liveNotesForm .notes-style-group:has([data-notes-style-category="Light"], [data-notes-style-category="Dark"]) .notes-style-group-title { @apply text-[14px]; color: var(--ink); }
+#main #liveNotesForm .notes-style-grid:has(> :is([data-notes-style-category="Light"], [data-notes-style-category="Dark"])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#main #liveNotesForm .notes-style-option:is([data-notes-style-category="Light"], [data-notes-style-category="Dark"]) .notes-style-thumb { @apply w-full max-w-[340px]; margin-inline: auto; }
+#main #liveNotesForm .notes-style-option:is([data-notes-style-category="Light"], [data-notes-style-category="Dark"]) .notes-style-thumb .notes-style-page { aspect-ratio: 360 / 466; filter: none; }
+#main #liveNotesForm .notes-style-more { justify-self: center; @apply flex; margin: 18px auto 6px; }
+#main #liveNotesForm .notes-style-more[hidden] { @apply hidden; }
+#main #liveNotesForm .notes-style-empty { @apply p-[26px_16px]; border: 0; @apply rounded-[14px]; background: var(--rf-field); color: var(--rf-text-2); @apply text-[13px]; }
+#main #liveNotesForm .notes-style-clear { @apply min-h-[32px] p-[0_6px]; }
+#main #liveNotesForm .notes-style-state { @apply min-h-[64px] p-[14px_16px]; border: 0; @apply rounded-[14px]; background: var(--rf-field); color: var(--rf-text-2); @apply text-[13px]; }
+#main #liveNotesForm .notes-style-state.is-error { background: #2a151e; color: #e9c3c7; }
+
+.notes-result { @apply flex items-center justify-between flex-wrap gap-[12px_18px] m-[0_0_18px] p-[16px_18px] rounded-[16px]; background: var(--pane); box-shadow: none; }
+.notes-result p { @apply m-0; color: #ededf0; @apply text-[14px]; }
+.notes-result .action { text-decoration: none; }
+.notes-result.is-busy { @apply relative overflow-hidden; }
+.notes-result.is-busy::after { content: ""; @apply absolute; inset: 0; background: transparent; @apply pointer-events-none; }
+#main details[data-saved-files="notes"] { @apply mb-[26px]; border: 1px solid transparent; @apply rounded-[16px]; background: var(--pane); box-shadow: none; padding-inline: 18px; }
+#main details[data-saved-files="notes"] .row { border-color: var(--rf-rule); }
+#main details[data-saved-files="notes"] .row a { color: #dcdce1; text-decoration: none; }
+#main details[data-saved-files="notes"] .row a:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+#main #notesEditor { border: 1px solid transparent; @apply rounded-[16px]; background: var(--pane); box-shadow: none; @apply p-[18px_20px]; }
+
+/* ---------- reports ---------- */
+#main .report-studio { max-width: none; }
+#main .report-studio > .studio-form { @apply mb-0; }
+#main .report-studio > p[role="status"] { @apply m-[0_2px_-6px]; color: #cfcfd5; @apply text-[13.5px]; }
+#main .report-studio > .report-empty { @apply p-[44px_24px] rounded-[18px]; background: var(--pane); box-shadow: none; }
+#main .report-studio > .report-empty p { @apply max-w-[52ch]; color: var(--rf-text-2); @apply text-[13.5px]; text-wrap: balance; }
+#main .report-studio .studio-saved { border-top: 0; @apply pt-[14px]; }
+#main .report-studio .studio-saved > .action { justify-self: start; }
+#main .report-studio .studio-saved .learning-empty { @apply m-0; color: var(--rf-text-2); @apply text-[13.5px]; }
+#main .report-studio .studio-saved-row { @apply p-[14px_16px]; border: 1px solid transparent; @apply rounded-[16px]; background: var(--pane); box-shadow: none; }
+#main .report-studio .studio-saved-row.selected { background: var(--selected); }
+#main .report-section:last-child { border-bottom: 0; }
+#main .report-section { @apply p-[4px_0_22px]; }
+#main .report-questions details p { @apply pr-[32px]; }
+#main .report-pending { @apply grid gap-[14px]; }
+#main .report-pending i { @apply block h-[11px] rounded-[6px]; background: var(--loading-mark); }
+#main .report-pending i:nth-child(1) { @apply w-[46%] h-[26px] mb-[4px]; }
+#main .report-pending i:nth-child(2) { @apply w-[30%] mb-[18px]; }
+#main .report-pending i:nth-child(3n + 5) { @apply w-[72%] mb-[14px]; }
+
+/* ---------- planner ---------- */
+#app #main #taskForm, #app #main .live-reminder-details { border: 1px solid transparent; @apply rounded-[18px]; box-shadow: none; background: var(--pane); }
+#app #main #taskForm { @apply m-[0_0_10px] p-[18px]; }
+#app #main .live-reminder-details { @apply m-[0_0_22px] p-[0_18px]; }
+#main .live-reminder-details > summary { @apply min-h-[48px]; }
+#main .live-reminder-details .live-task-form { grid-template-columns: minmax(0, 1fr) 230px 190px auto; align-items: end; @apply m-0 p-[4px_0_12px]; }
+#main .live-reminder-details .live-task-form .action { @apply min-h-[42px]; }
+#main .live-reminder-details > small { @apply block pb-[16px]; color: var(--rf-text-3); @apply text-[12px]; }
+
+#main .studio-tablist { @apply relative; isolation: isolate; border: 0; background: transparent; box-shadow: none; }
+#main .studio-tab { @apply min-h-[36px]; padding-inline: 18px; border: 0; background: transparent; }
+#main .studio-tab:is([data-selected], [aria-selected="true"], .is-active) { background: transparent; color: #fff; }
+.studio-tab-indicator { z-index: -1; top: 4px; bottom: 4px; width: var(--width); border-bottom: 2px solid var(--state-mark); @apply rounded-none; background: var(--selected); box-shadow: none; --transition-duration: .18s; --transition-timing-function: var(--glide); }
+#main .studio-tablist:not(:has([data-studio-indicator][style])) .studio-tab.is-active { background: var(--control-hover); }
+
+#main .task.live-task { @apply items-start gap-[14px] m-[0_0_8px] p-[16px]; border: 1px solid transparent; @apply rounded-[16px]; background: var(--pane); box-shadow: none; @apply opacity-[1]; }
+#main .task.live-task > .check { @apply mt-0; }
+#main .live-task .task-text { @apply grid gap-[5px]; text-decoration: none; }
+#main .live-task-title { color: #f1f1f4; @apply text-[15px] font-[550] leading-[1.55]; }
+#main .live-task.done .live-task-title { color: #8e8e8e; text-decoration: line-through; text-decoration-color: #ffffff40; }
+#main .live-task-meta { @apply flex flex-wrap gap-[2px_14px] m-0; color: var(--rf-text-2); @apply text-[12.5px]; }
+#main .live-task.done .live-task-meta { color: #868686; text-decoration: none; }
+#main .live-task-due.is-late { color: #f0a9a0; }
+#main .live-slots { @apply grid gap-[2px] mt-[7px]; }
+#main .task .live-slot { @apply flex items-center flex-wrap gap-[0_18px] m-0 p-0; border: 0; color: #c9c9d0; @apply text-[13px]; }
+#main .live-slot label { @apply min-h-[34px] gap-[10px] cursor-pointer; }
+#main .live-slot label > span { @apply whitespace-nowrap; }
+#main .live-slot b { @apply font-[600]; color: #ececf0; }
+#main .live-slot.is-done, #main .live-slot.is-done b { color: #8e8e8e; }
+#main .live-slot-skip { @apply min-h-[32px] p-[0_4px]; color: var(--rf-text-2); @apply text-[12.5px]; text-decoration-color: #ffffff30; transition: color .2s; }
+#main .live-slot-skip:hover:not(:disabled) { color: #fff; }
+#main .live-slot-skip:disabled { @apply hidden; }
+#main .live-task-tools { @apply flex gap-[6px]; flex: 0 0 auto; }
+#main .live-task-tools .icon-button { @apply w-[36px] h-[36px]; }
+
+#main .planner-empty { @apply p-[48px_24px] rounded-[18px]; background: var(--pane); box-shadow: none; @apply text-center; }
+#main .planner-empty h2 { @apply m-[0_0_8px]; color: #ededeb; @apply text-[19px] font-[650] tracking-[-.02em]; }
+#main .planner-empty p { @apply max-w-[46ch]; margin: 0 auto; color: var(--rf-text-2); @apply text-[13.5px] leading-[1.6]; text-wrap: balance; }
+#main .planner-loading { @apply grid gap-[8px]; }
+#main .planner-loading i { @apply block h-[78px] rounded-[16px]; background: #000; box-shadow: inset 0 0 0 1px var(--loading-mark); }
+#main .planner-loading i:nth-of-type(2) { @apply opacity-[.7]; } #main .planner-loading i:nth-of-type(3) { @apply opacity-[.4]; }
+
+/* ---------- calendar ---------- */
+#main .studio-calendar-panel {
+  @apply gap-[16px] p-[18px];
+  --fc-classic-background: #000; --fc-classic-faint: #000; --fc-classic-muted: var(--control-hover); --fc-classic-strong: var(--selected);
+  --fc-classic-today: #000; --fc-classic-highlight: var(--selected); --fc-classic-border: var(--rf-rule); --fc-classic-strong-border: var(--control-edge);
+  --fc-classic-button: #000; --fc-classic-button-border: transparent; --fc-classic-button-strong: var(--selected); --fc-classic-button-strong-border: transparent;
+  --fc-classic-faint-foreground: #868686; --fc-classic-now: #f0a9a0; --fc-classic-toolbar-title-font-size: 19px; --fc-classic-event-font-size: 12px; --fc-classic-popover-radius: 16px;
+}
+#main .studio-calendar { @apply min-h-0; }
+#main .studio-calendar button { @apply min-h-[34px]; }
+#main .studio-calendar button[role="tab"] { @apply rounded-[9px]; }
+#main .studio-calendar button[role="tab"][aria-selected="true"] { background: var(--selected); box-shadow: none; }
+#main .studio-calendar [data-date] { @apply cursor-pointer; transition: background-color .25s; }
+#main .studio-calendar [role="gridcell"][data-date]:hover { background-color: var(--control-hover); }
+#main .studio-calendar .is-picked[data-date] { background-color: transparent; }
+#main .studio-calendar .studio-event { @apply cursor-pointer; transition: filter .2s; }
+#main .studio-calendar .studio-event:hover { filter: brightness(1.35); }
+#main .studio-calendar [role="button"][aria-haspopup="dialog"] { border-color: transparent !important; color: #cfcfd6; }
+#main .studio-calendar[data-view="listMonth"] .studio-event > :first-child { border-color: #848484; }
+#main .studio-calendar[data-view="listMonth"] .studio-event.is-study > :first-child { border-color: #4c9c88; }
+#main .studio-calendar[data-view="listMonth"] .studio-event > :last-child > * { @apply whitespace-normal; overflow-wrap: anywhere; }
+#main .studio-calendar-key { @apply flex gap-[20px]; color: var(--rf-text-2); @apply text-[12.5px]; }
+#main .studio-calendar-key span { @apply inline-flex items-center gap-[8px]; }
+#main .studio-calendar-key span::before, #main .studio-day li::before { content: ""; flex: 0 0 auto; @apply w-[9px] h-[9px] rounded-[3px]; background: #848484; }
+#main .studio-calendar-key .is-study::before, #main .studio-day li.is-study::before { background: #4c9c88; }
+#main .studio-day { @apply grid gap-[12px] p-[18px] rounded-[14px]; background: transparent; }
+#main .studio-day h3 { @apply m-0; color: #f4f4f2; @apply text-[15px] font-[600] tracking-[-.01em]; }
+#main .studio-day p { @apply m-0; color: var(--rf-text-2); @apply text-[13px]; }
+#main .studio-day ul { @apply grid gap-[12px] m-0 p-0; list-style: none; }
+#main .studio-day li { @apply grid; grid-template-columns: 9px 148px minmax(0, 1fr); @apply items-baseline gap-[12px] text-[13.5px]; }
+#main .studio-day time { color: #c9c9d0; font-variant-numeric: tabular-nums; }
+#main .studio-day li > span { @apply grid gap-[2px] min-w-0; }
+#main .studio-day strong { color: #f1f1f4; @apply font-[550]; overflow-wrap: anywhere; }
+#main .studio-day small { color: var(--rf-text-2); @apply text-[12px]; }
+#main .studio-day li.is-done strong { color: #9b9b9b; }
+
+/* ---------- widths ---------- */
+@media (max-width: 1000px) {
+  #main #liveNotesForm .notes-style-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #app #main #taskForm { grid-template-columns: minmax(0, 1fr) 130px auto; }
+  #app #main #taskForm .action { grid-column: auto; }
+  #app #main .live-task-form > label:first-child { grid-column: 1 / -1; }
+  #main .live-slot-skip { @apply pl-[28px]; }
+  #app #main .live-reminder-details .live-task-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+}
+@media (max-width: 600px) {
+  #main #liveNotesForm .notes-style-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); @apply gap-[8px]; }
+  #main #liveNotesForm .notes-style-desc { @apply hidden; }
+  #main #liveNotesForm .notes-style-card { @apply min-h-0 p-[6px_6px_11px]; }
+  #main #liveNotesForm > .action.primary { @apply w-full justify-center; }
+  .notes-result .action { @apply w-full justify-center; }
+  #app #main #taskForm { grid-template-columns: minmax(0, 1fr) 96px; @apply p-[16px]; }
+  #app #main #taskForm .action { grid-column: 1 / -1; @apply justify-center; }
+  #app #main .live-reminder-details .live-task-form { grid-template-columns: minmax(0, 1fr); }
+  #main .live-reminder-details .live-task-form .action { justify-self: stretch; @apply justify-center; }
+  #main .task.live-task { @apply flex-wrap p-[14px] gap-[10px_12px]; }
+  #main .live-task > .check { @apply relative; }
+  #main .live-task > .check::before { content: ""; @apply absolute; inset: -9px; }
+  #main .live-task-tools { @apply w-full pl-[36px]; }
+  #main .live-task-tools .icon-button { @apply w-[40px] h-[40px]; }
+  #main .studio-tablist { @apply flex; justify-self: stretch; }
+  #main .studio-tab { flex: 1; @apply min-h-[40px]; }
+  #main .studio-calendar-panel { @apply p-[12px]; }
+  #main .studio-calendar[data-view="dayGridMonth"] .studio-event { @apply h-[7px] min-h-0; margin-block: 0 3px; @apply overflow-hidden rounded-[4px]; background: #848484; }
+  #main .studio-calendar[data-view="dayGridMonth"] .studio-event.is-study { background: #4c9c88; }
+  #main .studio-calendar[data-view="dayGridMonth"] .studio-event.is-done { @apply opacity-[.45]; }
+  #main .studio-calendar[data-view="dayGridMonth"] .studio-event > * { visibility: hidden; }
+  #main .studio-calendar[data-view="listMonth"] .studio-event > :last-child > :first-child { @apply w-[104px]; }
+  #main .studio-day { @apply p-[16px]; }
+  #main .studio-day li { grid-template-columns: 9px minmax(0, 1fr); }
+  #main .studio-day li > span { grid-column: 2; }
+}
+
+/* ---------- motion ---------- */
+@keyframes np-sweep { to { background-position: -60% 0, 0 0; } }
+@keyframes np-breathe { 50% { opacity: .45; } }
+@keyframes np-turn { from { opacity: 0; transform: translateX(-46px) rotate(-2deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.optical-still, .perf-lite) :is(.notes-result.is-busy::after, #main .planner-loading i) { animation: np-sweep 1.8s var(--glide) infinite; }
+  html:not(.optical-still, .perf-lite) .notes-result.is-busy::after { animation: np-sweep 1.8s var(--glide) infinite; }
+  html:not(.optical-still, .perf-lite) #main .report-pending i { animation: np-breathe 1.6s ease-in-out infinite; }
+  html:not(.optical-still, .perf-lite) .notes-result.is-ready { animation: gl-rise .45s var(--glide) both; }
+  html:not(.optical-still, .perf-lite) #main #liveNotesForm .notes-style-preview.is-changed .is-cover { animation: gl-rise .4s var(--glide) both; }
+  html:not(.optical-still, .perf-lite) #main #liveNotesForm .notes-style-preview.is-changed .is-inside { animation: np-turn .55s var(--glide) 80ms both; }
+  html:not(.optical-still, .perf-lite) #main.is-entering .live-task { animation: gl-rise .45s var(--glide) calc(180ms + var(--since, 0ms)) both; }
+  html:not(.optical-still, .perf-lite) #main.is-entering .live-task:nth-child(2) { animation-delay: calc(225ms + var(--since, 0ms)); }
+  html:not(.optical-still, .perf-lite) #main.is-entering .live-task:nth-child(n + 3) { animation-delay: calc(270ms + var(--since, 0ms)); }
+  html:not(.optical-still, .perf-lite) #main .studio-day.is-changed :is(h3, li, p) { animation: gl-rise .35s var(--glide) both; }
+  html:not(.optical-still, .perf-lite) #main .is-switched > .studio-tabpanel:not([hidden]) { animation: gl-rise .4s var(--glide) both; }
+}
+@media (prefers-reduced-motion: reduce) { #main #liveNotesForm .notes-style-preview-copy > * { animation: none !important; } .studio-tab-indicator, #main .notes-style-page, #main #liveNotesForm .notes-style-check { transition: none !important; } }
+:is(.optical-still, .perf-lite) :is(.studio-tab-indicator, .notes-style-page, .notes-style-check) { transition: none !important; }
+:is(.optical-still, .perf-lite) .notes-style-spinner { animation: none !important; }
+
+#main #liveNotesForm .notes-style-preview:not(.is-changed) .notes-style-preview-copy > * { animation: none; }
+
+@media print {
+  #main .report-section { @apply p-[0_0_12px]; }
+}

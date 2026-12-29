@@ -22,7 +22,9 @@ const shared_css = `
 .section-head h2,.titled h2{font-family:var(--section-font);font-size:22pt;line-height:1.13}
 .section-num{width:34px;height:34px;border-radius:var(--corner);color:var(--accent-text);font-variant-numeric:tabular-nums}
 .page-section + .page-section{margin-top:.28in}
-.titled{padding-bottom:.12in;border-bottom:1px solid var(--line)}
+.titled{padding-bottom:.12in;border-bottom:1px solid var(--line);break-inside:avoid}
+.glossary-start{break-inside:avoid}
+.glossary-start + .terms{margin-top:9px}
 .contents{margin:0 0 .28in;padding:.18in .22in;border-radius:var(--corner)}
 .contents h3{margin-bottom:.12in;font-family:var(--section-font);font-size:16pt}
 .contents ol{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .22in}

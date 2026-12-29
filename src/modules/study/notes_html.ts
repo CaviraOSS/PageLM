@@ -459,7 +459,16 @@ export const render_notes_html = async (note: notes, options: notes_html_options
   }).join('');
 
   const toc = note.sections.map((section, index) => `<li><span>${String(index + 1).padStart(2, '0')}</span>${esc(section.heading)}</li>`).join('');
-  const terms = note.keyTerms.length ? `<section class="page-section"><div class="titled"><small>Glossary</small><h2>Key terms</h2><p>The vocabulary worth remembering</p></div><div class="terms">${note.keyTerms.map(term => `<div class="term"><strong>${esc(term.term)}</strong><p>${esc(term.definition)}</p></div>`).join('')}</div></section>` : '';
+  const terms = (() => {
+    if (!note.keyTerms.length) return '';
+    const heading = '<div class="titled"><small>Glossary</small><h2>Key terms</h2><p>The vocabulary worth remembering</p></div>';
+    const cards = note.keyTerms.map(term => `<div class="term"><strong>${esc(term.term)}</strong><p>${esc(term.definition)}</p></div>`);
+    const rows = (items: string[]) => items.length ? `<div class="terms">${items.join('')}</div>` : '';
+    const body = options.print
+      ? `<div class="glossary-start">${heading}${rows(cards.slice(0, 2))}</div>${rows(cards.slice(2))}`
+      : `${heading}${rows(cards)}`;
+    return `<section class="page-section">${body}</section>`;
+  })();
   const quiz = note.questions.length ? `<section class="page-section"><div class="titled"><small>Recall</small><h2>Check your understanding</h2><p>Answer from memory, then check the solution</p></div><div class="questions">${note.questions.map((item, index) => `<div class="question"><h5><span>${String(index + 1).padStart(2, '0')}</span>${esc(item.question)}</h5><p class="answer"><strong>Answer</strong>${esc(item.answer)}</p></div>`).join('')}</div></section>` : '';
   const diagram = note.diagram.nodes.length >= 2 ? `<section class="page-section"><div class="titled"><small>Visual summary</small><h2>${esc(note.diagram.title.trim() || 'Concept map')}</h2></div>${render_notes_component('concept-map', { ...note.diagram, title: '' })}</section>` : '';
   const sources_html = sources.length || used_credits.length ? `<section class="page-section"><div class="titled"><small>References</small><h2>Sources consulted</h2><p>Material retrieved from the web and image credits</p></div><div class="sources">${sources.map((source, index) => {

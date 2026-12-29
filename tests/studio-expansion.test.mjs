@@ -47,9 +47,9 @@ test('studio expansion styles cover responsive layouts and podcast artwork', () 
   for (const needle of [
     '.studio-toolbar', '.studio-filters', '.studio-group .tools-list', '.studio-group .tool-link',
     '.podcast-form', '.podcast-options',
-    '.podcast-segment.speaker-a', '.podcast-segment.speaker-b', '.podcast-library-row', '.map-toolbar',
-    '.podcast-episode .audio-art>svg{display:block'
+    '.podcast-segment.speaker-a', '.podcast-segment.speaker-b', '.podcast-library-row', '.map-toolbar'
   ]) assert.ok(css.includes(needle), `style.css should include ${needle}`);
-  assert.match(css, /@media\(max-width:760px\)\{[\s\S]*\.podcast-options\{grid-template-columns:1fr\}/);
-  assert.match(css, /@media\(max-width:640px\)\{[\s\S]*\.mindmap \.map-center/);
+  assert.match(css, /\.podcast-episode \.audio-art\s*>\s*svg\s*\{[^}]*display:\s*block/);
+  assert.match(css, /@media\s*\(max-width:\s*760px\)\s*\{[\s\S]*\.podcast-options\s*\{\s*grid-template-columns:\s*1fr;?\s*\}/);
+  assert.match(css, /@media\s*\(max-width:\s*640px\)\s*\{[\s\S]*\.mindmap \.map-center/);
 });

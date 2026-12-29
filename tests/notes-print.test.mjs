@@ -7,7 +7,9 @@ import { delimiter, isAbsolute, join, relative } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { render_smartnotes_html_pdf } from '../dist/modules/study/notes_export.js';
 import { print_notes_html } from '../dist/modules/study/notes_print.js';
+import { water_cycle } from './fixtures/smartnotes-water-cycle.mjs';
 
 const run_file = promisify(execFile);
 const fixture_csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`;
@@ -206,4 +208,28 @@ test('renders a paginated static file with installed sandbox-capable Chromium', 
   try {
     assert.doesNotMatch((await probe_parser.getText()).text, /Dynamic marker/);
   } finally { await probe_parser.destroy(); }
+});
+
+test('the printed glossary heading stays with the first row of terms', { timeout: 20000 }, async t => {
+  const intro = water_cycle.sections[0].blocks[0].text;
+  const paragraph = (intro + ' ').repeat(8).split(' ').slice(0, 520).join(' ');
+  const note = {
+    ...water_cycle, questions: [],
+    sections: [{ heading: 'A cycle with many possible paths', blocks: [{ type: 'paragraph', text: paragraph }] }]
+  };
+  const pdf = await render_smartnotes_html_pdf(note, {
+    style: 'light-daylight', appearance: { design: 'liquid-glass', surface: 'light' }
+  });
+  if (!pdf) return t.skip('Sandbox-capable Chromium is not available');
+
+  const { PDFParse } = await import('pdf-parse');
+  const parser = new PDFParse({ data: pdf, isEvalSupported: false, useSystemFonts: false });
+  try {
+    const { pages } = await parser.getText();
+    const heading_page = pages.find(page => /Key\s+terms/i.test(page.text));
+    assert.ok(heading_page, 'the glossary heading is present');
+    assert.ok(/A place where water is stored for a time/i.test(heading_page.text), 'the heading shares the first term’s page');
+    assert.ok(/The vocabulary worth remembering/i.test(heading_page.text), 'the subtitle shares the heading’s page');
+    assert.ok(pages.some(page => /Streamflow sustained between events/i.test(page.text)), 'the later rows are still present');
+  } finally { await parser.destroy(); }
 });

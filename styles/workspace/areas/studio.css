@@ -1,0 +1,165 @@
+#main, .studio-reveal {
+  --rf-text-2: #a9a9b1;
+  --rf-text-3: #929292;
+  --rf-panel: #050505;
+  --rf-field: #080808;
+  --rf-rule: #202020;
+  --rf-on: #181818;
+  --rf-ring: #a9a9a9;
+  --pane: #080808;
+  --control-hover: #151515;
+  --control-edge: #424242;
+  --selected: #161616;
+  --state-mark: #c5c5c5;
+  --loading-mark: #262626;
+  --primary: #151515;
+  --glide: cubic-bezier(.2, .7, .3, 1);
+}
+
+#main .task .check { border: 0; @apply rounded-[50%]; background: transparent; box-shadow: inset 0 0 0 1.5px #636363; color: transparent; }
+#main .task .check[aria-checked="true"] { background: var(--rf-on); box-shadow: none; color: #fff; }
+#main .task::before { @apply hidden; }
+#main .task .live-slot { background: transparent; }
+#main .live-slot label { @apply inline-flex items-center gap-[8px]; }
+#main .live-slot { @apply text-[12.5px]; }
+
+#main .studio-form { grid-template-columns: minmax(0, 1fr) minmax(160px, 220px) auto; align-items: end; }
+#main .studio-form .action { grid-column: auto; @apply min-h-[42px]; }
+#main .studio-form small { grid-column: 1 / -1; }
+#main #taskForm { grid-template-columns: minmax(0, 1fr) 230px 130px auto; align-items: end; }
+#main #taskForm .action { @apply min-h-[42px]; }
+#main .live-reminder-details .live-task-form { @apply p-[4px_0_14px]; border: 0; background: transparent; }
+#main .live-reminder-details .live-task-form .action { justify-self: start; }
+#main :is(.card-generator, .inline-form) { @apply p-0; background: transparent; }
+#main :is(.card-generator, .inline-form) .action { @apply min-h-[42px]; }
+@media (max-width: 860px) {
+  #main .studio-form, #main #taskForm { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #main .studio-form > label, #main #taskForm > label:first-child { grid-column: 1 / -1; }
+  #main :is(.studio-form, #taskForm) .action { grid-column: 1 / -1; justify-self: stretch; }
+}
+@media (max-width: 480px) {
+  #main #taskForm { grid-template-columns: minmax(0, 1fr); }
+  #main :is(.card-generator, .inline-form) :is(input:not([type="checkbox"]), .action) { flex: 1 1 100%; }
+}
+
+/* ---------- Reports: the sheet is dark on screen, so its type must be light ---------- */
+@media screen {
+  #main .report-sheet { font-family: var(--font); }
+  #main .report-sheet :is(h2, h3, dt, summary) { color: #f4f4f2; }
+  #main .report-head h2 { @apply text-[30px] leading-[1.15] tracking-[-.03em]; }
+  #main .report-subtitle { color: var(--rf-text-2); @apply text-[15px]; font-style: normal; }
+  #main .report-kind { color: var(--rf-text-3); @apply text-[12px] font-[500]; }
+  #main .report-section h3, #main .report-terms h3, #main .report-questions h3 { @apply text-[18px] tracking-[-.015em]; }
+  #main .report-num { @apply hidden; }
+  #main .report-sheet :is(p, li) { @apply text-[15px] leading-[1.65]; }
+  #main .report-terms dd, #main .report-questions details p { color: var(--rf-text-2); @apply text-[14px]; }
+  #main .report-questions details { @apply p-0; border-bottom: 1px solid var(--rf-rule) !important; background: transparent; }
+  #main .report-questions summary { @apply p-[14px_0] text-[14.5px] font-[500]; }
+  #main .report-questions details p { @apply m-[0_0_14px]; }
+}
+
+@media print {
+  #main .report-sheet, #main .report-sheet :is(h2, h3, p, li, dt, dd, summary, strong) { color: #111; }
+  #main .report-sheet :is(.report-kind, .report-subtitle, .report-num) { color: #555; }
+}
+#main .report-empty { border: 0; }
+
+/* ---------- Video, podcast, mind map ---------- */
+#main .video-frame { aspect-ratio: auto; @apply min-h-[280px] justify-start gap-0 p-[26px_30px_32px]; background: var(--rf-panel); }
+#main .video-frame::after { @apply hidden; }
+#main .video-meta { color: var(--rf-text-3); @apply text-[12px] font-[500]; }
+#main .video-copy { margin-top: auto; }
+#main .video-copy h2 { @apply text-[34px] tracking-[-.03em]; }
+#main .video-scene { @apply static; order: 1; @apply min-h-0 max-w-[60ch] m-[18px_0_0] p-0 rounded-none; background: transparent; color: var(--rf-text-3); @apply text-[13px]; }
+#main .video-copy ul { @apply text-[15px]; }
+#main .video-narration { background: transparent; }
+#main .podcast-segment:is(.speaker-a, .speaker-b) { @apply p-[16px_0]; border: 0; border-bottom: 1px solid var(--rf-rule); @apply rounded-none; background: transparent; }
+#main .podcast-segment-head { font-family: var(--font); @apply text-[12px]; }
+#main .podcast-segment-head span:last-child { color: var(--rf-text-3); }
+#main .map-node > svg { @apply hidden; }
+
+/* reminders sit in the page flow, between the top bar and the content */
+.main-shell > .live-reminder-notice { @apply static flex items-center gap-[14px]; flex: none; width: auto; @apply max-h-[30vh] m-[0_16px_10px] p-[10px_10px_10px_16px] rounded-[12px]; background: var(--pane); box-shadow: none; }
+.main-shell > .live-reminder-notice[hidden] { @apply hidden; }
+.live-reminder-notice p { flex: 1; @apply min-w-0 m-0; color: var(--rf-text-2); @apply text-[13px] leading-[1.5]; }
+.live-reminder-notice button { flex: none; }
+
+/* ---------- podcast ---------- */
+#main :is(.podcast-studio, .video-studio) a.action { text-decoration: none; }
+#main .podcast-form { @apply gap-[16px] p-[20px]; }
+#main .podcast-form-note { color: var(--rf-text-3); @apply text-[12px]; }
+#main .podcast-progress { @apply gap-[12px] p-[16px_18px]; border: 1px solid transparent; @apply rounded-[16px]; background: var(--pane); box-shadow: none; }
+#main .podcast-progress p { @apply text-[13px]; }
+#main .podcast-progress-track i { background: #d8d8d8; transition: width .6s var(--glide); }
+#main .podcast-progress:not(.active) { @apply p-[0_2px]; background: transparent; box-shadow: none; }
+#main .podcast-progress:not(.active) .podcast-progress-track { @apply hidden; }
+#main .podcast-error, #main .video-studio > [role="alert"] { @apply m-0 p-[12px_16px]; border: 1px solid transparent; @apply rounded-[14px]; background: #2a151e; box-shadow: none; color: #ffc4c4; @apply text-[13px]; }
+#main .podcast-error::before, #main .video-studio > [role="alert"]::before { @apply hidden; }
+#main .audio-player { @apply items-start gap-[22px] p-[22px]; background: var(--pane) !important; }
+#main .audio-art.texture-surface { flex: none; @apply w-[104px] h-[104px]; border: 0; @apply rounded-[18px]!; background: transparent; }
+#main .podcast-meta { @apply gap-[4px_0]; color: var(--rf-text-3); @apply text-[12px]; }
+#main .podcast-chip { @apply p-0; border: 0; background: transparent; color: var(--rf-text-2); @apply text-[12px] font-[500]; }
+#main .podcast-chip::after { content: "·"; @apply m-[0_7px]; color: var(--rf-text-3); }
+#main .audio-info h2 { @apply m-[6px_0_6px] text-[24px]; }
+#main .audio-info > p { @apply mb-[16px]; color: var(--rf-text-2); @apply text-[13.5px]; }
+#main .audio-info .studio-wave { max-width: none; @apply m-[0_0_14px] p-0; border: 0; background: transparent; }
+#main .audio-info .studio-wave-head { @apply justify-end; }
+#main .audio-info .studio-wave-head > span { @apply hidden; }
+#main .audio-info .studio-wave.is-ready .studio-wave-head small, #main .audio-info .studio-wave-head small { color: var(--rf-text-3); @apply text-[12px]; }
+#main .audio-info .studio-wave-track { order: -1; @apply rounded-none; background: transparent; }
+#main .am-audio-console { @apply m-0 p-0; border: 0; background: transparent; box-shadow: none; }
+#main .am-audio-btn.am-audio-play { @apply w-[46px] h-[46px] min-w-[46px] rounded-[50%]; background: var(--primary) !important;  }
+#main .am-audio-time { color: var(--rf-text-2); font: 500 12px var(--font); font-variant-numeric: tabular-nums; }
+#main .podcast-player-actions { @apply mt-[16px] p-0; border: 0; }
+#main .podcast-rate-group { @apply p-[3px]; border: 0; @apply rounded-[12px]; background: var(--rf-field); }
+#main .podcast-rate { @apply min-w-[44px]; border: 0; @apply rounded-[9px]; color: var(--rf-text-2); font: 500 12px var(--font); font-variant-numeric: tabular-nums; }
+#main .podcast-rate.active { background: var(--selected); color: #fff; }
+#main .podcast-speaker { color: var(--rf-text-2); }
+#main .podcast-segment.speaker-a .podcast-speaker { color: #fff; }
+#main .podcast-segment { transition: opacity .2s; }
+#main .podcast-library { @apply p-[0_18px]; }
+#main .podcast-library > summary { @apply justify-start min-h-[54px]; color: #f1f1f3; @apply text-[14px] text-left; }
+#main .podcast-library > summary::before { @apply hidden; }
+#main .podcast-library > summary::after { margin-left: auto; }
+#main .podcast-library > summary:focus-visible { outline: 2px solid var(--rf-ring); outline-offset: -4px; @apply rounded-[14px]; }
+#main .podcast-library-row { @apply p-[14px_0]; border: 0; border-top: 1px solid var(--rf-rule); @apply rounded-none; background: transparent; }
+#main .podcast-library-list { @apply gap-0; }
+#main .podcast-library-empty { @apply p-[6px_0_8px]; border: 0; color: var(--rf-text-3); }
+
+/* ---------- video ---------- */
+#main .video-studio .report-empty { @apply p-[44px_24px]; border: 1px solid transparent; @apply rounded-[18px]; background: var(--pane); box-shadow: none; }
+#main .video-studio > .video-busy { @apply flex items-center gap-[14px] min-h-[180px] justify-center rounded-[18px]; background: var(--pane); box-shadow: none; color: var(--rf-text-2); }
+#main .video-meta span:last-child { @apply capitalize; }
+#main .video-copy li::before { background: #8e8e8e; }
+#main .video-narration { @apply p-[20px_30px]; border-top: 1px solid var(--rf-rule); }
+#main .video-narration span { color: var(--rf-text-3); @apply text-[12px] font-[500]; }
+#main .video-controls { @apply p-[14px_20px_14px_30px]; border: 0; background: transparent; }
+#main .video-dots { @apply gap-0 ml-[-5px]; }
+#main .video-dot { @apply relative w-[18px]! h-[26px] rounded-none!; background: transparent !important; }
+#main .video-dot::before { content: ""; @apply absolute; top: 10px; left: 6px; @apply w-[6px] h-[6px] rounded-[99px]; background: #545454; transition: left .3s var(--glide), width .3s var(--glide), background-color .2s; }
+#main .video-dot:hover::before { background: #545454; }
+#main .video-dot.active { @apply w-[34px]!; }
+#main .video-dot.active::before { left: 5px; @apply w-[24px]; background: #dfe0e2; }
+#main .video-dot:focus-visible { outline: 2px solid var(--rf-ring); outline-offset: -2px; @apply rounded-[8px]!; }
+#main .video-studio .studio-saved-row { border: 1px solid transparent; @apply rounded-[16px]; background: var(--pane); box-shadow: none; }
+#main .video-studio .studio-saved-row.selected { background: var(--selected); }
+.studio-reveal.studio-reveal { background: #000; }
+.studio-reveal .studio-reveal-bar { border: 0; background: transparent; }
+.studio-reveal .studio-reveal-deck.reveal .studio-reveal-kicker { color: var(--rf-text-2); @apply text-[14px] font-[500] tracking-[0] normal-case; }
+.studio-reveal .studio-reveal-deck.reveal .studio-reveal-slide li::before { background: #8e8e8e; box-shadow: none; }
+.studio-reveal .studio-reveal-deck.reveal :is(.controls, .progress) { color: #dfe0e2; }
+
+@media (max-width: 640px) {
+  #main .podcast-player-actions .action { flex: 1 1 100%; @apply justify-center; }
+  #main .podcast-form { @apply p-[16px]; }
+  #main .podcast-form .action.primary { @apply w-full min-h-[42px]; }
+  #main .audio-player { @apply p-[18px]; }
+  #main .audio-art.texture-surface { @apply w-[64px] h-[64px]; }
+  #main .video-narration { @apply flex-col gap-[4px] p-[18px_20px]; }
+  #main .video-frame { @apply p-[20px_20px_24px]; }
+  #main .video-controls { @apply p-[12px_16px_16px_20px]; }
+  #main .video-buttons { @apply w-full; }
+  #main .video-buttons .action { flex: 1 1 auto; @apply justify-center; padding-inline: 8px; }
+}
+
+@keyframes gl-rise { from { transform: translateY(4px); } }

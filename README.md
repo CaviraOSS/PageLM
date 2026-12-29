@@ -17,6 +17,10 @@ Open `http://localhost:2001` with the example configuration. Without an `APP_POR
 
 Next loads `.env` and its environment-specific variants. Values already set in the shell take precedence. `PUBLIC_APP_HOST`, when set, must match the origin used to access the app, including its scheme and port.
 
+### Workspace styles
+
+Tailwind CSS v4 builds the first-party workspace, Studio widget, loader and embedded lesson styles. Edit `styles/workspace/` or `scripts/studio-ui/style.css`, then run `npm run build:studio` to regenerate the browser assets. The build does not load Tailwind's global reset; native controls, third-party widget styles and print-specific CSS keep their own rules.
+
 ### First-run web setup
 
 On a fresh install with no configured provider, PageLM opens a setup screen in the browser instead of requiring manual `.env` editing. The wizard lets you choose a provider, enter an API key and optional base URL, fetch its available models or type a model ID manually, then saves `LLM_PROVIDER`, the provider credentials, base URL and model into a local `.env` file (written atomically with `0600` permissions, so secrets stay on your machine) and applies them immediately without a restart. The same connection form, provider list, model library and manual models are available later in **Settings → AI providers**, while the active model can be switched directly from the chat box.

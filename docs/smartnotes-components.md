@@ -46,6 +46,10 @@ The [recipe registry](../src/modules/study/notes_recipes.ts) lists the structure
 | `decision` | Compare options, trade-offs, and remaining uncertainty |
 | `evidence` | Distinguish what a source shows from what it cannot establish |
 
+## Topic depth
+
+Topic-only requests aim for a complete study guide: explanations, an example or case study, and misconceptions or trade-offs where useful. SmartNotes requires at least 450 words of teaching content and four distinct sections with at least 50 words each. The cover, references, glossary, and recall answers don't count toward that minimum. If no eligible model produces enough teaching content, SmartNotes reports an error rather than saving a thin guide. Pasted notes and attachments have no minimum length so short sources can stay short.
+
 ## PDF rendering
 
 Under **PDF appearance**, choose White, Mild dark, or Dark paper independently of the layout. Choose a Liquid Glass, Nothing, or Material design to override the cover and component styling, or leave **Match layout** selected. Use a built-in palette, a swatch, or the color picker. A custom accent overrides the palette; choosing a palette clears the custom color. The settings are saved in this browser and don't change the workspace theme.

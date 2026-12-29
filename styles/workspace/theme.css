@@ -1,0 +1,6 @@
+@theme inline {
+  --spacing: 4px;
+  --color-workspace-surface: var(--workspace-surface);
+  --color-workspace-control: var(--workspace-control);
+  --color-workspace-hover: var(--workspace-hover);
+}
