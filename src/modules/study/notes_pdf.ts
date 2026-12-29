@@ -115,7 +115,7 @@ type context = { label: string };
 
 export type notes_source = { id?: string; title: string; url: string; domain?: string; snippet?: string; excerpt?: string };
 
-export const render_notes = async (note: notes, options: { theme?: string; style?: string; appearance?: notes_appearance; image?: generated_image | null; images?: Map<string, generated_image>; sources?: notes_source[]; date?: Date; preserveBody?: boolean } = {}) => {
+export const render_notes = async (note: notes, options: { theme?: string; style?: string; appearance?: notes_appearance; image?: generated_image | null; images?: Map<string, generated_image>; sources?: notes_source[]; date?: Date; preserveBody?: boolean; book?: boolean } = {}) => {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   const font = await doc.embedFont(await readFile(join(process.cwd(), 'public', 'assets', 'fonts', 'opsans.ttf')), { features: { liga: false, clig: false } });
@@ -726,7 +726,8 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       }
     }
 
-    const chips = [`${note.sections.length} ${note.sections.length === 1 ? 'section' : 'sections'}`];
+    const unit = options.book ? 'chapter' : 'section';
+    const chips = [`${note.sections.length} ${unit}${note.sections.length === 1 ? '' : 's'}`];
     if (note.keyTerms.length) chips.push(`${note.keyTerms.length} key ${note.keyTerms.length === 1 ? 'term' : 'terms'}`);
     if (note.questions.length) chips.push(`${note.questions.length} ${note.questions.length === 1 ? 'question' : 'questions'}`);
     let chip_x = cx, chip_y = 130;
@@ -871,7 +872,7 @@ export const render_notes = async (note: notes, options: { theme?: string; style
     page = add_page();
     top = H - 48;
     context = { label: heading.replace(/\s+/g, ' ').slice(0, 90) };
-    const badge = `SECTION ${String(index + 1).padStart(2, '0')}`;
+    const badge = `${options.book ? 'CHAPTER' : 'SECTION'} ${String(index + 1).padStart(2, '0')}`;
     const heading_size = 21 * Math.min(1.15, scale);
     const centered = style.section === 'center' || style.section === 'band' || style.title === 'center';
     const heading_lines = clip(lines(display_text(heading), heading_size, CONTENT_W), 3, font, heading_size, CONTENT_W);
@@ -888,7 +889,7 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       const number = String(index + 1).padStart(2, '0');
       const nw = font.widthOfTextAtSize(number, 10);
       page.drawText(number, { x: MARGIN + 15 - nw / 2, y: top - 18.5, size: 10, font, color: accent_ink });
-      draw_line_text(page, badge.replace(/^SECTION\s*/, 'SECTION '), MARGIN + 38, top - 8.5, 8, c(palette.muted));
+      draw_line_text(page, badge, MARGIN + 38, top - 8.5, 8, c(palette.muted));
       top -= 19;
       top = styled_heading(heading_lines, MARGIN + 38, top, heading_size, CONTENT_W - 38, { align: 'left', fill: c(palette.ink), lineHeight: heading_size * 1.24 });
       top -= 16;
@@ -1391,8 +1392,8 @@ export const render_notes = async (note: notes, options: { theme?: string; style
   draw_overview();
   for (let index = 0; index < note.sections.length; index++) {
     const section = note.sections[index];
-    register_entry(index);
     draw_section_heading(section.heading, index);
+    register_entry(index);
     for (const block of section.blocks) render_block(block);
   }
   draw_visual();

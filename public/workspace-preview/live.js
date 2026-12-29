@@ -2184,14 +2184,14 @@ document.addEventListener('click', event => {
 let notes_mode = 'topic', notes_topic = '', notes_attachment = '', notes_theme = 'auto', notes_illustrations = true, notes_busy = false, notes_file = '', notes_error = '', notes_status = '';
 let notes_pdf_style = '', notes_styles = [], notes_styles_default = '', notes_styles_loading = false, notes_styles_loaded = false, notes_styles_error = '', notes_styles_query = '', notes_styles_category = 'all', notes_styles_all = false, notes_catalog_open = false;
 const notes_length_options = [
-  ['compact', 'Compact', '350–600 teaching words'],
-  ['standard', 'Standard', '800–1,250 teaching words'],
-  ['extended', 'Extended', '1,600–2,400 teaching words']
+  ['compact', 'Compact', '350–600 teaching words', '10–11 chapters'],
+  ['standard', 'Standard', '800–1,250 teaching words', '11–13 chapters'],
+  ['extended', 'Extended', '1,600–2,400 teaching words', '13–15 chapters']
 ];
 const notes_detail_options = [
   ['overview', 'Overview', 'Key ideas and a relevant connection.'],
   ['explained', 'Explained', 'How it works, a worked example, and related topics.'],
-  ['in-depth', 'In-depth', 'Deeper explanations, multiple examples and connections, and what can be misunderstood.']
+  ['in-depth', 'In-depth', 'Worked examples and related topics. Takes longer to write.']
 ];
 const notes_guide_storage = 'pagelm.smartnotes.guide';
 const notes_guides = (() => {
@@ -2206,9 +2206,9 @@ const notes_guides = (() => {
 const notes_guide_key = () => notes_mode === 'topic' ? 'topic' : 'source';
 const notes_guide_hint = ({ length, detail }) => {
   if (!length) return 'Let your source set the length and level of detail.';
-  const words = notes_length_options.find(([id]) => id === length)[2];
+  const [, , words, chapters] = notes_length_options.find(([id]) => id === length);
   const coverage = notes_detail_options.find(([id]) => id === detail)[2];
-  return `${words}. ${coverage}`;
+  return `${detail === 'in-depth' ? `20+ PDF pages across ${chapters}` : words}. ${coverage}`;
 };
 const notes_guide_controls = disabled => {
   const key = notes_guide_key(), guide = notes_guides[key];
@@ -2584,7 +2584,8 @@ document.addEventListener('submit', event => {
   const { surface, design, accent } = notes_appearance;
   if (surface || design || accent) input.appearance = { surface: surface || undefined, design: design || undefined, accent: accent || undefined };
   if (notes_styles_loaded && notes_pdf_style && notes_styles.some(item => item.id === notes_pdf_style)) input.style = notes_pdf_style;
-  notes_busy = true; notes_error = ''; notes_file = ''; notes_status = 'Writing notes…'; render({ keep: true });
+  const book = input.guide?.detail === 'in-depth';
+  notes_busy = true; notes_error = ''; notes_file = ''; notes_status = book ? 'Preparing your in-depth guide…' : 'Writing notes…'; render({ keep: true });
   void (async () => {
     try {
       await ensure_session();
@@ -2599,14 +2600,24 @@ document.addEventListener('submit', event => {
           const value = JSON.parse(event.data);
           if (value.type === 'phase') {
             if (value.value === 'researching') notes_status = 'Researching the web for relevant material and images…';
+            else if (value.value === 'outline') notes_status = 'Planning your guide and finding related topics…';
+            else if (value.value === 'chapters' && Number.isInteger(value.completed) && Number.isInteger(value.total) && value.completed >= 0 && value.completed <= value.total && value.total > 0) notes_status = `Writing chapters… ${value.completed} of ${value.total} complete.`;
             else if (value.value === 'illustrating') notes_status = 'Creating cover art…';
             else if (value.value === 'designing') notes_status = 'Designing your PDF…';
             else if (value.value === 'generating' && value.model) notes_status = `Writing notes with ${value.providerLabel || value.provider || 'the selected model'} · ${value.model}${value.auto ? ' (auto)' : ''}…`;
-            else notes_status = 'Writing notes…';
+            else notes_status = book ? 'Preparing your in-depth guide…' : 'Writing notes…';
+            if (state.route === 'notes') {
+              const status = document.querySelector('#liveNotesForm .notes-result.is-busy [role="status"]');
+              if (status) status.textContent = notes_status;
+              else render({ keep: true });
+            }
+            return;
           }
           if (value.type === 'file') {
             if (value.file !== `/storage/smartnotes/${data.noteId}.pdf`) throw new Error('invalid file');
-            received = true; notes_file = value.file; notes_status = 'Your notes are ready.'; void load_saved('notes');
+            received = true; notes_file = value.file;
+            notes_status = Number.isInteger(value.pages) && value.pages >= 20 ? `Your ${value.pages}-page guide is ready.` : 'Your notes are ready.';
+            void load_saved('notes');
           }
           if (value.type === 'error') { failed = true; notes_status = ''; notes_error = value.error === 'storage full' ? 'Generated-file storage is full. Delete saved files or contact the administrator.' : value.error === 'unsupported characters' ? 'The PDF font cannot display some characters in these notes.' : typeof value.error === 'string' && value.error && value.error !== 'notes generation failed' && !/bearer|api[_ -]?key|sk-[a-z0-9]/i.test(value.error) ? value.error.slice(0, 500) : 'Could not generate notes. Check your source and model settings.'; }
           if (state.route === 'notes') render({ keep: true });

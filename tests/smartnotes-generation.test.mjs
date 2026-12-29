@@ -12,6 +12,7 @@ import { realtime_jobs } from '../dist/modules/realtime/jobs.js';
 import * as schema from '../dist/modules/study/notes_schema.js';
 import { get_notes, start_notes } from '../dist/modules/study/smartnotes.js';
 import { usage_summary } from '../dist/providers/llm/usage.js';
+import { bookOutline, bookChapter } from './fixtures/smartnotes-book.mjs';
 import { water_cycle } from './fixtures/smartnotes-water-cycle.mjs';
 
 const root = process.cwd();
@@ -71,8 +72,9 @@ const generate = async (t, input, replies, { available = models } = {}) => {
       unexpected.push(`${hostname}${pathname}`);
       return new Response(null, { status: 404 });
     }
-    const reply = replies[Math.min(calls.length, replies.length - 1)];
-    calls.push(JSON.parse(options.body));
+    const call = JSON.parse(options.body);
+    const reply = typeof replies === 'function' ? replies(call) : replies[Math.min(calls.length, replies.length - 1)];
+    calls.push(call);
     return Response.json({
       choices: [{ message: { content: JSON.stringify(reply) } }],
       usage: { prompt_tokens: 60, completion_tokens: 40, total_tokens: 100 }
@@ -376,5 +378,42 @@ test('exhausted guided generation fails honestly without persisting an unmatched
   assert.equal(new Set(calls.map(call => call.model)).size, 4);
   assert.equal(calls.filter(call => /previous draft/i.test(call.messages[0].content)).length, 1);
   assert.match(events.find(event => event.type === 'error')?.error, /matching.*compact.*overview/i);
+  assert.equal(pdf, null);
+});
+
+const chapter_reply = (outline, failed_chapter = 0) => call => {
+  const properties = call.response_format.json_schema.schema.properties;
+  if (properties.chapters) return outline;
+  const { chapter } = JSON.parse(call.messages.at(-1).content);
+  return chapter.number === failed_chapter ? { blocks: [] }
+    : bookChapter(outline.chapters[chapter.number - 1], chapter.number);
+};
+
+test('an in-depth job saves a book with all planned chapters and reports the measured PDF count', async t => {
+  const guide = { length: 'extended', detail: 'in-depth' };
+  const outline = bookOutline(13);
+  const { events, calls, pdf } = await generate(t, { topic, guide, style: 'editorial-classic' }, chapter_reply(outline));
+  assert.equal(calls.length, 14);
+  assert.ok(events.some(event => event.type === 'phase' && event.value === 'outline'));
+  const chapters = events.filter(event => event.type === 'phase' && event.value === 'chapters');
+  assert.deepEqual(chapters.map(event => event.completed), Array.from({ length: 14 }, (_, index) => index));
+  assert.ok(chapters.every(event => event.total === 13));
+  const file = events.find(event => event.type === 'file');
+  assert.ok(file, JSON.stringify(events));
+  assert.ok(file.pages >= 20);
+  const parser = new PDFParse({ data: pdf, isEvalSupported: false, useSystemFonts: false });
+  try {
+    const { total, pages } = await parser.getText();
+    assert.equal(file.pages, total);
+    assert.ok(pages.some(page => /\bCHAPTER 13\b/.test(page.text)));
+  } finally { await parser.destroy(); }
+});
+
+test('an exhausted in-depth chapter reports an error without publishing a partial guide', async t => {
+  const guide = { length: 'compact', detail: 'in-depth' };
+  const { events, pdf } = await generate(t, { topic, guide }, chapter_reply(bookOutline(10), 2));
+  assert.ok(events.some(event => event.value === 'chapters'));
+  assert.match(events.find(event => event.type === 'error')?.error, /in-depth guide.*no pdf was saved/i);
+  assert.ok(!events.some(event => event.type === 'file' || event.type === 'done'));
   assert.equal(pdf, null);
 });

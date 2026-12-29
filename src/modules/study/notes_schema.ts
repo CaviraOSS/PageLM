@@ -9,13 +9,17 @@ import { is_notes_style, resolve_notes_style } from './notes_styles.ts';
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 
-const block = z.discriminatedUnion('type', [
+export const notes_prose_block = z.discriminatedUnion('type', [
   z.object({ type: z.literal('paragraph'), text: text(4000) }).strict(),
   z.object({ type: z.literal('callout'), label: text(100), text: text(2500), tone: z.enum(['idea', 'caution', 'tip']) }).strict(),
+  z.object({ type: z.literal('example'), question: text(800), explanation: text(2500) }).strict()
+]);
+
+const block = z.discriminatedUnion('type', [
+  ...notes_prose_block.options,
   z.object({ type: z.literal('list'), title: z.string().trim().max(160), items: z.array(text(800)).min(1).max(12) }).strict(),
   z.object({ type: z.literal('table'), columns: z.array(text(100)).min(2).max(4), rows: z.array(z.array(z.string().trim().max(600)).min(2).max(4)).min(1).max(12) }).strict()
     .refine(data => data.rows.every(row => row.length === data.columns.length)),
-  z.object({ type: z.literal('example'), question: text(800), explanation: text(2500) }).strict(),
   z.object({
     type: z.literal('image'), imageId: text(40), caption: text(500),
     src: z.string().trim().max(1000).optional(), alt: z.string().trim().max(500).optional(),
@@ -46,12 +50,15 @@ const diagram = z.object({
   }
 });
 
+const notes_section_limit = 10;
+export const notes_book_section_limit = 15;
+
 export const notes_result = z.object({
   format: z.literal('html').optional(),
   title: text(200),
   subtitle: z.string().trim().max(240),
   summary: z.string().trim().max(3000),
-  sections: z.array(z.object({ heading: text(200), kind: z.literal('connection').optional(), blocks: z.array(block).min(1).max(12) }).strict()).min(1).max(10),
+  sections: z.array(z.object({ heading: text(200), kind: z.literal('connection').optional(), blocks: z.array(block).min(1).max(12) }).strict()).min(1).max(notes_section_limit),
   keyTerms: z.array(z.object({ term: text(100), definition: text(600) }).strict()).max(16),
   questions: z.array(z.object({ question: text(500), answer: text(1500) }).strict()).max(12),
   imagePrompt: text(500),
@@ -218,8 +225,17 @@ const generic_connection_heading = /^(?:context )?(?:(?:broader |related |themat
 const sentence_breaks = new Intl.Segmenter(undefined, { granularity: 'sentence' });
 const word_breaks = new Intl.Segmenter(undefined, { granularity: 'word' });
 
-const heading_key = (heading: string) => heading.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-const sentence_words = function* (passages: string[]) {
+export const heading_key = (heading: string) => heading.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export const notes_teaching_heading = (key: string, connection: boolean) =>
+  !!key && !appendix_heading.test(key) && !guide_front_matter.test(key) && !(connection && generic_connection_heading.test(key));
+
+export const printable_word_count = (value: string) => {
+  let count = 0;
+  for (const word of word_breaks.segment(value)) if (word.isWordLike) count++;
+  return count;
+};
+
+export const sentence_words = function* (passages: string[]) {
   for (const passage of passages) {
     const prose = passage.replace(/(?:https?:\/\/|www\.)\S+|\[(?:s?\d+(?:\s*[,–-]\s*s?\d+)*)\]/gi, ' ');
     for (const { segment } of sentence_breaks.segment(prose.normalize('NFKC'))) {
@@ -331,7 +347,7 @@ export const notes_guide_issues = (note: notes, guide: notes_guide): string[] =>
   return issues;
 };
 
-export const resolve_notes = (note: notes, assets: research_assets, guided = false): notes => {
+export const resolve_notes = (note: notes, assets: research_assets, guided = false, section_limit = notes_section_limit): notes => {
   const sections = note.sections
     .map(section => ({
       ...section,
@@ -342,7 +358,7 @@ export const resolve_notes = (note: notes, assets: research_assets, guided = fal
         .filter((block): block is note_block => !!block)
     }))
     .filter(section => section.blocks.length)
-    .slice(0, 10);
+    .slice(0, section_limit);
   return sections.length ? { ...note, sections } : {
     ...note,
     sections: [{ heading: note.sections[0]?.heading ?? 'Overview', blocks: [{ type: 'paragraph', text: note.summary || note.title }] }]

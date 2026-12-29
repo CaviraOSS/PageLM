@@ -47,6 +47,7 @@ export type notes_html_options = {
   style?: string;
   appearance?: notes_appearance;
   print?: boolean;
+  book?: boolean;
   image?: generated_image | null;
   images?: Map<string, { data: Uint8Array; mime: string }>;
   sources?: notes_source[];
@@ -270,7 +271,7 @@ figcaption{font-size:8.5pt;color:var(--muted);margin-top:6px;line-height:1.4}
 .nk-three-ready .nk-three-fallback{display:none}
 .nk-raw-html{border:1px solid var(--border);border-radius:12px;padding:13px 15px;background:#fff;break-inside:avoid}
 .footnote{font-size:8pt;color:var(--muted);margin-top:14px}
-@media print{body{orphans:3;widows:3}.page-break{break-before:page}}
+@media print{body{orphans:3;widows:3}.page-break,.book-chapter{break-before:page}}
 `;
 
 const three_runtime = `
@@ -455,10 +456,14 @@ export const render_notes_html = async (note: notes, options: notes_html_options
 
   const sections = note.sections.map((section, index) => {
     const blocks = section.blocks.map(render_block).join('');
-    return `<section class="page-section" data-section="${index + 1}"><div class="section-head"><div class="section-num">${String(index + 1).padStart(2, '0')}</div><div><small>Section ${String(index + 1).padStart(2, '0')}</small><h2>${esc(section.heading)}</h2></div></div>${blocks}</section>`;
+    const number = String(index + 1).padStart(2, '0');
+    return `<section class="page-section${options.book ? ' book-chapter' : ''}" data-section="${index + 1}"${options.book ? ` id="chapter-${index + 1}"` : ''}><div class="section-head"><div class="section-num">${number}</div><div><small>${options.book ? 'Chapter' : 'Section'} ${number}</small><h2>${esc(section.heading)}</h2></div></div>${blocks}</section>`;
   }).join('');
 
-  const toc = note.sections.map((section, index) => `<li><span>${String(index + 1).padStart(2, '0')}</span>${esc(section.heading)}</li>`).join('');
+  const toc = note.sections.map((section, index) => {
+    const heading = esc(section.heading);
+    return `<li><span>${String(index + 1).padStart(2, '0')}</span>${options.book ? `<a href="#chapter-${index + 1}">${heading}</a>` : heading}</li>`;
+  }).join('');
   const terms = (() => {
     if (!note.keyTerms.length) return '';
     const heading = '<div class="titled"><small>Glossary</small><h2>Key terms</h2><p>The vocabulary worth remembering</p></div>';
@@ -496,7 +501,7 @@ export const render_notes_html = async (note: notes, options: notes_html_options
     ${cover_url ? `<div class="cover-art"><img src="${cover_url}" alt=""></div>` : `<div class="cover-art vector" aria-hidden="true">${print?.cover ?? '<i></i><i></i><i></i>'}</div>`}
     ${cover_summary ? `<p class="cover-summary">${esc(cover_summary)}</p>` : ''}
   </div>
-  <div class="cover-foot"><div><strong>PageLM SmartNotes</strong><br>${note.sections.length} sections · ${esc(print?.design_name ?? (print ? notes_style_meta(options.style).name : `${theme} edition`))}</div><div>${esc(date)}</div></div>
+  <div class="cover-foot"><div><strong>PageLM SmartNotes</strong><br>${note.sections.length} ${options.book ? 'chapters' : 'sections'} · ${esc(print?.design_name ?? (print ? notes_style_meta(options.style).name : `${theme} edition`))}</div><div>${esc(date)}</div></div>
 </header>
 ${toc ? `<nav class="contents"><h3>What’s inside</h3><ol>${toc}</ol></nav>` : ''}
 ${extended_summary ? `<section class="page-section"><div class="titled"><h2>Overview</h2></div><div class="block"><p>${esc(note.summary)}</p></div></section>` : ''}

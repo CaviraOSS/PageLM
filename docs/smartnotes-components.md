@@ -48,7 +48,7 @@ The [recipe registry](../src/modules/study/notes_recipes.ts) lists the structure
 
 ## Guide length and detail
 
-**Length** measures the guide's teaching body, not its page count. Cover text, contents, references, image captions, glossary and recall answers do not count.
+For **Overview** and **Explained**, **Length** measures the teaching body, not the page count. Cover text, contents, references, image captions, glossary and recall answers do not count.
 
 | Length | Teaching words | Developed sections |
 | --- | ---: | ---: |
@@ -56,7 +56,9 @@ The [recipe registry](../src/modules/study/notes_recipes.ts) lists the structure
 | Standard | 800–1,250 | 5–7 |
 | Extended | 1,600–2,400 | 7–10 |
 
-**Detail** is independent of length. Overview focuses on key ideas and one relevant connection. Explained adds at least one worked example. In-depth requires multiple worked examples and connections, plus a limitation or misconception. Connected sections explain how a related topic links back to the main subject rather than listing keywords. For example, a guide on transatlantic slavery can explain the role of British merchants and ports in the wider Atlantic system, and distinguish Britain's abolition of the slave trade from the abolition of slavery in most of its colonies.
+**Overview** focuses on key ideas and a relevant connection. **Explained** adds a worked example. **In-depth** plans the guide first, then writes and checks each chapter in a separate model request. It adapts the subject coverage within the chosen size: Compact has 10–11 chapters, Standard 11–13, and Extended 13–15. Each chapter develops its own material; the guide includes worked examples, connections, and cautions. For example, a guide on transatlantic slavery can explain the role of British merchants and ports in the wider Atlantic system, and distinguish Britain's abolition of the slave trade from the abolition of slavery in most of its colonies.
+
+In-depth takes longer. The workspace reports outline and chapter progress. Before saving an In-depth guide, SmartNotes checks that the rendered PDF has at least 20 pages. A failed chapter or a short render is reported as an error, not saved as a partial guide.
 
 The browser remembers topic and source choices separately. Topics default to **Standard / Explained**. Pasted notes and attachments default to **Match source**, which preserves short sources without adding a length target. Choosing a fixed length keeps the source authoritative and allows clearly distinguished background when it helps explain a connection.
 

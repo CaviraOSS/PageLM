@@ -7,7 +7,8 @@ import { delimiter, isAbsolute, join, relative } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { render_smartnotes_html_pdf } from '../dist/modules/study/notes_export.js';
+import { PDFDocument } from 'pdf-lib';
+import { render_smartnotes_html_pdf, render_smartnotes_pdf, smartnotes_book_page_count } from '../dist/modules/study/notes_export.js';
 import { print_notes_html } from '../dist/modules/study/notes_print.js';
 import { water_cycle } from './fixtures/smartnotes-water-cycle.mjs';
 
@@ -233,3 +234,54 @@ test('the printed glossary heading stays with the first row of terms', { timeout
     assert.ok(pages.some(page => /Streamflow sustained between events/i.test(page.text)), 'the later rows are still present');
   } finally { await parser.destroy(); }
 });
+
+const book_fixture = {
+  ...water_cycle,
+  sections: Array.from({ length: 10 }, (_, index) => ({
+    heading: `Water cycle chapter ${index + 1}`,
+    blocks: Array.from({ length: 6 }, (_, part) => ({
+      type: 'paragraph',
+      text: `${water_cycle.sections[0].blocks[0].text} ${water_cycle.sections[1].blocks[0].text}${part === 5 ? ` End of chapter ${index + 1}.` : ''}`
+    }))
+  }))
+};
+
+test('book page count rejects PDFs with fewer than twenty actual pages', async () => {
+  const doc = await PDFDocument.create();
+  for (let index = 0; index < 19; index++) doc.addPage();
+  await assert.rejects(smartnotes_book_page_count(await doc.save()), /at least 20/i);
+  doc.addPage();
+  assert.equal(await smartnotes_book_page_count(await doc.save()), 20);
+});
+
+test('book chapters print on fresh pages in Chromium without losing the body', { timeout: 30000 }, async t => {
+  const pdf = await render_smartnotes_html_pdf(book_fixture, { style: 'light-daylight', book: true, preserveBody: true });
+  if (!pdf) return t.skip('Sandbox-capable Chromium is not available');
+  await assert_book_pages(pdf);
+});
+
+test('the native book renderer preserves every chapter and its teaching text', { timeout: 30000 }, async () => {
+  await assert_book_pages(await render_smartnotes_pdf(book_fixture, { style: 'editorial-classic', book: true, preserveBody: true }), true);
+});
+
+async function assert_book_pages(pdf, native = false) {
+  assert.ok(await smartnotes_book_page_count(pdf) >= 20);
+  const { PDFParse } = await import('pdf-parse');
+  const parser = new PDFParse({ data: pdf, isEvalSupported: false, useSystemFonts: false });
+  try {
+    const { pages } = await parser.getText();
+    assert.match(pages[1].text, /Water cycle chapter 10/i);
+    const contents_numbers = native ? pages[1].text.split(/Page 2 of \d+\s*/)[1].split(/\s+/).map(Number) : [];
+    let previous_end = 1;
+    for (let chapter = 1; chapter <= 10; chapter++) {
+      const number = String(chapter).padStart(2, '0').split('').join('\\s*');
+      const heading = new RegExp(`\\bC\\s*H\\s*A\\s*P\\s*T\\s*E\\s*R\\s+${number}\\s+Water cycle chapter\\s+${chapter}\\b`, 'i');
+      const start = pages.findIndex(page => heading.test(page.text));
+      const end = pages.findIndex(page => new RegExp(`End\\s+of\\s+chapter\\s+${chapter}\\.`).test(page.text));
+      assert.ok(start > previous_end, `chapter ${chapter} starts on a fresh page after the preceding material`);
+      if (native) assert.equal(contents_numbers[chapter - 1], start + 1, `contents entries point to chapter ${chapter}`);
+      assert.ok(end >= start, `chapter ${chapter} keeps its final paragraph`);
+      previous_end = end;
+    }
+  } finally { await parser.destroy(); }
+}
