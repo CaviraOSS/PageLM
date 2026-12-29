@@ -84,11 +84,18 @@ sandbox.fetch = before_materials_fetch;
 vm.runInContext('closeDialog(false); server_tasks = []', context);
 const composer_html = vm.runInContext('composer()', context);
 assert.ok(composer_html.indexOf('data-memory-settings') < composer_html.indexOf('class="composer-foot"'));
+assert.match(composer_html, /LongMemory settings, on/);
 const memory_button = { dataset: { memorySettings: '' } };
 for (const listener of listeners.click) listener({ target: { closest: selector => selector === 'button' || selector === '[data-memory-settings]' ? memory_button : null } });
 assert.match(nodes.get('dialog').innerHTML, /Remember questions/);
+assert.match(nodes.get('dialog').innerHTML, /data-memory checked/);
+for (const listener of listeners.change) listener({ target: { dataset: { memory: '' }, checked: false } });
+assert.match(vm.runInContext('composer()', context), /LongMemory settings, off/);
+assert.equal(storage.get('pagelm-access-memory'), 'false');
+assert.equal(vm.runInContext('read_memory_preference()', context), false);
 for (const listener of listeners.change) listener({ target: { dataset: { memory: '' }, checked: true } });
 assert.match(vm.runInContext('composer()', context), /LongMemory settings, on/);
+assert.equal(storage.get('pagelm-access-memory'), 'true');
 const clear_button = { dataset: { clearMemory: '' } }, clear_click = () => {
   for (const listener of listeners.click) listener({ target: { closest: selector => selector === 'button' || selector === '[data-clear-memory]' ? clear_button : null } });
 };

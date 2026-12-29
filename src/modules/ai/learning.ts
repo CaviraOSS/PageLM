@@ -189,8 +189,10 @@ export const learning_context = async (owner: string, query: string) => {
     const mastery = mastery_of(scored as { topic: string; score: number | null; total: number | null }[]);
     return { preferences, mastery, weakTopics: mastery.filter(item => item.accuracy < 0.7).slice(0, 5) };
   });
-  const { preferences, weakTopics } = token_profile_keys;
+  const { preferences, mastery, weakTopics } = token_profile_keys;
   if (!preferences.personalize) return '';
+  const strong_topics = mastery.filter(item => item.accuracy >= 0.85 && item.total >= 3)
+    .sort((a, b) => b.accuracy - a.accuracy || b.total - a.total).slice(0, 3);
   let recalled = '';
   try { recalled = await recall_memory(owner, query || (preferences.goal || 'learning progress'), 500); } catch {}
   const lines = ['Personal learning profile (LongMemory):'];
@@ -199,8 +201,9 @@ export const learning_context = async (owner: string, query: string) => {
   if (preferences.style) lines.push(`- Preferred style: ${preferences.style}`);
   if (preferences.format) lines.push(`- Preferred format: ${preferences.format}`);
   if (weakTopics.length) lines.push(`- Weak topics: ${weakTopics.map(item => `${item.topic} (${Math.round(item.accuracy * 100)}% across ${item.total})`).join(', ')}`);
+  if (strong_topics.length) lines.push(`- Demonstrated strengths: ${strong_topics.map(item => `${item.topic} (${Math.round(item.accuracy * 100)}% across ${item.total})`).join(', ')}`);
   if (recalled.trim()) lines.push(`- LongMemory recall: ${recalled.trim().slice(0, 1200)}`);
-  lines.push('Use this profile to tailor explanations and practice, without repeating private data unnecessarily.');
+  lines.push('Adapt the depth, examples and practice to this profile when relevant. Address related weak topics and build on demonstrated strengths. Follow the current request over remembered preferences, and do not repeat private data unnecessarily.');
   return lines.join('\n');
 };
 

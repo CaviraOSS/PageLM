@@ -23,7 +23,10 @@ save = () => {
   } catch {}
 };
 
-let memory_enabled = false;
+const read_memory_preference = () => {
+  try { return localStorage.getItem('pagelm-access-memory') !== 'false'; } catch { return true; }
+};
+let memory_enabled = read_memory_preference();
 let web_enabled = (() => { try { return JSON.parse(localStorage.getItem('pagelm-access-web') || 'null') !== false; } catch { return true; } })();
 // Model, composer-picker and Settings state is declared before the first render.
 let models_summary = null, models_provider = '', models_data = null;
@@ -46,6 +49,7 @@ composer = () => original_composer()
 document.addEventListener('change', event => {
   if (event.target.dataset?.memory === undefined) return;
   memory_enabled = event.target.checked;
+  try { localStorage.setItem('pagelm-access-memory', String(memory_enabled)); } catch {}
   const button = document.querySelector('[data-memory-settings]');
   button?.setAttribute('data-memory-enabled', String(memory_enabled));
   button?.classList.toggle('active', memory_enabled);
@@ -69,7 +73,7 @@ document.addEventListener('click', async event => {
     openDialog('memory');
     const dialog = $('dialog');
     dialog.setAttribute('aria-label', 'LongMemory');
-    dialog.innerHTML = dialogHead('LongMemory') + `<p>Remember questions from this session and use relevant ones in later answers. Recalled questions are sent to your model provider.</p><label class="memory-option"><input type="checkbox" data-memory ${memory_enabled ? 'checked' : ''}> Remember questions</label><p>Deleting a chat does not clear memory.</p><button class="action secondary" type="button" data-clear-memory>Clear memory</button>`;
+    dialog.innerHTML = dialogHead('LongMemory') + `<p>On by default. LongMemory remembers questions from this session and lets your model provider use relevant past questions to personalize answers.</p><label class="memory-option"><input type="checkbox" data-memory ${memory_enabled ? 'checked' : ''}> Remember questions</label><p>Turn this off to stop remembering and recalling questions in chat. Deleting a chat does not clear memory.</p><button class="action secondary" type="button" data-clear-memory>Clear memory</button>`;
     dialog.querySelector('[data-memory]')?.focus({ preventScroll: true });
     return;
   }

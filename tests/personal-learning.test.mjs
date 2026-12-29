@@ -33,6 +33,7 @@ const request = (path, method, body) => new Request(`http://localhost${path}`, {
 });
 
 test('learning events build a mastery profile and LongMemory context', async () => {
+  assert.equal(learning.get_profile(token).preferences.personalize, true);
   await learning.record_event(token, { kind: 'quiz', topic: 'Algebra', score: 2, total: 5, detail: 'Quadratic quiz' });
   await learning.record_event(token, { kind: 'exam', topic: 'Geometry', score: 4, total: 4 });
   await learning.record_event(token, { kind: 'flashcard', topic: 'Algebra', score: 1, total: 1 });
@@ -57,6 +58,8 @@ test('learning events build a mastery profile and LongMemory context', async () 
   assert.match(context, /worked examples/);
   assert.match(context, /Algebra/);
   assert.match(context, /LongMemory/i);
+  assert.match(context, /Demonstrated strengths: Geometry \(100% across 4\)/);
+  assert.match(context, /Adapt the depth, examples and practice/);
 });
 
 test('learning API validates sessions and payloads', async () => {
