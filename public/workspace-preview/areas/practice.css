@@ -7,7 +7,7 @@
 #main .practice-empty p { max-width: 60ch; margin: 4px 0 0; color: var(--rf-text-2); font-size: 13.5px; line-height: 1.55; }
 #main .practice-loading { display: grid; gap: 10px; margin-top: 24px; }
 #main .practice-loading p { margin: 0 0 4px; color: var(--rf-text-2); font-size: 13.5px; }
-#main .practice-loading i { height: 58px; border-radius: 16px; background: #000; box-shadow: inset 0 0 0 1px var(--loading-mark); }
+#main .practice-loading i { height: 58px; border-radius: 16px; background: var(--pane); box-shadow: inset 0 0 0 1px var(--loading-mark); }
 #main .practice-loading i:first-of-type { height: 104px; }
 #main .practice-cards .practice-loading i { height: 268px; }
 
@@ -65,7 +65,7 @@
 #main .practice-cards .recall-card.revealed strong { max-width: 52ch; font-size: clamp(18px, 2vw, 22px); font-weight: 500; letter-spacing: -.015em; line-height: 1.45; }
 #main .practice-cards .recall-controls { margin-top: 10px; }
 #main .practice-cards .rating-set { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
-#main .practice-cards .rating-set button { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; border-radius: 14px !important; background: #000 !important; color: #ededf0 !important; font-size: 13.5px; }
+#main .practice-cards .rating-set button { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; border-radius: 14px !important; background: var(--field) !important; color: #ededf0 !important; font-size: 13.5px; }
 #main .practice-cards .rating-set button span:not(.am-ripple)::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: var(--tone); vertical-align: 1px; }
 #main .practice-cards .recall-reveal { display: flex; justify-content: center; gap: 10px; width: 100%; min-height: 48px; border-radius: 14px; font-size: 13.5px; }
 #main :is([data-rate="Again"], [data-tone="Again"]) { --tone: #d9737d; }

@@ -106,7 +106,7 @@
 #main .planner-empty h2 { margin: 0 0 8px; color: #ededeb; font-size: 19px; font-weight: 650; letter-spacing: -.02em; }
 #main .planner-empty p { max-width: 46ch; margin: 0 auto; color: var(--rf-text-2); font-size: 13.5px; line-height: 1.6; text-wrap: balance; }
 #main .planner-loading { display: grid; gap: 8px; }
-#main .planner-loading i { display: block; height: 78px; border-radius: 16px; background: #000; box-shadow: inset 0 0 0 1px var(--loading-mark); }
+#main .planner-loading i { display: block; height: 78px; border-radius: 16px; background: var(--pane); box-shadow: inset 0 0 0 1px var(--loading-mark); }
 #main .planner-loading i:nth-of-type(2) { opacity: .7; } #main .planner-loading i:nth-of-type(3) { opacity: .4; }
 
 /* ---------- calendar ---------- */

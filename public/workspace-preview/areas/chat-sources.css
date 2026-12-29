@@ -64,7 +64,7 @@
 #main .lesson-source-domain { color: var(--rf-text-2); font: 500 12px var(--font); }
 #main .lesson-source-snippet { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: #c3c3c8; }
 #main .lesson-source-url { display: none; }
-#main .am-cite-pop { border: 0; background: #000; box-shadow: none; }
+#main .am-cite-pop { border: 0; background: #323234; box-shadow: 0 12px 32px #0007; }
 #main .am-cite-pop small { color: var(--rf-text-2); font: 11px var(--font); }
 
 /* Topics jump to a section and offer a follow-up, so the plain suggestion chips would only repeat them. */

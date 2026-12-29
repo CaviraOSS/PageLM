@@ -3,23 +3,23 @@
   color-scheme: dark;
   --rf-text-2: #a9a9b1;
   --rf-text-3: #8e8e8e;
-  --rf-panel: #000;
-  --rf-field: #000;
+  --rf-panel: #1c1c1e;
+  --rf-field: #323234;
   --rf-field-hover: var(--control-hover);
-  --rf-rule: #202020;
-  --pane: #000;
-  --field: #000;
-  --selected: #000;
-  --control-hover: #171717;
-  --control-edge: #484848;
-  --popover-edge: #525252;
-  --command-edge: #7b7b7b;
+  --rf-rule: #414143;
+  --pane: #2c2c2e;
+  --field: #323234;
+  --selected: #48484a;
+  --control-hover: #3a3a3c;
+  --control-edge: #515153;
+  --popover-edge: #555557;
+  --command-edge: #777779;
   --state-mark: #d6d6d6;
-  --loading-mark: #262626;
-  --primary: #171717;
-  --primary-hover: #292929;
+  --loading-mark: #454547;
+  --primary: #48484a;
+  --primary-hover: #5b5b5d;
   --glide: cubic-bezier(.2, .7, .3, 1);
-  --rf-on: #383838;
+  --rf-on: #636366;
   --rf-ring: #d6d6d6;
   --rf-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a8a8a8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   --rf-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.8 8.4 2.8 2.8 5.6-6'/%3E%3C/svg%3E");
@@ -31,7 +31,7 @@
   -webkit-appearance: none; appearance: none;
   flex: none; width: 18px; height: 18px; min-width: 18px; min-height: 18px; margin: 0; padding: 0;
   border: 0 !important; border-radius: 6px; box-shadow: inset 0 0 0 1.5px #636363;
-  background: #000 center / 14px no-repeat !important;
+  background: var(--rf-field) center / 14px no-repeat !important;
   cursor: pointer; transition: background-color .15s;
 }
 :is(#app, #overlay) input[type="radio"]:not(.sr-only):not(.notes-style-option input) { border-radius: 50%; }
@@ -51,7 +51,7 @@
   border: 1px solid var(--control-edge) !important;
   background: var(--rf-chevron) right 11px center / 16px no-repeat, var(--field) !important;
 }
-:is(#app, #overlay) select option, :is(#app, #overlay) select optgroup { background: #000; color: #ececef; }
+:is(#app, #overlay) select option, :is(#app, #overlay) select optgroup { background: #323234; color: #ececef; }
 input::-webkit-calendar-picker-indicator { width: 16px; height: 16px; padding: 4px; border-radius: 6px; background: var(--rf-calendar) center / 16px no-repeat; opacity: 1; cursor: pointer; }
 input::-webkit-calendar-picker-indicator:hover { background-color: #545454; }
 input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
@@ -59,7 +59,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 input[type="search"]::-webkit-search-decoration, input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 input::file-selector-button {
   margin: 0 12px 0 0; padding: 6px 12px; border: 0; border-radius: 8px;
-  background: #000; color: #ececef; font: 600 12px var(--font); cursor: pointer; transition: background-color .15s;
+  background: var(--rf-field); color: #ececef; font: 600 12px var(--font); cursor: pointer; transition: background-color .15s;
 }
 input::file-selector-button:hover { background: var(--control-hover); }
 input:-webkit-autofill, input:-webkit-autofill:focus, textarea:-webkit-autofill {
@@ -245,7 +245,7 @@ body { letter-spacing: 0; }
 #app .composer {
   border: 1px solid var(--control-edge) !important;
   border-radius: 16px;
-  background: #000 !important;
+  background: var(--pane) !important;
   box-shadow: none !important;
 }
 #app .composer:has(textarea:focus) { border-color: var(--rf-ring) !important; }
@@ -254,23 +254,23 @@ body { letter-spacing: 0; }
   padding-top: 8px;
   border-top: 1px solid var(--rf-rule);
 }
-#app .conversation .composer-zone, #app .workspace-home > .composer-zone { border-top: 0; background: #000; }
-#app .composer .control { border: 0 !important; background: #000 !important; box-shadow: none !important; }
+#app .conversation .composer-zone, #app .workspace-home > .composer-zone { border-top: 0; background: var(--rf-panel); }
+#app .composer .control { border: 0 !important; background: transparent !important; box-shadow: none !important; }
 #app .composer .control:hover { background: var(--control-hover) !important; }
-#app .composer .send:disabled { color: #aaaaaa !important; background: #000 !important; border-color: var(--control-edge) !important; }
+#app .composer .send:disabled { color: #aaaaaa !important; background: #414143 !important; border-color: var(--control-edge) !important; }
 
 #overlay { background: rgb(0 0 0 / .8); }
 #overlay .dialog {
   border: 1px solid var(--popover-edge) !important;
   border-radius: 16px;
-  background: #000 !important;
-  box-shadow: none !important;
+  background: #29292b !important;
+  box-shadow: 0 24px 70px #0008 !important;
 }
 #overlay .dialog-head { border-bottom: 1px solid var(--rf-rule); }
 .menu, .model-picker-panel, .toast, .app .dock-inner, .app .island-group, .driver-popover.studio-tour-popover, .ts-dropdown {
   border: 1px solid var(--popover-edge) !important;
-  background: #000 !important;
-  box-shadow: none !important;
+  background: #323234 !important;
+  box-shadow: 0 12px 32px #0007 !important;
 }
 .menu, .ts-dropdown { border-radius: 10px; padding: 5px; }
 .menu button[role="option"], .ts-dropdown .option { border-radius: 6px; }
@@ -287,7 +287,7 @@ body { letter-spacing: 0; }
 /* ---------- SmartNotes style picker: selected style first, then one flat grid ---------- */
 #main #liveNotesForm .notes-style-shell { display: block; padding: 0; border: 0; background: transparent; box-shadow: none; }
 #main #liveNotesForm .notes-style-legend { color: var(--rf-text-2); font-size: 12.5px; font-weight: 500; }
-#main #liveNotesForm .notes-style-preview { min-height: 92px; margin: 6px 0 16px; padding: 18px 20px; border: 1px solid #252525; border-radius: 20px; background: #090909; }
+#main #liveNotesForm .notes-style-preview { min-height: 92px; margin: 6px 0 16px; padding: 18px 20px; border: 1px solid var(--control-edge); border-radius: 20px; background: var(--pane); }
 #main #liveNotesForm .notes-style-preview-mark { display: none; }
 #main #liveNotesForm .notes-style-preview-top strong { color: #fff; font-size: 22px; font-weight: 650; letter-spacing: -.03em; }
 #main #liveNotesForm .notes-style-badge { padding: 0; border: 0; background: transparent; color: var(--rf-text-2); font: 500 12.5px var(--font); }
@@ -326,7 +326,7 @@ body { letter-spacing: 0; }
   #app #main .report-sheet:is(.report-sheet, #x) { background: #fff !important; box-shadow: none !important; }
 }
 #dialog[data-dialog] .loader-option i, :is(#main, #dialog) .setup-provider-selected em { color: #939393; }
-:is(#main, #dialog) .setup-provider-check { background: #000; }
+:is(#main, #dialog) .setup-provider-check { background: var(--rf-field); }
 
 /* reminders sit in the page flow, between the top bar and the content */
 .main-shell > .live-reminder-notice { position: static; display: flex; align-items: center; gap: 14px; flex: none; width: auto; max-height: 30vh; margin: 0 16px 10px; padding: 10px 10px 10px 16px; border-radius: 12px; background: var(--pane); box-shadow: none; }
@@ -387,27 +387,27 @@ body { letter-spacing: 0; }
 }
 #app .composer:has(textarea:focus) { border-color: var(--state-mark) !important; }
 #main :is(.tool-link, .work-session, .work-source, .practice-tile):hover {
-  background: #151515 !important;
+  background: var(--control-hover) !important;
 }
 #main :is(.studio-filter.active, .option.selected, .practice-tile.active) {
   color: #f5f5f5;
 }
 #main .tools-list .tool-link > svg:first-child {
-  background: #1a1a1a !important;
+  background: #414143 !important;
   border-color: transparent !important;
   color: #e5e5e5 !important;
 }
 #main .tools-list .tool-link:hover > svg:first-child {
-  background: #292929 !important;
+  background: #555557 !important;
   color: #fff !important;
 }
 #main .studio-group .tools-list .tool-link:nth-child(n) {
-  border-color: #252525 !important;
-  background: #090909 !important;
+  border-color: #414143 !important;
+  background: var(--pane) !important;
 }
 #main .studio-group .tools-list .tool-link:nth-child(n):hover {
-  border-color: #505050 !important;
-  background: #161616 !important;
+  border-color: #5a5a5c !important;
+  background: var(--control-hover) !important;
 }
 :is(#app, #overlay) .action { border-radius: 999px !important; }
 #app .composer { border-radius: 22px; }
@@ -415,6 +415,47 @@ body { letter-spacing: 0; }
 #app .composer :is(.attach, .send) { border-radius: 50% !important; }
 #app .composer .control { border-radius: 999px !important; }
 #overlay .dialog { border-radius: 22px; }
+
+:root {
+  --bg: #1c1c1e;
+  --surface: #2c2c2e;
+  --raised: #3a3a3c;
+  --line: #414143;
+  --strong: #555557;
+  --am-card: #2c2c2e;
+  --am-card-2: #323234;
+  --am-border: #414143;
+  --am-border-strong: #555557;
+  --am-button-fill: #3a3a3c;
+  --am-button-hover: #505052;
+  --am-button-border: #525254;
+  --am-button-border-hover: #676769;
+  --am-button-text: #f2f2f4;
+}
+
+html, body, #app, .main-shell, #main { background: var(--bg); }
+.app .library-rail { border-color: var(--rf-rule); }
+.app :is(.workspace-bar, .appbar) { background: #262628; border-color: var(--rf-rule); }
+.app :is(.context, .workbench .context, .mobile-nav) { background: #242426; border-color: var(--rf-rule); }
+.app :is(.dock-inner, .island-group) { background: #323234 !important; }
+.app .composer { background: var(--pane) !important; }
+.app .composer .control { background: transparent !important; }
+.app .composer .control:hover { background: var(--control-hover) !important; }
+.app .composer-zone { background: var(--bg) !important; }
+.app :is(.user-text, .filechip, .search-field, .context-memo, .editor) { background: var(--pane); }
+.app :is(.action:not(.primary), .start-links button) { background: var(--am-button-fill); border-color: var(--am-button-border); }
+.app :is(.action:not(.primary), .start-links button):hover { background: var(--am-button-hover); }
+#main :is(.work-session, .work-source, .practice-tile, .option, .recall-card, .rating-set button, .map-center, .map-node, .audio-player, .audio-art, .quiz-prompt, .result-panel) {
+  background-color: var(--pane);
+  border-color: var(--rf-rule);
+}
+#main :is(.practice-loading i, .planner-loading i) { background: var(--pane); }
+#main .am-cite-pop { background: #323234; box-shadow: 0 12px 32px #0007; }
+#overlay .dialog { background: #29292b !important; }
+#dialog[data-dialog="settings"] :is(.perf-options, .task-model-mark, .rate-row input) { background: var(--rf-field); }
+#dialog[data-dialog="settings"] .switch:not([aria-checked="true"]) { background: #49494b !important; }
+#toast.toast, .driver-popover.studio-tour-popover { background: #323234; }
+::selection { background: #77777b; color: #fff; }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.motion-off) :is(.action, .composer .send, .composer .attach, .control, .layout-choice, .studio-filter, .option, .setup-provider) {
     transition: background-color .2s var(--glide), border-color .2s var(--glide), color .2s var(--glide), transform .22s var(--glide), box-shadow .2s var(--glide);
