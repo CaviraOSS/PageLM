@@ -7,6 +7,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
+import { workspace_asset_version } from '../_runtime/assets.generated';
 import { useRouter } from 'next/navigation';
 import { workspacePath, workspaceDestination } from './routes';
 import {
@@ -20,6 +21,8 @@ import {
 import Script from 'next/script';
 import Atmosphere from './Atmosphere';
 import { useWorkspaceBridge, useWorkspaceModel } from './useWorkspaceBridge';
+
+const asset_url = (path: string) => path + '?v=' + workspace_asset_version;
 
 declare global {
   interface Window {
@@ -83,16 +86,16 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <link rel="stylesheet" href="/assets/workspace/fonts.css" />
-      <link rel="stylesheet" href="/assets/workspace/style.css" />
-      <link rel="stylesheet" href="/assets/workspace/amoled.css" />
-      <link rel="stylesheet" href="/assets/workspace/vendor/studio-ui.css" />
-      <link rel="stylesheet" href="/assets/workspace/refine.css" />
-      <link rel="stylesheet" href="/assets/workspace/areas/studio.css" />
-      <link rel="stylesheet" href="/assets/workspace/areas/notes-planner.css" />
-      <link rel="stylesheet" href="/assets/workspace/areas/smartnotes.css" />
-      <link rel="stylesheet" href="/assets/workspace/areas/practice.css" />
-      <link rel="stylesheet" href="/assets/workspace/areas/podcast.css" />
+      <link rel="stylesheet" href={asset_url("/assets/workspace/fonts.css")} />
+      <link rel="stylesheet" href={asset_url("/assets/workspace/style.css")} />
+      <link rel="stylesheet" href={asset_url("/assets/workspace/amoled.css")} />
+      <link rel="stylesheet" href={asset_url("/assets/workspace/vendor/studio-ui.css")} />
+      <link rel="stylesheet" href={asset_url("/assets/workspace/refine.css")} />
+      <link rel="stylesheet" href={asset_url("/assets/workspace/areas/studio.css")} />
+      <link rel="stylesheet" href={asset_url("/assets/workspace/areas/notes-planner.css")} />
+      <link rel="stylesheet" href={asset_url("/assets/workspace/areas/smartnotes.css")} />
+      <link rel="stylesheet" href={asset_url("/assets/workspace/areas/practice.css")} />
+      <link rel="stylesheet" href={asset_url("/assets/workspace/areas/podcast.css")} />
 
       <Atmosphere />
 
@@ -173,7 +176,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
       {status === 'ready' && (
         <Script
           id="workspace-studio-ui"
-          src="/assets/workspace/vendor/studio-ui.js"
+          src={asset_url("/assets/workspace/vendor/studio-ui.js")}
           strategy="afterInteractive"
         />
       )}

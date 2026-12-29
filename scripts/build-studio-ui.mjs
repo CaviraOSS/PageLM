@@ -2,6 +2,7 @@ import { build } from 'esbuild';
 import { compile } from 'tailwindcss';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
 
 const source = resolve('styles/workspace');
 const output = 'public/assets/workspace';
@@ -140,3 +141,12 @@ await Promise.all([
     }]
   })
 ]);
+
+
+// Public workspace styles and the widget script are not fingerprinted by Next.
+// A deterministic build revision prevents stale CSS from mixing with new markup.
+const assets = [join(output,'fonts.css'), ...sheets.filter(sheet=>sheet.output.startsWith(output+'/')).map(sheet=>sheet.output), join(output,'vendor/studio-ui.js')].sort();
+const revision = createHash('sha256');
+for (const entry of assets) revision.update(entry).update(await readFile(entry));
+await writeFile('src/app/(workspace)/_runtime/assets.generated.ts',
+  'export const workspace_asset_version = ' + JSON.stringify(revision.digest('hex').slice(0,16)) + ';\n');

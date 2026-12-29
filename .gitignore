@@ -25,3 +25,5 @@ public/assets/workspace/vendor/studio-ui.js
 # Generated compatibility bundles (sources live in the App Router).
 
 /src/app/(workspace)/_runtime/runtime.generated.js
+
+/src/app/(workspace)/_runtime/assets.generated.ts

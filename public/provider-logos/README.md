@@ -29,3 +29,10 @@ These are the official brand marks used by the setup provider picker. They are s
 - MartLLM: https://martllm.com/favicon.svg
 - Opper: https://opper.ai/images/icon-light.png
 - Runcrate: https://www.runcrate.ai/runcrate_logo.png
+
+- Gradium, Microsoft Edge, Google Cloud: [SVG Logos](https://github.com/gilbarbara/logos/tree/main/logos), Gradium recoloured for dark UI.
+- ElevenLabs: [Simple Icons](https://github.com/simple-icons/simple-icons/blob/develop/icons/elevenlabs.svg), recoloured for dark UI.
+- VoxCPM: [official project logo](https://github.com/OpenBMB/VoxCPM/blob/main/assets/voxcpm_logo.png), cropped to the waveform mark.
+- Speech SDK: [official SDK README](https://github.com/Jellypod-Inc/speech-sdk), resized from the project logo.
+
+The speech settings API and audio model catalogue use the same centralized branding metadata as text providers.

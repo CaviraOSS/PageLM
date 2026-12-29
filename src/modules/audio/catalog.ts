@@ -1,3 +1,4 @@
+import { provider_branding } from '../llm/branding.ts';
 // Audio providers share the model catalog, but never enter the text-model router.
 import { read_json } from '../../providers/http.ts';
 import { update_env_file } from '../../modules/llm/setup.ts';
@@ -27,7 +28,7 @@ const selected = (id: string, env: Env) => ({
   activeStt: env.TRANSCRIPTION_PROVIDER===id ? id==='gradium'?'default':env.ELEVEN_STT_MODEL||'scribe_v2':null
 });
 export const audio_provider_summaries = (env: Env = process.env) => ['gradium','elevenlabs'].map(id=>({
-  id,label:id==='gradium'?'Gradium':'ElevenLabs',accent:id==='gradium'?'#8ee1c6':'#e4e4e4',
+  id,label:id==='gradium'?'Gradium':'ElevenLabs',...provider_branding(id),
   capability:'audio' as const, keyRequired:true, configured:!!key_for(id,env)?.trim(),
   selected:!!(selected(id,env).activeTts||selected(id,env).activeStt),
   defaultModel:id==='gradium'?'full-duplex-tts':'eleven_multilingual_v2', ...selected(id,env)

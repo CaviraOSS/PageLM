@@ -7,7 +7,7 @@ const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'
 const app = read('src/app/(workspace)/_components/WorkspaceShell.tsx');
 
 test('first-party workspace and embedded styles are built by Tailwind without Preflight', () => {
-  const entries = [...app.matchAll(/href="\/assets\/workspace\/([\w/-]+\.css)"/g)]
+  const entries = [...app.matchAll(/href=\{asset_url\("\/assets\/workspace\/([\w/-]+\.css)"\)\}/g)]
     .map(([, path]) => path)
     .filter(path => path !== 'fonts.css' && !path.startsWith('vendor/'));
   const ids = { 'style.css': 'style', 'amoled.css': 'amoled', 'refine.css': 'refine', 'areas/studio.css': 'studio', 'areas/notes-planner.css': 'notesplanner', 'areas/smartnotes.css': 'smartnotes', 'areas/practice.css': 'practice', 'areas/podcast.css': 'podcast' };
@@ -82,23 +82,30 @@ test('settings provider picker has one entry per provider and opens capability-s
   const ctx = vm.createContext({
     setup_providers_list: [{id:'openai',label:'OpenAI',configured:true},{id:'ollama',label:'Ollama'}],
     tts_data: {providers:[{id:'openai',label:'OpenAI',configured:true},{id:'gradium',label:'Gradium'},{id:'eleven',label:'ElevenLabs'}]},
-    setup_provider_id: 'openai', settings_audio_selected:'', settings_provider_picker_open:false, setup_provider_filter:'', tts_error:'',
+    setup_provider_id: 'openai', settings_audio_selected:'', setup_provider_filter:'', tts_error:'',
     esc:String, setup_provider_mark:()=>'', icon:()=>''
   });
   vm.runInContext(code, ctx);
   assert.equal(vm.runInContext('settings_provider_entries().length',ctx),4);
   const markup=vm.runInContext('unified_provider_grid()',ctx);
-  assert.match(markup,/aria-expanded="false"/);
+  assert.match(markup,/id="settingsProviderCatalog" class="settings-provider-catalog[^"]*">/);
   assert.equal((markup.match(/data-setup-provider="openai"/g)||[]).length,1);
   assert.doesNotMatch(markup,/data-tts-provider="openai"/);
   assert.match(markup,/class="[^"]*\bsetup-provider-filter\b[^"]*"/);
   assert.match(vm.runInContext('settings_provider_modes_markup()',ctx),/data-tts-provider="openai"/);
-  vm.runInContext("settings_audio_selected='eleven';settings_provider_picker_open=true;setup_provider_filter='elevenlabs'",ctx);
+  vm.runInContext("settings_audio_selected='eleven';setup_provider_filter='elevenlabs'",ctx);
   const audioMarkup=vm.runInContext('unified_provider_grid()',ctx);
-  assert.match(audioMarkup,/aria-expanded="true"/);
+  assert.match(audioMarkup,/id="settingsProviderCatalog" class="settings-provider-catalog[^"]*">/);
   assert.match(audioMarkup,/aria-checked="true"[^>]+data-tts-provider="eleven"/);
   assert.match(audioMarkup,/data-total="4">1\/4/);
-  assert.match(live, /setup-provider-grid\]:\[max-height:none\]/);
-  assert.match(live, /setup-provider-grid\]:\[overflow:visible\]/);
+  assert.match(live, /setup-provider-grid\]:\[max-height:310px\]/);
+  assert.match(live, /setup-provider-grid\]:\[overflow-y:auto\]/);
   assert.match(live, /setup-provider-filter\]:\[width:100%\]/);
+});
+
+
+test('workspace CSS links are versioned with the generated build digest', () => {
+  assert.match(read('src/app/(workspace)/_runtime/assets.generated.ts'), /workspace_asset_version = "[a-f0-9]{16}"/);
+  assert.match(app,/path \+ '\?v=' \+ workspace_asset_version/);
+  assert.equal([...app.matchAll(/href=\{asset_url\("\/assets\/workspace\//g)].length,10);
 });

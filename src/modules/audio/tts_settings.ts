@@ -1,3 +1,4 @@
+import { provider_branding } from '../llm/branding.ts';
 import { update_env_file } from '../../modules/llm/setup.ts';
 
 type tts_env = Record<string, string | undefined>;
@@ -177,6 +178,7 @@ export const tts_settings = (environment: tts_env = process.env) => {
       return {
         id: provider.id,
         label: provider.label,
+        ...provider_branding(provider.id),
         description: provider.description,
         needs: provider.needs,
         fields: provider.fields.map(field => ({ ...field, secret: !!field.secret })),

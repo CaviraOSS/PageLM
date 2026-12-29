@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { audio_catalog, audio_provider_summaries, select_audio_model } from '../dist/modules/audio/catalog.js';
 import { gradium_transcribe } from '../dist/providers/gradium/transcribe.js';
-import { save_tts_settings } from '../dist/modules/audio/tts_settings.js';
+import { save_tts_settings, tts_settings } from '../dist/modules/audio/tts_settings.js';
 test('audio provider catalog uses the documented endpoints and does not leak keys or recommend audio as chat', async () => {
   const before=globalThis.fetch, requests=[];
   globalThis.fetch=async (url,opts)=>{
@@ -63,4 +63,15 @@ test('Gradium STT consumes bounded NDJSON word events and requires a terminal ev
   },convert);
   assert.equal(text,'Hello world');
   await assert.rejects(gradium_transcribe(Buffer.from('fixture'),signal,env,async()=>new Response('{"type":"text","text":"partial"}\n'),convert),/ended early/);
+});
+
+
+test('all speech providers and audio model catalogue entries supply local brand assets', () => {
+  const providers = [...tts_settings({}).providers,...audio_provider_summaries({})];
+  assert.equal(tts_settings({}).providers.length,8);
+  for (const provider of providers) {
+    assert.match(provider.logo,/^\/provider-logos\//,provider.id);
+    assert.ok(existsSync(new URL('../public'+provider.logo,import.meta.url)),provider.logo);
+  }
+  assert.equal(providers.find(item=>item.id==='eleven').logo,providers.find(item=>item.id==='elevenlabs').logo);
 });

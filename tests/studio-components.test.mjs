@@ -11,8 +11,8 @@ test('studio integration bundle and stylesheet are wired into the workspace page
   const page = read('src/app/(workspace)/_components/WorkspaceShell.tsx');
   const pkg = JSON.parse(read('package.json'));
 
-  assert.match(page, /href="\/assets\/workspace\/vendor\/studio-ui\.css"/);
-  assert.match(page, /id="workspace-studio-ui"[^>]*src="\/assets\/workspace\/vendor\/studio-ui\.js"/);
+  assert.match(page, /href=\{asset_url\("\/assets\/workspace\/vendor\/studio-ui\.css"\)\}/);
+  assert.match(page, /id="workspace-studio-ui"[^>]*src=\{asset_url\("\/assets\/workspace\/vendor\/studio-ui\.js"\)\}/);
   assert.match(page, /import\('..\/_runtime\/runtime.generated.js'\)/);
   assert.match(page, /runtime.initializeWorkspace\(\)/);
   assert.equal(pkg.scripts['build:studio'], 'node scripts/build-studio-ui.mjs');
