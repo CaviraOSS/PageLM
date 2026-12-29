@@ -319,6 +319,8 @@ assert.match(html(), /name="notes_length"[\s\S]*?<option value="extended" select
 assert.match(html(), /name="notes_detail"[\s\S]*?<option value="in-depth" selected>/);
 assert.match(html(), /20\+ PDF pages/);
 assert.match(html(), /13–15 chapters/);
+assert.match(html(), /diagrams in every chapter/i);
+assert.match(html(), /Generate cover and chapter art/);
 assert.match(vm.runInContext("notes_guide_hint({ length: 'standard', detail: 'in-depth' })", context), /11–13 chapters/);
 assert.match(vm.runInContext("notes_guide_hint({ length: 'compact', detail: 'in-depth' })", context), /10–11 chapters/);
 assert.match(vm.runInContext("notes_guide_hint({ length: 'extended', detail: 'explained' })", context), /1,600–2,400 teaching words/);
@@ -333,6 +335,7 @@ vm.runInContext("notes_busy = false; state.notes = 'Notes from class.'", context
 change({ form: { id: 'liveNotesForm' }, name: 'mode', value: 'notes' });
 assert.match(html(), /name="notes_length"[\s\S]*?<option value="" selected>Match source<\/option>/);
 assert.match(html(), /name="notes_detail" disabled/);
+assert.match(html(), /Generate cover art/);
 submit();
 await flush();
 assert.equal(latest_post().notes, 'Notes from class.');

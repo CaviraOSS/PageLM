@@ -406,6 +406,8 @@ test('an in-depth job saves a book with all planned chapters and reports the mea
     const { total, pages } = await parser.getText();
     assert.equal(file.pages, total);
     assert.ok(pages.some(page => /\bCHAPTER 13\b/.test(page.text)));
+    assert.ok(pages.some(page => /Water storage/.test(page.text) && /Water release/.test(page.text)));
+    assert.ok(pages.some(page => /Use these links to trace lakes and travel time through the watershed/i.test(page.text.replace(/\s+/g, ' '))));
   } finally { await parser.destroy(); }
 });
 

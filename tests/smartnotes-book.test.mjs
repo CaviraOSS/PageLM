@@ -89,6 +89,8 @@ test('plans once, writes bounded parallel chapters, and assembles in locked outl
   assert.deepEqual(result.value.questions, outline.questions);
   assert.equal(result.value.diagram.nodes.length, 0);
   assert.equal(result.value.sections.flatMap(chapter => chapter.blocks.filter(block => block.type === 'example')).length, 3);
+  assert.ok(result.value.sections.every(chapter => chapter.blocks.filter(block => block.type === 'component').length === 1));
+  assert.equal(result.value.sections[0].blocks.find(block => block.type === 'component')?.name, 'concept-map');
   assert.equal(calls.length, 16);
   assert.equal(calls[0].number, 0);
   assert.equal(peak(), 2);
@@ -108,7 +110,7 @@ test('plans once, writes bounded parallel chapters, and assembles in locked outl
     const properties = request.response_format.json_schema.schema.properties;
     if (!number) assert.ok(properties.chapters);
     else {
-      assert.deepEqual(Object.keys(properties), ['blocks']);
+      assert.deepEqual(Object.keys(properties), ['blocks', 'visual']);
       assert.match(instruction, /750.*1[,]?100/s);
       assert.equal(data.chapter.heading, outline.chapters[number - 1].heading);
     }
@@ -185,6 +187,7 @@ test('detects reused sentences across parallel chapters and does not retain the 
       if (number !== 2 || attempt !== 1) return;
       await delay(15);
       const copy = bookChapter(outline.chapters[0], 1);
+      copy.visual = bookChapter(outline.chapters[1], 2).visual;
       copy.blocks.reverse();
       copy.blocks[0].text = copy.blocks[0].text.toUpperCase();
       return reply(copy);
@@ -194,7 +197,65 @@ test('detects reused sentences across parallel chapters and does not retain the 
   assert.equal(attempts.get(1), 1);
   assert.equal(attempts.get(2), 2);
   assert.match(calls.find(call => call.number === 2 && call.attempt === 2).request.messages[0].content, /repeat|reuse/i);
-  assert.deepEqual(result.value.sections[1].blocks, bookChapter(bookOutline(10).chapters[1], 2).blocks);
+  assert.deepEqual(result.value.sections[1].blocks.filter(block => block.type !== 'component'), bookChapter(bookOutline(10).chapters[1], 2).blocks);
+});
+
+test('repairs missing and invalid diagrams and preserves typed teaching visuals', async t => {
+  const { generate, attempts } = await fixture(t, {
+    chapterReply: ({ number, attempt, outline, reply }) => {
+      const draft = bookChapter(outline.chapters[number - 1], number);
+      if (number === 1 && attempt === 1) delete draft.visual;
+      if (number === 2 && attempt === 1) draft.visual.edges[0].to = 'missing';
+      if (number === 3 && attempt === 1) draft.visual.caption = '<strong>Formatted caption</strong>';
+      if (number === 4) draft.visual = {
+        name: 'timeline', title: 'Storm to stream', caption: 'Follow a pulse of storm water.',
+        events: [
+          { date: 'At first', title: 'Rainfall starts', text: 'Water reaches the soil surface.' },
+          { date: 'During', title: 'Soil stores water', text: 'Pores fill before runoff peaks.' },
+          { date: 'Later', title: 'Channels drain', text: 'Streamflow recedes as storage empties.' }
+        ]
+      };
+      return reply(draft);
+    }
+  });
+  const result = await generate();
+  assert.deepEqual([1, 2, 3, 4].map(chapter => attempts.get(chapter)), [2, 2, 2, 1]);
+  const timeline = result.value.sections[3].blocks.find(block => block.type === 'component');
+  assert.equal(timeline?.name, 'timeline');
+  assert.equal(timeline?.props.events[2].title, 'Channels drain');
+});
+
+test('renaming a reused diagram does not make it a distinct teaching exhibit', async t => {
+  const { generate, calls, attempts } = await fixture(t, {
+    chapterReply: async ({ number, attempt, outline, reply }) => {
+      if (number !== 2 || attempt !== 1) return;
+      await delay(15);
+      const draft = bookChapter(outline.chapters[1], 2);
+      draft.visual = { ...bookChapter(outline.chapters[0], 1).visual, title: 'A renamed exhibit' };
+      return reply(draft);
+    }
+  });
+  await generate();
+  assert.equal(attempts.get(2), 2);
+  assert.match(calls.find(call => call.number === 2 && call.attempt === 2).request.messages[0].content, /reused chapter visual/);
+});
+
+test('only known reference images and enabled chapter illustration requests are retained', async t => {
+  const { generate, calls } = await fixture(t, {
+    outlineReply: ({ outline, reply }) => reply({ ...outline, illustrations: [
+      { kind: 'reference', chapter: 2, imageId: 'I1', caption: 'Compare the slope with adjoining soil.' },
+      { kind: 'generated', chapter: 7, prompt: 'A close view of a meandering stream.', caption: 'Notice how the outside bank differs.' }
+    ] })
+  });
+  const result = await generate({ imageIds: ['I1'], generateIllustrations: true });
+  assert.ok(calls[0].request.response_format.json_schema.schema.properties.illustrations);
+  assert.deepEqual(result.value.sections[1].blocks.filter(block => block.type === 'image'), [
+    { type: 'image', imageId: 'I1', caption: 'Compare the slope with adjoining soil.' }
+  ]);
+  assert.deepEqual(result.illustrations, [{ sectionIndex: 6, prompt: 'A close view of a meandering stream.', caption: 'Notice how the outside bank differs.' }]);
+  const text_only_provider = await generate({ imageIds: [], generateIllustrations: false });
+  assert.deepEqual(text_only_provider.illustrations, []);
+  assert.ok(!text_only_provider.value.sections.flatMap(section => section.blocks).some(block => block.type === 'image'));
 });
 
 test('cannot inflate the chapter floor with repeated sentences, a label, or an example setup', async t => {
@@ -218,7 +279,7 @@ test('cannot inflate the chapter floor with repeated sentences, a label, or an e
 
 test('rejects template padding even when every sentence has a different starting word', async t => {
   const { generate, calls, attempts } = await fixture(t, {
-    chapterReply: ({ number, attempt, reply }) => {
+    chapterReply: ({ number, attempt, outline, reply }) => {
       if (number !== 1 || attempt !== 1) return;
       const blocks = Array.from({ length: 5 }, (_, block) => ({
         type: 'paragraph',
@@ -227,7 +288,7 @@ test('rejects template padding even when every sentence has a different starting
           return `Location${site} stores moisture because rain moves slowly through the soil above its nearly level porous bedrock.`;
         }).join(' ')
       }));
-      return reply({ blocks });
+      return reply({ ...bookChapter(outline.chapters[0], 1), blocks });
     }
   });
   await generate();

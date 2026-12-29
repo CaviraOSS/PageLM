@@ -2191,7 +2191,7 @@ const notes_length_options = [
 const notes_detail_options = [
   ['overview', 'Overview', 'Key ideas and a relevant connection.'],
   ['explained', 'Explained', 'How it works, a worked example, and related topics.'],
-  ['in-depth', 'In-depth', 'Worked examples and related topics. Takes longer to write.']
+  ['in-depth', 'In-depth', 'Diagrams in every chapter, plus worked examples and related topics. Takes longer to write.']
 ];
 const notes_guide_storage = 'pagelm.smartnotes.guide';
 const notes_guides = (() => {
@@ -2204,6 +2204,8 @@ const notes_guides = (() => {
   return { topic: read(saved?.topic, 'standard'), source: read(saved?.source, '') };
 })();
 const notes_guide_key = () => notes_mode === 'topic' ? 'topic' : 'source';
+const notes_illustration_label = ({ length, detail }) =>
+  length && detail === 'in-depth' ? 'Generate cover and chapter art' : 'Generate cover art';
 const notes_guide_hint = ({ length, detail }) => {
   if (!length) return 'Let your source set the length and level of detail.';
   const [, , words, chapters] = notes_length_options.find(([id]) => id === length);
@@ -2461,7 +2463,7 @@ views.notes = () => {
           </fieldset>
           ${source}
           ${notes_guide_controls(disabled)}
-          <label class="sn-check"><input type="checkbox" name="illustrations" ${notes_illustrations ? 'checked' : ''} ${disabled}><span>Generate cover art</span></label>
+          <label class="sn-check"><input type="checkbox" name="illustrations" ${notes_illustrations ? 'checked' : ''} ${disabled}><span id="notesIllustrationLabel">${notes_illustration_label(notes_guides[notes_guide_key()])}</span></label>
         </section>
         <section class="sn-panel sn-preview-panel" aria-labelledby="notesLayoutHeading">
           <h2 id="notesLayoutHeading">PDF layout</h2>
@@ -2504,6 +2506,8 @@ document.addEventListener('change', event => {
     } else return;
     const hint = document.getElementById('notesGuideHint');
     if (hint) hint.textContent = notes_guide_hint(notes_guides[key]);
+    const art = document.getElementById('notesIllustrationLabel');
+    if (art) art.textContent = notes_illustration_label(notes_guides[key]);
     try { localStorage.setItem(notes_guide_storage, JSON.stringify(notes_guides)); } catch {}
     return;
   }
@@ -2602,7 +2606,7 @@ document.addEventListener('submit', event => {
             if (value.value === 'researching') notes_status = 'Researching the web for relevant material and images…';
             else if (value.value === 'outline') notes_status = 'Planning your guide and finding related topics…';
             else if (value.value === 'chapters' && Number.isInteger(value.completed) && Number.isInteger(value.total) && value.completed >= 0 && value.completed <= value.total && value.total > 0) notes_status = `Writing chapters… ${value.completed} of ${value.total} complete.`;
-            else if (value.value === 'illustrating') notes_status = 'Creating cover art…';
+            else if (value.value === 'illustrating') notes_status = book ? 'Creating illustrations…' : 'Creating cover art…';
             else if (value.value === 'designing') notes_status = 'Designing your PDF…';
             else if (value.value === 'generating' && value.model) notes_status = `Writing notes with ${value.providerLabel || value.provider || 'the selected model'} · ${value.model}${value.auto ? ' (auto)' : ''}…`;
             else notes_status = book ? 'Preparing your in-depth guide…' : 'Writing notes…';

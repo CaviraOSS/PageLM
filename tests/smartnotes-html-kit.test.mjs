@@ -55,6 +55,17 @@ test('recipe data is escaped and diagrams use static HTML or SVG', () => {
   assert.match(markup, /24 mL/);
 });
 
+test('the printed concept map retains long node labels and uses the paper palette', async () => {
+  const note = guide([{ type: 'component', name: 'concept-map', props: {
+    title: 'Water balance', nodes: [{ id: 'a', label: 'Groundwater and stream discharge' }, { id: 'b', label: 'Valley runoff' }],
+    edges: [{ from: 'a', to: 'b', label: 'feeds' }]
+  } }]);
+  const html = await render_notes_html(note, { print: true, style: 'dark-midnight' });
+  assert.match(html, /<svg[^]*?Groundwater[^]*?stream discharge[^]*?<\/svg>/);
+  assert.match(html, /<polyline points=/);
+  assert.match(html, /fill="var\(--ink, #0f172a\)"/);
+});
+
 test('every print structure lays out its primary data, not just its heading', () => {
   const cases = {
     brief: { overview: 'Example content' },

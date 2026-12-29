@@ -167,24 +167,44 @@ const concept_svg = (props: notes_props) => {
   const nodes = list(props.nodes).map(item => obj(item)).filter(node => str(node.id, 30)).slice(0, 10)
     .map(node => ({ id: str(node.id, 30), label: str(node.label, 60) || str(node.id, 30) }));
   if (!nodes.length) return '<p class="nk-muted">No map nodes.</p>';
-  const w = 580, h = 330, cx = w / 2, cy = h / 2, rx = Math.min(220, 60 + nodes.length * 17), ry = 120;
-  const positions = new Map<string, { x: number; y: number }>();
+  const w = 580, h = nodes.length <= 5 ? 246 : 330, cx = w / 2, cy = h / 2;
+  const rx = Math.min(215, 60 + nodes.length * 17), ry = h / 2 - 42, half_width = nodes.length <= 5 ? 64 : 56;
+  const positions = new Map<string, { x: number; y: number; height: number; lines: string[] }>();
   nodes.forEach((node, index) => {
     const angle = -Math.PI / 2 + (index / nodes.length) * Math.PI * 2;
-    positions.set(node.id, { x: cx + Math.cos(angle) * rx, y: cy + Math.sin(angle) * ry });
+    const characters = Array.from(node.label.replace(/\s+/g, ' ')), lines: string[] = [];
+    while (characters.length > 21) {
+      const gap = characters.slice(0, 22).lastIndexOf(' ');
+      lines.push(characters.splice(0, gap > 9 ? gap : 21).join('').trim());
+      if (characters[0] === ' ') characters.shift();
+    }
+    if (characters.length) lines.push(characters.join(''));
+    positions.set(node.id, {
+      x: cx + Math.cos(angle) * rx, y: cy + Math.sin(angle) * ry,
+      height: Math.max(38, lines.length * 13 + 12), lines
+    });
   });
   const edges = list(props.edges).map(item => obj(item)).filter(edge => positions.has(str(edge.from, 30)) && positions.has(str(edge.to, 30))).slice(0, 16);
   const edge_html = edges.map(edge => {
     const a = positions.get(str(edge.from, 30))!, b = positions.get(str(edge.to, 30))!;
     const label = str(edge.label, 40);
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-    return `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="#94a3b8" stroke-width="1.6"/>` +
-      (label ? `<text x="${mx.toFixed(1)}" y="${(my - 5).toFixed(1)}" text-anchor="middle" font-size="9" fill="#64748b">${esc(label, 40)}</text>` : '');
+    const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy);
+    if (!length) return '';
+    const end_dist = Math.min((half_width + 2) / Math.abs(dx), (b.height / 2 + 2) / Math.abs(dy));
+    const x = b.x - end_dist * dx, y = b.y - end_dist * dy;
+    const ux = dx / length, uy = dy / length;
+    const arrow = [[x - 7 * ux + 3 * uy, y - 7 * uy - 3 * ux], [x, y], [x - 7 * ux - 3 * uy, y - 7 * uy + 3 * ux]];
+    return `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--muted, #64748b)" stroke-opacity=".7" stroke-width="1.5"/>` +
+      `<polyline points="${arrow.map(point => point.map(value => value.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="var(--muted, #64748b)" stroke-width="1.5"/>` +
+      (label ? `<text x="${mx.toFixed(1)}" y="${(my - 5).toFixed(1)}" text-anchor="middle" font-size="9" fill="var(--muted, #64748b)" stroke="var(--card, #fff)" stroke-width="3" paint-order="stroke">${esc(label, 40)}</text>` : '');
   }).join('');
   const node_html = nodes.map((node, index) => {
     const point = positions.get(node.id)!;
-    return `<g><rect x="${(point.x - 56).toFixed(1)}" y="${(point.y - 19).toFixed(1)}" width="112" height="38" rx="12" fill="${palette[index % palette.length]}18" stroke="${palette[index % palette.length]}" stroke-width="1.4"/>` +
-      `<text x="${point.x.toFixed(1)}" y="${(point.y + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">${esc(node.label.slice(0, 17), 40)}</text></g>`;
+    const { height, lines } = point;
+    const x = point.x.toFixed(1);
+    const text = lines.map((line, i) => `<text x="${x}" y="${(point.y + 4 + (i - (lines.length - 1) / 2) * 13).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink, #0f172a)"${line.length > 18 ? ` textLength="${half_width * 2 - 16}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(line, 42)}</text>`).join('');
+    return `<g><rect x="${(point.x - half_width).toFixed(1)}" y="${(point.y - height / 2).toFixed(1)}" width="${half_width * 2}" height="${height}" rx="12" fill="var(--card, #fff)" stroke="${palette[index % palette.length]}" stroke-width="1.4"/>${text}</g>`;
   }).join('');
   return svg(w, h, `${edge_html}${node_html}`, str(props.title, 120) || 'Concept map');
 };

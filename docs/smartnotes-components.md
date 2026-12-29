@@ -56,7 +56,9 @@ For **Overview** and **Explained**, **Length** measures the teaching body, not t
 | Standard | 800–1,250 | 5–7 |
 | Extended | 1,600–2,400 | 7–10 |
 
-**Overview** focuses on key ideas and a relevant connection. **Explained** adds a worked example. **In-depth** plans the guide first, then writes and checks each chapter in a separate model request. It adapts the subject coverage within the chosen size: Compact has 10–11 chapters, Standard 11–13, and Extended 13–15. Each chapter develops its own material; the guide includes worked examples, connections, and cautions. For example, a guide on transatlantic slavery can explain the role of British merchants and ports in the wider Atlantic system, and distinguish Britain's abolition of the slave trade from the abolition of slavery in most of its colonies.
+**Overview** focuses on key ideas and a relevant connection. **Explained** adds a worked example. **In-depth** plans the guide first, then writes and checks each chapter in a separate model request. It adapts the subject coverage within the chosen size: Compact has 10–11 chapters, Standard 11–13, and Extended 13–15. Each chapter develops its own material and includes a printable concept map, flow diagram, timeline, or comparison. These use structured data rendered as HTML or SVG for browser PDFs and as native elements in the PDF fallback. Figures and captions are supplemental and don't count toward the chapter's teaching-word minimum. The guide also includes worked examples, connections, and cautions.
+
+In-depth guides can embed up to three chapter pictures. They use relevant credited reference images when web research finds them, or labeled AI-generated illustrations with **Generate cover and chapter art** enabled and an image model available. Turning off generated art doesn't remove chapter diagrams or credited reference images.
 
 In-depth takes longer. The workspace reports outline and chapter progress. Before saving an In-depth guide, SmartNotes checks that the rendered PDF has at least 20 pages. A failed chapter or a short render is reported as an error, not saved as a partial guide.
 

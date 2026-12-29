@@ -20,6 +20,7 @@ export const bookOutline = count => ({
   keyTerms: [{ term: 'Storage', definition: 'The water present in a defined reservoir at a given time.' }],
   questions: [{ question: 'Why define a boundary?', answer: 'It makes transfers into and out of a system measurable.' }],
   imagePrompt: 'Textless cross section of a watershed after a rainstorm',
+  illustrations: [],
   diagram: null
 });
 
@@ -75,5 +76,11 @@ export const bookChapter = (spec, seed, words = 850) => {
     const size = Math.floor(words / paragraphCount) + Number(index < words % paragraphCount);
     blocks.push({ type: 'paragraph', text: bookPassage(size, seed + 30 * index) });
   }
-  return { blocks };
+  const visual = {
+    name: 'concept-map', title: `${spec.heading}: three linked stages`,
+    caption: `Use these links to trace ${spec.heading.toLowerCase()} through the watershed.`,
+    nodes: [{ id: 'a', label: spec.heading }, { id: 'b', label: 'Water storage' }, { id: 'c', label: 'Water release' }],
+    edges: [{ from: 'a', to: 'b', label: 'fills' }, { from: 'b', to: 'c', label: 'feeds' }]
+  };
+  return { blocks, visual };
 };

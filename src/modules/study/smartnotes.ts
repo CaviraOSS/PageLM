@@ -8,6 +8,7 @@ import { resolve_notes, notes_book_section_limit, notes_format, notes_guide_issu
 import { notes_validate_text, render_notes, type notes_source } from './notes_pdf.ts';
 import { render_smartnotes_pdf, ShortSmartNotesBookError, smartnotes_book_page_count } from './notes_export.ts';
 import { generate_notes_book } from './notes_book.ts';
+import { generate_book_illustrations } from './notes_book_images.ts';
 import { notes_block_text_parts, notes_component_text } from './notes_kit.ts';
 import { notes_recipe_guide } from './notes_recipes.ts';
 import { notes_styles_payload, resolve_notes_style } from './notes_styles.ts';
@@ -156,11 +157,14 @@ export const start_notes = (token: string, input: input) => {
       evidence
     ].join('');
 
-    if (!book) queue.emit(id, { type: 'phase', value: 'generating' });
-    const routed = book ? await generate_notes_book({
+    const assets = research_assets_from(research);
+    const book_result = book ? await generate_notes_book({
       source, length: guide.length, topicOnly: topic_only, evidence,
+      imageIds: [...assets.images.keys()], generateIllustrations: input.illustrations !== false,
       onProgress: ({ stage, completed, total }) => queue.emit(id, { type: 'phase', value: stage, completed, total })
-    }) : await run_text_task<notes>('notes', source, {
+    }) : null;
+    if (!book) queue.emit(id, { type: 'phase', value: 'generating' });
+    const routed = book_result ?? await run_text_task<notes>('notes', source, {
       env: process.env,
       maxAttempts: 4,
       on_attempt: candidate => queue.emit(id, { type: 'phase', value: 'generating', provider: candidate.provider, providerLabel: candidate.providerLabel, model: candidate.model, auto: !candidate.preferred, fallback: false }),
@@ -186,8 +190,8 @@ export const start_notes = (token: string, input: input) => {
         throw new Error('study guide did not match the requested length and depth');
       }
     });
-    const assets = research_assets_from(research);
-    const parsed = resolve_notes(routed.value, assets, !!guide, book ? notes_book_section_limit : undefined);
+    let parsed = resolve_notes(routed.value, assets, !!guide, book ? notes_book_section_limit : undefined);
+    const media = new Map(research?.images.map(item => [item.src, { data: item.data, mime: item.mime }]) || []);
 
     let image = null;
     let cover_model: { provider: string; model: string } | null = null;
@@ -202,9 +206,13 @@ export const start_notes = (token: string, input: input) => {
         image = routed_image.image;
         cover_model = { provider: routed_image.provider, model: routed_image.model };
       } catch { image = null; }
+      if (book_result?.illustrations.length) {
+        const art = await generate_book_illustrations(parsed, book_result.illustrations);
+        parsed = art.note;
+        for (const [src, asset] of art.images) media.set(src, asset);
+      }
     }
     queue.emit(id, { type: 'phase', value: 'designing' });
-    const media = new Map(research?.images.map(item => [item.src, { data: item.data, mime: item.mime }]) || []);
     const style = resolve_notes_style(input.style) ?? undefined;
     const render_options = {
       theme: input.theme, style, appearance: input.appearance, image, images: media, sources: assets.sources, preserveBody: !!guide, book
