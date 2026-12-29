@@ -287,7 +287,7 @@
   let speaking_btn = null;
 
   const reduce_motion = () => {
-    if (document.documentElement.classList.contains('motion-off')) return true;
+    if (document.documentElement.classList.contains('optical-still')) return true;
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   };
 
@@ -622,7 +622,7 @@
       const headings = lesson ? Array.from(lesson.querySelectorAll('h3')).map(node => (node.textContent || '').replace(/\s+/g, ' ').trim())
         .filter(text => text && !/^(sources consulted|important terms|key terms|test your understanding|flashcards|suggested flashcards)$/i.test(text)) : [];
       const unique = Array.from(new Set(headings)).slice(0, 3);
-      if (unique.length && !last.querySelector(':scope > .am-topics')) {
+      if (unique.length) {
         const wrap = document.createElement('div');
         wrap.className = 'am-suggestions';
         wrap.setAttribute('aria-label', 'Suggested follow-up questions');
@@ -1100,6 +1100,37 @@
     }
   });
 
+  document.addEventListener('pointerdown', event => {
+    if (reduce_motion()) return;
+    if (event.button !== undefined && event.button !== 0) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const host = target.closest('.action, .icon-button, .send, .source-filter, .context-tabs button, .setup-provider, .model-picker-model, .rating-set button, .tool-link');
+    if (!host || host.disabled || host.getAttribute('aria-disabled') === 'true') return;
+    const rect = host.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height) * 2;
+    if (!size) return;
+    const ripple = document.createElement('span');
+    ripple.className = 'am-ripple';
+    ripple.setAttribute('aria-hidden', 'true');
+    ripple.style.width = ripple.style.height = Math.round(size) + 'px';
+    ripple.style.left = Math.round(event.clientX - rect.left) + 'px';
+    ripple.style.top = Math.round(event.clientY - rect.top) + 'px';
+    host.appendChild(ripple);
+    ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
+    setTimeout(() => ripple.remove(), 700);
+  }, { passive: true });
+
+  document.addEventListener('pointermove', event => {
+    const target = event.target instanceof Element ? event.target : null;
+    const tile = target ? target.closest('.practice-tile') : null;
+    if (!tile) return;
+    const rect = tile.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    tile.style.setProperty('--am-mx', (((event.clientX - rect.left) / rect.width) * 100).toFixed(1) + '%');
+    tile.style.setProperty('--am-my', (((event.clientY - rect.top) / rect.height) * 100).toFixed(1) + '%');
+  }, { passive: true });
+
   let resize_pending = false;
   window.addEventListener('resize', () => {
     if (resize_pending) return;
@@ -1111,53 +1142,7 @@
     });
   }, { passive: true });
 
-  const motion_off = () => reduce_motion() || document.documentElement.classList.contains('perf-lite');
-
-  /* ---------- navigation: the marker travels from the old item to the new one ---------- */
-  const markers = new Map();
-  function glide_marker(id, selector, axis, pseudo) {
-    const item = document.querySelector(`#${id} ${selector}`);
-    const box = item?.getBoundingClientRect();
-    if (!box?.width) { markers.delete(id); return; }
-    const now = axis === 'Y' ? box.top : box.left, before = markers.get(id);
-    markers.set(id, now);
-    if (before === undefined || before === now || motion_off() || !item.animate) return;
-    const rest = axis === 'Y' ? 'translateY(-50%)' : 'none';
-    const from = axis === 'Y' ? `translateY(calc(-50% + ${before - now}px))` : `translateX(${before - now}px)`;
-    item.animate([{ transform: from }, { transform: rest }], { duration: 170, easing: 'cubic-bezier(.22, 1, .36, 1)', pseudoElement: pseudo });
-  }
-  if (typeof renderNav === 'function') {
-    const draw_nav = renderNav;
-    renderNav = () => {
-      draw_nav();
-      glide_marker('rail', '.rail-links .rail-item.selected', 'Y', '::after');
-      glide_marker('mobileNav', '.navitem.active', 'X', '::before');
-      glide_marker('studyDock', '.float-item.active', 'X', '::after');
-    };
-  }
-
-  /* ---------- figures count up when their screen opens ---------- */
-  function enhance_counts() {
-    const main = document.querySelector('#main.is-entering');
-    if (!main || motion_off()) return;
-    main.querySelectorAll('.study-readout, .source-stat strong, .activity-goal strong, .result-number').forEach(el => {
-      if (el.dataset.amCount) return;
-      el.dataset.amCount = '1';
-      const node = el.firstChild, match = node?.nodeType === 3 && node.nodeValue.match(/^(\s*)(\d{1,5})(?![\d.,])/);
-      if (!match || !+match[2]) return;
-      const full = node.nodeValue, rest = full.slice(match[0].length), total = +match[2], begun = performance.now();
-      const step = now => {
-        if (!node.isConnected) return;
-        const part = Math.min(1, (now - begun) / 700);
-        node.nodeValue = part < 1 ? match[1] + Math.round(total * (1 - (1 - part) ** 3)) + rest : full;
-        if (part < 1) requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    });
-  }
-
   function enhance() {
-    try { enhance_counts(); } catch (error) { console.warn('amoled counts', error); }
     try { enhance_settings(); } catch (error) { console.warn('amoled settings', error); }
     try { enhance_topics(); } catch (error) { console.warn('amoled topics', error); }
     try { enhance_segments(); } catch (error) { console.warn('amoled segments', error); }

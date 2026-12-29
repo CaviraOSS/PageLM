@@ -13,11 +13,10 @@ export default function page() {
     <link rel="stylesheet" href="/workspace-preview/amoled.css" />
     <link rel="stylesheet" href="/workspace-preview/vendor/studio-ui.css" />
     <link rel="stylesheet" href="/workspace-preview/refine.css" />
-    <link rel="stylesheet" href="/workspace-preview/areas/home-shell.css" />
-    <link rel="stylesheet" href="/workspace-preview/areas/chat-sources.css" />
+    <link rel="stylesheet" href="/workspace-preview/areas/studio.css" />
     <link rel="stylesheet" href="/workspace-preview/areas/notes-planner.css" />
     <link rel="stylesheet" href="/workspace-preview/areas/practice.css" />
-    <link rel="stylesheet" href="/workspace-preview/areas/media-settings.css" />
+    <canvas id="atmosphere" aria-hidden="true" />
     <div className="app" id="app" inert={status !== 'ready'}>
       <button className="sidebar-scrim" data-action="sidebar-close" aria-label="Close navigation" hidden />
       <aside className="library-rail" id="rail" aria-label="Navigation" />

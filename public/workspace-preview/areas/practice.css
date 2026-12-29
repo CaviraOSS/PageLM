@@ -1,4 +1,4 @@
-/* Quiz, flashcards, mind map and learning. Loaded after refine.css. */
+/* Quiz, flashcards, mind map and learning. Loaded after studio.css. */
 
 /* ---------- empty and loading ---------- */
 #main .practice-empty { display: flex; align-items: center; gap: 18px; margin-top: 24px; padding: 28px 26px; border-radius: 18px; background: var(--pane); box-shadow: none; }
@@ -196,15 +196,15 @@
 @keyframes practice-sheen { from { background-position: 110% 0; } to { background-position: -110% 0; } }
 @keyframes practice-ring { from { --ring: 0; } }
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.motion-off, .perf-lite) #main:not(.is-entering) .is-next:is(.quiz-prompt, .recall-card, .result-panel) { animation: practice-turn .4s var(--glide) both; }
-  html:not(.motion-off, .perf-lite) #main:not(.is-entering) .option-list.is-next > .option { animation: practice-turn .4s var(--glide) both; }
-  html:not(.motion-off, .perf-lite) #main .option-list.is-next > :nth-child(2) { animation-delay: 45ms; }
-  html:not(.motion-off, .perf-lite) #main .option-list.is-next > :nth-child(3) { animation-delay: 90ms; }
-  html:not(.motion-off, .perf-lite) #main .option-list.is-next > :nth-child(n+4) { animation-delay: 135ms; }
-  html:not(.motion-off, .perf-lite) #main:not(.is-entering) .map-detail.is-next .map-detail-copy > * { animation: gl-rise .4s var(--glide) both; }
-  html:not(.motion-off, .perf-lite) #main .practice-loading i { animation: practice-sheen 1.7s linear infinite; }
-  html:not(.motion-off, .perf-lite) #main .practice-loading i:nth-of-type(even) { animation-delay: -.25s; }
-  html:not(.motion-off, .perf-lite) #main :is(.is-next .result-ring, .rating-set, .deck-done) { animation: gl-rise .35s var(--glide) both; }
-  html:not(.motion-off, .perf-lite) #main .is-next .result-ring::before, html:not(.motion-off, .perf-lite) #main.is-entering .result-ring { animation: practice-ring 1s var(--glide) both; }
-  html:not(.motion-off, .perf-lite) #main.is-entering .mindmap > * { animation: gl-rise .5s var(--glide) calc(120ms + var(--since, 0ms)) both; }
+  html:not(.optical-still, .perf-lite) #main:not(.is-entering) .is-next:is(.quiz-prompt, .recall-card, .result-panel) { animation: practice-turn .4s var(--glide) both; }
+  html:not(.optical-still, .perf-lite) #main:not(.is-entering) .option-list.is-next > .option { animation: practice-turn .4s var(--glide) both; }
+  html:not(.optical-still, .perf-lite) #main .option-list.is-next > :nth-child(2) { animation-delay: 45ms; }
+  html:not(.optical-still, .perf-lite) #main .option-list.is-next > :nth-child(3) { animation-delay: 90ms; }
+  html:not(.optical-still, .perf-lite) #main .option-list.is-next > :nth-child(n+4) { animation-delay: 135ms; }
+  html:not(.optical-still, .perf-lite) #main:not(.is-entering) .map-detail.is-next .map-detail-copy > * { animation: gl-rise .4s var(--glide) both; }
+  html:not(.optical-still, .perf-lite) #main .practice-loading i { animation: practice-sheen 1.7s linear infinite; }
+  html:not(.optical-still, .perf-lite) #main .practice-loading i:nth-of-type(even) { animation-delay: -.25s; }
+  html:not(.optical-still, .perf-lite) #main :is(.is-next .result-ring, .rating-set, .deck-done) { animation: gl-rise .35s var(--glide) both; }
+  html:not(.optical-still, .perf-lite) #main .is-next .result-ring::before, html:not(.optical-still, .perf-lite) #main.is-entering .result-ring { animation: practice-ring 1s var(--glide) both; }
+  html:not(.optical-still, .perf-lite) #main.is-entering .mindmap > * { animation: gl-rise .5s var(--glide) calc(120ms + var(--since, 0ms)) both; }
 }

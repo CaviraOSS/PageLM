@@ -614,26 +614,7 @@ answerText = message => {
   return lines.filter(Boolean).join('\n\n');
 };
 
-let sessions_status = 'loading';
-const session_empty = filter => {
-  const box = (name, title, text, extra = '') => `<div class="source-empty"><span class="source-empty-mark">${icon(name, 26)}</span><strong>${title}</strong><p>${text}</p>${extra}</div>`;
-  if (filter.trim()) return box('search', 'No matching sessions', 'Try another word from the session title.');
-  if (sessions_status === 'loading') return `<div role="status"><span class="sr-only">Loading sessions…</span>${'<div class="session-skeleton" aria-hidden="true"><i></i><span><b></b><b></b></span></div>'.repeat(3)}</div>`;
-  if (sessions_status === 'error') return box('learn', 'Could not load your sessions', 'Check that PageLM is still running, then try again.', '<button class="action secondary" type="button" data-sessions-retry>Try again</button>');
-  return box('learn', 'No sessions yet', 'Ask a question and the conversation is kept here.', '<button class="action secondary" type="button" data-action="new">Start a session</button>');
-};
-const retry_sessions = async () => {
-  sessions_status = 'loading';
-  if (state.route === 'history') render({ keep: true });
-  try { await refresh_sessions(); sessions_status = 'ready'; }
-  catch { sessions_status = 'error'; }
-  if (state.route === 'history') render({ keep: true });
-};
-document.addEventListener('click', event => {
-  const button = event.target.closest('button');
-  if (button?.dataset && Object.hasOwn(button.dataset, 'sessionsRetry')) void retry_sessions();
-});
-historyList = (filter = '') => state.sessions.filter(session => session.messages.length && session.title.toLowerCase().includes(filter.toLowerCase())).map(session => `<div class="library-row history-row"><button class="row" data-session="${esc(session.id)}"><span class="row-icon">${icon('learn', 20)}</span><span class="grow"><h3>${esc(session.title)}</h3><p>Learning session</p></span><span class="stamp">${esc(session.when)}</span>${icon('chevron', 17)}</button><button class="icon-button" data-delete-chat="${esc(session.id)}" aria-label="Delete ${esc(session.title)}" title="Delete session" ${session.pending || deleting_chats.has(session.id) ? 'disabled' : ''}>${icon('trash', 17)}</button></div>`).join('') || session_empty(filter);
+historyList = (filter = '') => state.sessions.filter(session => session.messages.length && session.title.toLowerCase().includes(filter.toLowerCase())).map(session => `<div class="library-row history-row"><button class="row" data-session="${esc(session.id)}"><span class="row-icon">${icon('learn', 20)}</span><span class="grow"><h3>${esc(session.title)}</h3><p>Learning session</p></span><span class="stamp">${esc(session.when)}</span>${icon('chevron', 17)}</button><button class="icon-button" data-delete-chat="${esc(session.id)}" aria-label="Delete ${esc(session.title)}" title="Delete session" ${session.pending || deleting_chats.has(session.id) ? 'disabled' : ''}>${icon('trash', 17)}</button></div>`).join('') || '<p style="color:#aaa;padding:14px 0">No matching sessions.</p>';
 
 const refresh_sessions = async () => {
   const revision = ++session_revision;
@@ -889,14 +870,10 @@ send = async () => {
 };
 
 const ready = refresh_sessions().then(() => {
-  sessions_status = 'ready';
   render({ keep: true });
   const destination = locationRoute();
   if (destination.route === 'learn' && destination.session) void openSession(destination.session);
-}).catch(error => {
-  if (sessions_status === 'loading') { sessions_status = 'error'; if (state.route === 'history') render({ keep: true }); }
-  toast(error.message); throw error;
-});
+}).catch(error => { toast(error.message); throw error; });
 void ready.catch(() => {});
 let session_retry = null;
 const ensure_session = () => ready.catch(() => {
@@ -4084,13 +4061,6 @@ function settings_tabs_markup() {
     return `<button type="button" role="tab" id="${tab_id}" aria-selected="${settings_tab === id}" aria-controls="${panel}" class="${settings_tab === id ? 'active' : ''}" data-settings-tab="${id}">${label}</button>`;
   }).join('')}</div>`;
 }
-let settings_tab_changed_at = -Infinity;
-// Redraws during the entrance resume it; later ones stay still.
-function settings_panel_enter() {
-  const panel = $('dialog')?.querySelector?.('[role="tabpanel"]'), since = performance.now() - settings_tab_changed_at;
-  if (!panel?.animate || since > 160 || chat_loader_still() || document.documentElement.matches('.motion-off, .perf-lite')) return;
-  panel.animate([{ transform: 'translateY(4px)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' }).currentTime = since;
-}
 function decorate_appearance_dialog() {
   const panel = $('dialog');
   panel.setAttribute('aria-label', 'Settings');
@@ -4111,10 +4081,16 @@ function decorate_appearance_dialog() {
   }
   const panelBody = panel.querySelector('#settingsAppearancePanel');
   if (panelBody && !panelBody.querySelector('.chat-loader-settings')) {
-    panelBody.insertAdjacentHTML('beforeend', chat_loader_settings_markup());
+    const anchor = Array.from(panelBody.querySelectorAll('.settings-label')).find(label => label.textContent.trim() === 'Background material');
+    const holder = document.createElement('div');
+    holder.innerHTML = chat_loader_settings_markup();
+    const section = holder.firstElementChild;
+    if (section) {
+      if (anchor) anchor.before(section);
+      else panelBody.append(section);
+    }
   }
   mount_chat_loaders(panel);
-  settings_panel_enter();
 }
 function chat_loader_settings_markup() {
   return `<div class="chat-loader-settings"><div class="settings-label">Chat loader</div><p class="chat-loader-hint">Animation shown while PageLM searches your sources and writes.</p><div class="loader-options" role="group" aria-label="Chat loader">${chat_loaders.map(item => `<button type="button" class="loader-option${prefs.loader === item.id ? ' active' : ''}" data-loader-choice="${item.id}" aria-pressed="${prefs.loader === item.id}"><span class="loader-option-stage">${chat_loader_markup(item.id, 'generating', { preview: true })}</span><span class="loader-option-meta"><b>${esc(item.name)}</b><i>${item.id}</i></span></button>`).join('')}</div></div>`;
@@ -4438,19 +4414,13 @@ function settings_providers_markup() {
     ${settings_provider_models_markup()}
   </div>`;
 }
-function repaint_settings(panel, body) {
-  const tab_has_focus = panel.querySelector('.settings-tabs [role="tab"]:focus');
-  panel.innerHTML = dialogHead('Settings') + settings_tabs_markup() + body;
-  if (tab_has_focus) panel.querySelector('.settings-tabs [aria-selected="true"]')?.focus({ preventScroll: true });
-}
 function draw_settings_providers_dialog() {
   if (!settings_providers_open()) return;
   const panel = $('dialog');
   panel.setAttribute('aria-label', 'Settings');
   panel.setAttribute('data-dialog', 'settings');
   panel.setAttribute('data-settings-tab', 'providers');
-  repaint_settings(panel, settings_providers_markup());
-  settings_panel_enter();
+  panel.innerHTML = dialogHead('Settings') + settings_tabs_markup() + settings_providers_markup();
 }
 function open_settings_dialog(tab = 'appearance', provider = '', already_drawn = false) {
   settings_tab = ['appearance', 'providers', 'instructions', 'usage', 'cost'].includes(tab) ? tab : 'appearance';
@@ -4611,8 +4581,7 @@ function draw_settings_tool_panel(tab, body) {
   panel.setAttribute('aria-label', 'Settings');
   panel.setAttribute('data-dialog', 'settings');
   panel.setAttribute('data-settings-tab', tab);
-  repaint_settings(panel, `<div class="settings-tool-panel" id="${panel_id}" role="tabpanel" aria-labelledby="${tab_id}">${body}</div>`);
-  settings_panel_enter();
+  panel.innerHTML = dialogHead('Settings') + settings_tabs_markup() + `<div class="settings-tool-panel" id="${panel_id}" role="tabpanel" aria-labelledby="${tab_id}">${body}</div>`;
 }
 function settings_loading_panel(title, copy) {
   return `<div class="settings-panel-loading" role="status">${pixel_loader_markup()}<div><strong>${esc(title)}</strong><p>${esc(copy)}</p></div></div>`;
@@ -4905,13 +4874,7 @@ if (document.addEventListener) {
       return;
     }
     const tab = closest_data('.settings-tabs [data-settings-tab]', 'settingsTab');
-    if (tab) {
-      if (tab.dataset.settingsTab !== settings_tab) {
-        settings_tab_changed_at = performance.now();
-        open_settings_dialog(tab.dataset.settingsTab || 'appearance');
-      }
-      return;
-    }
+    if (tab) { open_settings_dialog(tab.dataset.settingsTab || 'appearance'); return; }
     const loader_choice = closest_data('[data-loader-choice]', 'loaderChoice');
     if (loader_choice) { set_chat_loader(loader_choice.dataset.loaderChoice || ''); return; }
     const taskChange = closest_data('[data-task-change]', 'taskChange');
@@ -5124,7 +5087,7 @@ function setup_form_fields(connection = false) {
   const visibleProviders = setup_providers_list.filter(provider => !filter || `${provider.label} ${provider.id}`.toLowerCase().includes(filter));
   const providerCards = visibleProviders.map((provider, index) => {
     const active = provider.id === setup_provider_id;
-    const status = provider.configured ? 'Configured' : provider.keyRequired ? 'Needs a key' : 'Local server';
+    const status = provider.configured ? 'Configured' : provider.keyRequired ? 'Requires an API key' : 'Local server';
     return `<button type="button" role="radio" aria-checked="${active}" tabindex="${active ? '0' : '-1'}" style="--card:${index}" class="setup-provider ${active ? 'active' : ''}" data-setup-provider="${esc(provider.id)}" data-label="${esc(`${provider.label} ${provider.id}`.toLowerCase())}">
       ${setup_provider_mark(provider)}
       <span class="setup-provider-copy"><strong>${esc(provider.label || provider.id)}</strong><small class="${provider.configured ? 'ready' : ''}">${esc(status)}</small></span>

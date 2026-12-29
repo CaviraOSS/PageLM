@@ -86,7 +86,9 @@ const defaultSessions=[
 const defaultSources=[{id:'chem',name:'Chemical bonding.pdf',size:'Sample · PDF'},{id:'motion-src',name:'Motion formulas.docx',size:'Sample · Document'},{id:'org-src',name:'Organic chemistry.md',size:'Sample · Markdown'}];
 const copy=v=>JSON.parse(JSON.stringify(v));
 function stored(key,fallback){try{const v=JSON.parse(localStorage.getItem('pagelm-access-'+key)||'null');return v??copy(fallback)}catch{return copy(fallback)}}
-let prefs={layout:'workspace',motion:true,focus:false,...stored('prefs',{})};
+let prefs={layout:'workspace',material:'dither',intensity:80,color:'blue',motion:true,focus:false,...stored('prefs',{})};
+// Material one is always the initial selection. Other preferences persist.
+prefs.material='dither';
 if(!prefs.workspaceLayoutSeen){prefs.layout='workspace';prefs.workspaceLayoutSeen=true}
 if(!['workspace','library','dock','islands'].includes(prefs.layout))prefs.layout='workspace';
 if(!['auto','full','lite'].includes(prefs.performance))prefs.performance='auto';
@@ -131,11 +133,9 @@ const head=(title,desc='',action='')=>`<div class="page-head"><div><h1>${esc(tit
 const back=()=>`<button class="backlink" data-route="practice">${icon('left',17)} ${prefs.layout==='workspace'?'Studio':'Practice'}</button>`;
 const page=content=>`<div class="page-scroll"><div class="page">${content}</div></div>`;
 const searchField=(target,placeholder)=>`<label class="search-field">${icon('search',18)}<input type="search" id="${target}" aria-label="${esc(placeholder)}" placeholder="${esc(placeholder)}"></label>`;
-// First-run setup covers the page, so no destination is current while it is open.
-function setupOpen(){try{return setup_required_flag&&!setup_skipped&&!setup_complete}catch{return false}}
-function currentTab(){return setupOpen()?'':['learn','library','history','practice','cards','quiz','notes'].includes(state.route)?state.route:'practice'}
+function currentTab(){return ['learn','library','history','practice','cards','quiz','notes'].includes(state.route)?state.route:'practice'}
 const routeLabels={learn:'Chat',library:'Library',practice:'All study tools',history:'History',cards:'Flashcards',quiz:'Practice quiz',notes:'SmartNotes',report:'Report',video:'Video overview',learning:'Learning profile',exam:'ExamLab',planner:'Homework planner',podcast:'Podcast',mindmap:'Mind map',debate:'Debate',companion:'Study companion',transcript:'Voice transcribe',models:'AI models'};
-const layouts=[['workspace','Workspace','Sidebar, recent study and bottom composer'],['library','Library','Full sidebar and recent chats'],['dock','Dock','Bottom app navigation'],['islands','Islands','Separate floating navigation groups']];
+const layouts=[['workspace','Workspace','Floating sidebar, recent study and bottom composer'],['library','Library','Full sidebar and recent chats'],['dock','Dock','Bottom app navigation'],['islands','Islands','Separate floating navigation groups']];
 const layoutName=()=>layouts.find(x=>x[0]===prefs.layout)?.[1]||'Workspace';
 const isDrawer=()=>innerWidth<=740||!['library','workspace'].includes(prefs.layout);
 const navDestinations=[['learn','Chat','learn'],['library','Library','library'],['cards','Cards','card'],['quiz','Quiz','quiz'],['notes','Notes','notes'],['practice','Tools','practice'],['history','History','history']];
@@ -156,27 +156,26 @@ function selectLayout(name){
  else $('workspaceBar').querySelector('.layout-trigger')?.focus({preventScroll:true});
 }
 function renderWorkspaceNav(){
- const setup=setupOpen(),studioPage=!setup&&!['learn','history','library'].includes(state.route),sourcesPage=!setup&&state.route==='library';
- const onHome=!setup&&state.route==='learn'&&!active().messages.length;
- const sessionPage=!setup&&(state.route==='history'||(state.route==='learn'&&!onHome));
+ const onHome=state.route==='learn'&&!active().messages.length;
+ const sessionPage=state.route==='history'||(state.route==='learn'&&!onHome);
  const sideButton=(label,k,attr,selected)=>`<button class="rail-item workspace-item ${selected?'selected':''}" ${attr} title="${esc(label)}" aria-label="${esc(label)}" ${selected?'aria-current="page"':''}>${icon(k,19)}<span>${esc(label)}</span></button>`;
  $('rail').innerHTML=`<div class="rail-brand"><button class="brand" data-action="home" aria-label="PageLM home">${mark(29)}<span>PageLM</span></button><button class="icon-button rail-collapse" data-action="sidebar-toggle" aria-label="Toggle navigation" title="Toggle navigation">${icon('panel',18)}</button></div>
  <div class="rail-label">Workspace</div><div class="rail-links workspace-main-links">
  ${sideButton('Home','home','data-action="home"',onHome)}
  ${sideButton('Sessions','history','data-route="history"',sessionPage)}
- ${sideButton('Sources','folder','data-route="library"',sourcesPage)}
- ${sideButton('Studio','studio','data-route="practice"',studioPage)}
+ ${sideButton('Sources','folder','data-route="library"',state.route==='library')}
+ ${sideButton('Studio','studio','data-route="practice"',!['learn','history','library'].includes(state.route))}
  </div><div class="rail-primary workspace-new"><button class="new-chat" data-action="new" title="New chat"><span class="new-chat-icon">${icon('plus',18)}</span><span>New chat</span></button></div>
  <div class="rail-label history-label">Recent sessions <button data-route="history" aria-label="All sessions" title="All sessions">${icon('right',15)}</button></div>
  <div class="rail-history">${state.sessions.filter(x=>x.messages.length).slice(0,7).map(x=>`<button class="rail-item history-item ${state.route==='learn'&&state.active===x.id?'selected':''}" data-session="${esc(x.id)}" title="${esc(x.title)}">${icon('history',16)}<span>${esc(x.title)}</span></button>`).join('')||'<p class="rail-empty">No recent sessions</p>'}</div>
  <div class="rail-bottom"><button class="rail-item" data-action="settings" title="Settings" aria-label="Settings">${icon('settings',19)}<span>Settings</span></button><button class="rail-item nav-layout-action" data-action="layout" title="Navigation layout">${icon('panel',19)}<span>Layout</span><small>${layoutName()}</small></button></div>`;
- $('workspaceBar').innerHTML=`<div class="bar-left"><button class="icon-button workspace-toggle mobile-menu" data-action="sidebar-toggle" title="Toggle navigation" aria-label="Toggle navigation">${icon('panel',20)}</button><span class="bar-title">${esc(setup?'Setup':onHome?'Home':state.route==='learn'?active().title:state.route==='history'?'Sessions':state.route==='library'?'Sources':state.route==='practice'?'Studio':routeLabels[state.route]||'Study')}</span></div><div class="bar-right">
+ $('workspaceBar').innerHTML=`<div class="bar-left"><button class="icon-button workspace-toggle mobile-menu" data-action="sidebar-toggle" title="Toggle navigation" aria-label="Toggle navigation">${icon('panel',20)}</button><span class="bar-title">${esc(onHome?'Home':state.route==='learn'?active().title:state.route==='history'?'Sessions':state.route==='library'?'Sources':state.route==='practice'?'Studio':routeLabels[state.route]||'Study')}</span></div><div class="bar-right">
  <button class="layout-trigger" data-action="layout" title="Change navigation layout" aria-label="Navigation layout: ${layoutName()}">${icon('panel',16)}<span>${layoutName()}</span>${icon('down',13)}</button>
- ${state.route==='learn'&&!onHome&&!setup?`<button class="bar-source ${state.contextOpen?'active':''}" data-action="context-toggle" aria-label="Show session sources" aria-expanded="${state.contextOpen}">${icon('library',19)}<span>Sources</span><small>${state.sources.length}</small></button>`:''}
+ ${state.route==='learn'&&!onHome?`<button class="bar-source ${state.contextOpen?'active':''}" data-action="context-toggle" aria-label="Show session sources" aria-expanded="${state.contextOpen}">${icon('library',19)}<span>Sources</span><small>${state.sources.length}</small></button>`:''}
  <button class="workspace-search" data-action="search" title="Search anything (Ctrl K)" aria-label="Search anything">${icon('search',18)}<span>Search anything</span><kbd>Ctrl K</kbd></button>
- ${!onHome&&!setup?`<button class="icon-button workspace-new-top" data-action="new" title="New chat" aria-label="New chat">${icon('plus',19)}</button>`:''}
+ ${!onHome?`<button class="icon-button workspace-new-top" data-action="new" title="New chat" aria-label="New chat">${icon('plus',19)}</button>`:''}
  </div>`;
- const mobileWorkspace=[['Home','home','data-action="home"',onHome],['Sessions','history','data-route="history"',sessionPage],['Sources','folder','data-route="library"',sourcesPage],['Studio','studio','data-route="practice"',studioPage]];
+ const mobileWorkspace=[['Home','home','data-action="home"',onHome],['Sessions','history','data-route="history"',sessionPage],['Sources','folder','data-route="library"',state.route==='library'],['Studio','studio','data-route="practice"',!['learn','history','library'].includes(state.route)]];
  $('mobileNav').innerHTML=mobileWorkspace.map(([label,k,attr,selected])=>`<button class="navitem ${selected?'active':''}" ${attr} ${selected?'aria-current="page"':''}>${icon(k)}<span>${label}</span></button>`).join('');
 }
 function renderNav(){
@@ -190,7 +189,7 @@ function renderNav(){
  <div class="rail-bottom">${navButton(['history','History','history'])}<button class="rail-item" data-action="settings" title="Settings">${icon('settings',19)}<span>Settings</span></button><button class="rail-item nav-layout-action" data-action="layout" title="Navigation layout">${icon('panel',19)}<span>Layout</span><small>${layoutName()}</small></button></div>`;
  const mobileItems=[['learn','Chat','learn'],['library','Library','library'],['cards','Cards','card'],['quiz','Quiz','quiz'],['history','History','history']];
  $('mobileNav').innerHTML=mobileItems.map(([r,l,k])=>`<button class="navitem ${currentTab()===r?'active':''}" data-route="${r}" ${currentTab()===r?'aria-current="page"':''}>${icon(k)}<span>${l}</span></button>`).join('');
- $('workspaceBar').innerHTML=`<div class="bar-left"><button class="icon-button mobile-menu" data-action="sidebar-toggle" title="Menu" aria-label="Open navigation">${icon('panel',21)}</button><button class="icon-button desktop-expand" data-action="sidebar-toggle" title="Expand navigation" aria-label="Expand navigation">${icon('panel',20)}</button><span class="bar-title">${esc(setupOpen()?'Setup':state.route==='learn'?active().title:routeLabels[state.route]||'Study')}</span></div><div class="bar-right"><button class="layout-trigger" data-action="layout" title="Change navigation layout" aria-label="Navigation layout: ${layoutName()}">${icon('panel',17)}<span>${layoutName()}</span>${icon('down',13)}</button>${state.route==='learn'&&!setupOpen()?`<button class="bar-source ${state.contextOpen?'active':''}" data-action="context-toggle" aria-label="Show session sources" aria-expanded="${state.contextOpen}">${icon('library',19)}<span>Sources</span><small>${state.sources.length}</small></button>`:''}<button class="icon-button bar-search" data-action="search" title="Search" aria-label="Search">${icon('search',19)}</button><button class="icon-button bar-new" data-action="new" title="New chat" aria-label="New chat">${icon('plus',20)}</button></div>`;
+ $('workspaceBar').innerHTML=`<div class="bar-left"><button class="icon-button mobile-menu" data-action="sidebar-toggle" title="Menu" aria-label="Open navigation">${icon('panel',21)}</button><button class="icon-button desktop-expand" data-action="sidebar-toggle" title="Expand navigation" aria-label="Expand navigation">${icon('panel',20)}</button><span class="bar-title">${esc(state.route==='learn'?active().title:routeLabels[state.route]||'Study')}</span></div><div class="bar-right"><button class="layout-trigger" data-action="layout" title="Change navigation layout" aria-label="Navigation layout: ${layoutName()}">${icon('panel',17)}<span>${layoutName()}</span>${icon('down',13)}</button>${state.route==='learn'?`<button class="bar-source ${state.contextOpen?'active':''}" data-action="context-toggle" aria-label="Show session sources" aria-expanded="${state.contextOpen}">${icon('library',19)}<span>Sources</span><small>${state.sources.length}</small></button>`:''}<button class="icon-button bar-search" data-action="search" title="Search" aria-label="Search">${icon('search',19)}</button><button class="icon-button bar-new" data-action="new" title="New chat" aria-label="New chat">${icon('plus',20)}</button></div>`;
  if(prefs.layout==='workspace')renderWorkspaceNav();
  renderFloating();
  const app=$('app');app.classList.toggle('sidebar-open',state.sidebarOpen);app.classList.toggle('rail-compact',state.railCompact&&['library','workspace'].includes(prefs.layout));
@@ -240,57 +239,22 @@ function composer(){
  const options=`<button class="control options-trigger" type="button" data-menu="options" aria-label="Answer mode and length" aria-haspopup="listbox" aria-expanded="false">${icon('learn',15)}<span class="options-mode">${esc(state.mode)}</span><span class="options-sep">·</span><span class="options-length">${esc(state.length)}</span>${icon('down',12)}</button>`;
  return `<div class="composer-zone"><div class="composer-wrap"><div class="composer" id="composer"><textarea id="prompt" aria-label="Ask PageLM" placeholder="${innerWidth<=740?'Ask anything…':'Ask a question or attach your notes…'}" rows="${innerWidth<=740?1:2}" enterkeyhint="send">${esc(state.draft)}</textarea><div class="attachments">${state.attachments.map((f,i)=>`<div class="filechip">${icon('file',13)}<span>${esc(f)}</span><button data-remove-attachment="${i}" title="Remove attachment" aria-label="Remove ${esc(f)}">${icon('close',13)}</button></div>`).join('')}</div><div class="composer-controls"><button class="attach" data-action="attach" title="Attach files" aria-label="Attach files">${icon('plus',18)}<span class="sr-only">Attach files</span></button>${options}<span class="push"></span><button class="send" id="sendButton" data-action="send" aria-label="Send question" title="Send question" ${state.draft.trim()?'':'disabled'}>${icon('up',20)}</button></div></div><div class="composer-foot"><span>Offline design preview · sample learning content</span><kbd>Enter to send · Shift Enter to newline</kbd></div></div></div>`;
 }
-const homeTools=[['cards','Flashcards','card','Recall the key facts'],['quiz','Practice quiz','quiz','Check what you know'],['notes','SmartNotes','notes','Turn a topic into notes'],['mindmap','Mind map','map','See how ideas connect'],['podcast','Podcast','audio','Listen to a lesson'],['report','Report','file','Briefing, guide or FAQ'],['video','Video overview','play','Narrated slides'],['planner','Planner','clock','Keep up with deadlines']];
-const homeLoad={sessions:'',sources:''};
-// Home waits for saved sessions and sources, then redraws only its own list so the composer keeps focus.
-function loadHome(again=false){
- if(homeLoad.sessions==='loading'||homeLoad.sources==='loading')return;
- if(homeLoad.sessions==='ready'&&homeLoad.sources==='ready')return;
- let sessions;try{sessions=ensure_session()}catch{return}
- homeLoad.sessions=homeLoad.sources='loading';
- sessions.then(()=>{homeLoad.sessions='ready';if(again)renderNav();paintHome();return tasks_loaded?null:load_tasks()})
-  .then(()=>{homeLoad.sources='ready'},()=>{if(homeLoad.sessions!=='ready')homeLoad.sessions='error';homeLoad.sources='error'})
-  .then(paintHome);
-}
-function paintHome(){
- const list=document.querySelector?.('.workspace-home-inner');if(!list)return;
- $('main').style?.setProperty?.('--since',`${enteredAt-Date.now()}ms`);
- list.innerHTML=homeSections();
-}
-function homeSections(){
+function workspaceHome(){
  const recent=state.sessions.filter(x=>x.messages.length).slice(0,4);
  const learned=deck.filter((_,i)=>Object.prototype.hasOwnProperty.call(state.ratings,i)).length;
- const card=(cls,attr,k,title,desc,iconCls='')=>`<button class="${cls}" ${attr}><span class="work-item-icon ${iconCls}">${icon(k,19)}</span><span class="work-item-copy"><strong>${esc(title)}</strong><small>${esc(desc)}</small></span>${icon('chevron',16)}</button>`;
- const waiting=n=>`<div class="home-waiting" role="status" aria-label="Loading">${'<i></i>'.repeat(n)}</div>`;
- const failed=what=>`<div class="home-failed" role="alert"><p>Your ${what} could not load.</p>${button('Try again','home-retry')}</div>`;
- const section=(cls,title,link,body)=>`<section class="workspace-section ${cls}"><div class="workspace-section-head"><h2>${title}</h2>${link}</div>${body}</section>`;
- const link=(route,label)=>`<button data-route="${route}" class="workspace-list-link">${label} ${icon('right',14)}</button>`;
+ const sessionRows=recent.map(s=>`<button class="work-session" data-session="${esc(s.id)}"><span class="work-item-icon">${icon('learn',19)}</span><span class="work-item-copy"><strong>${esc(s.title)}</strong><small>Learning session · ${esc(s.when)}</small></span>${icon('chevron',16)}</button>`);
+ // If the session grid has a free spot, offer an actual tool and actual
+ // progress instead of inventing sessions or review counts.
+ if(sessionRows.length<4)sessionRows.push(`<button class="work-session" data-route="cards"><span class="work-item-icon">${icon('card',19)}</span><span class="work-item-copy"><strong>Review flashcards</strong><small>${learned} / ${deck.length} reviewed</small></span>${icon('chevron',16)}</button>`);
  const sources=state.sources.slice(0,3);
- const review=card('work-session','data-route="cards"','card','Review flashcards',deck.length?`${learned} of ${deck.length} reviewed`:'Practise with active recall');
- const sample=card('work-session','data-prompt="Explain ionic and covalent bonds"','learn','Try a sample question','Explain ionic and covalent bonds');
- const loadingSessions=homeLoad.sessions==='loading'&&!recent.length,loadingSources=homeLoad.sources==='loading'&&!sources.length;
- const fresh=!recent.length&&!sources.length&&!loadingSessions&&!loadingSources&&homeLoad.sessions!=='error'&&homeLoad.sources!=='error';
- let sessionPart;
- if(loadingSessions)sessionPart=section('','Continue learning','',waiting(2));
- else if(homeLoad.sessions==='error'&&!recent.length)sessionPart=section('','Continue learning','',failed('sessions and sources'));
- else if(!recent.length)sessionPart=section('','Get started','',`<div class="workspace-session-grid">${fresh?card('work-session','data-action="add-source"','plus','Add your first source','Documents or notes'):review}${sample}</div>`);
- else sessionPart=section('','Continue learning',link('history','All sessions'),`<div class="workspace-session-grid">${recent.map(s=>card('work-session',`data-session="${esc(s.id)}"`,'learn',s.title,`Learning session · ${s.when}`)).join('')}${recent.length%2?review:''}</div>`);
- const sourceBody=loadingSources?waiting(3):homeLoad.sources==='error'&&!sources.length?failed('sources'):`<div class="workspace-source-grid">${sources.map(s=>card('work-source',`data-source="${esc(s.id)}"`,'file',s.name,s.size,s.name.toLowerCase().endsWith('.pdf')?'pdf':'')).join('')}${sources.length<3?card('work-source source-add','data-action="add-source"','plus','Add a source','Documents or notes'):''}</div>`;
- const sourcePart=fresh||(homeLoad.sessions==='error'&&!sources.length)?'':section('workspace-sources','Your sources',link('library','View library'),sourceBody);
- // A short session list leaves room for the tools themselves; a full one keeps the compact shortcuts.
- const shown=fresh?homeTools:recent.length===2?homeTools.slice(0,4):homeTools.slice(1,5);
- const toolPart=recent.length<3?section('home-tools','Study tools',link('practice','All tools'),`<div class="home-tool-grid">${shown.map(([route,label,k,desc])=>card('work-source',`data-route="${route}"`,k,label,desc)).join('')}</div>`)
-  :`<div class="workspace-quick"><button data-action="attach">${icon('plus',17)} Add files</button><button data-route="cards">${icon('card',17)} <span>Flashcards</span></button><button data-route="quiz" aria-label="Practice quiz">${icon('quiz',17)} <span class="quick-wide">Practice quiz</span><span class="quick-compact">Quiz</span></button><button data-prompt="Explain ionic and covalent bonds" aria-label="Try a sample question">${icon('learn',17)} <span class="quick-wide">Try a sample question</span><span class="quick-compact">Example</span></button></div>`;
- return `<header class="workspace-hero"><div class="workspace-hero-copy"><h1>What would you like<br class="workspace-hero-break"> to learn today?</h1><p class="hero-line" aria-label="Ask a question, explore a topic, or bring your own study material."><span>Ask a question,</span> <span>explore a topic,</span> <span>or bring your own study material.</span></p><p class="mobile-hero-sub">Ask a question or learn from your notes.</p></div></header>
- ${sessionPart}
- ${sourcePart}
- ${toolPart}`;
-}
-function workspaceHome(){
- loadHome();
  return `<div class="workspace-home">
  <div class="workspace-home-scroll" id="workspaceHomeScroll"><section class="workspace-home-inner">
- ${homeSections()}
+ <header class="workspace-hero"><div class="workspace-hero-copy"><h1>What would you like<br class="workspace-hero-break"> to learn today?</h1><p class="hero-line" aria-label="Ask a question, explore a topic, or bring your own study material."><span>Ask a question,</span> <span>explore a topic,</span> <span>or bring your own study material.</span></p><p class="mobile-hero-sub">Ask a question or learn from your notes.</p></div></header>
+ <section class="workspace-section"><div class="workspace-section-head"><h2>Continue learning</h2><button data-route="history" class="workspace-list-link">All sessions ${icon('right',14)}</button></div>
+ <div class="workspace-session-grid">${sessionRows.join('')}</div></section>
+ <section class="workspace-section workspace-sources"><div class="workspace-section-head"><h2>Your sources</h2><button data-route="library" class="workspace-list-link">View library ${icon('right',14)}</button></div>
+ <div class="workspace-source-grid">${sources.map(s=>`<button class="work-source" data-source="${esc(s.id)}"><span class="work-item-icon ${s.name.toLowerCase().endsWith('.pdf')?'pdf':''}">${icon('file',18)}</span><span class="work-item-copy"><strong>${esc(s.name)}</strong><small>${esc(s.size)}</small></span>${icon('chevron',15)}</button>`).join('')}${sources.length<3?`<button class="work-source source-add" data-action="add-source"><span class="work-item-icon">${icon('plus',19)}</span><span class="work-item-copy"><strong>Add a source</strong><small>Documents or notes</small></span>${icon('chevron',15)}</button>`:''}</div></section>
+ <div class="workspace-quick"><button data-action="attach">${icon('plus',17)} Add files</button><button data-route="cards">${icon('card',17)} <span>Flashcards</span></button><button data-route="quiz" aria-label="Practice quiz">${icon('quiz',17)} <span class="quick-wide">Practice quiz</span><span class="quick-compact">Quiz</span></button><button data-prompt="Explain ionic and covalent bonds" aria-label="Try a sample question">${icon('learn',17)} <span class="quick-wide">Try a sample question</span><span class="quick-compact">Example</span></button></div>
  </section></div>
  ${composer()}
  </div>`;
@@ -317,7 +281,10 @@ function perfLite(){return perfMode()==='lite'}
 function syncSurfaceTheme(){
  const root=document.documentElement;
  root.classList.toggle('perf-lite',perfLite());
- root.classList.toggle('motion-off',!prefs.motion);
+ root.classList.toggle('optical-still',!prefs.motion);
+ const rgb=(colors[prefs.color]||colors.blue).join(',');
+ root.style?.setProperty('--optical-rgb',rgb);
+ root.style?.setProperty('--optical-intensity',String(Math.max(0,Math.min(1,prefs.intensity/100))));
 }
 function ledProgress(total,completed,label){
  const done=Array.isArray(completed)?completed:Array.from({length:total},(_,i)=>i<completed);
@@ -354,7 +321,7 @@ function debate(){return page(back()+head('Debate','Compare reasoning in a sampl
 function companion(){return page(back()+head('Study companion','Plan a focused revision session')+`<div class="lesson companion-intro texture-surface"><div><h2>Revise chemical bonding</h2><p>Start with recall, check misconceptions, then apply the concepts in practice questions.</p></div></div><div class="context-tools"><button data-route="cards">${icon('card')}<span>Review flashcards</span>${icon('right')}</button><button data-route="quiz">${icon('quiz')}<span>Try a practice quiz</span>${icon('right')}</button><button data-route="notes">${icon('notes')}<span>Summarise your mistakes</span>${icon('right')}</button></div><textarea id="companionText" class="editor" style="min-height:140px;margin-top:20px" placeholder="What will you work on next?">${esc(state.companion)}</textarea><div class="bottom-actions">${button('Save plan','save-plan','check','primary')}</div>`)}
 const studioStandby=(title,desc)=>page(head(title,desc));
 const views={learn,history,library,practice,quiz:()=>quiz(false),exam:()=>quiz(true),cards,notes,report:()=>studioStandby('Report','Build a structured briefing, study guide, FAQ or timeline'),video:()=>studioStandby('Video overview','Turn a topic into a narrated slide deck'),learning:()=>studioStandby('Learning profile','Personalise study with LongMemory'),planner,mindmap,podcast,transcript,debate,companion,models:()=>studioStandby('AI models','Fetch provider models or add one manually')};
-let lastScroll=0, renderedRoute='', renderedView='', enteredAt=0, toastTimer, menuNode=null, menuTrigger=null, dialogReturn=null, uploadTarget='source';
+let lastScroll=0, renderedRoute='', toastTimer, menuNode=null, menuTrigger=null, dialogReturn=null, uploadTarget='source';
 function resizePrompt(){
  const p=$('prompt');if(!p)return;
  const mobile=innerWidth<=740;
@@ -368,12 +335,6 @@ function resizePrompt(){
 function render(opts={}){
  const scroll=$('conversationScroll');if(scroll)lastScroll=scroll.scrollTop;const homeTop=$('workspaceHomeScroll')?.scrollTop||0;const pageTop=renderedRoute===state.route&&!opts.resetScroll?(document.querySelector('.page-scroll')?.scrollTop||0):0;
  closeMenu();renderNav();
- // Entrance motion plays when the screen changes. A redraw during it picks up where it was
- // instead of starting again, and later redraws of the same screen stay still.
- const view=state.route+(state.route==='learn'?':'+state.active:''),clock=Date.now();
- if(view!==renderedView){renderedView=view;enteredAt=clock}
- const since=clock-enteredAt;
- $('main').classList?.toggle('is-entering',since<1000);$('main').style?.setProperty?.('--since',`${-Math.round(since)}ms`);
  $('main').innerHTML=(views[state.route]||views.learn)();renderedRoute=state.route;const pageScroll=document.querySelector('.page-scroll');if(pageScroll)pageScroll.scrollTop=pageTop;if(opts.keep&&$('workspaceHomeScroll'))$('workspaceHomeScroll').scrollTop=homeTop;
  document.documentElement.classList.toggle('focus-mode',prefs.focus);syncSurfaceTheme();
  if(state.route==='learn'){
@@ -395,6 +356,7 @@ function render(opts={}){
  if(state.route==='companion')$('companionText').oninput=e=>state.companion=e.target.value;
  if(state.route==='planner')$('taskForm').onsubmit=e=>{e.preventDefault();const val=$('taskText').value.trim();if(val){state.tasks.push({text:val,done:false});save();render();$('taskText').focus()}};
  syncExamTimer();if(state.route==='exam')updateTimer();
+ invalidateMaterial();
 }
 function go(route,opts={}){
  if(!views[route])route='learn';
@@ -460,9 +422,10 @@ function openMenu(trigger){
  const top=b.top-r.height-6;
  menuNode.style.left=Math.max(8,Math.min(b.left,innerWidth-r.width-8))+'px';
  menuNode.style.top=(top>=8?top:Math.min(innerHeight-r.height-8,b.bottom+6))+'px';
- menuNode.style.setProperty('--from',`${Math.round(b.left+b.width/2-parseFloat(menuNode.style.left))}px ${top>=8?'100%':'0'}`);
  menuNode.querySelector('[aria-selected=true]')?.focus();
 }
+const materialOptions=[['dither','Ordered dither'],['glass','Refracted glass'],['grain','Grain & light'],['hybrid','Hybrid']];
+const colors={blue:[87,131,255],silver:[185,187,199],amber:[235,157,72],violet:[158,113,240]};
 function dialogHead(title){return `<div class="dialog-head"><h2>${esc(title)}</h2>${ib('close-dialog','close','Close dialog')}</div>`}
 // Optional locally supplied OPSans/One Sans font; never uploaded to a server.
 const fontKey='pagelm-opsans-font-v1';
@@ -482,21 +445,18 @@ function resetFont(){if(importedFont)document.fonts.delete(importedFont);importe
 function readFont(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve('url('+JSON.stringify(reader.result)+')');reader.onerror=reject;reader.readAsDataURL(file)})}
 async function importFont(file){if(!file)return;try{const saved=await loadFont(file.name,await readFont(file),true);toast(saved?'Font loaded':'Font loaded for this session')}catch{toast('Could not load this font. Try a valid TTF, OTF, WOFF or WOFF2 file.')}}
 async function restoreFont(){try{const saved=JSON.parse(localStorage.getItem(fontKey)||'null');if(saved&&typeof saved.name==='string'&&typeof saved.data==='string'&&saved.data.startsWith('url("data:'))await loadFont(saved.name,saved.data)}catch{}}
-function settingsMarkup(){return dialogHead('Appearance')+`<div class="setting-row"><span>Typeface<small id="fontStatus">${esc(fontStatus())}</small></span><span class="font-actions"><button class="action secondary" data-action="choose-font">Load OPSans</button><button class="action secondary" id="fontReset" data-action="reset-font" ${importedFont?'':'hidden'}>Reset</button></span></div><div class="settings-label">Navigation layout</div>${layoutChoices()}<div class="setting-row"><span>Interface motion<small>Animate changes in navigation and controls</small></span><button class="switch" role="switch" aria-label="Interface motion" aria-checked="${prefs.motion}" data-pref="motion"><span></span></button></div><div class="setting-row"><span>Performance<small>Lite mode trims effects on slower devices</small></span><div class="perf-options" role="group" aria-label="Performance mode">${perfOptions.map(([n,label])=>`<button type="button" class="perf-option ${perfMode()===n?'active':''}" data-performance="${n}" aria-pressed="${perfMode()===n}">${label}</button>`).join('')}</div></div><div class="setting-row"><span>Focus mode<small>Hide the session kit</small></span><button class="switch" role="switch" aria-label="Focus mode" aria-checked="${prefs.focus}" data-pref="focus"><span></span></button></div><div class="setting-row"><span>Workspace tour<small>A short walk through PageLM</small></span><button class="action secondary" data-action="workspace-tour">Take the tour</button></div>`}
+function settingsMarkup(){return dialogHead('Appearance')+`<div class="setting-row"><span>Typeface<small id="fontStatus">${esc(fontStatus())}</small></span><span class="font-actions"><button class="action secondary" data-action="choose-font">Load OPSans</button><button class="action secondary" id="fontReset" data-action="reset-font" ${importedFont?'':'hidden'}>Reset</button></span></div><div class="settings-label">Navigation layout</div>${layoutChoices()}<div class="settings-label">Background material</div><div class="material-options">${materialOptions.map(([n,label])=>`<button class="material-option ${prefs.material===n?'active':''}" data-material="${n}" aria-pressed="${prefs.material===n}"><canvas data-preview="${n}" width="240" height="92" aria-hidden="true"></canvas><span>${label}<i></i></span></button>`).join('')}</div><div class="setting-row"><label for="intensity">Intensity</label><span id="intensityText" style="font:12px var(--mono)">${prefs.intensity}%</span></div><input class="slider" type="range" id="intensity" min="0" max="100" step="1" value="${prefs.intensity}"><div class="setting-row"><span>Material color</span><div class="swatches">${Object.entries(colors).map(([n,c])=>`<button class="swatch ${prefs.color===n?'active':''}" data-color="${n}" style="background:rgb(${c.join(',')})" title="${n}" aria-label="${n}" aria-pressed="${prefs.color===n}"></button>`).join('')}</div></div><div class="setting-row"><span>Ambient movement<small>Slow background and composer light</small></span><button class="switch" role="switch" aria-label="Ambient movement" aria-checked="${prefs.motion}" data-pref="motion"><span></span></button></div><div class="setting-row"><span>Performance<small>Lite mode trims effects on slower devices</small></span><div class="perf-options" role="group" aria-label="Performance mode">${perfOptions.map(([n,label])=>`<button type="button" class="perf-option ${perfMode()===n?'active':''}" data-performance="${n}" aria-pressed="${perfMode()===n}">${label}</button>`).join('')}</div></div><div class="setting-row"><span>Focus mode<small>Hide the session kit and background</small></span><button class="switch" role="switch" aria-label="Focus mode" aria-checked="${prefs.focus}" data-pref="focus"><span></span></button></div><div class="setting-row"><span>Workspace tour<small>A short walk through PageLM</small></span><button class="action secondary" data-action="workspace-tour">Take the tour</button></div>`}
+function previewTiles(){for(const c of $('dialog').querySelectorAll('[data-preview]'))paintMaterial(c,c.dataset.preview,0,.8,prefs.color,true)}
 function searchResults(q=''){
- const s=q.trim().toLowerCase(),workspace=prefs.layout==='workspace';
- const names=workspace?{library:'Sources',history:'Sessions',practice:'Studio'}:routeLabels;
- const groups=[
- ['Sessions',state.sessions.filter(x=>x.messages.length).map(x=>({label:x.title,k:'learn',desc:x.when,attr:`data-session="${esc(x.id)}"`})),4],
- ['Sources',state.sources.map(x=>({label:x.name,k:'file',desc:x.size,attr:`data-source="${esc(x.id)}"`})),3],
- ['Pages',[...(workspace?[{label:'Home',k:'home',desc:'',attr:'data-action="home"'}]:[]),...nav.filter(([r])=>!workspace||r!=='learn').map(([r,t,k])=>({label:names[r]||t,k,desc:'',attr:`data-route="${r}"`}))]],
- ['Tools',[{label:'Flashcards',k:'card',desc:'Active recall',attr:'data-route="cards"'},{label:'Practice quiz',k:'quiz',desc:'Practice questions',attr:'data-route="quiz"'},...tools.map(([r,t,k,d])=>({label:t,k,desc:d,attr:`data-route="${r}"`}))]]
+ const s=q.trim().toLowerCase(),entries=[
+ ...(prefs.layout==='workspace'?[{label:'Home',k:'home',desc:'Page',attr:'data-action="home"'},...nav.filter(([r])=>r!=='learn').map(([r,t,k])=>({label:({library:'Sources',history:'Sessions',practice:'Studio'})[r]||t,k,desc:'Page',attr:`data-route="${r}"`}))]:nav.map(([r,t,k])=>({label:t,k,desc:'Page',attr:`data-route="${r}"` }))),
+ ...tools.map(([r,t,k,d])=>({label:t,k,desc:d,attr:`data-route="${r}"`})),
+ {label:'Flashcards',k:'card',desc:'Active recall',attr:'data-route="cards"'},
+ {label:'Practice quiz',k:'quiz',desc:'Practice questions',attr:'data-route="quiz"'},
+ ...state.sessions.filter(x=>x.messages.length).map(x=>({label:x.title,k:'learn',desc:'Session',attr:`data-session="${esc(x.id)}"`})),
+ ...state.sources.map(x=>({label:x.name,k:'file',desc:'Material',attr:`data-source="${esc(x.id)}"`}))
  ];
- // With no query the newest sessions and sources lead; a query searches everything.
- return groups.map(([title,items,first])=>{
-  const found=items.filter(x=>(x.label+' '+x.desc+' '+title).toLowerCase().includes(s)).slice(0,s?8:first);
-  return found.length?`<div class="search-group" role="presentation">${title}</div>`+found.map(x=>`<button class="row" ${x.attr}><span class="row-icon">${icon(x.k,18)}</span><span class="grow"><h3>${esc(x.label)}</h3>${x.desc?`<p>${esc(x.desc)}</p>`:''}</span>${icon('chevron',15)}</button>`).join(''):'';
- }).join('')||`<div class="search-none"><strong>Nothing matches “${esc(q.trim())}”</strong><span>Try a session title, a file name or a study tool.</span></div>`;
+ return entries.filter(x=>(x.label+' '+x.desc).toLowerCase().includes(s)).slice(0,12).map(x=>`<button class="row" ${x.attr}><span class="row-icon">${icon(x.k,18)}</span><span class="grow"><h3>${esc(x.label)}</h3><p>${esc(x.desc)}</p></span>${icon('chevron',15)}</button>`).join('')||'<p style="color:#aaa;padding:13px">No results.</p>';
 }
 function openDialog(type,data){
  if(!$('overlay').hidden&&state.dialog!==type)closeDialog(false);
@@ -504,7 +464,7 @@ function openDialog(type,data){
  state.dialog=type;$('overlay').hidden=false;$('app').inert=true;
  const panel=$('dialog');panel.setAttribute('data-dialog',type);
  if(type==='layout'){panel.setAttribute('aria-label','Navigation layout');panel.innerHTML=dialogHead('Navigation layout')+layoutChoices()}
- else if(type==='settings'){panel.setAttribute('aria-label','Appearance');panel.innerHTML=settingsMarkup()}
+ else if(type==='settings'){panel.setAttribute('aria-label','Appearance');panel.innerHTML=settingsMarkup();$('intensity').oninput=e=>{prefs.intensity=+e.target.value;$('intensityText').textContent=prefs.intensity+'%';invalidateMaterial();syncSurfaceTheme();save()};previewTiles()}
  else if(type==='search'){panel.setAttribute('aria-label','Search');panel.innerHTML=dialogHead('Search')+searchField('globalSearch','Search sessions, materials, tools')+`<div id="globalResults">${searchResults()}</div>`;$('globalSearch').oninput=e=>$('globalResults').innerHTML=searchResults(e.target.value);$('globalSearch').onkeydown=e=>{if(e.key==='Enter'){$('globalResults').querySelector('button')?.click();e.preventDefault()}};$('globalSearch').focus();return}
  else if(type==='source'){panel.setAttribute('aria-label','Source details');panel.innerHTML=dialogHead(data.name)+`<div class="source"><span class="file-icon">${esc(data.name.split('.').pop().toUpperCase().slice(0,5))}</span><span class="file-text"><b>${esc(data.name)}</b><small>${esc(data.size)}</small></span></div><p style="color:#aaa;line-height:1.6">Source content is not indexed in the offline prototype.</p><button class="action primary" data-ask-source="${esc(data.id)}">${icon('learn',18)} Ask about this source</button>`}
  panel.querySelector('button')?.focus({preventScroll:true});
@@ -534,7 +494,6 @@ function action(name){
   case'home':if(!active().messages.length){state.contextOpen=false;go('learn',{keep:true})}else newSession();return;
   case'sidebar-toggle':if(isDrawer())state.sidebarOpen=!state.sidebarOpen;else state.railCompact=!state.railCompact;renderNav();if(state.sidebarOpen)$('rail').querySelector('.new-chat')?.focus({preventScroll:true});return;
   case'sidebar-close':state.sidebarOpen=false;renderNav();$('workspaceBar').querySelector('.mobile-menu')?.focus({preventScroll:true});return;
-  case'home-retry':homeLoad.sessions=homeLoad.sources='';loadHome(true);paintHome();return;
   case'send':send();return;
   case'search':openDialog('search');return;
   case'settings':openDialog('settings');return;
@@ -547,7 +506,7 @@ function action(name){
   case'attach':chooseFiles('attach');return;
   case'add-source':chooseFiles('source');return;
   case'save-notes':save();toast('Notes saved');return;
-
+  
   case'restore-notes':state.notes=notesText;save();render();return;
   case'export-notes':exportFile('pagelm-notes.txt',state.notes);return;
   case'export-transcript':exportFile('pagelm-transcript.txt',chapters.join('\n\n'));return;
@@ -587,8 +546,10 @@ document.addEventListener('click',e=>{
  if(d.map!==undefined){state.map=+d.map;render();return}
  if(d.chapter!==undefined){startAudio(+d.chapter);return}
  if(d.layout){selectLayout(d.layout);return}
- if(d.performance){const m=d.performance;if(['auto','full','lite'].includes(m))prefs.performance=m;syncSurfaceTheme();save();for(const el of $('dialog').querySelectorAll('[data-performance]')){const selected=el.dataset.performance===perfMode();el.classList.toggle('active',selected);el.setAttribute('aria-pressed',String(selected))}return}
- if(d.pref){prefs[d.pref]=!prefs[d.pref];syncSurfaceTheme();b.setAttribute('aria-checked',String(prefs[d.pref]));if(d.pref==='focus'){state.contextOpen=false;render({keep:true})}save();return}
+ if(d.material){prefs.material=d.material;invalidateMaterial();save();for(const el of $('dialog').querySelectorAll('[data-material]')){const selected=el.dataset.material===prefs.material;el.classList.toggle('active',selected);el.setAttribute('aria-pressed',String(selected))}return}
+ if(d.color){prefs.color=d.color;invalidateMaterial();syncSurfaceTheme();save();for(const el of $('dialog').querySelectorAll('[data-color]')){const selected=el.dataset.color===prefs.color;el.classList.toggle('active',selected);el.setAttribute('aria-pressed',String(selected))}previewTiles();return}
+ if(d.performance){const m=d.performance;if(['auto','full','lite'].includes(m))prefs.performance=m;syncSurfaceTheme();invalidateMaterial();save();for(const el of $('dialog').querySelectorAll('[data-performance]')){const selected=el.dataset.performance===perfMode();el.classList.toggle('active',selected);el.setAttribute('aria-pressed',String(selected))}return}
+ if(d.pref){prefs[d.pref]=!prefs[d.pref];syncSurfaceTheme();b.setAttribute('aria-checked',String(prefs[d.pref]));if(d.pref==='focus'){state.contextOpen=false;render({keep:true})}invalidateMaterial();save();return}
  if(d.action)action(d.action);
 });
 document.addEventListener('pointerdown',e=>{if(menuNode&&!menuNode.contains(e.target)&&!menuTrigger?.contains(e.target))closeMenu()});
@@ -604,7 +565,7 @@ $('fontInput').onchange=e=>{const file=e.target.files?.[0];e.target.value='';imp
 window.addEventListener('popstate',restoreLocation);
 window.addEventListener('hashchange',()=>{const dest=locationRoute();if(state.route!==dest.route||(dest.session&&state.active!==dest.session))restoreLocation()});
 let lastWidth=innerWidth,wasNarrow=innerWidth<=740,wasOverlay=innerWidth<=1050;
-window.addEventListener('resize',()=>{const narrow=innerWidth<=740,overlay=innerWidth<=1050;if(innerWidth!==lastWidth){lastWidth=innerWidth;if(narrow!==wasNarrow){wasNarrow=narrow;state.sidebarOpen=false}if(overlay!==wasOverlay){wasOverlay=overlay;if(state.route==='learn')render({keep:true})}renderNav();resizePrompt()}});
+window.addEventListener('resize',()=>{const narrow=innerWidth<=740,overlay=innerWidth<=1050;if(innerWidth!==lastWidth){lastWidth=innerWidth;if(narrow!==wasNarrow){wasNarrow=narrow;state.sidebarOpen=false}if(overlay!==wasOverlay){wasOverlay=overlay;if(state.route==='learn')render({keep:true})}renderNav();resizePrompt()}invalidateMaterial()});
 const vv=window.visualViewport;
 let keyboardWidth=innerWidth, restingHeight=innerHeight;
 function keyboard(){if(!vv)return;const app=$('app'),editing=/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'');
@@ -616,8 +577,91 @@ function keyboard(){if(!vv)return;const app=$('app'),editing=/INPUT|TEXTAREA/.te
 vv?.addEventListener('resize',keyboard);document.addEventListener('focusin',keyboard);document.addEventListener('focusout',()=>requestAnimationFrame(keyboard));
 let examTimer=0;
 function syncExamTimer(){if(typeof clearInterval==='function'&&examTimer)clearInterval(examTimer);examTimer=0;if(typeof setInterval==='function'&&state.route==='exam'&&!state.exam.finished&&state.exam.end)examTimer=setInterval(updateTimer,1000)}
+// Procedurally generated materials. The grid stays in screen space while its density field shifts.
+const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-reduced.addEventListener?.('change',syncSurfaceTheme);
+let dirtyMaterial=true,lastPaint=0,materialTime=0,lastFrame=0,frameRequest=0;
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+// Slow, localized spectral fields. The soft illumination is composed first;
+// the ordered texture is screen-aligned, so it never looks like a sliding image.
+function paintMaterial(canvas,kind,time,strength,color,preview=false){
+ const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d');if(!ctx||!w||!h)return;
+ ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
+ if(strength<=0)return;
+ const col=colors[color]||colors.blue;
+ const t=time*.001, drift=.043*Math.sin(t*.22),shift=.052*Math.cos(t*.18);
+ const x1=.98+drift,y1=.10+shift,x2=.90-drift*.65,y2=.98-shift*.7;
+ const pxScale=preview?.92:1,pxOffset=preview?.13:0;
+ // A low-light bloom at the edges, never a filled nav panel or page-wide wash.
+ function bloom(x,y,rx,ry,amount,shade){
+  ctx.save();ctx.translate((x-pxOffset)/pxScale*w,y*h);ctx.scale(rx*w/pxScale,ry*h);
+  const g=ctx.createRadialGradient(0,0,0,0,0,1);
+  const tint=shade||col,k=amount*strength;
+  g.addColorStop(0,`rgba(${tint.join(',')},${k})`);
+  g.addColorStop(.38,`rgba(${tint.join(',')},${k*.61})`);
+  g.addColorStop(.74,`rgba(${tint.join(',')},${k*.15})`);
+  g.addColorStop(1,`rgba(${tint.join(',')},0)`);
+  ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+ }
+ bloom(x1,y1,.48,.61,.13);
+ bloom(x2,y2,.34,.43,.065);
+ const step=preview?2:(perfLite()?8:4), buckets=Array.from({length:13},()=>[]);
+ for(let y=0,yi=0;y<h;y+=step,yi++){
+  const ny=y/h, dy=(ny-y1)/.34,dy2=(ny-y2)/.28;
+  const vertical=dy*dy,vertical2=dy2*dy2;
+  for(let x=0,xi=0;x<w;x+=step,xi++){
+   const px=x/w*pxScale+pxOffset;
+   const dx=(px-x1)/.34,dx2=(px-x2)/.20;
+   const d1=Math.exp(-(dx*dx+vertical)),d2=Math.exp(-(dx2*dx2+vertical2));
+   // Slightly curved spreading illumination with multiple dimensions, not a
+   // flat circular blob. The central reading column stays pitch black.
+   const curve=ny-(.13+.58*(1-px)*(1-px)+shift*.65);
+   const ridge=Math.exp(-curve*curve/.025);
+   const density=clamp(d1*(.68+.24*ridge)+d2*.36);
+   const threshold=(bayer[(yi%4)*4+(xi%4)]+.5)/16;
+   let value=0;
+   if(kind==='dither'){
+    if(threshold<density*.72)value=density*(.31+.08*ridge);
+   }else if(kind==='glass'){
+    const stripe=Math.pow(.5+.5*Math.cos((px+ny*.37+drift)*96),7);
+    value=(ridge*(.07+.38*stripe)*d1+d2*.065);
+   }else if(kind==='grain'){
+    const hash=((xi*73+yi*137+xi*yi*13)%101)/101;
+    value=density*(.035+.19*hash);
+   }else{
+    const stripe=Math.pow(.5+.5*Math.cos((px+ny*.33+drift)*82),7);
+    value=density*(.045+ridge*stripe*.24);
+    if(threshold<density*.55)value+=density*.075;
+   }
+   const bucket=Math.min(12,Math.round(value*strength*30));if(bucket>0)buckets[bucket].push(x,y);
+  }
+ }
+ for(let i=1;i<13;i++)if(buckets[i].length){
+  // Color is added in the texture pass rather than overwriting the bloom.
+  ctx.fillStyle=`rgba(${col.join(',')},${i/30})`;
+  ctx.beginPath();
+  const side=kind==='dither'?step*.62:kind==='grain'?step*.76:step;
+  const inset=(step-side)*.5;
+  for(let k=0;k<buckets[i].length;k+=2)ctx.rect(buckets[i][k]+inset,buckets[i][k+1]+inset,side,side);
+  ctx.fill();
+ }
+}
+function scheduleFrame(){if(frameRequest||document.hidden)return;frameRequest=requestAnimationFrame(animation)}
+function invalidateMaterial(){dirtyMaterial=true;scheduleFrame()}
+function animation(now){
+ frameRequest=0;
+ const dt=lastFrame?Math.min(50,now-lastFrame):0;lastFrame=now;
+ const lite=perfLite(),moving=!lite&&prefs.motion&&!prefs.focus&&!reduced.matches&&!document.hidden;
+ if(moving)materialTime+=dt;
+ if(document.hidden)return;
+ const c=$('atmosphere'),scale=lite?.55:1,w=Math.max(1,Math.round(innerWidth*scale)),h=Math.max(1,Math.round(innerHeight*scale));
+ if(c.width!==w||c.height!==h){c.width=w;c.height=h;dirtyMaterial=true}
+ const interval=lite?180:78;
+ if(dirtyMaterial||(moving&&now-lastPaint>interval)){dirtyMaterial=false;lastPaint=now;paintMaterial(c,prefs.material,materialTime,prefs.focus?0:prefs.intensity/100,prefs.color)}
+ if(moving)scheduleFrame();
+}
+reduced.addEventListener?.('change',()=>{syncSurfaceTheme();invalidateMaterial()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(typeof cancelAnimationFrame==='function')cancelAnimationFrame(frameRequest);frameRequest=0}else invalidateMaterial()});
 // Initialize once, after all render and interaction functions have been defined.
 {const dest=locationRoute();state.route=dest.route;if(dest.route==='learn'&&dest.session)state.active=dest.session;}
-render();restoreFont();
+render();restoreFont();invalidateMaterial();

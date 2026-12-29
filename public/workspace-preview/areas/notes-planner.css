@@ -1,4 +1,4 @@
-/* SmartNotes, reports and planner. Loads after refine.css and uses its tokens. */
+/* SmartNotes, reports and planner. Loads after studio.css and uses its tokens. */
 
 /* ---------- SmartNotes: style pictures ---------- */
 #main #liveNotesForm .notes-style-page { position: relative; display: block; overflow: hidden; background: #000; }
@@ -194,21 +194,21 @@
 @keyframes np-breathe { 50% { opacity: .45; } }
 @keyframes np-turn { from { opacity: 0; transform: translateX(-46px) rotate(-2deg); } }
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.motion-off, .perf-lite) :is(.notes-result.is-busy::after, #main .planner-loading i) { animation: np-sweep 1.8s var(--glide) infinite; }
-  html:not(.motion-off, .perf-lite) .notes-result.is-busy::after { animation: np-sweep 1.8s var(--glide) infinite; }
-  html:not(.motion-off, .perf-lite) #main .report-pending i { animation: np-breathe 1.6s ease-in-out infinite; }
-  html:not(.motion-off, .perf-lite) .notes-result.is-ready { animation: gl-rise .45s var(--glide) both; }
-  html:not(.motion-off, .perf-lite) #main #liveNotesForm .notes-style-preview.is-changed .is-cover { animation: gl-rise .4s var(--glide) both; }
-  html:not(.motion-off, .perf-lite) #main #liveNotesForm .notes-style-preview.is-changed .is-inside { animation: np-turn .55s var(--glide) 80ms both; }
-  html:not(.motion-off, .perf-lite) #main.is-entering .live-task { animation: gl-rise .45s var(--glide) calc(180ms + var(--since, 0ms)) both; }
-  html:not(.motion-off, .perf-lite) #main.is-entering .live-task:nth-child(2) { animation-delay: calc(225ms + var(--since, 0ms)); }
-  html:not(.motion-off, .perf-lite) #main.is-entering .live-task:nth-child(n + 3) { animation-delay: calc(270ms + var(--since, 0ms)); }
-  html:not(.motion-off, .perf-lite) #main .studio-day.is-changed :is(h3, li, p) { animation: gl-rise .35s var(--glide) both; }
-  html:not(.motion-off, .perf-lite) #main .is-switched > .studio-tabpanel:not([hidden]) { animation: gl-rise .4s var(--glide) both; }
+  html:not(.optical-still, .perf-lite) :is(.notes-result.is-busy::after, #main .planner-loading i) { animation: np-sweep 1.8s var(--glide) infinite; }
+  html:not(.optical-still, .perf-lite) .notes-result.is-busy::after { animation: np-sweep 1.8s var(--glide) infinite; }
+  html:not(.optical-still, .perf-lite) #main .report-pending i { animation: np-breathe 1.6s ease-in-out infinite; }
+  html:not(.optical-still, .perf-lite) .notes-result.is-ready { animation: gl-rise .45s var(--glide) both; }
+  html:not(.optical-still, .perf-lite) #main #liveNotesForm .notes-style-preview.is-changed .is-cover { animation: gl-rise .4s var(--glide) both; }
+  html:not(.optical-still, .perf-lite) #main #liveNotesForm .notes-style-preview.is-changed .is-inside { animation: np-turn .55s var(--glide) 80ms both; }
+  html:not(.optical-still, .perf-lite) #main.is-entering .live-task { animation: gl-rise .45s var(--glide) calc(180ms + var(--since, 0ms)) both; }
+  html:not(.optical-still, .perf-lite) #main.is-entering .live-task:nth-child(2) { animation-delay: calc(225ms + var(--since, 0ms)); }
+  html:not(.optical-still, .perf-lite) #main.is-entering .live-task:nth-child(n + 3) { animation-delay: calc(270ms + var(--since, 0ms)); }
+  html:not(.optical-still, .perf-lite) #main .studio-day.is-changed :is(h3, li, p) { animation: gl-rise .35s var(--glide) both; }
+  html:not(.optical-still, .perf-lite) #main .is-switched > .studio-tabpanel:not([hidden]) { animation: gl-rise .4s var(--glide) both; }
 }
 @media (prefers-reduced-motion: reduce) { #main #liveNotesForm .notes-style-preview-copy > * { animation: none !important; } .studio-tab-indicator, #main .notes-style-page, #main #liveNotesForm .notes-style-check { transition: none !important; } }
-:is(.motion-off, .perf-lite) :is(.studio-tab-indicator, .notes-style-page, .notes-style-check) { transition: none !important; }
-:is(.motion-off, .perf-lite) .notes-style-spinner { animation: none !important; }
+:is(.optical-still, .perf-lite) :is(.studio-tab-indicator, .notes-style-page, .notes-style-check) { transition: none !important; }
+:is(.optical-still, .perf-lite) .notes-style-spinner { animation: none !important; }
 
 #main #liveNotesForm .notes-style-preview:not(.is-changed) .notes-style-preview-copy > * { animation: none; }
 

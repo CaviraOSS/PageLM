@@ -1,0 +1,174 @@
+#main, .studio-reveal {
+  --rf-text-2: #a9a9b1;
+  --rf-text-3: #929292;
+  --rf-panel: #050505;
+  --rf-field: #080808;
+  --rf-rule: #202020;
+  --rf-on: #181818;
+  --rf-ring: #a9a9a9;
+  --pane: #080808;
+  --control-hover: #151515;
+  --control-edge: #424242;
+  --selected: #161616;
+  --state-mark: #c5c5c5;
+  --loading-mark: #262626;
+  --primary: #151515;
+  --glide: cubic-bezier(.2, .7, .3, 1);
+}
+
+#main .task .check { border: 0; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px #636363; color: transparent; }
+#main .task .check[aria-checked="true"] { background: var(--rf-on); box-shadow: none; color: #fff; }
+#main .task::before { display: none; }
+#main .task .live-slot { background: transparent; }
+#main .live-slot label { display: inline-flex; align-items: center; gap: 8px; }
+#main .live-slot { font-size: 12.5px; }
+
+#main .studio-form { grid-template-columns: minmax(0, 1fr) minmax(160px, 220px) auto; align-items: end; }
+#main .studio-form .action { grid-column: auto; min-height: 42px; }
+#main .studio-form small { grid-column: 1 / -1; }
+#main #taskForm { grid-template-columns: minmax(0, 1fr) 230px 130px auto; align-items: end; }
+#main #taskForm .action { min-height: 42px; }
+#main .live-reminder-details .live-task-form { padding: 4px 0 14px; border: 0; background: transparent; }
+#main .live-reminder-details .live-task-form .action { justify-self: start; }
+#main :is(.card-generator, .inline-form) { padding: 0; background: transparent; }
+#main :is(.card-generator, .inline-form) .action { min-height: 42px; }
+@media (max-width: 860px) {
+  #main .studio-form, #main #taskForm { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #main .studio-form > label, #main #taskForm > label:first-child { grid-column: 1 / -1; }
+  #main :is(.studio-form, #taskForm) .action { grid-column: 1 / -1; justify-self: stretch; }
+}
+@media (max-width: 480px) {
+  #main #taskForm { grid-template-columns: minmax(0, 1fr); }
+  #main :is(.card-generator, .inline-form) :is(input:not([type="checkbox"]), .action) { flex: 1 1 100%; }
+}
+
+/* ---------- Reports: the sheet is dark on screen, so its type must be light ---------- */
+@media screen {
+  #main .report-sheet { font-family: var(--font); }
+  #main .report-sheet :is(h2, h3, dt, summary) { color: #f4f4f2; }
+  #main .report-head h2 { font-size: 30px; line-height: 1.15; letter-spacing: -.03em; }
+  #main .report-subtitle { color: var(--rf-text-2); font-size: 15px; font-style: normal; }
+  #main .report-kind { color: var(--rf-text-3); font-size: 12px; font-weight: 500; }
+  #main .report-section h3, #main .report-terms h3, #main .report-questions h3 { font-size: 18px; letter-spacing: -.015em; }
+  #main .report-num { display: none; }
+  #main .report-sheet :is(p, li) { font-size: 15px; line-height: 1.65; }
+  #main .report-terms dd, #main .report-questions details p { color: var(--rf-text-2); font-size: 14px; }
+  #main .report-questions details { padding: 0; border-bottom: 1px solid var(--rf-rule) !important; background: transparent; }
+  #main .report-questions summary { padding: 14px 0; font-size: 14.5px; font-weight: 500; }
+  #main .report-questions details p { margin: 0 0 14px; }
+}
+
+@media print {
+  #main .report-sheet, #main .report-sheet :is(h2, h3, p, li, dt, dd, summary, strong) { color: #111; }
+  #main .report-sheet :is(.report-kind, .report-subtitle, .report-num) { color: #555; }
+}
+#main .report-empty { border: 0; }
+
+/* ---------- Video, podcast, mind map ---------- */
+#main .video-frame { aspect-ratio: auto; min-height: 280px; justify-content: flex-start; gap: 0; padding: 26px 30px 32px; background: var(--rf-panel); }
+#main .video-frame::after { display: none; }
+#main .video-meta { color: var(--rf-text-3); font-size: 12px; font-weight: 500; }
+#main .video-copy { margin-top: auto; }
+#main .video-copy h2 { font-size: 34px; letter-spacing: -.03em; }
+#main .video-scene { position: static; order: 1; min-height: 0; max-width: 60ch; margin: 18px 0 0; padding: 0; border-radius: 0; background: transparent; color: var(--rf-text-3); font-size: 13px; }
+#main .video-copy ul { font-size: 15px; }
+#main .video-narration { background: transparent; }
+#main .podcast-segment:is(.speaker-a, .speaker-b) { padding: 16px 0; border: 0; border-bottom: 1px solid var(--rf-rule); border-radius: 0; background: transparent; }
+#main .podcast-segment-head { font-family: var(--font); font-size: 12px; }
+#main .podcast-segment-head span:last-child { color: var(--rf-text-3); }
+#main .map-node > svg { display: none; }
+
+#main .studio-filter.active { color: #fff; background: var(--selected) !important; font-weight: 700; box-shadow: inset 0 -2px var(--state-mark); }
+
+/* Studio tools become one calm grid of tiles */
+#main .studio-group .tools-list { gap: 10px; }
+#main .studio-group .tools-list .tool-link {
+  min-height: 72px; padding: 14px 16px !important; border: 1px solid transparent !important; border-radius: 16px !important; box-shadow: none !important;
+  background: var(--pane) !important;
+}
+
+/* reminders sit in the page flow, between the top bar and the content */
+.main-shell > .live-reminder-notice { position: static; display: flex; align-items: center; gap: 14px; flex: none; width: auto; max-height: 30vh; margin: 0 16px 10px; padding: 10px 10px 10px 16px; border-radius: 12px; background: var(--pane); box-shadow: none; }
+.main-shell > .live-reminder-notice[hidden] { display: none; }
+.live-reminder-notice p { flex: 1; min-width: 0; margin: 0; color: var(--rf-text-2); font-size: 13px; line-height: 1.5; }
+.live-reminder-notice button { flex: none; }
+
+/* ---------- podcast ---------- */
+#main :is(.podcast-studio, .video-studio) a.action { text-decoration: none; }
+#main .podcast-form { gap: 16px; padding: 20px; }
+#main .podcast-form-note { color: var(--rf-text-3); font-size: 12px; }
+#main .podcast-progress { gap: 12px; padding: 16px 18px; border: 1px solid transparent; border-radius: 16px; background: var(--pane); box-shadow: none; }
+#main .podcast-progress p { font-size: 13px; }
+#main .podcast-progress-track i { background: #d8d8d8; transition: width .6s var(--glide); }
+#main .podcast-progress:not(.active) { padding: 0 2px; background: transparent; box-shadow: none; }
+#main .podcast-progress:not(.active) .podcast-progress-track { display: none; }
+#main .podcast-error, #main .video-studio > [role="alert"] { margin: 0; padding: 12px 16px; border: 1px solid transparent; border-radius: 14px; background: #2a151e; box-shadow: none; color: #ffc4c4; font-size: 13px; }
+#main .podcast-error::before, #main .video-studio > [role="alert"]::before { display: none; }
+#main .audio-player { align-items: flex-start; gap: 22px; padding: 22px; background: var(--pane) !important; }
+#main .audio-art.texture-surface { flex: none; width: 104px; height: 104px; border: 0; border-radius: 18px !important; background: transparent; }
+#main .podcast-meta { gap: 4px 0; color: var(--rf-text-3); font-size: 12px; }
+#main .podcast-chip { padding: 0; border: 0; background: transparent; color: var(--rf-text-2); font-size: 12px; font-weight: 500; }
+#main .podcast-chip::after { content: "·"; margin: 0 7px; color: var(--rf-text-3); }
+#main .audio-info h2 { margin: 6px 0 6px; font-size: 24px; }
+#main .audio-info > p { margin-bottom: 16px; color: var(--rf-text-2); font-size: 13.5px; }
+#main .audio-info .studio-wave { max-width: none; margin: 0 0 14px; padding: 0; border: 0; background: transparent; }
+#main .audio-info .studio-wave-head { justify-content: flex-end; }
+#main .audio-info .studio-wave-head > span { display: none; }
+#main .audio-info .studio-wave.is-ready .studio-wave-head small, #main .audio-info .studio-wave-head small { color: var(--rf-text-3); font-size: 12px; }
+#main .audio-info .studio-wave-track { order: -1; border-radius: 0; background: transparent; }
+#main .am-audio-console { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+#main .am-audio-btn.am-audio-play { width: 46px; height: 46px; min-width: 46px; border-radius: 50%; background: var(--primary) !important;  }
+#main .am-audio-time { color: var(--rf-text-2); font: 500 12px var(--font); font-variant-numeric: tabular-nums; }
+#main .podcast-player-actions { margin-top: 16px; padding: 0; border: 0; }
+#main .podcast-rate-group { padding: 3px; border: 0; border-radius: 12px; background: var(--rf-field); }
+#main .podcast-rate { min-width: 44px; border: 0; border-radius: 9px; color: var(--rf-text-2); font: 500 12px var(--font); font-variant-numeric: tabular-nums; }
+#main .podcast-rate.active { background: var(--selected); color: #fff; }
+#main .podcast-speaker { color: var(--rf-text-2); }
+#main .podcast-segment.speaker-a .podcast-speaker { color: #fff; }
+#main .podcast-segment { transition: opacity .2s; }
+#main .podcast-library { padding: 0 18px; }
+#main .podcast-library > summary { justify-content: flex-start; min-height: 54px; color: #f1f1f3; font-size: 14px; text-align: left; }
+#main .podcast-library > summary::before { display: none; }
+#main .podcast-library > summary::after { margin-left: auto; }
+#main .podcast-library > summary:focus-visible { outline: 2px solid var(--rf-ring); outline-offset: -4px; border-radius: 14px; }
+#main .podcast-library-row { padding: 14px 0; border: 0; border-top: 1px solid var(--rf-rule); border-radius: 0; background: transparent; }
+#main .podcast-library-list { gap: 0; }
+#main .podcast-library-empty { padding: 6px 0 8px; border: 0; color: var(--rf-text-3); }
+
+/* ---------- video ---------- */
+#main .video-studio .report-empty { padding: 44px 24px; border: 1px solid transparent; border-radius: 18px; background: var(--pane); box-shadow: none; }
+#main .video-studio > .video-busy { display: flex; align-items: center; gap: 14px; min-height: 180px; justify-content: center; border-radius: 18px; background: var(--pane); box-shadow: none; color: var(--rf-text-2); }
+#main .video-meta span:last-child { text-transform: capitalize; }
+#main .video-copy li::before { background: #8e8e8e; }
+#main .video-narration { padding: 20px 30px; border-top: 1px solid var(--rf-rule); }
+#main .video-narration span { color: var(--rf-text-3); font-size: 12px; font-weight: 500; }
+#main .video-controls { padding: 14px 20px 14px 30px; border: 0; background: transparent; }
+#main .video-dots { gap: 0; margin-left: -5px; }
+#main .video-dot { position: relative; width: 18px !important; height: 26px; border-radius: 0 !important; background: transparent !important; }
+#main .video-dot::before { content: ""; position: absolute; top: 10px; left: 6px; width: 6px; height: 6px; border-radius: 99px; background: #545454; transition: left .3s var(--glide), width .3s var(--glide), background-color .2s; }
+#main .video-dot:hover::before { background: #545454; }
+#main .video-dot.active { width: 34px !important; }
+#main .video-dot.active::before { left: 5px; width: 24px; background: #dfe0e2; }
+#main .video-dot:focus-visible { outline: 2px solid var(--rf-ring); outline-offset: -2px; border-radius: 8px !important; }
+#main .video-studio .studio-saved-row { border: 1px solid transparent; border-radius: 16px; background: var(--pane); box-shadow: none; }
+#main .video-studio .studio-saved-row.selected { background: var(--selected); }
+.studio-reveal.studio-reveal { background: #000; }
+.studio-reveal .studio-reveal-bar { border: 0; background: transparent; }
+.studio-reveal .studio-reveal-deck.reveal .studio-reveal-kicker { color: var(--rf-text-2); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.studio-reveal .studio-reveal-deck.reveal .studio-reveal-slide li::before { background: #8e8e8e; box-shadow: none; }
+.studio-reveal .studio-reveal-deck.reveal :is(.controls, .progress) { color: #dfe0e2; }
+
+@media (max-width: 640px) {
+  #main .podcast-player-actions .action { flex: 1 1 100%; justify-content: center; }
+  #main .podcast-form { padding: 16px; }
+  #main .podcast-form .action.primary { width: 100%; min-height: 42px; }
+  #main .audio-player { padding: 18px; }
+  #main .audio-art.texture-surface { width: 64px; height: 64px; }
+  #main .video-narration { flex-direction: column; gap: 4px; padding: 18px 20px; }
+  #main .video-frame { padding: 20px 20px 24px; }
+  #main .video-controls { padding: 12px 16px 16px 20px; }
+  #main .video-buttons { width: 100%; }
+  #main .video-buttons .action { flex: 1 1 auto; justify-content: center; padding-inline: 8px; }
+}
+
+@keyframes gl-rise { from { transform: translateY(4px); } }
