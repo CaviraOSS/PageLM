@@ -195,8 +195,8 @@ test('manual models and selected model persist in config state and drive generat
 });
 
 test('website and docs wire provider model discovery with manual fallback', () => {
-  const live = readFileSync(join(root, 'public', 'workspace-preview', 'live.js'), 'utf8');
-  const app = readFileSync(join(root, 'public', 'workspace-preview', 'app.js'), 'utf8');
+  const live = readFileSync(join(root, 'src', 'app', '(workspace)', '_runtime', 'live.js'), 'utf8');
+  const app = readFileSync(join(root, 'src', 'app', '(workspace)', '_runtime', 'app.js'), 'utf8');
   const css = readFileSync(join(root, 'public', 'workspace-preview', 'style.css'), 'utf8');
   const env = readFileSync(join(root, '.env.example'), 'utf8');
   const readme = readFileSync(join(root, 'README.md'), 'utf8');

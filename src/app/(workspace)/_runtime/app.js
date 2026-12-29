@@ -236,7 +236,7 @@ function learn(){
  return `<div class="workbench ${state.contextOpen?'':'context-hidden'} ${isEmpty?'is-empty':''}"><section class="conversation" ${state.contextOpen&&innerWidth<=1050?'inert':''}>${isEmpty?(prefs.layout==='workspace'?workspaceHome():blank):`<div class="scroll-area" id="conversationScroll"><div class="transcript">${s.messages.map(messageView).join('')}</div></div>${composer()}`}</section>${contextView()}</div>`
 }
 // Route registration is retained for existing #history links. React owns the view.
-function history(){return ''}
+function historyView(){return ''}
 function libraryList(filter=''){return state.sources.filter(s=>s.name.toLowerCase().includes(filter.toLowerCase())).map(s=>sourceRow(s,true)).join('')||'<p style="color:#aaa;padding:14px 0">No matching files.</p>'}
 function library(){return page(head(prefs.layout==='workspace'?'Sources':'Library',`${state.sources.length} study materials`,button('Add files','add-source','plus','primary'))+`<button class="drop-area texture-surface" id="libraryDrop" data-action="add-source"><span class="drop-art"><i>${icon('file',24)}</i><i>${icon('plus',23)}</i></span><div><strong>Drop study materials here</strong><span>PDFs, documents or notes</span></div></button>`+searchField('librarySearch','Search your materials')+`<div class="list" id="libraryList">${libraryList()}</div><p style="color:#8b8b8b;font-size:12px;line-height:1.6">Files are recorded by name and size in this demo; their content is not uploaded or indexed.</p>`)}
 const perfOptions=[['auto','Auto'],['full','Full'],['lite','Lite']];
@@ -284,7 +284,7 @@ function transcript(){return page(back()+head('Voice transcribe','Sample lecture
 function debate(){return page(back()+head('Debate','Compare reasoning in a sample study topic')+`<div class="lesson"><h2>Is an ionic or covalent bond stronger?</h2><p>Strength depends on the particular bonds and the structural environment. Avoid a blanket rule.</p><h3>Consider both sides</h3><p>Ionic lattices can have high lattice energies, while many individual covalent bonds are also strong. The measurements describe different physical processes.</p></div><textarea id="debateText" class="editor" style="min-height:155px" placeholder="Write your own reasoning…">${esc(state.debate)}</textarea><div class="bottom-actions">${button('Save argument','save-debate','check','primary')}</div>`)}
 function companion(){return page(back()+head('Study companion','Plan a focused revision session')+`<div class="lesson companion-intro texture-surface"><div><h2>Revise chemical bonding</h2><p>Start with recall, check misconceptions, then apply the concepts in practice questions.</p></div></div><div class="context-tools"><button data-route="cards">${icon('card')}<span>Review flashcards</span>${icon('right')}</button><button data-route="quiz">${icon('quiz')}<span>Try a practice quiz</span>${icon('right')}</button><button data-route="notes">${icon('notes')}<span>Summarise your mistakes</span>${icon('right')}</button></div><textarea id="companionText" class="editor" style="min-height:140px;margin-top:20px" placeholder="What will you work on next?">${esc(state.companion)}</textarea><div class="bottom-actions">${button('Save plan','save-plan','check','primary')}</div>`)}
 const studioStandby=(title,desc)=>page(head(title,desc));
-const views={learn,history,library,practice,quiz:()=>quiz(false),exam:()=>quiz(true),cards,notes,report:()=>studioStandby('Report','Build a structured briefing, study guide, FAQ or timeline'),video:()=>studioStandby('Video overview','Turn a topic into a narrated slide deck'),learning:()=>studioStandby('Learning profile','Personalise study with LongMemory'),planner,mindmap,podcast,transcript,debate,companion,models:()=>studioStandby('AI models','Fetch provider models or add one manually')};
+const views={learn,history:historyView,library,practice,quiz:()=>quiz(false),exam:()=>quiz(true),cards,notes,report:()=>studioStandby('Report','Build a structured briefing, study guide, FAQ or timeline'),video:()=>studioStandby('Video overview','Turn a topic into a narrated slide deck'),learning:()=>studioStandby('Learning profile','Personalise study with LongMemory'),planner,mindmap,podcast,transcript,debate,companion,models:()=>studioStandby('AI models','Fetch provider models or add one manually')};
 let lastScroll=0, renderedRoute='', toastTimer, menuNode=null, menuTrigger=null, dialogReturn=null, uploadTarget='source';
 function resizePrompt(){
  const p=$('prompt');if(!p)return;
@@ -296,6 +296,7 @@ function resizePrompt(){
    p.style.height=(p.value?Math.min(limit,Math.max(46,p.scrollHeight+2)):46)+'px';
  }else{p.style.height='auto';p.style.height=Math.min(180,Math.max(48,p.scrollHeight))+'px'}
 }
+let renderMigratedTool=()=>false;
 function render(opts={}){
  const scroll=$('conversationScroll');if(scroll)lastScroll=scroll.scrollTop;const homeTop=$('workspaceHomeScroll')?.scrollTop||0;const pageTop=renderedRoute===state.route&&!opts.resetScroll?(document.querySelector('.page-scroll')?.scrollTop||0):0;
  closeMenu();renderNav();
@@ -303,9 +304,11 @@ function render(opts={}){
   window.__pagelmWorkspace.sessions({title:prefs.layout==='workspace'?'Sessions':'History',sessions:sessionSummaries(),newSession:()=>newSession(),openSession:id=>openSession(id),deleteSession:id=>deleteHistorySession(id)});
  }else if(state.route==='practice'&&window.__pagelmWorkspace){
   window.__pagelmWorkspace.studio(studioPageModel());
+ }else if(window.__pagelmWorkspace && renderMigratedTool(state.route)) {
+  // The route component owns the tool UI.
  }else{
   window.__pagelmWorkspace?.clearPage();
-  $('main').innerHTML=(views[state.route]||views.learn)();
+  (window.__pagelmWorkspace?$('legacyPage'):$('main')).innerHTML=(views[state.route]||views.learn)();
  }
  renderedRoute=state.route;const pageScroll=document.querySelector('.page-scroll');if(pageScroll)pageScroll.scrollTop=pageTop;if(opts.keep&&$('workspaceHomeScroll'))$('workspaceHomeScroll').scrollTop=homeTop;
  document.documentElement.classList.toggle('focus-mode',prefs.focus);syncSurfaceTheme();
@@ -324,7 +327,7 @@ function render(opts={}){
  if(state.route==='notes')$('notesEditor').oninput=e=>{state.notes=e.target.value;save()};
  if($('quickNotes'))$('quickNotes').oninput=e=>{state.notes=e.target.value;save()};
  if(state.route==='debate')$('debateText').oninput=e=>state.debate=e.target.value;
- if(state.route==='companion')$('companionText').oninput=e=>state.companion=e.target.value;
+ if(state.route==='companion'&&!window.__pagelmWorkspace&&$('companionText'))$('companionText').oninput=e=>state.companion=e.target.value;
  if(state.route==='planner')$('taskForm').onsubmit=e=>{e.preventDefault();const val=$('taskText').value.trim();if(val){state.tasks.push({text:val,done:false});save();render();$('taskText').focus()}};
  syncExamTimer();if(state.route==='exam')updateTimer();
  invalidateMaterial();
@@ -334,11 +337,11 @@ function go(route,opts={}){
  if(state.route==='podcast'&&route!=='podcast')stopAudio(false);
  closeDialog(false);closeMenu();
  state.route=route;state.sidebarOpen=false;
- const destination=route==='learn'&&active().messages.length?'learn/'+encodeURIComponent(state.active):route;if(location.hash!=='#'+destination)historyPush(destination);
+ const destination=route==='learn'&&active().messages.length?'learn/'+encodeURIComponent(state.active):route;historyPush(destination);
  render({...opts,resetScroll:true});
 }
-function historyPush(route){try{window.history.pushState(null,'','#'+route)}catch{location.hash=route}}
-function locationRoute(){const [route,encoded]=location.hash.slice(1).split('/');let session='';try{session=decodeURIComponent(encoded||'')}catch{}return {route:views[route]?route:'learn',session:state.sessions.some(x=>x.id===session)?session:''}}
+function historyPush(route){if(window.__pagelmRoutes){window.__pagelmRoutes.navigate(route);return}if(location.hash==='#'+route)return;try{window.history.pushState(null,'','#'+route)}catch{location.hash=route}}
+function locationRoute(){const [route,encoded]=(window.__pagelmRoutes?.current()||location.hash.slice(1)).split('/');let session='';try{session=decodeURIComponent(encoded||'')}catch{}return {route:views[route]?route:'learn',session:state.sessions.some(x=>x.id===session)?session:''}}
 function restoreLocation(){const dest=locationRoute();state.route=dest.route;state.sidebarOpen=false;state.contextOpen=false;if(dest.route==='learn'){const blank=state.sessions.find(x=>!x.messages.length);if(dest.session)activateSession(dest.session);else if(blank)activateSession(blank.id);else{const fresh={id:id(),title:'New chat',when:'Now',messages:[]};state.sessions.unshift(fresh);activateSession(fresh.id)}}render({resetScroll:true,latest:dest.route==='learn'&&!!dest.session})}
 
 function openSession(sessionId){if(!state.sessions.some(s=>s.id===sessionId))return;activateSession(sessionId);go('learn',{latest:true})}
@@ -363,7 +366,7 @@ function send(){
  if(!s.messages.length)s.title=q.length>68?q.slice(0,65)+'…':q;
  s.messages.push({who:'user',text:q+(state.attachments.length?'\n\nAttached: '+state.attachments.join(', '):'')},{who:'assistant',kind:kindFor(q),mode:state.mode,length:state.length});
  s.when='Now';
- state.sessions=[s,...state.sessions.filter(x=>x.id!==s.id)];state.draft='';state.attachments=[];drafts.delete(s.id);save();const dest='learn/'+encodeURIComponent(s.id);if(location.hash!=='#'+dest)historyPush(dest);render({latest:true});
+ state.sessions=[s,...state.sessions.filter(x=>x.id!==s.id)];state.draft='';state.attachments=[];drafts.delete(s.id);save();const dest='learn/'+encodeURIComponent(s.id);historyPush(dest);render({latest:true});
 }
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2300)}
 function exportFile(filename,text){const a=document.createElement('a');const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}

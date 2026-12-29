@@ -8,14 +8,13 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const read = path => readFileSync(join(root, path), 'utf8');
 
 test('studio integration bundle and stylesheet are wired into the workspace page', () => {
-  const page = read('src/app/page.tsx');
+  const page = read('src/app/(workspace)/_components/WorkspaceShell.tsx');
   const pkg = JSON.parse(read('package.json'));
 
   assert.match(page, /href="\/workspace-preview\/vendor\/studio-ui\.css"/);
   assert.match(page, /id="workspace-studio-ui"[^>]*src="\/workspace-preview\/vendor\/studio-ui\.js"/);
-  assert.match(page, /id="workspace-core"/);
-  assert.match(page, /id="workspace-live"/);
-  assert.match(page, /id="workspace-amoled"/);
+  assert.match(page, /import\('..\/_runtime\/runtime.generated.js'\)/);
+  assert.match(page, /runtime.initializeWorkspace\(\)/);
   assert.equal(pkg.scripts['build:studio'], 'node scripts/build-studio-ui.mjs');
   assert.match(pkg.scripts.build, /npm run build:studio/);
 });

@@ -19,7 +19,7 @@ function NavButton({model, action, route, session, className, title, ariaLabel, 
   const press = (event: MouseEvent<HTMLButtonElement>) => {
     // Old document-level click handlers still serve non-React views.
     // Do not let them dispatch this action a second time.
-    event.stopPropagation();
+    event.stopPropagation();event.nativeEvent.stopImmediatePropagation();
     if (action) model.action(action);
     else if (route) model.go(route);
     else if (session) model.openSession(session);

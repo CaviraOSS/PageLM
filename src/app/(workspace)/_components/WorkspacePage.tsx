@@ -1,0 +1,26 @@
+'use client';
+
+import type { WorkspaceRoute } from './routes';
+import { useWorkspaceModel } from './useWorkspaceBridge';
+import SessionsPage from '../workspace/sessions/SessionsPage';
+import TranscribePage from '../workspace/transcribe/TranscribePage';
+import CompanionPage from '../workspace/study-companion/CompanionPage';
+import QuizPage from '../workspace/quiz/QuizPage';
+import MindmapPage from '../workspace/mindmap/MindmapPage';
+import StudioPage from '../workspace/studio/StudioPage';
+
+// Each App Router page selects its own content. The old hash entry point can
+// temporarily display the same snapshot until its canonical route is reached.
+export default function WorkspacePage({ route }: { route: WorkspaceRoute }) {
+  const { page, navigation } = useWorkspaceModel();
+  if (!page || navigation?.route !== page.route) return null;
+  if (route !== page.route && route !== 'learn') return null;
+  switch (page.route) {
+    case 'history': return <SessionsPage model={page.model}/>;
+    case 'practice': return <StudioPage model={page.model}/>;
+    case 'transcript': return <TranscribePage model={page.model}/>;
+    case 'companion': return <CompanionPage model={page.model}/>;
+    case 'quiz': return <QuizPage model={page.model}/>;
+    case 'mindmap': return <MindmapPage model={page.model}/>;
+  }
+}

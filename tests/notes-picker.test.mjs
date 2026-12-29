@@ -62,9 +62,9 @@ const sandbox = {
     throw new Error(`unexpected request ${url}`);
   }
 };
-const context = vm.createContext(sandbox), raw = readFileSync('public/workspace-preview/app.js', 'utf8');
+const context = vm.createContext(sandbox), raw = readFileSync('src/app/(workspace)/_runtime/app.js', 'utf8');
 vm.runInContext(raw.slice(0, raw.indexOf('// Initialize once')), context);
-vm.runInContext(readFileSync('public/workspace-preview/live.js', 'utf8'), context);
+vm.runInContext(readFileSync('src/app/(workspace)/_runtime/live.js', 'utf8'), context);
 await new Promise(resolve => setImmediate(resolve));
 assert.deepEqual(requests.map(([url]) => url), ['/chats']);
 const flush = async () => { await new Promise(resolve => setImmediate(resolve)); await new Promise(resolve => setImmediate(resolve)); };

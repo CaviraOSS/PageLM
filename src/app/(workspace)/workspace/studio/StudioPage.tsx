@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Icon } from './Icon';
+import { Icon } from '../../_components/Icon';
 
 export type StudioModel = {
   title: string; reviewed: boolean[]; checked: boolean[];
@@ -37,7 +37,7 @@ function StaggerGrid({className,children}: {className:string;children:ReactNode}
   return <div ref={ref} className={className+' am-stagger-grid'+(entered?' is-in':'')} data-react-studio-grid="">{children}</div>;
 }
 function PracticeTile({model,route,icon,label,status,completed,secondary=false}: {model:StudioModel;route:string;icon:string;label:string;status:string;completed:boolean[];secondary?:boolean}) {
-  return <button type="button" className={'practice-tile texture-surface am-stagger-item'+(secondary?' secondary':'')} style={{'--i':secondary?1:0} as CSSProperties} data-route={route} onClick={event=>{event.stopPropagation();model.go(route);}}>
+  return <button type="button" className={'practice-tile texture-surface am-stagger-item'+(secondary?' secondary':'')} style={{'--i':secondary?1:0} as CSSProperties} data-route={route} onClick={event=>{event.stopPropagation();event.nativeEvent.stopImmediatePropagation();model.go(route);}}>
     <div className="practice-widget-body"><div className="tile-top"><Icon name={icon} size={23}/><span>{label}</span></div><div className="tile-bottom"><span className="study-readout">{completed.filter(Boolean).length}/{completed.length}</span><p>{status}</p></div><Progress label={status} completed={completed}/></div><span className="widget-arrow"><Icon name="right" size={23}/></span>
   </button>;
 }
@@ -53,10 +53,10 @@ export default function StudioPage({model}: {model: StudioModel}) {
       <PracticeTile model={model} route="quiz" icon="quiz" label="Practice quiz" status="Questions checked" completed={model.checked} secondary/>
     </StaggerGrid>
     <div className="studio-toolbar"><div><div className="section-title" style={{marginBottom:4}}>Studio toolkit</div><p className="studio-toolbar-count" id="studioToolCount">{visible.length} of {model.tools.length} tools</p></div><label className="studio-search"><span className="sr-only">Search studio tools</span><Icon name="search" size={18}/><input id="studioToolSearch" type="search" placeholder="Search tools…" autoComplete="off" value={query} onChange={event=>{const next=event.target.value;setQuery(next);model.setFilters(next,category);}}/></label><button type="button" className="studio-tour-btn" data-studio-tour=""><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2.2 9.8 6l4 .7-2.9 2.8.7 4L8 11.6 4.4 13.5l.7-4L2.2 6.7l4-.7Z"/></svg><span>Take a tour</span></button></div>
-    <div className="studio-filters" role="group" aria-label="Filter studio tools by category">{[{id:'all',label:'All tools'},...studioGroups].map(group=><button key={group.id} className={'studio-filter'+(category===group.id?' active':'')} type="button" data-studio-category={group.id} aria-pressed={category===group.id} onClick={event=>{event.stopPropagation();setCategory(group.id);model.setFilters(query,group.id);}}>{group.label}</button>)}</div>
+    <div className="studio-filters" role="group" aria-label="Filter studio tools by category">{[{id:'all',label:'All tools'},...studioGroups].map(group=><button key={group.id} className={'studio-filter'+(category===group.id?' active':'')} type="button" data-studio-category={group.id} aria-pressed={category===group.id} onClick={event=>{event.stopPropagation();event.nativeEvent.stopImmediatePropagation();setCategory(group.id);model.setFilters(query,group.id);}}>{group.label}</button>)}</div>
     <div id="studioGroups">{studioGroups.map(group=>{
       const list=model.tools.filter(tool=>toolGroup(tool.route)===group.id),count=list.filter(tool=>visibleRoutes.has(tool.route)).length;
-      return <section key={group.id} className="studio-group" data-studio-section="" hidden={!count}><div className="studio-group-head"><h2>{group.label}</h2><span data-studio-count="">{count} tool{count===1?'':'s'}</span></div><StaggerGrid className="tools-list">{list.map((tool,index)=><button key={tool.route} type="button" className="tool-link am-stagger-item" style={{'--i':Math.min(index,5)} as CSSProperties} data-route={tool.route} data-studio-tool="" data-studio-group={group.id} data-studio-search={[tool.label,tool.description,tool.route].join(' ').toLowerCase()} hidden={!visibleRoutes.has(tool.route)} onClick={event=>{event.stopPropagation();model.go(tool.route);}}><span className="studio-tool-icon" aria-hidden="true"><Icon name={tool.icon}/></span><span><strong>{tool.label}</strong><small>{tool.description}</small></span><Icon name="chevron" size={15}/></button>)}</StaggerGrid></section>;
+      return <section key={group.id} className="studio-group" data-studio-section="" hidden={!count}><div className="studio-group-head"><h2>{group.label}</h2><span data-studio-count="">{count} tool{count===1?'':'s'}</span></div><StaggerGrid className="tools-list">{list.map((tool,index)=><button key={tool.route} type="button" className="tool-link am-stagger-item" style={{'--i':Math.min(index,5)} as CSSProperties} data-route={tool.route} data-studio-tool="" data-studio-group={group.id} data-studio-search={[tool.label,tool.description,tool.route].join(' ').toLowerCase()} hidden={!visibleRoutes.has(tool.route)} onClick={event=>{event.stopPropagation();event.nativeEvent.stopImmediatePropagation();model.go(tool.route);}}><span className="studio-tool-icon" aria-hidden="true"><Icon name={tool.icon}/></span><span><strong>{tool.label}</strong><small>{tool.description}</small></span><Icon name="chevron" size={15}/></button>)}</StaggerGrid></section>;
     })}</div><p className="studio-empty" id="studioToolEmpty" hidden={visible.length>0}>No studio tools match {term?'“'+query.trim()+'”.':'your search.'}</p>
   </div></div>;
 }

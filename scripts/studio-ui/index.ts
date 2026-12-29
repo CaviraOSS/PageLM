@@ -25,25 +25,13 @@ import './style.css';
 type Cleanup = () => void;
 type Instance = { root: Element; cleanup: Cleanup };
 
-declare const state: any;
-declare const server_tasks: any[];
-declare const generated_map: any;
-declare const podcast_file: any;
-declare const podcast_rate: any;
-declare const podcast_data: any;
-declare const video_data: any;
-declare const video_index: any;
-declare const source_task: any;
-declare const tasks_busy: any;
-declare const load_tasks: any;
-declare const update_tasks: any;
-declare const render: any;
-declare const toast: (message: string) => void;
-declare const ready: Promise<unknown>;
-declare const setup_required_flag: boolean;
-declare const setup_skipped: boolean;
-declare const setup_complete: boolean;
-declare const go: (route: string) => void;
+type WidgetBridge = {
+  route: string; tasks: any[]; mindmap: any; podcastRate: number;
+  video: any; videoIndex: number; sourceTask: string; tasksBusy: boolean;
+  setupOpen: boolean; ready: Promise<unknown>; loadTasks: () => Promise<unknown>;
+  render: (options: {keep: boolean}) => void; toast: (message: string) => void; go: (route: string) => void;
+};
+const widgets = () => (window as Window & {__pagelmWidgets?: WidgetBridge}).__pagelmWidgets;
 
 const reduced = () => {
   try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
@@ -51,9 +39,9 @@ const reduced = () => {
 const read = <T>(getter: () => T, fallback: T): T => {
   try { const value = getter(); return value === undefined || value === null ? fallback : value; } catch { return fallback; }
 };
-const notify = (message: string) => { try { toast(message); } catch {} };
+const notify = (message: string) => { try { widgets()?.toast(message); } catch {} };
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string));
-const route = () => read(() => state.route, '') as string;
+const route = () => read(() => widgets()?.route, '') as string;
 const raf = (fn: () => void) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => fn()) : window.setTimeout(fn, 16));
 
 const mounted = new Map<string, Instance>();
@@ -130,7 +118,7 @@ function syncHub() {
 /* Planner: Zag.js tabs + FullCalendar                                 */
 /* ------------------------------------------------------------------ */
 function planner_events() {
-  const tasks = read(() => server_tasks, []) as any[];
+  const tasks = read(() => widgets()?.tasks, []) as any[];
   const events: any[] = [];
   for (const task of Array.isArray(tasks) ? tasks : []) {
     if (!task || typeof task !== 'object') continue;
@@ -353,7 +341,7 @@ function syncMindmap() {
   const mindmap = document.querySelector('#main .mindmap') as HTMLElement | null;
   const actions = document.querySelector('#main .map-actions');
   if (!mindmap || !actions) { unmount('markmap'); return; }
-  const map = read(() => generated_map, null);
+  const map = read(() => widgets()?.mindmap, null);
   if (!map || !Array.isArray(map.branches) || !map.branches.length) { unmount('markmap'); return; }
   const narrow = window.innerWidth < 900;
   let panel = document.querySelector('#main .studio-markmap') as HTMLElement | null;
@@ -554,9 +542,9 @@ function library_upload_section(section: HTMLElement, task: string): Cleanup {
     if (!successful) return;
     finished++;
     void (async () => {
-      try { await load_tasks(); } catch {}
+      try { await widgets()?.loadTasks(); } catch {}
       if (route() === 'library') {
-        try { render({ keep: true }); } catch {}
+        try { widgets()?.render({ keep: true }); } catch {}
       }
       notify(`Uploaded ${successful} file${successful === 1 ? '' : 's'}${failed ? ` · ${failed} failed` : ''}.`);
     })();
@@ -604,7 +592,7 @@ function library_upload_section(section: HTMLElement, task: string): Cleanup {
     input.click();
   };
 
-  const can_upload = () => section.isConnected && route() === 'library' && !read(() => tasks_busy, false) && read(() => source_task, '') === task;
+  const can_upload = () => section.isConnected && route() === 'library' && !read(() => widgets()?.tasksBusy, false) && read(() => widgets()?.sourceTask, '') === task;
   const click_capture = (event: MouseEvent) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -673,7 +661,7 @@ function syncLibrary() {
   });
 
   const intake = shell.querySelector('.source-intake') as HTMLElement | null;
-  const task = String(read(() => source_task, '') || '');
+  const task = String(read(() => widgets()?.sourceTask, '') || '');
   if (intake && task) mount('library-upload', intake, () => library_upload_section(intake, task));
   else unmount('library-upload');
 }
@@ -718,7 +706,7 @@ function syncPodcast() {
         backend: 'MediaElement',
         hideScrollbar: true
       });
-      const rate = Number(read(() => podcast_rate, 1));
+      const rate = Number(read(() => widgets()?.podcastRate, 1));
       wavesurfer.on('loading', (percent: number) => { status.textContent = `Loading audio… ${Math.round(Number(percent) || 0)}%`; });
       wavesurfer.on('ready', () => {
         try { if (Number.isFinite(rate) && rate > 0) wavesurfer.setPlaybackRate(rate); } catch {}
@@ -759,7 +747,7 @@ function close_reveal() {
 }
 
 async function open_reveal() {
-  const data = read(() => video_data, null);
+  const data = read(() => widgets()?.video, null);
   if (!data || !Array.isArray(data.slides) || !data.slides.length) { notify('Generate a video overview first.'); return; }
   if (reveal_overlay) close_reveal();
   const overlay = document.createElement('div');
@@ -814,7 +802,7 @@ async function open_reveal() {
     });
     reveal_instance = instance;
     await instance.initialize();
-    const start = Math.max(0, Math.min(data.slides.length - 1, Number(read(() => video_index, 0)) || 0));
+    const start = Math.max(0, Math.min(data.slides.length - 1, Number(read(() => widgets()?.videoIndex, 0)) || 0));
     if (start > 0) instance.slide(start);
   } catch (error) {
     console.warn('[studio-ui] reveal failed', error);
@@ -914,7 +902,7 @@ function startWorkspaceTour() {
 function syncWorkspaceTour() {
   let seen = false;
   try { seen = localStorage.getItem(TOUR_KEY) === 'done'; } catch {}
-  const setupOpen = read(() => setup_required_flag && !setup_skipped && !setup_complete, true);
+  const setupOpen = read(() => widgets()?.setupOpen, true);
   if (tour_started || !shouldStartTour({ ready: workspace_ready, setupOpen, seen })) return;
   if (!document.getElementById('main')?.children.length || !document.getElementById('overlay')?.hasAttribute('hidden')) return;
   tour_started = startWorkspaceTour();
@@ -948,12 +936,12 @@ function start() {
     observer.observe(document.body, { childList: true, subtree: true });
   }
   sync();
-  const workspace = read(() => ready, null);
+  const workspace = read(() => widgets()?.ready, null);
   if (workspace) workspace.then(() => { workspace_ready = true; schedule(); }).catch(() => {});
 }
 document.addEventListener('click', event => {
   if (!(event.target as Element | null)?.closest?.('[data-action="workspace-tour"]')) return;
-  go('learn');
+  widgets()?.go('learn');
   raf(() => { if (!startWorkspaceTour()) notify('Could not start the tour.'); });
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(); });

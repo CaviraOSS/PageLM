@@ -23,3 +23,10 @@ public/workspace-preview/refine.css
 public/workspace-preview/style.css
 public/workspace-preview/vendor/studio-ui.css
 public/workspace-preview/vendor/studio-ui.js
+
+# Generated compatibility bundles (sources live in the App Router).
+public/workspace-preview/app.js
+public/workspace-preview/live.js
+public/workspace-preview/amoled.js
+
+/src/app/(workspace)/_runtime/runtime.generated.js

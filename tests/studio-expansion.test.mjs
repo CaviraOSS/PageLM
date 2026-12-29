@@ -30,16 +30,19 @@ test('podcast API supports formats, lengths and saved episode metadata', () => {
 });
 
 test('studio hub is React-owned and expanded tools remain wired in live.js', () => {
-  const live = read('public/workspace-preview/live.js');
-  const studio = read('src/app/workspace/StudioPage.tsx');
+  const live = read('src/app/(workspace)/_runtime/live.js');
+  const studio = read('src/app/(workspace)/workspace/studio/StudioPage.tsx');
   for (const needle of ['studioGroups', 'studioToolSearch', 'studioToolCount', 'data-studio-category']) assert.ok(studio.includes(needle), needle);
   assert.match(live, /studioPageModel = /);
   for (const needle of [
     'podcast_styles_ui', 'podcast_lengths_ui', 'data-podcast-rate', 'data-podcast-copy-transcript',
     'data-podcast-download-transcript', 'podcastTranscriptSearch', 'podcastLibrarySearch',
     'data-open-podcast', '/podcast/${encodeURIComponent(id)}',
-    'data-map-copy-outline', 'data-map-download-outline', 'mindmap_outline'
+    'mindmap_outline'
   ]) assert.ok(live.includes(needle), `live.js should include ${needle}`);
+  const map = read('src/app/(workspace)/workspace/mindmap/MindmapPage.tsx');
+  assert.match(map, /data-map-copy-outline/);
+  assert.match(map, /data-map-download-outline/);
   const post = live.slice(live.indexOf("fetch('/podcast'"), live.indexOf("fetch('/podcast'") + 260);
   assert.match(post, /JSON\.stringify\(\{ topic, style, length \}\)/);
 });

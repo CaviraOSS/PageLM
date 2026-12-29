@@ -1143,17 +1143,7 @@ studioPageModel = () => ({
   setFilters: (query, category) => { studio_query = query; studio_category = category; },
   go: route => go(route)
 });
-views.quiz = () => {
-  const q = state.quiz, item = quiz_items[q.index];
-  const form = `<form id="liveQuizForm" class="inline-form card-generator"><input name="topic" aria-label="Quiz topic" placeholder="What would you like to practise?" maxlength="4000" value="${esc(quiz_topic)}" required ${quiz_busy ? 'disabled' : ''}><button class="action primary" type="submit" ${quiz_busy ? 'disabled' : ''}>${quiz_busy ? 'Generating…' : 'Generate quiz'}</button></form>`;
-  const problem = quiz_error ? `<p role="alert">${esc(quiz_error)}</p>` : '';
-  if (!item) return page(back() + `<div class="practice-shell practice-quiz">${head('Practice quiz', 'Check your understanding')}${form}${problem}${quiz_busy ? practice_loading('Creating questions…', 5) : practice_empty('quiz', 'No quiz yet', 'Name a topic above. You get multiple-choice questions with a hint and an explanation for each.')}</div>`);
-  const right = i => !!quiz_checked[i] && q.answers[i] === quiz_items[i].correct - 1;
-  const score = quiz_items.filter((_, i) => right(i)).length, pct = Math.round(score / quiz_items.length * 100);
-  if (q.finished) return page(back() + `<div class="practice-shell practice-quiz">${head('Session complete', quiz_topic)}${form}${problem}<div class="result-panel ${practice_moved('quiz', 'done')}"><div class="result-ring" style="--score:${pct}" role="img" aria-label="${pct}% correct"><span aria-hidden="true">${pct}%</span></div><div class="result-copy"><div class="result-number">${score}<span>/${quiz_items.length}</span></div><p>Correct answers</p></div><button class="action secondary" type="button" data-quiz-again>${icon('quiz', 17)}<span>Try again</span></button></div><h2 class="section-title">Review your answers</h2><div class="list quiz-review">${quiz_items.map((item, i) => `<div class="row ${right(i) ? 'is-right' : 'is-wrong'}"><span class="quiz-mark">${icon(right(i) ? 'check' : 'close', 15)}</span><span class="grow"><h3>${esc(item.question)}</h3><p class="quiz-answer">${right(i) ? '' : `You chose: ${esc(quiz_checked[i] ? item.options[q.answers[i]] : 'No answer')}<br>`}Answer: ${esc(item.options[item.correct - 1])}</p><p>${esc(item.explanation)}</p></span></div>`).join('')}</div></div>`);
-  const moved = practice_moved('quiz', q.index), correct = right(q.index);
-  return page(back() + `<div class="practice-shell practice-quiz">${head('Practice quiz', quiz_topic)}${form}${problem}<div class="quiz-counters"><span>Question ${q.index + 1} of ${quiz_items.length}</span><span>${Object.keys(quiz_checked).length} checked</span></div>${ledProgress(quiz_items.length, quiz_items.map((_, i) => !!quiz_checked[i]), 'Questions checked')}<div class="quiz-prompt texture-surface ${moved}"><h2 class="quiz-question">${esc(item.question)}</h2></div><div class="option-list ${moved}">${item.options.map((option, i) => { const mark = !q.checked ? '' : i === item.correct - 1 ? 'correct' : q.answers[q.index] === i ? 'wrong' : ''; return `<button class="option ${q.answers[q.index] === i ? 'selected' : ''} ${mark}" data-pick="${i}" aria-pressed="${q.answers[q.index] === i}" ${q.checked ? 'disabled' : ''}><span class="letter">${mark ? icon(mark === 'correct' ? 'check' : 'close', 15) : String.fromCharCode(65 + i)}</span>${esc(option)}${mark ? `<span class="sr-only">${mark === 'correct' ? 'Correct answer' : 'Your answer, incorrect'}</span>` : ''}</button>`; }).join('')}</div>${q.checked ? `<div class="feedback ${correct ? 'is-right' : 'is-wrong'}" role="status"><b>${correct ? 'Correct' : 'Not quite'}</b>${esc(item.explanation)}</div>` : q.hint ? `<div class="feedback" role="status"><b>Hint</b>${esc(item.hint)}</div>` : ''}<div class="bottom-actions">${button('Previous', 'quiz-prev', 'left', 'secondary', q.index === 0 ? 'disabled' : '')}${q.checked ? '' : button(q.hint ? 'Hide hint' : 'Hint', 'quiz-hint', 'info', 'secondary')}${q.checked ? button(q.index === quiz_items.length - 1 ? 'See results' : 'Next question', 'quiz-next', 'right', 'primary') : button('Check answer', 'quiz-check', 'check', 'primary', q.answers[q.index] === undefined ? 'disabled' : '')}</div></div>`);
-};
+views.quiz = () => '';
 document.addEventListener('click', event => {
   if (state.route !== 'quiz' || !event.target.closest?.('[data-quiz-again]')) return;
   state.quiz = { index: 0, answers: {}, checked: false, finished: false, hint: false };
@@ -2608,18 +2598,13 @@ action = name => {
   before_transcript_action(name);
 };
 document.addEventListener('input', event => { if (event.target.id === 'liveTranscriptText') transcript_text = event.target.value; });
-document.addEventListener('change', event => {
-  const target = event.target;
-  if (target.form?.id !== 'liveTranscriptForm' || target.name !== 'recording') return;
-  const file = target.files?.[0];
+const select_transcript_file = file => {
   if (!file) return;
   if (!file.size || file.size > 10 * 1024 * 1024 || !/^(audio|video)\//.test(file.type)) { recording = null; transcript_error = 'Choose a non-empty audio or video file up to 10 MB.'; }
   else { recording = file; transcript_error = ''; }
   render({ keep: true });
-});
-document.addEventListener('submit', event => {
-  if (event.target.id !== 'liveTranscriptForm') return;
-  event.preventDefault();
+};
+const submit_transcript = () => {
   if (!recording || transcript_busy) return;
   const file = recording; transcript_busy = true; transcript_error = ''; render({ keep: true });
   void (async () => {
@@ -2639,6 +2624,21 @@ document.addEventListener('submit', event => {
     } catch (error) { transcript_error = error instanceof Error ? error.message : 'Could not transcribe this recording.'; }
     finally { transcript_busy = false; if (state.route === 'transcript') render({ keep: true }); }
   })();
+};
+const transcript_model = () => ({
+  text: transcript_text, filename: recording?.name || '', busy: transcript_busy, done: transcript_done,
+  error: transcript_error, notice: transcript_notice, materials: transcript_materials,
+  back: () => go('practice'), selectFile: select_transcript_file, submit: submit_transcript,
+  setText: text => { transcript_text = text; window.__pagelmWorkspace?.transcribe(transcript_model()); },
+  exportText: () => action('export-transcript')
+});
+document.addEventListener('change', event => {
+  if (window.__pagelmWorkspace || event.target.form?.id !== 'liveTranscriptForm' || event.target.name !== 'recording') return;
+  select_transcript_file(event.target.files?.[0]);
+});
+document.addEventListener('submit', event => {
+  if (window.__pagelmWorkspace || event.target.id !== 'liveTranscriptForm') return;
+  event.preventDefault(); submit_transcript();
 });
 if (state.route === 'notes' && !tasks_loaded) void load_tasks().then(() => render({ keep: true })).catch(() => { tasks_error = 'Could not load planner attachments.'; render({ keep: true }); });
 
@@ -2649,35 +2649,22 @@ const mindmap_outline = () => {
   generated_map.branches.forEach((branch, index) => lines.push(`${index + 1}. ${branch.title}`, `   ${branch.description}`, ''));
   return lines.join('\n').trim() + '\n';
 };
-views.mindmap = () => {
-  const current = generated_map?.branches[state.map];
-  const total = generated_map?.branches.length || 0;
-  const actions = generated_map ? `<div class="map-actions"><button class="action secondary" type="button" data-map-copy-outline>${icon('notes', 16)}<span>Copy outline</span></button><button class="action secondary" type="button" data-map-download-outline>${icon('download', 16)}<span>Download outline</span></button></div>` : '';
-  const nav = `<div class="studio-actions"><button class="action secondary" type="button" data-map="${Math.max(0, state.map - 1)}" ${state.map <= 0 ? 'disabled' : ''}>Previous</button><button class="action secondary" type="button" data-map="${Math.min(total - 1, state.map + 1)}" ${state.map >= total - 1 ? 'disabled' : ''}>Next</button></div>`;
-  const wide = total - (total <= 3 ? 0 : [0, 4, 2][total % 3]);
-  return page(back() + head('Mind map', 'Turn a topic into connected concepts and a reviewable outline', actions) + `<form id="liveMapForm" class="inline-form"><input name="topic" aria-label="Mind map topic" placeholder="What would you like to map?" maxlength="4000" value="${esc(map_topic)}" required ${map_busy ? 'disabled' : ''}><button class="action primary" type="submit" ${map_busy ? 'disabled' : ''}>${map_busy ? 'Generating…' : 'Generate map'}</button></form>${map_error ? `<p role="alert">${esc(map_error)}</p>` : ''}${map_busy ? practice_loading('Mapping concepts…', 4) : generated_map ? `<div class="mindmap"><div class="map-center texture-surface"><span>${esc(generated_map.topic)}</span><small>${esc(generated_map.summary)}</small></div>${generated_map.branches.map((branch, i) => `<button class="map-node ${i === state.map ? 'selected' : ''} ${i >= wide ? 'wide' : ''}" data-map="${i}" aria-pressed="${i === state.map}"><strong>${esc(branch.title)}</strong><small>${esc(branch.description)}</small></button>`).join('')}</div><div class="map-detail ${practice_moved('map', state.map)}"><div class="map-detail-copy" aria-live="polite"><span class="map-progress">Branch ${Math.min(total, Math.max(1, state.map + 1))} of ${total}</span><strong>${esc(current?.title || generated_map.topic)}</strong><p>${esc(current?.description || generated_map.summary)}</p></div>${nav}</div>` : practice_empty('map', 'No map yet', 'Name a topic above to see its main ideas and how they connect.')}`);
-};
-document.addEventListener('click', event => {
-  const button = event.target?.closest?.('button');
-  if (!button) return;
-  if (button.dataset && 'mapCopyOutline' in button.dataset) {
+views.mindmap = () => '';
+const copy_mindmap = () => {
     const text = mindmap_outline();
     if (!text) return;
     if (!navigator.clipboard?.writeText) { toast('Clipboard is unavailable in this browser.'); return; }
     void navigator.clipboard.writeText(text).then(() => toast('Outline copied.')).catch(() => toast('Could not copy the outline.'));
-    return;
-  }
-  if (button.dataset && 'mapDownloadOutline' in button.dataset) {
+
+};
+const download_mindmap = () => {
     if (!generated_map) return;
     const name = generated_map.topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'mindmap';
     download_text_file(`${name}-outline.txt`, mindmap_outline());
-  }
-});
-document.addEventListener('input', event => { if (event.target.form?.id === 'liveMapForm' && event.target.name === 'topic') map_topic = event.target.value; });
-document.addEventListener('submit', event => {
-  if (event.target.id !== 'liveMapForm') return;
-  event.preventDefault();
-  const topic = String(new FormData(event.target).get('topic') || '').trim();
+
+};
+const generate_mindmap = topic => {
+  topic = String(topic || '').trim();
   if (!topic || map_busy) return;
   map_topic = topic; map_busy = true; map_error = ''; render({ keep: true });
   void (async () => {
@@ -2691,7 +2678,7 @@ document.addEventListener('submit', event => {
     } catch (error) { map_error = error instanceof Error ? error.message : 'Could not create the mind map.'; }
     finally { map_busy = false; if (state.route === 'mindmap') render({ keep: true }); }
   })();
-});
+};
 
 const podcast_styles_ui = [
   ['explainer', 'Explainer', 'Clear, structured walkthrough of the core ideas'],
@@ -2871,21 +2858,7 @@ views.companion = () => {
   const turns = companion_turns.map((turn, i) => `<article class="lesson"><h3>${esc(turn.question)}</h3><p>${esc(turn.result.answer)}</p>${turn.result.flashcards.length ? `<h3>Suggested flashcards</h3>${turn.result.flashcards.map((card, j) => `<div class="notice"><p><strong>${esc(card.q)}</strong><br>${esc(card.a)}<br><button class="action secondary" data-live-companion-card="${i}:${j}" ${companion_busy || turn.saved.includes(j) ? 'disabled' : ''}>${turn.saved.includes(j) ? 'Saved' : 'Save card'}</button></p></div>`).join('')}` : ''}</article>`).join('');
   return page(back() + head('Study companion', 'Ask questions grounded in your study material') + `<div class="lesson companion-intro texture-surface"><div><h2>Study alongside your material</h2><p>Answers may still contain mistakes.</p></div></div><form id="liveCompanionForm" class="live-card-form"><label>Study material<select name="mode" ${companion_busy ? 'disabled' : ''}><option value="text" ${companion_mode === 'text' ? 'selected' : ''}>Pasted text</option><option value="file" ${companion_mode === 'file' ? 'selected' : ''}>Planner attachment</option></select></label>${material}<label>Question<textarea name="question" class="editor" maxlength="10000" placeholder="Ask about your material…" ${companion_busy ? 'disabled' : ''}>${esc(companion_question)}</textarea></label><button class="action primary" type="submit" ${companion_busy ? 'disabled' : ''}>${companion_busy ? 'Working…' : 'Ask companion'}</button></form>${companion_error ? `<p role="alert">${esc(companion_error)}</p>` : ''}${turns || '<p>Choose material and ask your first question.</p>'}`);
 };
-document.addEventListener('input', event => {
-  const target = event.target;
-  if (target.form?.id !== 'liveCompanionForm') return;
-  if (target.name === 'question') companion_question = target.value;
-  if (target.name === 'source') { state.companion = target.value; companion_turns = []; }
-});
-document.addEventListener('change', event => {
-  const target = event.target;
-  if (target.form?.id !== 'liveCompanionForm') return;
-  if (target.name === 'mode') { companion_mode = target.value; companion_turns = []; render({ keep: true }); }
-  if (target.name === 'file') { companion_file = target.value; companion_turns = []; }
-});
-document.addEventListener('submit', event => {
-  if (event.target.id !== 'liveCompanionForm') return;
-  event.preventDefault();
+const submit_companion = () => {
   const question = companion_question.trim();
   if (companion_busy || !question || (companion_mode === 'text' ? !state.companion.trim() : !companion_file)) return;
   const history = companion_turns.flatMap(turn => [{ role: 'user', content: turn.question }, { role: 'assistant', content: turn.result.answer.slice(0, 10000) }]).slice(-20);
@@ -2905,13 +2878,12 @@ document.addEventListener('submit', event => {
     } catch (error) { companion_error = error instanceof Error ? error.message : 'Could not answer.'; }
     finally { companion_busy = false; if (state.route === 'companion') render({ keep: true }); }
   })();
-});
-document.addEventListener('click', event => {
-  const button = event.target.closest('button'), value = button?.dataset.liveCompanionCard;
-  if (!value || companion_busy) return;
-  const [i, j] = value.split(':').map(Number), turn = companion_turns[i], card = turn?.result.flashcards[j];
+};
+const save_companion_card = (i, j) => {
+  if (companion_busy) return;
+  const turn = companion_turns[i], card = turn?.result.flashcards[j];
   if (!card || turn.saved.includes(j) || !card.q.trim() || !card.a.trim()) return;
-  companion_busy = true;
+  companion_busy = true; render({ keep: true });
   void (async () => {
     try {
       const tag = (card.tags.find(item => item.trim()) || turn.result.topic.trim() || 'Study companion').slice(0, 200);
@@ -2921,7 +2893,44 @@ document.addEventListener('click', event => {
     } catch { companion_error = 'Could not save the card.'; }
     finally { companion_busy = false; if (state.route === 'companion') render({ keep: true }); }
   })();
+};
+
+const companion_model = () => ({
+  source: state.companion, mode: companion_mode, file: companion_file, question: companion_question,
+  busy: companion_busy, error: companion_error, sourcesError: tasks_error, sources: state.sources, turns: companion_turns,
+  back: () => go('practice'), submit: submit_companion, saveCard: save_companion_card,
+  change: (field, value) => {
+    if (field === 'question') companion_question = value;
+    if (field === 'source') { state.companion = value; companion_turns = []; }
+    if (field === 'mode') { companion_mode = value; companion_turns = []; }
+    if (field === 'file') { companion_file = value; companion_turns = []; }
+    window.__pagelmWorkspace?.companion(companion_model());
+  }
 });
+const quiz_model = () => ({
+  topic: quiz_topic, busy: quiz_busy, error: quiz_error, items: quiz_items,
+  index: state.quiz.index, answers: state.quiz.answers, checked: state.quiz.checked, checkedItems: quiz_checked,
+  finished: state.quiz.finished, hint: state.quiz.hint, moved: practice_moved('quiz', state.quiz.finished ? 'done' : state.quiz.index),
+  back: () => go('practice'), setTopic: topic => { quiz_topic = topic; window.__pagelmWorkspace?.quiz(quiz_model()); },
+  generate: () => generate_quiz(quiz_topic),
+  pick: option => { if (!state.quiz.checked) { state.quiz.answers[state.quiz.index] = option; save(); render(); } },
+  action: name => quizAction(name),
+  again: () => { state.quiz = { index: 0, answers: {}, checked: false, finished: false, hint: false }; quiz_checked = {}; studio_quiz_recorded = ''; render({ resetScroll: true }); }
+});
+const mindmap_model = () => ({
+  topic: map_topic, busy: map_busy, error: map_error, map: generated_map, index: state.map,
+  moved: practice_moved('map',state.map), back: () => go('practice'),
+  setTopic: topic => { map_topic = topic; window.__pagelmWorkspace?.mindmap(mindmap_model()); },
+  generate: () => generate_mindmap(map_topic), select: index => { state.map=index; render(); },
+  copy: copy_mindmap, download: download_mindmap
+});
+renderMigratedTool = route => {
+  if (route === 'transcript') { window.__pagelmWorkspace.transcribe(transcript_model()); return true; }
+  if (route === 'companion') { window.__pagelmWorkspace.companion(companion_model()); return true; }
+  if (route === 'quiz') { window.__pagelmWorkspace.quiz(quiz_model()); return true; }
+  if (route === 'mindmap') { window.__pagelmWorkspace.mindmap(mindmap_model()); return true; }
+  return false;
+};
 if (state.route === 'companion' && !tasks_loaded) void load_tasks().then(() => render({ keep: true })).catch(() => { tasks_error = 'Could not load planner attachments.'; render({ keep: true }); });
 
 let exam_definitions = [], exam_selected = '', exam_data = null, exam_loading = false, exam_loaded = false, exam_busy = false, exam_error = '';
@@ -5448,7 +5457,7 @@ render = (options = {}) => {
   if (setup_required_flag && !setup_skipped && !setup_complete) {
     if (typeof renderNav === 'function') renderNav('Setup');
     window.__pagelmWorkspace?.clearPage();
-    $('main').innerHTML = setup_markup();
+    (window.__pagelmWorkspace?$('legacyPage'):$('main')).innerHTML = setup_markup();
     return;
   }
   before_setup_render(options);
@@ -5572,3 +5581,21 @@ render = (options = {}) => {
   mount_chat_loaders();
 };
 if (typeof document !== 'undefined') mount_chat_loaders();
+
+// Explicit read/action boundary for the existing third-party widget adapters.
+window.__pagelmWidgets = {
+  get route() { return state.route; },
+  get tasks() { return server_tasks; },
+  get mindmap() { return generated_map; },
+  get podcastRate() { return podcast_rate; },
+  get video() { return video_data; },
+  get videoIndex() { return video_index; },
+  get sourceTask() { return source_task; },
+  get tasksBusy() { return tasks_busy; },
+  get setupOpen() { return setup_required_flag && !setup_skipped && !setup_complete; },
+  get ready() { return ready; },
+  loadTasks: () => load_tasks(),
+  render: options => render(options),
+  toast: message => toast(message),
+  go: route => go(route)
+};

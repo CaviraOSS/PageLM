@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const app = read('src/app/page.tsx');
+const app = read('src/app/(workspace)/_components/WorkspaceShell.tsx');
 
 test('first-party workspace and embedded styles are built by Tailwind without Preflight', () => {
   const entries = [...app.matchAll(/href="\/workspace-preview\/([\w/-]+\.css)"/g)]

@@ -187,7 +187,7 @@ test('routes, chats flag, wizard, styling and docs are wired', () => {
   const setup_route = read('src/app/api/v1/setup/route.ts');
   const discover_route = read('src/app/api/v1/setup/discover/route.ts');
   const chats_route = read('src/app/chats/[[...id]]/route.ts');
-  const live = read('public/workspace-preview/live.js');
+  const live = read('src/app/(workspace)/_runtime/live.js');
   const css = read('public/workspace-preview/style.css');
   const env = read('.env.example');
   const readme = read('README.md');
@@ -196,7 +196,7 @@ test('routes, chats flag, wizard, styling and docs are wired', () => {
   assert.match(setup_route, /export async function POST/);
   assert.match(discover_route, /allowed\(req\)/);
   assert.match(chats_route, /setupRequired/);
-  const page_shell = read('src/app/page.tsx');
+  const page_shell = read('src/app/(workspace)/_components/WorkspaceShell.tsx');
   for (const needle of ['/api/v1/setup', '/api/v1/setup/discover', 'liveSetupForm', 'setup-provider', 'setup-provider-grid', 'setup-provider-mark', 'setup-provider-check', 'liveSetupProviderSearch', 'setup-model-list', 'setup-field-grid', 'pixel-loader', 'inline-loading', 'data-setup-action', 'views.models']) {
     assert.ok(live.includes(needle), `live.js should include ${needle}`);
   }
