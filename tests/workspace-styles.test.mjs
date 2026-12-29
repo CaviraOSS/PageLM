@@ -26,7 +26,7 @@ test('Sessions and Sources use a scoped black palette while Studio keeps its own
   const scope = css.match(/#main \.page-scroll:has\(\.session-stack, \.sources-shell\)\s*\{([^}]+)\}/)?.[1];
   assert.ok(scope, 'Sessions and Sources need a shared route-local palette');
   assert.match(scope, /--workspace-surface:\s*#000\b/);
-  assert.match(scope, /--workspace-control:\s*#070707\b/);
+  assert.match(scope, /--workspace-control:\s*#000\b/);
   assert.doesNotMatch(css, /:has\(\.sources-shell, \.studio-toolbar\)/);
   assert.match(css, /:has\(\.studio-toolbar\)\s*\{\s*--workspace-surface:\s*#141416\b/);
 });

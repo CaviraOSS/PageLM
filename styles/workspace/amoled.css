@@ -1920,7 +1920,7 @@ input[type="range"] { accent-color: #c9cef0; }
 }
 #main .page-scroll:has(.session-stack, .sources-shell) {
   --workspace-surface: #000;
-  --workspace-control: #070707;
+  --workspace-control: #000;
   --workspace-hover: #101010;
   --workspace-edge: #1d1d1d;
   --workspace-button-edge: #252525;
