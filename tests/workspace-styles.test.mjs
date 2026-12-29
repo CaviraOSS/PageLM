@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -54,4 +55,32 @@ test('session chat suppresses only the material while Studio has color-coded sho
   assert.match(live, /podcast_topic=topic;podcast_create_request\+\+/);
   assert.match(live, /function unified_provider_grid\(/);
   assert.match(live, /model_picker_list_markup\(\)\s*\{\s*const providers = models_providers\(\)\.filter/);
+});
+
+
+test('settings provider picker has one entry per provider and opens capability-specific configuration', () => {
+  const live = read('src/app/(workspace)/_runtime/live.js');
+  const code = live.slice(live.indexOf('function settings_provider_entries()'), live.indexOf('function settings_providers_markup()'));
+  const ctx = vm.createContext({
+    setup_providers_list: [{id:'openai',label:'OpenAI',configured:true},{id:'ollama',label:'Ollama'}],
+    tts_data: {providers:[{id:'openai',label:'OpenAI',configured:true},{id:'gradium',label:'Gradium'},{id:'eleven',label:'ElevenLabs'}]},
+    setup_provider_id: 'openai', settings_audio_selected:'', settings_provider_picker_open:false, setup_provider_filter:'', tts_error:'',
+    esc:String, setup_provider_mark:()=>'', icon:()=>''
+  });
+  vm.runInContext(code, ctx);
+  assert.equal(vm.runInContext('settings_provider_entries().length',ctx),4);
+  const markup=vm.runInContext('unified_provider_grid()',ctx);
+  assert.match(markup,/aria-expanded="false"/);
+  assert.equal((markup.match(/data-setup-provider="openai"/g)||[]).length,1);
+  assert.doesNotMatch(markup,/data-tts-provider="openai"/);
+  assert.match(markup,/class="setup-provider-filter"/);
+  assert.match(vm.runInContext('settings_provider_modes_markup()',ctx),/data-tts-provider="openai"/);
+  vm.runInContext("settings_audio_selected='eleven';settings_provider_picker_open=true;setup_provider_filter='elevenlabs'",ctx);
+  const audioMarkup=vm.runInContext('unified_provider_grid()',ctx);
+  assert.match(audioMarkup,/aria-expanded="true"/);
+  assert.match(audioMarkup,/aria-checked="true"[^>]+data-tts-provider="eleven"/);
+  assert.match(audioMarkup,/data-total="4">1\/4/);
+  const css=read('styles/workspace/amoled.css');
+  assert.match(css,/\.settings-provider-catalog \.setup-provider-grid \{[^}]*max-height:none; overflow:visible/);
+  assert.match(css,/\.settings-provider-catalog \.setup-provider-filter \{[^}]*width:100%/);
 });

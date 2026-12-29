@@ -4398,12 +4398,16 @@ async function save_task_choice(task_id, payload) {
   }
 }
 
+let settings_provider_picker_open = false, settings_task_models_open = false, settings_audio_advanced_open = false;
 let settings_audio_selected = '', tts_catalog = null, tts_discovering = false, tts_activate = true, tts_transcription = false;
 let tts_data = null, tts_loaded = false, tts_loading = false, tts_busy = false, tts_error = '', tts_provider_id = '', tts_values = {};
 function tts_provider_meta(id = tts_provider_id) {
   return (tts_data?.providers || []).find(item => item.id === id) || null;
 }
-document.addEventListener('input', event => { if (event.target.closest?.('#liveTtsForm')) sync_tts_fields(); });
+document.addEventListener('input', event => {
+  if (event.target.closest?.('#liveTtsForm')) sync_tts_fields();
+  if (['liveSetupApiKey','liveSetupBaseUrl','liveSetupModel'].includes(event.target.id)) sync_setup_fields();
+});
 function reset_tts_values(meta = tts_provider_meta()) {
   tts_values = {}; tts_catalog = null;
   tts_activate = tts_data?.active===meta?.id;
@@ -4495,29 +4499,56 @@ function tts_settings_markup() {
     if(field.key==='ELEVEN_STT_MODEL')return (tts_catalog?.models||[]).filter(model=>model.mode==='stt');
     return [];
   };
-  const fields=meta.fields.map(field=>{
+  const fieldMarkup=field=>{
     const value=tts_values[field.key]??(field.secret?'':meta.values?.[field.key]||'');
     const saved=field.secret&&meta.values?.[field.key+'Set'];
     const list=options(field),listId='audioField-'+field.key;
     return '<label class="setup-field"><span>'+esc(field.label||field.key)+'</span><input type="'+(field.secret?'password':'text')+'" name="'+esc(field.key)+'" data-tts-field="'+esc(field.key)+'" value="'+esc(value)+'" placeholder="'+esc(saved?'Saved — leave blank to keep':field.placeholder||'')+'" autocomplete="'+(field.secret?'new-password':'off')+'" '+(list.length?'list="'+listId+'"':'')+' '+(tts_busy?'disabled':'')+'>'+ (list.length?'<datalist id="'+listId+'">'+list.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.name)+'</option>').join('')+'</datalist>':'')+'<small class="setup-field-hint">'+esc(field.hint||(saved?'A key is already saved. Leave blank to keep it.':''))+'</small></label>';
-  }).join('');
-  return '<section class="settings-speech"><div class="setup-section-head"><div class="setup-section-copy"><h3>'+esc(meta.label)+'</h3><p>'+esc(meta.description)+'</p></div></div><form id="liveTtsForm" class="settings-speech-form" autocomplete="off">'+
+  };
+  const advanced=meta.id==='gradium'?meta.fields.filter(field=>!['GRADIUM_API_KEY','GRADIUM_VOICE_A','GRADIUM_VOICE_B'].includes(field.key)):[];
+  const fields=meta.fields.filter(field=>!advanced.includes(field)).map(fieldMarkup).join('');
+  return '<section class="settings-speech"><div class="setup-section-head"><div class="setup-section-copy"><h3>'+esc(meta.id==='gradium'||meta.id==='eleven'?'Audio configuration':'Podcast configuration')+'</h3><p>'+esc(meta.description)+'</p></div></div><form id="liveTtsForm" class="settings-speech-form" autocomplete="off">'+
     (tts_error?'<p role="alert" class="setup-error">'+esc(tts_error)+'</p>':'')+
     (tts_catalog?.remoteError?'<p role="status" class="model-warning">'+esc(tts_catalog.remoteError)+'</p>':'')+
     '<div class="setup-field-grid">'+fields+'</div>'+
+    (advanced.length?'<details id="settingsAudioAdvanced" class="settings-disclosure" '+(settings_audio_advanced_open?'open':'')+'><summary>Advanced options'+icon('chevron',15)+'</summary><div class="setup-field-grid">'+advanced.map(fieldMarkup).join('')+'</div></details>':'')+
     (dual?'<div class="setup-actions"><button class="action secondary" type="button" data-tts-action="discover" '+(tts_discovering?'disabled':'')+'>'+ (tts_discovering?'Fetching…':'Fetch models and voices')+'</button></div>':'')+
     '<label class="audio-use-option"><input id="ttsActivate" type="checkbox" '+(tts_activate?'checked':'')+'> Set as podcast provider on save</label>'+
     (dual?'<label class="audio-use-option"><input id="ttsTranscription" type="checkbox" '+(tts_transcription?'checked':'')+'> Set as transcription provider on save</label>':'')+
     '<div class="setup-actions"><button class="action primary" type="submit" '+(tts_busy||tts_discovering?'disabled':'')+'>'+ (tts_busy?'Saving…':'Save connection')+'</button></div></form></section>';
 }
+// A provider appears once, with capability-specific configuration in its detail view.
+function settings_provider_entries() {
+  const audio=tts_data?.providers||[];
+  const entries=setup_providers_list.map(item=>({...item,text:true,audio:audio.find(provider=>provider.id===item.id)||null}));
+  for(const item of audio) if(!entries.some(entry=>entry.id===item.id)) entries.push({...item,text:false,audio:item,accent:item.id==='gradium'?'#8ee1c6':'#e4e4e4'});
+  return entries.map(item=>({...item,configured:!!(item.configured||item.audio?.configured),capabilities:item.text?(item.audio?'Models · Audio':'Models'):'Audio'}));
+}
+function settings_selected_entry(entries=settings_provider_entries()) {
+  return entries.find(item=>settings_audio_selected?item.audio?.id===settings_audio_selected:item.text&&item.id===setup_provider_id)||null;
+}
 function unified_provider_grid() {
-  const providers=[...setup_providers_list.map(item=>({...item,audio:false})),...(tts_data?.providers||[]).map(item=>({...item,audio:true, label:setup_providers_list.some(text=>text.id===item.id)?item.label+' · audio':item.label}))];
+  const providers=settings_provider_entries(), selected=settings_selected_entry(providers);
   const filter=setup_provider_filter.trim().toLowerCase();
-  const visible=providers.filter(item=>!filter||(item.label+' '+item.id).toLowerCase().includes(filter));
-  return '<section class="setup-section setup-provider-field"><div class="setup-section-head"><div class="setup-section-copy"><h3>Choose a provider</h3><p>Connect chat, image, podcast and transcription providers.</p></div></div><label class="setup-provider-search">'+icon('search',15)+'<input id="liveSetupProviderSearch" type="search" value="'+esc(setup_provider_filter)+'" placeholder="Search providers" aria-label="Search providers"><span class="setup-provider-count" data-total="'+providers.length+'">'+visible.length+'/'+providers.length+'</span></label><div class="setup-provider-grid" role="radiogroup" aria-label="Providers">'+providers.map(item=>{
-    const active=item.audio?settings_audio_selected===item.id:!settings_audio_selected&&setup_provider_id===item.id;
-    return '<button type="button" role="radio" aria-checked="'+active+'" class="setup-provider '+(active?'active':'')+'" '+(item.audio?'data-tts-provider':'data-setup-provider')+'="'+esc(item.id)+'" data-label="'+esc((item.label+' '+item.id).toLowerCase())+'" '+(visible.includes(item)?'':'hidden')+'>'+setup_provider_mark({...item,accent:item.id==='gradium'?'#8ee1c6':item.accent})+'<span class="setup-provider-copy"><strong>'+esc(item.label)+'</strong><small class="'+(item.configured?'ready':'')+'">'+(item.audio?'Audio · ':'')+(item.configured?'Configured':'Needs setup')+'</small></span>'+(active?'<span class="setup-provider-check" aria-hidden="true">✓</span>':'')+'</button>';
-  }).join('')+'<p class="setup-provider-empty" '+(visible.length?'hidden':'')+'>No providers match your search.</p></div></section>';
+  const label=item=>(item.label+' '+item.id+' '+item.capabilities+(item.audio?.id==='eleven'?' elevenlabs':'')).toLowerCase();
+  const visible=providers.filter(item=>!filter||label(item).includes(filter));
+  const ordered=[...providers].sort((a,b)=>Number(b===selected)-Number(a===selected)||Number(b.configured)-Number(a.configured)||a.label.localeCompare(b.label));
+  const expanded=settings_provider_picker_open||!selected;
+  return '<section class="settings-provider-picker"><div class="settings-provider-picker-label"><h3>Provider</h3><span>'+providers.length+' available</span></div>'+
+    '<button type="button" id="settingsProviderToggle" class="settings-provider-toggle" data-settings-provider-toggle aria-expanded="'+expanded+'" aria-controls="settingsProviderCatalog">'+
+    (selected?setup_provider_mark(selected)+'<span class="settings-provider-toggle-copy"><strong>'+esc(selected.label)+'</strong><small>'+esc(selected.capabilities)+' · '+(selected.configured?'Configured':'Needs setup')+'</small></span>':'<span class="settings-provider-toggle-copy"><strong>Choose a provider</strong></span>')+
+    '<span class="settings-provider-toggle-action">'+(expanded?'Close':'Change')+'</span>'+icon('chevron',16)+'</button>'+
+    '<div id="settingsProviderCatalog" class="settings-provider-catalog" '+(expanded?'':'hidden')+'><label class="setup-provider-search" for="liveSetupProviderSearch">'+icon('search',15)+'<input id="liveSetupProviderSearch" class="setup-provider-filter" type="search" value="'+esc(setup_provider_filter)+'" placeholder="Search providers" aria-label="Search providers" autocomplete="off"><span class="setup-provider-count" data-total="'+providers.length+'">'+visible.length+'/'+providers.length+'</span></label>'+
+    (tts_error&&!tts_data?'<p class="settings-inline-error">'+esc(tts_error)+' <button type="button" class="action secondary" data-tts-action="retry">Retry</button></p>':'')+
+    '<div class="setup-provider-grid" role="radiogroup" aria-label="Providers">'+ordered.map(item=>{
+      const active=item===selected;
+      return '<button type="button" role="radio" aria-checked="'+active+'" class="setup-provider '+(active?'active':'')+'" '+(item.text?'data-setup-provider':'data-tts-provider')+'="'+esc(item.id)+'" data-label="'+esc(label(item))+'" '+(visible.includes(item)?'':'hidden')+'>'+setup_provider_mark(item)+'<span class="setup-provider-copy"><strong>'+esc(item.label)+'</strong><small class="'+(item.configured?'ready':'')+'">'+esc(item.capabilities)+' · '+(item.configured?'Configured':'Needs setup')+'</small></span>'+(active?'<span class="setup-provider-check" aria-hidden="true">✓</span>':'')+'</button>';
+    }).join('')+'<p class="setup-provider-empty" '+(visible.length?'hidden':'')+'>No providers match your search.</p></div></div></section>';
+}
+function settings_provider_modes_markup() {
+  const selected=settings_selected_entry();
+  if(!selected?.text||!selected.audio)return '';
+  return '<div class="settings-provider-modes" role="group" aria-label="Provider capabilities"><button type="button" data-setup-provider="'+esc(selected.id)+'" aria-pressed="'+!settings_audio_selected+'">Chat &amp; models</button><button type="button" data-tts-provider="'+esc(selected.audio.id)+'" aria-pressed="'+!!settings_audio_selected+'">Podcast audio</button></div>';
 }
 function settings_providers_markup() {
   if ((setup_loading || !setup_loaded) && !setup_providers_list.length) {
@@ -4527,14 +4558,15 @@ function settings_providers_markup() {
     return `<div class="settings-providers" id="settingsProvidersPanel" role="tabpanel" aria-labelledby="settingsTabProviders"><div class="setup-error" role="alert">${icon('info', 15)}<span>${esc(setup_error)}</span></div><div class="setup-actions"><button type="button" class="action primary" data-setup-action="retry">${icon('right', 16)}<span>Try again</span></button></div></div>`;
   }
   return `<div class="settings-providers" id="settingsProvidersPanel" role="tabpanel" aria-labelledby="settingsTabProviders">
-    <p class="settings-tab-lead">Connect providers, update API keys and endpoints, and choose the model PageLM uses in chat.</p>
+    <h2 class="settings-page-title">AI providers</h2>
     ${settings_current_model_markup()}
     ${unified_provider_grid()}
+    ${settings_provider_modes_markup()}
     ${settings_audio_selected ? tts_settings_markup() : `<form id="liveSettingsProviderForm" class="settings-provider-form" autocomplete="off">
       ${setup_loading ? `<div class="inline-loading" role="status">${pixel_loader_markup()}<span>Refreshing provider options…</span></div>` : ''}
       ${setup_form_fields(true,true)}
     </form>${settings_provider_models_markup()}`}
-    ${settings_task_models_markup()}
+    <details id="settingsTaskModelsDisclosure" class="settings-disclosure settings-task-disclosure" ${settings_task_models_open?'open':''}><summary>Task model preferences${icon('chevron',15)}</summary>${settings_task_models_markup()}</details>
   </div>`;
 }
 function draw_settings_providers_dialog() {
@@ -4543,7 +4575,20 @@ function draw_settings_providers_dialog() {
   panel.setAttribute('aria-label', 'Settings');
   panel.setAttribute('data-dialog', 'settings');
   panel.setAttribute('data-settings-tab', 'providers');
+  const previous=$('settingsProvidersPanel'), scroll=previous?.scrollTop||0;
+  const focused=document.activeElement;
+  const focusId=previous?.contains?.(focused)?focused.id:'';
+  const focusField=previous?.contains?.(focused)?focused.dataset?.ttsField:'';
+  const taskDetails=$('settingsTaskModelsDisclosure'), advancedDetails=$('settingsAudioAdvanced');
+  if(taskDetails)settings_task_models_open=taskDetails.open;
+  if(advancedDetails)settings_audio_advanced_open=advancedDetails.open;
   panel.innerHTML = dialogHead('Settings') + settings_tabs_markup() + settings_providers_markup();
+  if($('settingsProvidersPanel'))$('settingsProvidersPanel').scrollTop=scroll;
+  const next=focusId?$(focusId):focusField?panel.querySelector('[data-tts-field="'+focusField+'"]'):null;
+  if(next&&!next.closest('[hidden]')) {
+    next.focus({preventScroll:true});
+    if(typeof focused.selectionStart==='number')try{next.setSelectionRange(focused.selectionStart,focused.selectionEnd);}catch{}
+  }
 }
 function open_settings_dialog(tab = 'appearance', provider = '', already_drawn = false) {
   settings_tab = ['appearance', 'providers', 'instructions', 'usage', 'cost'].includes(tab) ? tab : 'appearance';
@@ -4563,6 +4608,7 @@ function open_settings_dialog(tab = 'appearance', provider = '', already_drawn =
     void load_usage_data();
     return;
   }
+  settings_provider_picker_open=false; setup_provider_filter='';
   const audioWanted=provider==='elevenlabs'?'eleven':provider==='gradium'?'gradium':'';
   if(audioWanted){settings_audio_selected=audioWanted;tts_provider_id=audioWanted;reset_tts_values();}
   else if(provider)settings_audio_selected='';
@@ -5258,7 +5304,7 @@ function setup_form_fields(connection = false, hideProvider = false) {
     </section>`}
     <section class="setup-section" aria-label="Credentials">
       <div class="setup-section-head">
-        <span class="setup-section-step" aria-hidden="true">2</span>
+        ${hideProvider?'':'<span class="setup-section-step" aria-hidden="true">2</span>'}
         <div class="setup-section-copy"><h3>Connect credentials</h3><p>${credentialHint}</p></div>
       </div>
       <div class="setup-field-grid">
@@ -5275,7 +5321,7 @@ function setup_form_fields(connection = false, hideProvider = false) {
     </section>
     <section class="setup-section" aria-label="Model">
       <div class="setup-section-head">
-        <span class="setup-section-step" aria-hidden="true">3</span>
+        ${hideProvider?'':'<span class="setup-section-step" aria-hidden="true">3</span>'}
         <div class="setup-section-copy"><h3>Choose a model</h3><p>Type a model ID or fetch the list from your provider.</p></div>
         ${setup_models.length ? `<span class="setup-count-badge">${setup_models.length} available</span>` : ''}
       </div>
@@ -5294,7 +5340,7 @@ function setup_form_fields(connection = false, hideProvider = false) {
     <div class="setup-actions">
       <button type="submit" class="action primary setup-continue" ${setup_busy ? 'disabled' : ''}>${setup_busy ? `${pixel_loader_markup()}<span>Saving settings…</span>` : `${icon('check', 16)}<span>${connection ? 'Save connection' : 'Connect and continue'}</span>`}</button>
       ${connection
-        ? '<button type="button" class="action secondary" data-setup-action="cancel-connection">Cancel</button>'
+        ? (hideProvider?'':'<button type="button" class="action secondary" data-setup-action="cancel-connection">Cancel</button>')
         : '<button type="button" class="action secondary" data-setup-action="skip">Skip for now</button>'}
       ${connection && setup_busy ? `<span class="inline-loading" role="status">${pixel_loader_markup()}<span>Saving settings…</span></span>` : ''}
     </div>
@@ -5488,16 +5534,27 @@ if (document.addEventListener) {
   document.addEventListener('click', event => {
     const target = event.target && event.target.closest ? event.target : null;
     if (!target) return;
+    const toggle=target.closest('[data-settings-provider-toggle]');
+    if(toggle?.id==='settingsProviderToggle') {
+      if(setup_busy||setup_discovering||tts_busy||tts_discovering)return;
+      sync_setup_fields();sync_tts_fields();
+      settings_provider_picker_open=toggle.getAttribute('aria-expanded')!=='true';
+      setup_provider_filter='';
+      draw_settings_providers_dialog();
+      if(settings_provider_picker_open)$('liveSetupProviderSearch')?.focus({preventScroll:true});else $('settingsProviderToggle')?.focus({preventScroll:true});
+      return;
+    }
     const ttsProviderButton = target.closest('[data-tts-provider]');
     if (ttsProviderButton) {
-      if(tts_busy||tts_discovering)return;
-      if (ttsProviderButton.dataset.ttsProvider === settings_audio_selected) return;
+      if(tts_busy||tts_discovering||setup_busy||setup_discovering)return;
+      settings_provider_picker_open=false;setup_provider_filter='';
+      if (ttsProviderButton.dataset.ttsProvider === settings_audio_selected) {draw_settings_providers_dialog();$('settingsProviderToggle')?.focus();return;}
       sync_tts_fields();
       tts_provider_id = ttsProviderButton.dataset.ttsProvider || '';
       settings_audio_selected=tts_provider_id; setup_provider_filter='';
       tts_error = '';
       reset_tts_values(tts_provider_meta());
-      draw_settings_providers_dialog();
+      if($('settingsAudioAdvanced'))$('settingsAudioAdvanced').open=false;settings_audio_advanced_open=false;draw_settings_providers_dialog();$('settingsProviderToggle')?.focus();
       return;
     }
     const ttsActionButton = target.closest('[data-tts-action]');
@@ -5508,8 +5565,12 @@ if (document.addEventListener) {
     }
     const providerButton = target.closest('[data-setup-provider]');
     if (providerButton) {
-      if(settings_providers_open()&&(tts_busy||tts_discovering))return;
-      if (!settings_audio_selected && providerButton.dataset.setupProvider === setup_provider_id) return;
+      if(settings_providers_open()&&(tts_busy||tts_discovering||setup_busy||setup_discovering))return;
+      if(settings_providers_open()){settings_provider_picker_open=false;setup_provider_filter='';}
+      if (!settings_audio_selected && providerButton.dataset.setupProvider === setup_provider_id) {
+        if(settings_providers_open()){draw_settings_providers_dialog();$('settingsProviderToggle')?.focus();}
+        return;
+      }
       settings_audio_selected='';
       setup_provider_filter = '';
       apply_setup_provider_defaults(providerButton.dataset.setupProvider, true);
@@ -5519,7 +5580,7 @@ if (document.addEventListener) {
         settings_manual_model = '';
       }
       redraw_provider_ui();
-      if (settings_providers_open()) void load_settings_models(setup_provider_id);
+      if (settings_providers_open()) {$('settingsProviderToggle')?.focus();void load_settings_models(setup_provider_id);}
       return;
     }
     const modelButton = target.closest('[data-setup-model]');

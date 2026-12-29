@@ -2148,3 +2148,138 @@ input[type="range"] { accent-color: #c9cef0; }
 html.session-chat #atmosphere { visibility: hidden; }
 html.session-chat #main { background: #000; }
 #main .page-scroll { background-color: transparent; }
+
+/* Settings: one quiet, monochrome surface with actionable provider navigation. */
+#dialog[data-dialog="settings"] {
+  --settings-line: #202020;
+  --settings-panel: #080808;
+  --settings-field: #0d0d0d;
+  --settings-muted: #959595;
+  grid-template-columns: 184px minmax(0,1fr);
+  width: min(960px,calc(100vw - 40px)) !important;
+  max-width: 960px !important;
+  border-color: #292929 !important;
+  background: #030303 !important;
+  box-shadow: 0 24px 80px #000b !important;
+  color: #ededed;
+}
+#dialog[data-dialog="settings"] > .dialog-head { border-color: var(--settings-line); @apply p-[15px_20px]; }
+#dialog[data-dialog="settings"] > .settings-tabs { background: #050505 !important; border-color: var(--settings-line) !important; @apply p-[12px_9px]; }
+#dialog[data-dialog="settings"] > .settings-tabs button { @apply rounded-[8px] font-[500] text-[13px]; }
+#dialog[data-dialog="settings"] > .settings-tabs > .am-tab-thumb { background:#151515 !important; border-color:#262626 !important; box-shadow:none !important; }
+#dialog[data-dialog="settings"] > [id$="Panel"] {
+  background: #030303 !important;
+  @apply p-[25px_28px_32px];
+  scrollbar-width: thin; scrollbar-color: #2d2d2d transparent;
+  overscroll-behavior: contain;
+}
+#dialog[data-dialog="settings"] .settings-page-title { @apply m-0 text-[23px] font-[650] tracking-[-.035em]; color:#f4f4f4; }
+#dialog[data-dialog="settings"] .settings-providers { @apply grid gap-[18px]; align-content: start; }
+#dialog[data-dialog="settings"] .settings-current-model { @apply p-[10px_12px] rounded-[10px]!; background:#080808 !important; border-color:var(--settings-line) !important; }
+#dialog[data-dialog="settings"] .settings-current-copy > span { color:#969696; text-transform:none; letter-spacing:0; font-weight:500; }
+#dialog[data-dialog="settings"] .settings-current-copy > strong { @apply text-[14px] font-[600]; }
+#dialog[data-dialog="settings"] .settings-status { text-transform:none; letter-spacing:0; background:transparent; border:0; @apply text-[11px] font-[500] p-0; }
+#dialog[data-dialog="settings"] .settings-status.ready { color:#9bcfae; }
+#dialog[data-dialog="settings"] .settings-provider-picker { @apply grid gap-[8px] min-w-0; }
+#dialog[data-dialog="settings"] .settings-provider-picker-label { @apply flex items-center justify-between gap-3; }
+#dialog[data-dialog="settings"] .settings-provider-picker-label h3 { @apply m-0 text-[13px] font-[600]; }
+#dialog[data-dialog="settings"] .settings-provider-picker-label > span { color:var(--settings-muted); @apply text-[11px]; }
+#dialog[data-dialog="settings"] .settings-provider-toggle {
+  @apply flex items-center w-full min-w-0 gap-[11px] p-[11px_13px] rounded-[10px] text-left;
+  background:#090909; border:1px solid #292929; color:#ededed;
+}
+#dialog[data-dialog="settings"] .settings-provider-toggle:hover { background:#101010; border-color:#454545; }
+#dialog[data-dialog="settings"] .settings-provider-toggle-copy { @apply grid gap-[3px] flex-1 min-w-0; }
+#dialog[data-dialog="settings"] .settings-provider-toggle-copy strong { @apply text-[14px] font-[600]; overflow-wrap:anywhere; }
+#dialog[data-dialog="settings"] .settings-provider-toggle-copy small { color:var(--settings-muted); @apply text-[11px]; }
+#dialog[data-dialog="settings"] .settings-provider-toggle-action { color:#bcbcbc; @apply text-[12px]; }
+#dialog[data-dialog="settings"] .settings-provider-toggle > svg { color:#a0a0a0; transform:rotate(90deg); flex:none; }
+#dialog[data-dialog="settings"] .settings-provider-toggle[aria-expanded="true"] > svg { transform:rotate(-90deg); }
+#dialog[data-dialog="settings"] .settings-provider-catalog { @apply grid gap-[8px] p-[10px] rounded-[10px]; border:1px solid var(--settings-line); background:#060606; }
+#dialog[data-dialog="settings"] .settings-provider-catalog[hidden] { display:none !important; }
+#dialog[data-dialog="settings"] .settings-provider-catalog .setup-provider-search { width:100%; margin:0; }
+#dialog[data-dialog="settings"] .settings-provider-catalog .setup-provider-filter {
+  box-sizing:border-box; width:100%; @apply min-h-[42px] p-[0_58px_0_36px] rounded-[8px] text-[14px];
+  border:1px solid #2b2b2b; background:#0c0c0c !important; box-shadow:none; color:#ededed;
+}
+#dialog[data-dialog="settings"] .settings-provider-filter:focus { border-color:#7a7a7a; outline:0; box-shadow:none; }
+#dialog[data-dialog="settings"] .settings-provider-catalog .setup-provider-count { color:#919191; background:none; @apply text-[11px] font-[500]; }
+#dialog[data-dialog="settings"] .settings-provider-catalog .setup-provider-grid {
+  grid-template-columns:repeat(2,minmax(0,1fr)); max-height:none; overflow:visible;
+  @apply p-0 gap-[2px];
+}
+#dialog[data-dialog="settings"] .settings-provider-catalog .setup-provider {
+  @apply min-h-[53px] p-[8px] gap-[9px] rounded-[8px]!;
+  border:1px solid transparent !important; background:transparent !important; box-shadow:none !important;
+}
+#dialog[data-dialog="settings"] .settings-provider-catalog .setup-provider[hidden] { display:none !important; }
+#dialog[data-dialog="settings"] .settings-provider-catalog .setup-provider:hover { background:#111 !important; }
+#dialog[data-dialog="settings"] .settings-provider-catalog .setup-provider[aria-checked="true"] { background:#151515 !important; border-color:#353535 !important; }
+#dialog[data-dialog="settings"] .setup-provider-mark { border-color:#272727; background:#090909; @apply rounded-[8px]; }
+#dialog[data-dialog="settings"] .settings-provider-catalog .setup-provider-copy { flex:1; }
+#dialog[data-dialog="settings"] .settings-provider-catalog .setup-provider-copy strong { @apply text-[13px] font-[550]; }
+#dialog[data-dialog="settings"] .settings-provider-catalog .setup-provider-copy small { @apply text-[10.5px]; white-space:normal; color:#969696; }
+#dialog[data-dialog="settings"] .settings-provider-catalog .setup-provider-copy small.ready { color:#a3c9ad; }
+#dialog[data-dialog="settings"] .settings-provider-catalog .setup-provider-check { color:#e4e4e4; background:none; }
+#dialog[data-dialog="settings"] .settings-provider-modes { @apply flex gap-1 p-[3px] rounded-[9px]; border:1px solid var(--settings-line); background:#080808; }
+#dialog[data-dialog="settings"] .settings-provider-modes button { @apply flex-1 min-h-[34px] rounded-[6px] text-[12px]; background:transparent; border:0; color:#aaa; }
+#dialog[data-dialog="settings"] .settings-provider-modes button[aria-pressed="true"] { background:#191919; color:#fff; }
+#dialog[data-dialog="settings"] :is(.settings-provider-form,.settings-model-library,.instruction-section,.instruction-editor,.usage-section,.cost-section,.cost-total,.settings-task-models,.settings-speech-form) {
+  background:#080808 !important; border:1px solid var(--settings-line) !important; box-shadow:none !important; @apply rounded-[10px]!;
+}
+#dialog[data-dialog="settings"] .settings-provider-form { @apply p-[14px] m-0; }
+#dialog[data-dialog="settings"] .settings-provider-form .setup-section { @apply p-[13px_0]; }
+#dialog[data-dialog="settings"] .settings-provider-form .setup-section:first-child { @apply pt-0; }
+#dialog[data-dialog="settings"] .setup-field-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr)); }
+#dialog[data-dialog="settings"] :is(.setup-field input,.setup-model-row input,.settings-provider-form input,.settings-speech-form input:not([type="checkbox"]),.model-manual-form input,.instruction-editor textarea,.rate-row input) {
+  background:var(--settings-field) !important; border-color:#292929 !important; border-radius:8px !important; box-shadow:none !important;
+  color:#ededed; min-width:0; max-width:100%; box-sizing:border-box;
+}
+#dialog[data-dialog="settings"] :is(input,textarea):focus-visible { outline:2px solid #777; outline-offset:1px; }
+#dialog[data-dialog="settings"] .setup-field-head { @apply flex-wrap; }
+#dialog[data-dialog="settings"] .setup-env { color:#838383; font-size:9px; overflow-wrap:anywhere; }
+#dialog[data-dialog="settings"] .setup-section-copy p, #dialog[data-dialog="settings"] .settings-section-head p { color:var(--settings-muted); }
+#dialog[data-dialog="settings"] .settings-speech { @apply m-0 pt-0 gap-[9px]; border:0; }
+#dialog[data-dialog="settings"] .settings-speech-form { @apply p-[14px] gap-[12px]; }
+#dialog[data-dialog="settings"] .settings-speech-form .setup-actions { @apply p-0; border:0; }
+#dialog[data-dialog="settings"] .settings-speech .setup-field-hint:empty { display:none; }
+#dialog[data-dialog="settings"] .settings-disclosure { @apply min-w-0 rounded-[9px]; border:1px solid var(--settings-line); background:#080808; }
+#dialog[data-dialog="settings"] .settings-disclosure summary { @apply flex items-center justify-between gap-[8px] p-[11px_13px] text-[13px] font-[550] cursor-pointer; list-style:none; }
+#dialog[data-dialog="settings"] .settings-disclosure summary::-webkit-details-marker { display:none; }
+#dialog[data-dialog="settings"] .settings-disclosure summary svg { flex:none; color:#969696; transform:rotate(90deg); }
+#dialog[data-dialog="settings"] .settings-disclosure[open] summary svg { transform:rotate(-90deg); }
+#dialog[data-dialog="settings"] .settings-disclosure > .setup-field-grid { @apply p-[0_12px_12px]; }
+#dialog[data-dialog="settings"] .settings-task-disclosure .settings-task-models { border:0 !important; border-top:1px solid var(--settings-line) !important; @apply rounded-[0_0_9px_9px]!; }
+#dialog[data-dialog="settings"] :is(.task-model-row,.usage-stat,.rate-row,.settings-model-list .model-option) { background:#0d0d0d !important; border-color:#232323 !important; }
+#dialog[data-dialog="settings"] :is(.task-model-mark,.task-model-change) { background:#111 !important; border-color:#303030 !important; color:#d7d7d7; }
+#dialog[data-dialog="settings"] :is(.task-model-kicker,.task-model-copy small,.task-model-web) { color:#a1a1a1; }
+#dialog[data-dialog="settings"] .task-model-copy strong { color:#ededed; }
+#dialog[data-dialog="settings"] .settings-model-list .model-option.active, #dialog[data-dialog="settings"] .setup-model.active { background:#171717 !important; border-color:#444 !important; }
+#dialog[data-dialog="settings"] :is(.loader-option,.material-option,.layout-choice) { background:#080808 !important; border-color:#232323 !important; }
+#dialog[data-dialog="settings"] :is(.loader-option.active,.material-option.active,.layout-choice.active,.loader-option[aria-pressed="true"],.material-option[aria-pressed="true"],.layout-choice[aria-pressed="true"]) { background:#151515 !important; border-color:#535353 !important; }
+#dialog[data-dialog="settings"] :is(.swatches,.perf-options) { background:#080808; border-color:#272727; }
+#dialog[data-dialog="settings"] .perf-option { color:#aaa; }
+#dialog[data-dialog="settings"] .perf-option.active { background:#1b1b1b; border-color:#383838; color:#f4f4f4; }
+#dialog[data-dialog="settings"] .setting-row { border-color:#1d1d1d; }
+#dialog[data-dialog="settings"] .slider::-webkit-slider-runnable-track { background:#303030; }
+#dialog[data-dialog="settings"] .slider::-moz-range-track { background:#303030; }
+#dialog[data-dialog="settings"] .slider::-webkit-slider-thumb { background:#dedede; border-color:#171717; box-shadow:0 0 0 1px #777; }
+#dialog[data-dialog="settings"] .slider::-moz-range-thumb { background:#dedede; border-color:#171717; }
+@media (max-width:740px) {
+  #dialog[data-dialog="settings"] { width:100% !important; max-width:none !important; }
+  #dialog[data-dialog="settings"] > [id$="Panel"] { @apply p-[16px_14px_28px]; }
+  #dialog[data-dialog="settings"] .settings-page-title { @apply text-[21px]; }
+}
+@media (max-width:480px) {
+  #dialog[data-dialog="settings"] .settings-provider-catalog .setup-provider-grid { grid-template-columns:1fr; }
+  #dialog[data-dialog="settings"] .settings-provider-catalog .setup-provider-filter { font-size:16px; }
+  #dialog[data-dialog="settings"] .settings-provider-form .setup-model-row { flex-wrap:wrap; }
+  #dialog[data-dialog="settings"] .settings-provider-form .setup-model-row input { width:100%; }
+}
+/* Labels and inputs are already grouped by the enclosing section. */
+#dialog[data-dialog="settings"] .setup-field {
+  @apply p-0 gap-[7px];
+  background:transparent !important; border:0 !important; box-shadow:none !important;
+}
+#dialog[data-dialog="settings"] .setup-section .setup-field-grid { @apply gap-[14px]; }
+#dialog[data-dialog="settings"] .settings-provider-form .setup-section-copy h3 { @apply text-[14px] font-[600]; }
