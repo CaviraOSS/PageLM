@@ -90,8 +90,8 @@
 #dialog[data-dialog="settings"] .switch > span,
 #dialog[data-dialog="settings"] .switch[aria-checked="true"] > span { background: #ddd; }
 #dialog[data-dialog="settings"] .switch[aria-checked="true"] {
-  background: #70502a !important;
-  box-shadow: inset 0 0 0 1px #ecc78e;
+  background: #404040 !important;
+  box-shadow: inset 0 0 0 1px #777;
 }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.motion-off) #dialog[data-dialog="settings"] .switch {

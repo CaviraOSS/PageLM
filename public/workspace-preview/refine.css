@@ -10,17 +10,17 @@
   --pane: #000;
   --field: #000;
   --selected: #000;
-  --control-hover: #171510;
+  --control-hover: #171717;
   --control-edge: #484848;
   --popover-edge: #525252;
   --command-edge: #7b7b7b;
-  --state-mark: #ecc78e;
+  --state-mark: #d6d6d6;
   --loading-mark: #262626;
-  --primary: #e8bb78;
-  --primary-hover: #f3d09c;
+  --primary: #171717;
+  --primary-hover: #292929;
   --glide: cubic-bezier(.2, .7, .3, 1);
-  --rf-on: #70502a;
-  --rf-ring: #ecc78e;
+  --rf-on: #383838;
+  --rf-ring: #d6d6d6;
   --rf-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a8a8a8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   --rf-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.8 8.4 2.8 2.8 5.6-6'/%3E%3C/svg%3E");
   --rf-calendar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a8a8a8' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.5h11M5.5 2v2.5m5-2.5v2.5M4 3.5h8A1.5 1.5 0 0 1 13.5 5v7a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 12V5A1.5 1.5 0 0 1 4 3.5Z'/%3E%3C/svg%3E");
@@ -287,7 +287,7 @@ body { letter-spacing: 0; }
 /* ---------- SmartNotes style picker: selected style first, then one flat grid ---------- */
 #main #liveNotesForm .notes-style-shell { display: block; padding: 0; border: 0; background: transparent; box-shadow: none; }
 #main #liveNotesForm .notes-style-legend { color: var(--rf-text-2); font-size: 12.5px; font-weight: 500; }
-#main #liveNotesForm .notes-style-preview { min-height: 92px; margin: 6px 0 16px; padding: 18px 20px; border: 1px solid #2b241b; border-radius: 16px; background: #0d0b08; }
+#main #liveNotesForm .notes-style-preview { min-height: 92px; margin: 6px 0 16px; padding: 18px 20px; border: 1px solid #252525; border-radius: 20px; background: #090909; }
 #main #liveNotesForm .notes-style-preview-mark { display: none; }
 #main #liveNotesForm .notes-style-preview-top strong { color: #fff; font-size: 22px; font-weight: 650; letter-spacing: -.03em; }
 #main #liveNotesForm .notes-style-badge { padding: 0; border: 0; background: transparent; color: var(--rf-text-2); font: 500 12.5px var(--font); }
@@ -345,7 +345,7 @@ body { letter-spacing: 0; }
 @media (max-width: 600px) { #main .exam-form { flex-direction: column; align-items: stretch; } }
 #main .model-config-hint { padding: 16px 18px; border: 1px solid transparent; border-radius: 16px; background: var(--pane); box-shadow: none; color: var(--rf-text-2); font-size: 13px; }
 #main .model-config-hint strong { color: #f2f2f0; }
-#dialog .am-tab-thumb { background: #241b11 !important; border: 0 !important; box-shadow: none; pointer-events: none; }
+#dialog .am-tab-thumb { background: #202020 !important; border: 0 !important; box-shadow: none; pointer-events: none; }
 #main .am-thumb { background: transparent !important; border: 0 !important; box-shadow: none; pointer-events: none; }
 :is(#main, #dialog) .am-thumb::after {
   position: absolute; content: ""; inset: auto 9px 2px; height: 2px; border-radius: 1px; background: var(--state-mark);
@@ -376,39 +376,45 @@ body { letter-spacing: 0; }
 :is(#app, #overlay) .action.primary:not(:disabled),
 #app .composer .send:not(:disabled) {
   background: var(--primary) !important;
-  border-color: var(--primary) !important;
-  color: #191208 !important;
+  border-color: #444 !important;
+  color: #f5f5f5 !important;
 }
 :is(#app, #overlay) .action.primary:hover:not(:disabled),
 #app .composer .send:hover:not(:disabled) {
   background: var(--primary-hover) !important;
-  border-color: var(--primary-hover) !important;
-  color: #191208 !important;
+  border-color: #666 !important;
+  color: #fff !important;
 }
 #app .composer:has(textarea:focus) { border-color: var(--state-mark) !important; }
 #main :is(.tool-link, .work-session, .work-source, .practice-tile):hover {
-  background: #171510 !important;
+  background: #151515 !important;
 }
 #main :is(.studio-filter.active, .option.selected, .practice-tile.active) {
-  color: #f5dfbc;
+  color: #f5f5f5;
 }
 #main .tools-list .tool-link > svg:first-child {
-  background: #241b11 !important;
+  background: #1a1a1a !important;
   border-color: transparent !important;
-  color: #e8bb78 !important;
+  color: #e5e5e5 !important;
 }
 #main .tools-list .tool-link:hover > svg:first-child {
-  background: #342515 !important;
-  color: #f8d9a8 !important;
+  background: #292929 !important;
+  color: #fff !important;
 }
 #main .studio-group .tools-list .tool-link:nth-child(n) {
-  border-color: #2b241b !important;
-  background: #0d0b08 !important;
+  border-color: #252525 !important;
+  background: #090909 !important;
 }
 #main .studio-group .tools-list .tool-link:nth-child(n):hover {
-  border-color: #73583a !important;
-  background: #19140e !important;
+  border-color: #505050 !important;
+  background: #161616 !important;
 }
+:is(#app, #overlay) .action { border-radius: 999px !important; }
+#app .composer { border-radius: 22px; }
+#app .composer > .am-composer-toolbar { border-top: 0; }
+#app .composer :is(.attach, .send) { border-radius: 50% !important; }
+#app .composer .control { border-radius: 999px !important; }
+#overlay .dialog { border-radius: 22px; }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.motion-off) :is(.action, .composer .send, .composer .attach, .control, .layout-choice, .studio-filter, .option, .setup-provider) {
     transition: background-color .2s var(--glide), border-color .2s var(--glide), color .2s var(--glide), transform .22s var(--glide), box-shadow .2s var(--glide);
