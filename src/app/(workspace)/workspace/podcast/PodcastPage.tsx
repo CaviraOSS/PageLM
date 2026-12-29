@@ -8,7 +8,7 @@ type Option = [string,string,string];
 type Episode = {title:string; summary:string; segments:{spk:'A'|'B';md:string}[]};
 type SavedEpisode = {id:string;title:string;topic:string;style:string;length:string;created:number;size:number;path:string};
 export type PodcastModel = {
-  topic:string; style:string; length:string; episodeStyle:string; episodeLength:string;
+  topic:string; style:string; length:string; createRequest:number; episodeStyle:string; episodeLength:string;
   styles:Option[]; lengths:Option[]; episode:Episode|null; file:string;
   busy:boolean; error:string; status:string; progress:number; rate:number; transcriptQuery:string;
   libraryQuery:string; opening:string; saved:SavedEpisode[]; savedBusy:boolean; savedError:string; savedLoaded:boolean; more:boolean;
@@ -60,8 +60,9 @@ function Library({model}:{model:PodcastModel}) {
   </aside>;
 }
 export default function PodcastPage({model}:{model:PodcastModel}) {
-  const [creatorOpen,setCreatorOpen]=useState(!model.episode);
+  const [creatorOpen,setCreatorOpen]=useState(!model.episode||model.createRequest>0);
   useEffect(()=>{if(model.episode)setCreatorOpen(false);},[model.episode]);
+  useEffect(()=>{if(model.createRequest)setCreatorOpen(true);},[model.createRequest]);
   const showCreator=creatorOpen||!model.episode;
   return <div className="page-scroll"><div className="page pod-page" data-react-podcast="">
     <button type="button" className="backlink" data-route="practice" onClick={event=>{stop(event);model.back();}}><Icon name="left" size={17}/> Studio</button>

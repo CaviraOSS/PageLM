@@ -2,18 +2,63 @@
   "id": "gradium",
   "name": "Gradium",
   "type": "speech",
-  "description": "Full-duplex podcast speech generation over WebSocket with two configurable voices.",
-  "models": ["full-duplex-tts"],
-  "secrets": [{ "name": "GRADIUM_API_KEY", "type": "string", "required": true, "description": "Gradium API key." }],
+  "description": "Full-duplex podcasts and speech-to-text with voice discovery.",
+  "models": [
+    "full-duplex-tts",
+    "default"
+  ],
+  "secrets": [
+    {
+      "name": "GRADIUM_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Gradium API key."
+    }
+  ],
   "config": [
-    { "name": "GRADIUM_VOICE_A", "required": true, "description": "Voice ID for speaker A." },
-    { "name": "GRADIUM_VOICE_B", "required": true, "description": "Voice ID for speaker B." },
-    { "name": "GRADIUM_HOST", "required": false, "default": "api.gradium.ai", "description": "WebSocket host, without protocol or path." },
-    { "name": "GRADIUM_PADDING_BONUS", "required": false, "default": "-0.75" },
-    { "name": "GRADIUM_TURN_GAP", "required": false },
-    { "name": "GRADIUM_REWRITE_RULES", "required": false },
-    { "name": "GRADIUM_TIMEOUT_MS", "required": false, "default": "600000" },
-    { "name": "GRADIUM_RETRIES", "required": false, "default": "5" },
-    { "name": "GRADIUM_RETRY_DELAY_MS", "required": false, "default": "5000" }
+    {
+      "name": "GRADIUM_VOICE_A",
+      "required": true,
+      "description": "Voice ID for speaker A."
+    },
+    {
+      "name": "GRADIUM_VOICE_B",
+      "required": true,
+      "description": "Voice ID for speaker B."
+    },
+    {
+      "name": "GRADIUM_HOST",
+      "required": false,
+      "default": "api.gradium.ai",
+      "description": "WebSocket host, without protocol or path."
+    },
+    {
+      "name": "GRADIUM_PADDING_BONUS",
+      "required": false,
+      "default": "-0.75"
+    },
+    {
+      "name": "GRADIUM_TURN_GAP",
+      "required": false
+    },
+    {
+      "name": "GRADIUM_REWRITE_RULES",
+      "required": false
+    },
+    {
+      "name": "GRADIUM_TIMEOUT_MS",
+      "required": false,
+      "default": "600000"
+    },
+    {
+      "name": "GRADIUM_RETRIES",
+      "required": false,
+      "default": "5"
+    },
+    {
+      "name": "GRADIUM_RETRY_DELAY_MS",
+      "required": false,
+      "default": "5000"
+    }
   ]
 }

@@ -44,7 +44,7 @@ let usage_data = null, usage_loading = false, usage_error = '', pricing_busy = f
 let routing_data = null, routing_loading = false, routing_error = '';
 let task_picker_open = false, task_picker_task = '', task_picker_filter = '', task_picker_busy = false;
 composer = () => original_composer()
-  .replace('<span class="push"></span>', `${composer_model_switch_markup()}<button class="control icon-toggle web-toggle${web_enabled ? ' active' : ''}" type="button" data-web-toggle aria-pressed="${web_enabled}" aria-label="Web research, ${web_enabled ? 'on' : 'off'}" title="Web research: search for answers and images"><span class="sr-only">Web research</span>${icon('web', 16)}</button><button class="control icon-toggle memory-control${memory_enabled ? ' active' : ''}" type="button" data-memory-settings data-memory-enabled="${memory_enabled}" aria-pressed="${memory_enabled}" aria-haspopup="dialog" aria-label="LongMemory settings, ${memory_enabled ? 'on' : 'off'}" title="LongMemory: remember this chat"><span class="sr-only">Memory</span>${icon('library', 15)}</button><span class="push"></span>`)
+  .replace('<span class="push"></span>', `<button class="control chat-studio-trigger" type="button" data-chat-studio aria-label="Studio shortcuts" aria-haspopup="dialog" title="Studio shortcuts">${icon('studio',16)}<span>Studio</span></button>${composer_model_switch_markup()}<button class="control icon-toggle web-toggle${web_enabled ? ' active' : ''}" type="button" data-web-toggle aria-pressed="${web_enabled}" aria-label="Web research, ${web_enabled ? 'on' : 'off'}" title="Web research: search for answers and images"><span class="sr-only">Web research</span>${icon('web', 16)}</button><button class="control icon-toggle memory-control${memory_enabled ? ' active' : ''}" type="button" data-memory-settings data-memory-enabled="${memory_enabled}" aria-pressed="${memory_enabled}" aria-haspopup="dialog" aria-label="LongMemory settings, ${memory_enabled ? 'on' : 'off'}" title="LongMemory: remember this chat"><span class="sr-only">Memory</span>${icon('library', 15)}</button><span class="push"></span>`)
   .replace('Offline design preview · sample learning content', 'Responses can contain mistakes');
 document.addEventListener('change', event => {
   if (event.target.dataset?.memory === undefined) return;
@@ -530,7 +530,7 @@ messageView = (message, index) => {
   if (message.streaming) return `<article class="message assistant streaming-message"><div class="assistant-id"><span class="mini-mark">${mark(22)}</span>PageLM<span class="stream-state">Writing</span></div><div class="lesson streaming-lesson">${render_streaming_answer(message.text)}<span class="stream-cursor" aria-hidden="true"></span></div></article>`;
   const topic = message_study_topic(state.sessions.find(session => Array.isArray(session.messages) && session.messages.includes(message)) || active(), index);
   const cards_ready = message_has_flashcards(message);
-  return `<article class="message assistant"><div class="assistant-id"><span class="mini-mark">${mark(22)}</span>PageLM</div><div class="lesson">${render_answer(message.text)}</div><div class="msg-actions"><button data-copy-answer="${index}">${icon('copy', 15)} Copy</button><button data-save-answer="${index}">${icon('notes', 15)} Save to notes</button><button data-route="cards" data-study-topic="${esc(topic)}"${cards_ready ? ' data-study-ready="1"' : ''}>${icon('card', 15)} ${cards_ready ? 'Flashcards ready' : 'Flashcards'}</button><button data-route="quiz" data-study-topic="${esc(topic)}">${icon('quiz', 15)} Quiz</button></div></article>`;
+  return `<article class="message assistant"><div class="assistant-id"><span class="mini-mark">${mark(22)}</span>PageLM</div><div class="lesson">${render_answer(message.text)}</div><div class="msg-actions"><button data-copy-answer="${index}">${icon('copy', 15)} Copy</button><button data-save-answer="${index}">${icon('notes', 15)} Save to notes</button><button data-route="cards" data-study-topic="${esc(topic)}"${cards_ready ? ' data-study-ready="1"' : ''}>${icon('card', 15)} ${cards_ready ? 'Flashcards ready' : 'Flashcards'}</button><button data-route="quiz" data-study-topic="${esc(topic)}">${icon('quiz', 15)} Quiz</button><button type="button" data-chat-studio data-chat-studio-index="${index}" aria-haspopup="dialog">${icon('studio',15)} Studio</button></div></article>`;
 };
 answerText = message => {
   let value;
@@ -2697,6 +2697,7 @@ const podcast_style_label = id => podcast_styles_ui.find(item => item[0] === id)
 const podcast_length_label = id => podcast_lengths_ui.find(item => item[0] === id)?.[1] || 'Standard';
 let podcast_topic = '', podcast_style = 'explainer', podcast_length = 'standard', podcast_data = null, podcast_file = '', podcast_busy = false, podcast_error = '', podcast_status = '', podcast_progress = 0;
 let podcast_rate = 1, podcast_transcript_query = '', podcast_library_query = '', podcast_opening = '';
+let podcast_create_request = 0;
 let podcast_episode_style = 'explainer', podcast_episode_length = 'standard';
 const podcast_transcript_text = () => podcast_data ? `${podcast_data.title}\n${podcast_data.summary}\n\n${podcast_data.segments.map(segment => `Speaker ${segment.spk}: ${segment.md}`).join('\n\n')}` : '';
 views.podcast = () => '';
@@ -2770,7 +2771,7 @@ const generate_podcast = () => {
 };
 
 const podcast_model = () => ({
-  topic: podcast_topic, style: podcast_style, length: podcast_length,
+  topic: podcast_topic, style: podcast_style, length: podcast_length, createRequest: podcast_create_request,
   episodeStyle: podcast_style_label(podcast_episode_style), episodeLength: podcast_length_label(podcast_episode_length),
   styles: podcast_styles_ui, lengths: podcast_lengths_ui, episode: podcast_data, file: podcast_file,
   busy: podcast_busy, error: podcast_error, status: podcast_status, progress: podcast_progress,
@@ -3870,17 +3871,18 @@ const load_models_page = async (force = false) => {
 views.models = () => {
   const providers = models_providers();
   const active_text = models_summary?.activeProvider ? `${provider_name(models_summary.activeProvider)} · ${models_summary.activeModel || ''}` : 'Environment defaults';
-  const provider_buttons = providers.map(provider => `<button type="button" class="model-provider ${provider.id === models_provider ? 'active' : ''}" data-model-action="provider" data-provider="${esc(provider.id)}" aria-pressed="${provider.id === models_provider}">${setup_provider_mark(provider, 'model-provider-mark')}<span class="model-provider-name">${esc(provider.label || provider.id)}</span>${provider.selected ? '<small>Active</small>' : ''}</button>`).join('');
+  const provider_buttons = providers.map(provider => `<button type="button" class="model-provider ${provider.id === models_provider ? 'active' : ''}" data-model-action="provider" data-provider="${esc(provider.id)}" aria-pressed="${provider.id === models_provider}">${setup_provider_mark(provider, 'model-provider-mark')}<span class="model-provider-name">${esc(provider.label || provider.id)}</span>${provider.selected ? '<small>Active</small>' : provider.capability==='audio' ? '<small>Audio</small>' : ''}</button>`).join('');
   const models = Array.isArray(models_data?.models) ? models_data.models : [];
+  const audio = providers.find(provider=>provider.id===models_provider)?.capability==='audio';
   const rows = models.map(model => {
-    const active = !!(models_data?.activeProvider && models_data?.activeModel === model.id);
-    return `<div class="model-option ${active ? 'active' : ''}"><span class="model-copy"><strong>${esc(model.id)}</strong>${model.name && model.name !== model.id ? `<small>${esc(model.name)}</small>` : ''}</span><span class="model-source ${esc(model.source)}">${esc(model_source_labels[model.source] || model.source)}</span><button type="button" class="action ${active ? 'secondary' : 'primary'}" data-model-action="select" data-provider="${esc(models_provider)}" data-model="${esc(model.id)}" ${active || models_busy ? 'disabled' : ''}>${active ? 'Active' : 'Use model'}</button>${model.source === 'manual' ? `<button type="button" class="action secondary danger" data-model-action="remove" data-provider="${esc(models_provider)}" data-model="${esc(model.id)}" ${models_busy ? 'disabled' : ''} aria-label="Remove ${esc(model.id)}">Remove</button>` : ''}</div>`;
+    const active = models_data?.capability==='audio' ? (model.mode==='tts'?models_data.activeTts===model.id:models_data.activeStt===model.id) : !!(models_data?.activeProvider && models_data?.activeModel === model.id);
+    return `<div class="model-option ${active ? 'active' : ''}"><span class="model-copy"><strong>${esc(model.id)}</strong>${model.name && model.name !== model.id ? `<small>${esc(model.name)}</small>` : ''}</span><span class="model-source ${esc(model.source)}">${esc(audio ? (model.mode==='stt'?'Transcription':'Podcast speech') : model_source_labels[model.source] || model.source)}</span><button type="button" class="action ${active ? 'secondary' : 'primary'}" data-model-action="select" data-provider="${esc(models_provider)}" data-model="${esc(model.id)}" ${active || models_busy ? 'disabled' : ''}>${active ? 'Active' : audio ? 'Use for '+(model.mode==='stt'?'transcription':'podcast') : 'Use model'}</button>${!audio && model.source === 'manual' ? `<button type="button" class="action secondary danger" data-model-action="remove" data-provider="${esc(models_provider)}" data-model="${esc(model.id)}" ${models_busy ? 'disabled' : ''} aria-label="Remove ${esc(model.id)}">Remove</button>` : ''}</div>`;
   }).join('');
   const provider_panel = models_provider ? `<div class="model-panel">
-    <div class="model-panel-head"><div><h2>${esc(provider_name(models_provider))}</h2><p>${models_data?.activeProvider ? `Active selection: ${esc(models_data.activeModel || '')}` : 'No saved selection for this provider.'}</p></div><button type="button" class="action secondary" data-model-action="refresh" ${models_summary_loading || models_loading ? 'disabled' : ''}>${models_summary_loading || models_loading ? `${pixel_loader_markup()}<span>Refreshing…</span>` : 'Refresh'}</button></div>
+    <div class="model-panel-head"><div><h2>${esc(provider_name(models_provider))}</h2><p>${audio ? 'Audio models for podcasts and transcription' : models_data?.activeProvider ? `Active selection: ${esc(models_data.activeModel || '')}` : 'No saved selection for this provider.'}</p></div><button type="button" class="action secondary" data-model-action="refresh" ${models_summary_loading || models_loading ? 'disabled' : ''}>${models_summary_loading || models_loading ? `${pixel_loader_markup()}<span>Refreshing…</span>` : 'Refresh'}</button></div>
     ${models_data?.remoteError ? `<p class="model-warning" role="status">Live provider list unavailable: ${esc(models_data.remoteError)}. Showing configured and manual models.</p>` : ''}
     <div class="model-list">${rows || (!models_loading ? '<p class="learning-empty">No models found. Add one manually below or configure the provider.</p>' : loading_inline('Fetching models…'))}</div>
-    <form id="liveModelManualForm" class="live-card-form model-manual-form"><label>Add a model manually<input name="model" maxlength="200" placeholder="e.g. gpt-4o-mini or my-local-model" required ${models_busy ? 'disabled' : ''} autocomplete="off"></label><button class="action primary" type="submit" ${models_busy ? 'disabled' : ''}>${models_busy ? `${pixel_loader_markup()}<span>Saving…</span>` : 'Add manual model'}</button><small>Manual models persist in <code>storage/model-settings.json</code> and stay available when the provider endpoint is offline.</small></form>
+    ${audio ? '<button type="button" class="action secondary" data-open-provider-settings>Configure API key and voices</button>' : `<form id="liveModelManualForm" class="live-card-form model-manual-form"><label>Add a model manually<input name="model" maxlength="200" placeholder="e.g. gpt-4o-mini or my-local-model" required ${models_busy ? 'disabled' : ''} autocomplete="off"></label><button class="action primary" type="submit" ${models_busy ? 'disabled' : ''}>${models_busy ? `${pixel_loader_markup()}<span>Saving…</span>` : 'Add manual model'}</button><small>Manual models persist in <code>storage/model-settings.json</code> and stay available when the provider endpoint is offline.</small></form>`}
   </div>` : '';
   const hint = `<div class="model-config-hint"><strong>Config options</strong><p>Set <code>LLM_MANUAL_MODELS</code> or a provider list such as <code>OPENAI_MANUAL_MODELS</code> in your environment, or point <code>MODEL_CONFIG_PATH</code> at a JSON file (default <code>models.config.json</code>).</p></div>`;
   const provider_settings = `<div class="model-config-hint model-settings-link"><strong>Provider connections</strong><p>Add API keys, change endpoints, and connect providers in Settings.</p><button type="button" class="action secondary" data-open-provider-settings>Open provider settings</button></div>`;
@@ -3923,7 +3925,7 @@ document.addEventListener('click', event => {
         if (!response.ok || !data?.success) throw new Error(model_error_message(data, 'Could not select that model.'));
         toast('Active model updated.');
         models_busy = false;
-        if (models_summary) {
+        if (models_summary && data.data?.capability!=='audio') {
           models_summary = { ...models_summary, activeProvider: provider, activeModel: model, providers: models_providers().map(item => ({ ...item, selected: item.id === provider })) };
           sync_composer_model_switch();
         }
@@ -3958,7 +3960,7 @@ if (state.route === 'models' && !models_loading && (!models_loaded || (!models_d
 
 // Chat model picker and provider settings dialog
 function model_picker_list_markup() {
-  const providers = models_providers();
+  const providers = models_providers().filter(provider=>provider.capability!=='audio');
   if (!providers.length) {
     return `<p class="model-picker-empty">${models_summary_loading ? loading_inline('Loading providers…') : 'No providers available. Manage providers in Settings.'}</p>`;
   }
@@ -4396,15 +4398,22 @@ async function save_task_choice(task_id, payload) {
   }
 }
 
+let settings_audio_selected = '', tts_catalog = null, tts_discovering = false, tts_activate = true, tts_transcription = false;
 let tts_data = null, tts_loaded = false, tts_loading = false, tts_busy = false, tts_error = '', tts_provider_id = '', tts_values = {};
 function tts_provider_meta(id = tts_provider_id) {
   return (tts_data?.providers || []).find(item => item.id === id) || null;
 }
+document.addEventListener('input', event => { if (event.target.closest?.('#liveTtsForm')) sync_tts_fields(); });
 function reset_tts_values(meta = tts_provider_meta()) {
-  tts_values = {};
+  tts_values = {}; tts_catalog = null;
+  tts_activate = tts_data?.active===meta?.id;
+  tts_transcription = tts_data?.transcription===(meta?.id==='eleven'?'elevenlabs':meta?.id);
   for (const field of meta?.fields || []) tts_values[field.key] = field.secret ? '' : (meta.values?.[field.key] || '');
 }
 function sync_tts_fields() {
+  const activate=$('ttsActivate'), transcription=$('ttsTranscription');
+  if(activate)tts_activate=activate.checked;
+  if(transcription)tts_transcription=transcription.checked;
   document.querySelectorAll?.('#liveTtsForm [data-tts-field]').forEach(input => {
     tts_values[input.dataset.ttsField] = input.value || '';
   });
@@ -4445,7 +4454,7 @@ async function submit_tts() {
   try {
     const response = await fetch('/api/v1/tts', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ provider: tts_provider_id, values: tts_values })
+      body: JSON.stringify({ provider: tts_provider_id, values: tts_values, activate: tts_activate, transcription: tts_transcription })
     });
     const data = await response.json().catch(() => null);
     if (!response.ok || !data?.success || !data.data) throw new Error(model_error_message(data, 'Could not save speech provider.'));
@@ -4453,52 +4462,62 @@ async function submit_tts() {
     tts_loaded = true;
     reset_tts_values(tts_provider_meta());
     tts_busy = false;
-    toast('Speech provider saved.');
+    toast('Provider settings saved.');
+    void refresh_model_summary(true);
   } catch (error) {
     tts_busy = false;
     tts_error = error instanceof Error && error.message ? error.message : 'Could not save speech provider.';
   }
   if (settings_providers_open()) draw_settings_providers_dialog();
 }
+
+async function discover_audio_provider() {
+  if(tts_discovering || !['gradium','eleven'].includes(tts_provider_id))return;
+  sync_tts_fields();
+  const provider=tts_provider_id;
+  tts_discovering=true; tts_error=''; draw_settings_providers_dialog();
+  try {
+    const response=await fetch('/api/v1/tts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({provider,values:tts_values,discover:true})});
+    const result=await response.json();
+    if(!response.ok||!result.success)throw new Error(model_error_message(result,'Discovery failed.'));
+    if(provider===tts_provider_id)tts_catalog=result.data;
+  }catch(error){if(provider===tts_provider_id)tts_error=error.message||'Discovery failed.';}
+  finally{tts_discovering=false;if(settings_providers_open())draw_settings_providers_dialog();}
+}
 function tts_settings_markup() {
-  if ((tts_loading || !tts_loaded) && !tts_data) {
-    return `<section class="settings-speech" aria-labelledby="settingsSpeechTitle"><div class="inline-loading" role="status">${pixel_loader_markup()}<span>Loading speech providers…</span></div></section>`;
-  }
-  if (tts_error && !tts_data) {
-    return `<section class="settings-speech" aria-labelledby="settingsSpeechTitle"><div class="setup-section-head"><div class="setup-section-copy"><h3 id="settingsSpeechTitle">Speech &amp; podcast provider</h3></div></div><div class="setup-error" role="alert">${icon('info', 15)}<span>${esc(tts_error)}</span></div><div class="setup-actions"><button type="button" class="action primary" data-tts-action="retry">${icon('right', 16)}<span>Try again</span></button></div></section>`;
-  }
-  if (!tts_data) return '';
-  const providers = Array.isArray(tts_data.providers) ? tts_data.providers : [];
-  const meta = tts_provider_meta();
-  const cards = providers.map(provider => {
-    const active = provider.id === tts_provider_id;
-    return `<button type="button" role="radio" aria-checked="${active}" tabindex="${active ? '0' : '-1'}" class="setup-provider ${active ? 'active' : ''}" data-tts-provider="${esc(provider.id)}">
-      ${setup_provider_mark({ id: provider.id, label: provider.label })}
-      <span class="setup-provider-copy"><strong>${esc(provider.label || provider.id)}</strong><small class="${provider.configured ? 'ready' : ''}">${provider.configured ? 'Configured' : 'Needs setup'}</small></span>
-      ${active ? '<span class="setup-provider-check" aria-hidden="true">✓</span>' : ''}
-    </button>`;
+  if(!tts_data)return tts_error?'<p role="alert">'+esc(tts_error)+'</p><button type="button" class="action secondary" data-tts-action="retry">Retry</button>':loading_inline('Loading provider…');
+  const meta=tts_provider_meta();
+  if(!meta)return '';
+  const dual=['gradium','eleven'].includes(meta.id);
+  const options=(field)=>{
+    if(/VOICE_[AB]$/.test(field.key))return tts_catalog?.voices||[];
+    if(field.key==='ELEVEN_TTS_MODEL')return (tts_catalog?.models||[]).filter(model=>model.mode==='tts');
+    if(field.key==='ELEVEN_STT_MODEL')return (tts_catalog?.models||[]).filter(model=>model.mode==='stt');
+    return [];
+  };
+  const fields=meta.fields.map(field=>{
+    const value=tts_values[field.key]??(field.secret?'':meta.values?.[field.key]||'');
+    const saved=field.secret&&meta.values?.[field.key+'Set'];
+    const list=options(field),listId='audioField-'+field.key;
+    return '<label class="setup-field"><span>'+esc(field.label||field.key)+'</span><input type="'+(field.secret?'password':'text')+'" name="'+esc(field.key)+'" data-tts-field="'+esc(field.key)+'" value="'+esc(value)+'" placeholder="'+esc(saved?'Saved — leave blank to keep':field.placeholder||'')+'" autocomplete="'+(field.secret?'new-password':'off')+'" '+(list.length?'list="'+listId+'"':'')+' '+(tts_busy?'disabled':'')+'>'+ (list.length?'<datalist id="'+listId+'">'+list.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.name)+'</option>').join('')+'</datalist>':'')+'<small class="setup-field-hint">'+esc(field.hint||(saved?'A key is already saved. Leave blank to keep it.':''))+'</small></label>';
   }).join('');
-  const fields = (meta?.fields || []).map(field => {
-    const value = tts_values[field.key] ?? (field.secret ? '' : (meta.values?.[field.key] || ''));
-    const saved = field.secret && meta.values?.[`${field.key}Set`];
-    const placeholder = saved ? 'Saved — leave blank to keep' : (field.placeholder || '');
-    return `<label class="setup-field"><span>${esc(field.label || field.key)}${field.required ? ' <em aria-hidden="true">*</em>' : ''}</span><input type="${field.secret ? 'password' : 'text'}" name="${esc(field.key)}" data-tts-field="${esc(field.key)}" value="${esc(field.secret ? '' : value)}" placeholder="${esc(placeholder)}" autocomplete="${field.secret ? 'new-password' : 'off'}" ${field.required ? 'required' : ''} ${tts_busy ? 'disabled' : ''}><small class="setup-field-hint">${esc(field.hint || (saved ? 'A key is already saved. Leave blank to keep it.' : ''))}</small></label>`;
-  }).join('');
-  return `<section class="settings-speech" aria-labelledby="settingsSpeechTitle">
-    <div class="setup-section-head">
-      <div class="setup-section-copy"><h3 id="settingsSpeechTitle">Speech &amp; podcast provider</h3><p>Choose the text-to-speech provider used for podcast audio. Credentials are written to <code>.env</code> and never shown again.</p></div>
-      ${meta ? `<span class="setup-state ${meta.configured ? 'ready' : ''}"><span class="setup-state-dot" aria-hidden="true"></span>${meta.configured ? 'Configured' : 'Needs setup'}</span>` : ''}
-    </div>
-    <p class="settings-tab-lead">Active provider: <strong>${esc(providers.find(item => item.id === tts_data.active)?.label || tts_data.active || 'edge')}</strong></p>
-    ${tts_loading ? `<div class="inline-loading" role="status">${pixel_loader_markup()}<span>Refreshing speech providers…</span></div>` : ''}
-    <div class="setup-provider-grid settings-speech-grid" role="radiogroup" aria-label="Speech providers">${cards}</div>
-    ${meta ? `<form id="liveTtsForm" class="settings-speech-form" autocomplete="off">
-      <div class="settings-speech-head"><strong>${esc(meta.label)}</strong><small>${esc(meta.description || '')}</small></div>
-      ${tts_error ? `<div class="setup-error" role="alert">${icon('info', 15)}<span>${esc(tts_error)}</span></div>` : ''}
-      <div class="setup-field-grid">${fields}</div>
-      <div class="setup-actions"><button class="action primary" type="submit" ${tts_busy ? 'disabled' : ''}>${tts_busy ? 'Saving…' : 'Save speech provider'}</button></div>
-    </form>` : ''}
-  </section>`;
+  return '<section class="settings-speech"><div class="setup-section-head"><div class="setup-section-copy"><h3>'+esc(meta.label)+'</h3><p>'+esc(meta.description)+'</p></div></div><form id="liveTtsForm" class="settings-speech-form" autocomplete="off">'+
+    (tts_error?'<p role="alert" class="setup-error">'+esc(tts_error)+'</p>':'')+
+    (tts_catalog?.remoteError?'<p role="status" class="model-warning">'+esc(tts_catalog.remoteError)+'</p>':'')+
+    '<div class="setup-field-grid">'+fields+'</div>'+
+    (dual?'<div class="setup-actions"><button class="action secondary" type="button" data-tts-action="discover" '+(tts_discovering?'disabled':'')+'>'+ (tts_discovering?'Fetching…':'Fetch models and voices')+'</button></div>':'')+
+    '<label class="audio-use-option"><input id="ttsActivate" type="checkbox" '+(tts_activate?'checked':'')+'> Set as podcast provider on save</label>'+
+    (dual?'<label class="audio-use-option"><input id="ttsTranscription" type="checkbox" '+(tts_transcription?'checked':'')+'> Set as transcription provider on save</label>':'')+
+    '<div class="setup-actions"><button class="action primary" type="submit" '+(tts_busy||tts_discovering?'disabled':'')+'>'+ (tts_busy?'Saving…':'Save connection')+'</button></div></form></section>';
+}
+function unified_provider_grid() {
+  const providers=[...setup_providers_list.map(item=>({...item,audio:false})),...(tts_data?.providers||[]).map(item=>({...item,audio:true, label:setup_providers_list.some(text=>text.id===item.id)?item.label+' · audio':item.label}))];
+  const filter=setup_provider_filter.trim().toLowerCase();
+  const visible=providers.filter(item=>!filter||(item.label+' '+item.id).toLowerCase().includes(filter));
+  return '<section class="setup-section setup-provider-field"><div class="setup-section-head"><div class="setup-section-copy"><h3>Choose a provider</h3><p>Connect chat, image, podcast and transcription providers.</p></div></div><label class="setup-provider-search">'+icon('search',15)+'<input id="liveSetupProviderSearch" type="search" value="'+esc(setup_provider_filter)+'" placeholder="Search providers" aria-label="Search providers"><span class="setup-provider-count" data-total="'+providers.length+'">'+visible.length+'/'+providers.length+'</span></label><div class="setup-provider-grid" role="radiogroup" aria-label="Providers">'+providers.map(item=>{
+    const active=item.audio?settings_audio_selected===item.id:!settings_audio_selected&&setup_provider_id===item.id;
+    return '<button type="button" role="radio" aria-checked="'+active+'" class="setup-provider '+(active?'active':'')+'" '+(item.audio?'data-tts-provider':'data-setup-provider')+'="'+esc(item.id)+'" data-label="'+esc((item.label+' '+item.id).toLowerCase())+'" '+(visible.includes(item)?'':'hidden')+'>'+setup_provider_mark({...item,accent:item.id==='gradium'?'#8ee1c6':item.accent})+'<span class="setup-provider-copy"><strong>'+esc(item.label)+'</strong><small class="'+(item.configured?'ready':'')+'">'+(item.audio?'Audio · ':'')+(item.configured?'Configured':'Needs setup')+'</small></span>'+(active?'<span class="setup-provider-check" aria-hidden="true">✓</span>':'')+'</button>';
+  }).join('')+'<p class="setup-provider-empty" '+(visible.length?'hidden':'')+'>No providers match your search.</p></div></section>';
 }
 function settings_providers_markup() {
   if ((setup_loading || !setup_loaded) && !setup_providers_list.length) {
@@ -4510,13 +4529,12 @@ function settings_providers_markup() {
   return `<div class="settings-providers" id="settingsProvidersPanel" role="tabpanel" aria-labelledby="settingsTabProviders">
     <p class="settings-tab-lead">Connect providers, update API keys and endpoints, and choose the model PageLM uses in chat.</p>
     ${settings_current_model_markup()}
-    <form id="liveSettingsProviderForm" class="settings-provider-form" autocomplete="off">
+    ${unified_provider_grid()}
+    ${settings_audio_selected ? tts_settings_markup() : `<form id="liveSettingsProviderForm" class="settings-provider-form" autocomplete="off">
       ${setup_loading ? `<div class="inline-loading" role="status">${pixel_loader_markup()}<span>Refreshing provider options…</span></div>` : ''}
-      ${setup_form_fields(true)}
-    </form>
-    ${tts_settings_markup()}
+      ${setup_form_fields(true,true)}
+    </form>${settings_provider_models_markup()}`}
     ${settings_task_models_markup()}
-    ${settings_provider_models_markup()}
   </div>`;
 }
 function draw_settings_providers_dialog() {
@@ -4545,7 +4563,10 @@ function open_settings_dialog(tab = 'appearance', provider = '', already_drawn =
     void load_usage_data();
     return;
   }
-  const wanted = provider || (setup_provider_id ? '' : (models_summary?.activeProvider || ''));
+  const audioWanted=provider==='elevenlabs'?'eleven':provider==='gradium'?'gradium':'';
+  if(audioWanted){settings_audio_selected=audioWanted;tts_provider_id=audioWanted;reset_tts_values();}
+  else if(provider)settings_audio_selected='';
+  const wanted = audioWanted?'':provider || (setup_provider_id ? '' : (models_summary?.activeProvider || ''));
   if (wanted) {
     if (setup_providers_list.some(item => item.id === wanted)) {
       pending_settings_provider = '';
@@ -5186,7 +5207,7 @@ function setup_page(panel) {
   </div></div>`;
 }
 
-function setup_form_fields(connection = false) {
+function setup_form_fields(connection = false, hideProvider = false) {
   const meta = setup_provider_meta();
   const filter = setup_provider_filter.trim().toLowerCase();
   const visibleProviders = setup_providers_list.filter(provider => !filter || `${provider.label} ${provider.id}`.toLowerCase().includes(filter));
@@ -5215,7 +5236,7 @@ function setup_form_fields(connection = false) {
   const credentialHint = meta?.keyRequired ? 'Add your API key and confirm the endpoint.' : 'Keys are optional for local servers. Adjust the endpoint if needed.';
   const modelNote = setup_models.length ? `${setup_models.length} models loaded from ${meta?.label || 'provider'}` : 'Type a model ID or fetch the list from your provider.';
   return `<div class="setup-form-fields">
-    <section class="setup-section setup-provider-field" aria-labelledby="liveSetupProviderLabel">
+    ${hideProvider?'':`<section class="setup-section setup-provider-field" aria-labelledby="liveSetupProviderLabel">
       <div class="setup-section-head">
         <span class="setup-section-step" aria-hidden="true">1</span>
         <div class="setup-section-copy"><h3 id="liveSetupProviderLabel">Choose a provider</h3><p>Use a hosted API or connect to a local server.</p></div>
@@ -5234,7 +5255,7 @@ function setup_form_fields(connection = false) {
           <div class="setup-provider-selected-meta"><span><em>Endpoint</em><code>${esc(meta.baseUrl || '—')}</code></span><span><em>Default model</em><code>${esc(meta.modelDefault || '—')}</code></span></div>
         </div>` : ''}
       </div>
-    </section>
+    </section>`}
     <section class="setup-section" aria-label="Credentials">
       <div class="setup-section-head">
         <span class="setup-section-step" aria-hidden="true">2</span>
@@ -5449,7 +5470,7 @@ if (document.addEventListener) {
     const empty = document.querySelector?.('.setup-provider-empty');
     if (empty) empty.hidden = visible > 0;
     const count = document.querySelector?.('.setup-provider-count');
-    if (count) count.textContent = `${visible}/${setup_providers_list.length}`;
+    if (count) count.textContent = visible+'/'+(count.dataset.total||setup_providers_list.length);
   });
   document.addEventListener('error', event => {
     const img = event.target;
@@ -5469,9 +5490,11 @@ if (document.addEventListener) {
     if (!target) return;
     const ttsProviderButton = target.closest('[data-tts-provider]');
     if (ttsProviderButton) {
-      if (ttsProviderButton.dataset.ttsProvider === tts_provider_id) return;
+      if(tts_busy||tts_discovering)return;
+      if (ttsProviderButton.dataset.ttsProvider === settings_audio_selected) return;
       sync_tts_fields();
       tts_provider_id = ttsProviderButton.dataset.ttsProvider || '';
+      settings_audio_selected=tts_provider_id; setup_provider_filter='';
       tts_error = '';
       reset_tts_values(tts_provider_meta());
       draw_settings_providers_dialog();
@@ -5480,11 +5503,14 @@ if (document.addEventListener) {
     const ttsActionButton = target.closest('[data-tts-action]');
     if (ttsActionButton) {
       if (ttsActionButton.dataset.ttsAction === 'retry') void load_tts_settings(true);
+      if (ttsActionButton.dataset.ttsAction === 'discover') void discover_audio_provider();
       return;
     }
     const providerButton = target.closest('[data-setup-provider]');
     if (providerButton) {
-      if (providerButton.dataset.setupProvider === setup_provider_id) return;
+      if(settings_providers_open()&&(tts_busy||tts_discovering))return;
+      if (!settings_audio_selected && providerButton.dataset.setupProvider === setup_provider_id) return;
+      settings_audio_selected='';
       setup_provider_filter = '';
       apply_setup_provider_defaults(providerButton.dataset.setupProvider, true);
       if (settings_providers_open()) {
@@ -5559,3 +5585,41 @@ window.__pagelmWidgets = {
   toast: message => toast(message),
   go: route => go(route)
 };
+
+// A chat shortcut opens the same tool route and draft used by Studio. Nothing
+// is generated until the learner confirms the tool's own form.
+const chat_studio_tools = [['cards','Flashcards','card'],['quiz','Practice quiz','quiz'],...tools.map(([route,label,glyph])=>[route,label,glyph])];
+let chat_studio_topic = '';
+document.addEventListener('click', event => {
+  const trigger = event.target.closest?.('[data-chat-studio]');
+  if (trigger?.dataset.chatStudio !== undefined && state.route === 'learn') {
+    event.preventDefault(); event.stopImmediatePropagation();
+    const session = active(), index = Number(trigger.dataset.chatStudioIndex);
+    const last = session.messages.findLastIndex(message=>message.who==='user');
+    chat_studio_topic = (trigger.dataset.chatStudioIndex!==undefined && Number.isInteger(index)
+      ? message_study_topic(session,index)
+      : ($('prompt')?.value?.trim() || (last>=0 ? session.messages[last].text : ''))).slice(0,4000);
+    openDialog('chat-studio');
+    const panel=$('dialog'); panel.setAttribute('aria-label','Studio shortcuts');
+    panel.innerHTML=dialogHead('Studio shortcuts')+(chat_studio_topic?`<p class="chat-studio-context">Topic: <strong>${esc(chat_studio_topic)}</strong></p>`:'')+
+      `<div class="chat-studio-list">${chat_studio_tools.map(([route,label,glyph])=>`<button type="button" class="chat-studio-choice" data-chat-studio-route="${route}" data-route-color="${route}"><span class="studio-tool-icon">${icon(glyph,20)}</span><span>${esc(label)}</span>${icon('chevron',14)}</button>`).join('')}</div>`;
+    panel.querySelector('[data-chat-studio-route]')?.focus({preventScroll:true});
+    return;
+  }
+  const choice=event.target.closest?.('[data-chat-studio-route]');
+  if (!choice?.dataset.chatStudioRoute || state.dialog!=='chat-studio') return;
+  event.preventDefault(); event.stopImmediatePropagation();
+  const route=choice.dataset.chatStudioRoute, topic=chat_studio_topic;
+  if (!chat_studio_tools.some(item=>item[0]===route)) return;
+  if (topic) switch(route) {
+    case 'cards': if(!card_generating) card_topic=topic; break;
+    case 'quiz': if(!quiz_busy) quiz_topic=topic; break;
+    case 'notes': if(!notes_busy) {notes_mode='topic';notes_topic=topic;} break;
+    case 'report': if(!report_busy) report_topic=topic; break;
+    case 'video': if(!video_busy) video_topic=topic; break;
+    case 'mindmap': if(!map_busy) map_topic=topic; break;
+    case 'podcast': if(!podcast_busy) {podcast_topic=topic;podcast_create_request++;} break;
+    case 'debate': if(!debate_busy) debate_topic=topic; break;
+  }
+  closeDialog(false); go(route);
+}, true);

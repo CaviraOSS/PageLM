@@ -1911,12 +1911,12 @@ input[type="range"] { accent-color: #c9cef0; }
   --am-button-border-hover: var(--workspace-hover-edge);
 }
 #main .page-scroll:has(.studio-toolbar) {
-  --workspace-surface: #141416;
-  --workspace-control: #19191c;
-  --workspace-hover: #202023;
-  --workspace-edge: #28282d;
-  --workspace-button-edge: #303036;
-  --workspace-hover-edge: #424249;
+  --workspace-surface: #060606;
+  --workspace-control: #0a0a0a;
+  --workspace-hover: #131313;
+  --workspace-edge: #1d1d1d;
+  --workspace-button-edge: #252525;
+  --workspace-hover-edge: #393939;
 }
 #main .page-scroll:has(.session-stack, .sources-shell) {
   --workspace-surface: #000;
@@ -1927,7 +1927,7 @@ input[type="range"] { accent-color: #c9cef0; }
   --workspace-hover-edge: #414141;
   --control-edge: var(--workspace-button-edge);
   --field: var(--workspace-control);
-  @apply bg-none bg-workspace-surface;
+  background: transparent;
 }
 #main :is(.session-stack, .sources-shell .source-list, .study-practice) {
   @apply gap-0 overflow-clip rounded-[12px] bg-none bg-workspace-surface;
@@ -1982,8 +1982,8 @@ input[type="range"] { accent-color: #c9cef0; }
 }
 #main .studio-filter:hover { background: var(--workspace-hover) !important; color: var(--ink); }
 #main .studio-filter[aria-pressed="true"] {
-  background: #27272b !important;
-  border-color: #75757e !important;
+  background: #161616 !important;
+  border-color: #585858 !important;
   color: #fff !important;
 }
 #main .source-filter[aria-pressed="true"] {
@@ -2142,3 +2142,9 @@ input[type="range"] { accent-color: #c9cef0; }
   border-color: var(--workspace-edge) !important;
 }
 #main .workspace-home .composer:focus-within { border-color: #606060 !important; }
+
+/* Only the actual conversation has a flat AMOLED backdrop; the material is
+   visible behind the home screen, Studio tools, Sessions and Sources. */
+html.session-chat #atmosphere { visibility: hidden; }
+html.session-chat #main { background: #000; }
+#main .page-scroll { background-color: transparent; }

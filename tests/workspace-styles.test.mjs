@@ -29,7 +29,7 @@ test('Sessions and Sources use a scoped black palette while Studio keeps its own
   assert.match(scope, /--workspace-surface:\s*#000\b/);
   assert.match(scope, /--workspace-control:\s*#000\b/);
   assert.doesNotMatch(css, /:has\(\.sources-shell, \.studio-toolbar\)/);
-  assert.match(css, /:has\(\.studio-toolbar\)\s*\{\s*--workspace-surface:\s*#141416\b/);
+  assert.match(css, /:has\(\.studio-toolbar\)\s*\{\s*--workspace-surface:\s*#060606\b/);
 });
 
 test('no standalone HTML templates remain in the public workspace', () => {
@@ -41,4 +41,17 @@ test('no standalone HTML templates remain in the public workspace', () => {
   assert.doesNotMatch(runtime, /workspace-preview/);
   assert.match(runtime, /\/assets\/lessons\//);
   assert.match(runtime, /\/assets\/notes\/style-previews\//);
+});
+
+test('session chat suppresses only the material while Studio has color-coded shortcut icons', () => {
+  const css = read('styles/workspace/amoled.css'), studio = read('styles/workspace/areas/studio.css');
+  const app = read('src/app/(workspace)/_runtime/app.js'), live = read('src/app/(workspace)/_runtime/live.js');
+  assert.match(css, /html\.session-chat #atmosphere\s*\{\s*visibility: hidden/);
+  assert.match(app, /classList\.toggle\('session-chat',state\.route==='learn'/);
+  assert.match(css, /#main \.page-scroll\s*\{\s*background-color: transparent/);
+  assert.match(studio, /data-route-color="podcast"/);
+  assert.match(live, /data-chat-studio-route/);
+  assert.match(live, /podcast_topic=topic;podcast_create_request\+\+/);
+  assert.match(live, /function unified_provider_grid\(/);
+  assert.match(live, /model_picker_list_markup\(\)\s*\{\s*const providers = models_providers\(\)\.filter/);
 });

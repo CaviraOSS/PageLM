@@ -135,7 +135,7 @@ export const synthesize = async (segments: segment[], key: string, request: type
     const url = provider === 'openai' ? 'https://api.openai.com/v1/audio/speech' : `https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=pcm_24000`;
     const response = await request(url, {
       method: 'POST', headers: { ...(provider === 'openai' ? { authorization: `Bearer ${key}` } : { 'xi-api-key': key }), 'content-type': 'application/json' },
-      body: JSON.stringify(provider === 'openai' ? { model: 'tts-1', voice: segment.spk === 'A' ? 'alloy' : 'nova', input: segment.md, response_format: 'pcm' } : { text: segment.md, model_id: 'eleven_multilingual_v2' }),
+      body: JSON.stringify(provider === 'openai' ? { model: 'tts-1', voice: segment.spk === 'A' ? 'alloy' : 'nova', input: segment.md, response_format: 'pcm' } : { text: segment.md, model_id: process.env.ELEVEN_TTS_MODEL || 'eleven_multilingual_v2' }),
       redirect: 'error', signal: AbortSignal.timeout(60000)
     });
     if (!response.ok) { await response.body?.cancel().catch(() => {}); throw new Error('speech failed'); }
@@ -163,7 +163,7 @@ export const start_podcast = (token: string, topic: string, options: { style?: p
   const style = podcast_styles.includes(options.style as podcast_style) ? options.style as podcast_style : 'explainer';
   const length = podcast_lengths.includes(options.length as podcast_length) ? options.length as podcast_length : 'standard';
   void (async () => {
-    const provider = process.env.TTS_PROVIDER || 'edge';
+    const provider = process.env.TTS_PROVIDER === 'elevenlabs' ? 'eleven' : process.env.TTS_PROVIDER || 'edge';
     if (provider !== 'openai' && provider !== 'openrouter' && provider !== 'eleven' && provider !== 'google' && provider !== 'voxcpm' && provider !== 'edge' && provider !== 'speechsdk' && provider !== 'gradium') throw new Error('unsupported speech provider');
     const key = provider === 'openai' ? process.env.OPENAI_API_KEY : provider === 'openrouter' ? process.env.OPENROUTER_API_KEY : provider === 'eleven' ? process.env.ELEVEN_API_KEY || process.env.ELEVENLABS_API_KEY : provider === 'voxcpm' ? process.env.VOXCPM_API_KEY : '';
     if (provider !== 'google' && provider !== 'edge' && provider !== 'speechsdk' && provider !== 'gradium' && !key) throw new Error('missing credentials');

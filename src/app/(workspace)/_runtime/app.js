@@ -48,10 +48,10 @@ const tools=[
  ['mindmap','Mind map','map','Connect key concepts'],
  ['exam','ExamLab','clock','Timed practice with review'],
  ['planner','Homework planner','quiz','Organise assignments'],
- ['podcast','Podcast','audio','Listen to a sample lesson'],
+ ['podcast','Podcast','audio','Generate a two-host learning episode'],
  ['debate','Debate','learn','Compare explanations and arguments'],
  ['companion','Study companion','card','Plan a focused study session'],
- ['transcript','Voice transcribe','mic','Review a sample lecture transcript'],
+ ['transcript','Voice transcribe','mic','Transcribe an audio or video recording'],
  ['models','AI models','settings','Fetch provider models or add your own']
 ];
 const deck=[
@@ -311,7 +311,8 @@ function render(opts={}){
   (window.__pagelmWorkspace?$('legacyPage'):$('main')).innerHTML=(views[state.route]||views.learn)();
  }
  renderedRoute=state.route;const pageScroll=document.querySelector('.page-scroll');if(pageScroll)pageScroll.scrollTop=pageTop;if(opts.keep&&$('workspaceHomeScroll'))$('workspaceHomeScroll').scrollTop=homeTop;
- document.documentElement.classList.toggle('focus-mode',prefs.focus);syncSurfaceTheme();
+ document.documentElement.classList.toggle('focus-mode',prefs.focus);
+ document.documentElement.classList.toggle('session-chat',state.route==='learn' && (active().id!=='draft' || !!active().messages.length) && !document.querySelector('.workbench.is-empty'));syncSurfaceTheme();
  if(state.route==='learn'){
   const p=$('prompt');
   p.addEventListener('input',()=>{state.draft=p.value;$('sendButton').disabled=!p.value.trim()&&!state.attachments.length;resizePrompt()});
@@ -554,7 +555,7 @@ function syncExamTimer(){if(typeof clearInterval==='function'&&examTimer)clearIn
 // Procedurally generated materials. The grid stays in screen space while its density field shifts.
 // Temporary preference boundary for the React-owned background and settings previews.
 function invalidateMaterial(){
- window.__pagelmAtmosphere?.update({kind:prefs.material,color:prefs.color,intensity:prefs.intensity,motion:prefs.motion,focus:prefs.focus,lite:perfLite()});
+ window.__pagelmAtmosphere?.update({kind:prefs.material,color:prefs.color,intensity:prefs.intensity,motion:prefs.motion,focus:prefs.focus||document.documentElement.classList.contains('session-chat'),lite:perfLite()});
 }
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change',()=>{syncSurfaceTheme();invalidateMaterial()});
 // Initialize once, after all render and interaction functions have been defined.

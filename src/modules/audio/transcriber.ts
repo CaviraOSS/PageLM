@@ -2,9 +2,10 @@ import { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import busboy from 'busboy';
 import { z } from 'zod';
+import { gradium_transcribe } from '../../providers/gradium/transcribe.ts';
 import { transcode } from './ffmpeg.ts';
 
-export const providers = z.enum(['openai', 'google', 'assemblyai', 'elevenlabs', 'openrouter']);
+export const providers = z.enum(['openai', 'google', 'assemblyai', 'elevenlabs', 'openrouter', 'gradium']);
 type provider = z.infer<typeof providers>;
 type audio = { filename: string; mime: string; data: Buffer };
 
@@ -66,6 +67,7 @@ export const google_audio = async (data: Buffer, signal?: AbortSignal) => {
 export const transcribe = async (file: audio, provider: provider, abort?: AbortSignal) => {
   const timeout = AbortSignal.timeout(120000), signal = abort ? AbortSignal.any([abort, timeout]) : timeout;
   signal.throwIfAborted();
+  if (provider === 'gradium') return {text: await gradium_transcribe(file.data, signal), provider};
   if (provider === 'google') {
     const data = await google_audio(file.data, signal);
     const { SpeechClient } = await import('@google-cloud/speech');
@@ -94,7 +96,7 @@ export const transcribe = async (file: audio, provider: provider, abort?: AbortS
   if (!key) throw new Error('missing credentials');
   const form = new FormData();
   form.set('file', new Blob([data], { type: file.mime }), file.filename);
-  form.set(provider === 'elevenlabs' ? 'model_id' : 'model', provider === 'openai' ? 'whisper-1' : provider === 'openrouter' ? process.env.OPENROUTER_STT_MODEL || 'openai/whisper-large-v3-turbo' : 'scribe_v2');
+  form.set(provider === 'elevenlabs' ? 'model_id' : 'model', provider === 'openai' ? 'whisper-1' : provider === 'openrouter' ? process.env.OPENROUTER_STT_MODEL || 'openai/whisper-large-v3-turbo' : process.env.ELEVEN_STT_MODEL || 'scribe_v2');
   const url = provider === 'openai' ? 'https://api.openai.com/v1/audio/transcriptions' : provider === 'openrouter' ? 'https://openrouter.ai/api/v1/audio/transcriptions' : 'https://api.elevenlabs.io/v1/speech-to-text';
   const response = await fetch(url, { method: 'POST', headers: provider === 'elevenlabs' ? { 'xi-api-key': key } : { authorization: `Bearer ${key}` }, body: form, signal, redirect: 'error' });
   const result = z.object({ text: z.string().max(1000000) }).parse(await json(response));

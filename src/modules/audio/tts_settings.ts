@@ -22,7 +22,7 @@ type tts_provider = {
 
 const providers: tts_provider[] = [
   {
-    id: 'gradium', label: 'Gradium', description: 'Full-duplex two-speaker speech over WebSocket.',
+    id: 'gradium', label: 'Gradium', description: 'Full-duplex podcasts and speech-to-text.',
     fields: [
       { key: 'GRADIUM_API_KEY', label: 'API key', secret: true, required: true, placeholder: 'Enter your Gradium API key' },
       { key: 'GRADIUM_VOICE_A', label: 'Voice A', required: true, placeholder: 'Speaker A voice ID' },
@@ -61,9 +61,11 @@ const providers: tts_provider[] = [
     needs: ['OPENROUTER_API_KEY']
   },
   {
-    id: 'eleven', label: 'ElevenLabs', description: 'ElevenLabs multi-speaker voices.',
+    id: 'eleven', label: 'ElevenLabs', description: 'ElevenLabs podcast voices and Scribe transcription.',
     fields: [
       { key: 'ELEVEN_API_KEY', label: 'API key', secret: true, required: true, placeholder: 'Enter your ElevenLabs API key' },
+      { key: 'ELEVEN_TTS_MODEL', label: 'Podcast model', placeholder: 'eleven_multilingual_v2' },
+      { key: 'ELEVEN_STT_MODEL', label: 'Transcription model', placeholder: 'scribe_v2' },
       { key: 'ELEVEN_VOICE_A', label: 'Voice A', required: true, placeholder: 'ElevenLabs voice ID' },
       { key: 'ELEVEN_VOICE_B', label: 'Voice B', placeholder: 'Optional second voice' }
     ],
@@ -135,6 +137,8 @@ const validate = (provider: tts_provider, values: Record<string, string>) => {
     if (next.OPENROUTER_TTS_MODEL && !/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.:-]{1,160}$/.test(next.OPENROUTER_TTS_MODEL)) throw new TtsSettingsError('invalid TTS model');
   }
   if (provider.id === 'eleven') {
+    if (next.ELEVEN_TTS_MODEL && !/^eleven_[a-zA-Z0-9_-]{1,100}$/.test(next.ELEVEN_TTS_MODEL)) throw new TtsSettingsError('invalid ElevenLabs speech model');
+    if (next.ELEVEN_STT_MODEL && !['scribe_v1','scribe_v2','scribe_v3'].includes(next.ELEVEN_STT_MODEL)) throw new TtsSettingsError('invalid ElevenLabs transcription model');
     for (const key of ['ELEVEN_VOICE_A', 'ELEVEN_VOICE_B']) {
       if (next[key] && !/^[a-zA-Z0-9_-]{1,100}$/.test(next[key])) throw new TtsSettingsError('invalid voice');
     }
@@ -155,12 +159,13 @@ const validate = (provider: tts_provider, values: Record<string, string>) => {
 export const tts_settings = (environment: tts_env = process.env) => {
   const active = has(environment.TTS_PROVIDER) ? environment.TTS_PROVIDER!.trim() : 'edge';
   return {
-    active: provider_map.has(active) ? active : 'edge',
+    active: active==='elevenlabs' ? 'eleven' : provider_map.has(active) ? active : 'edge',
+    transcription: environment.TRANSCRIPTION_PROVIDER || 'openai',
     providers: providers.map(provider => {
       const values: Record<string, string | null> = {};
       let configured = provider.needs.every(key => has(environment[key]));
       for (const field of provider.fields) {
-        const value = has(environment[field.key]) ? environment[field.key]!.trim() : '';
+        const value = has(environment[field.key]) ? environment[field.key]!.trim() : field.key==='ELEVEN_API_KEY' ? environment.ELEVENLABS_API_KEY?.trim() || '' : '';
         if (field.secret) {
           values[field.key] = null;
           if (value) values[`${field.key}Set`] = 'true';
@@ -182,10 +187,11 @@ export const tts_settings = (environment: tts_env = process.env) => {
   };
 };
 
-type tts_input = { provider?: unknown; values?: unknown };
+type tts_input = { provider?: unknown; values?: unknown; activate?: unknown; transcription?: unknown };
 
 export const save_tts_settings = (input: tts_input, environment: tts_env = process.env, directory = process.cwd()) => {
-  const id = clean(input.provider);
+  const requested = clean(input.provider);
+  const id = requested==='elevenlabs' ? 'eleven' : requested;
   const provider = provider_map.get(id);
   if (!provider) throw new TtsSettingsError('unsupported speech provider');
   const raw = input.values && typeof input.values === 'object' && !Array.isArray(input.values) ? input.values as Record<string, unknown> : {};
@@ -204,15 +210,20 @@ export const save_tts_settings = (input: tts_input, environment: tts_env = proce
   }
   if (provider.id === 'eleven' && !incoming.ELEVEN_API_KEY && has(environment.ELEVENLABS_API_KEY)) incoming.ELEVEN_API_KEY = environment.ELEVENLABS_API_KEY!.trim();
   const values = validate(provider, incoming);
-  const missing = provider.needs.find(key => !has(values[key]));
+  const active = input.activate !== false;
+  const stt = input.transcription === true && ['gradium','eleven'].includes(id);
+  const required = active ? provider.needs : provider.needs.filter(key => key.endsWith('API_KEY'));
+  const missing = required.find(key => !has(values[key]));
   if (missing) throw new TtsSettingsError(`${missing} is required`);
-  const updates: Record<string, string | null> = { TTS_PROVIDER: id };
+  const updates: Record<string, string | null> = active ? { TTS_PROVIDER: id } : {};
+  if (stt) updates.TRANSCRIPTION_PROVIDER = id === 'eleven' ? 'elevenlabs' : id;
+  if (id==='eleven' && values.ELEVEN_API_KEY) updates.ELEVENLABS_API_KEY=values.ELEVEN_API_KEY;
   for (const field of provider.fields) {
     // Optional/advanced fields left blank are cleared so the default takes over.
     const value = values[field.key];
     if (field.secret) {
       if (value) updates[field.key] = value;
-    } else {
+    } else if (active || Object.hasOwn(raw, field.key)) {
       updates[field.key] = value || null;
     }
   }

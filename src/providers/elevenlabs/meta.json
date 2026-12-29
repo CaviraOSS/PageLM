@@ -1,0 +1,9 @@
+{
+  "id": "elevenlabs",
+  "name": "ElevenLabs",
+  "type": "speech",
+  "description": "Podcast text-to-speech, voice discovery, and Scribe speech-to-text.",
+  "models": ["eleven_multilingual_v2", "eleven_flash_v2_5", "eleven_turbo_v2_5", "eleven_v3", "scribe_v2", "scribe_v3"],
+  "secrets": [{"name":"ELEVENLABS_API_KEY","type":"string","required":true,"description":"ElevenLabs API key."}],
+  "config": [{"name":"ELEVEN_TTS_MODEL","default":"eleven_multilingual_v2"},{"name":"ELEVEN_STT_MODEL","default":"scribe_v2"},{"name":"ELEVEN_VOICE_A"},{"name":"ELEVEN_VOICE_B"}]
+}
