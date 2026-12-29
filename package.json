@@ -36,6 +36,7 @@
 		"esbuild": "^0.28.2",
 		"fullcalendar": "^7.2.0",
 		"reveal.js": "^6.0.2",
+		"tailwindcss": "4.3.5",
 		"tom-select": "^2.7.0",
 		"typescript": "^6.0.3",
 		"wavesurfer.js": "^8.1.6"

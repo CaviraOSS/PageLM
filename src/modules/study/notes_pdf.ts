@@ -4,8 +4,9 @@ import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
 import type { generated_image } from '../../providers/images/index.ts';
 import type { notes } from './notes_schema.ts';
-import { render_html_block, render_rich_component, type notes_rich_context } from './notes_rich_pdf.ts';
-import { notes_style_spec, style_metrics, style_palette, type notes_style_spec as notes_style } from './notes_styles.ts';
+import { has_notes_appearance, notes_appearance_palette, type notes_appearance } from './notes_appearance.ts';
+import { draw_notes_panel, render_html_block, render_rich_component, type notes_rich_context } from './notes_rich_pdf.ts';
+import { note_tones, notes_style_spec, style_metrics, style_palette, type notes_style_spec as notes_style } from './notes_styles.ts';
 
 const W = 612, H = 792, MARGIN = 48, CONTENT_W = 516, CONTENT_BOTTOM = 72;
 
@@ -34,12 +35,6 @@ const themes: Record<theme_name, {
     bg: '#ffffff', ink: '#111827', muted: '#4b5563', accent: '#334155', accent_soft: '#eef2f6', accent2: '#64748b', card: '#f8fafc', border: '#d7dee7', line: '#d8dfe7', table_alt: '#f4f6f9',
     cover_bg: '#111418', cover_ink: '#f8fafc', cover_muted: '#b6c0cc', cover_accent: '#94a3b8', cover_secondary: '#f59e0b'
   }
-};
-
-const tone_colors = {
-  idea: { bg: '#e0f2fe', fg: '#075985' },
-  caution: { bg: '#fef3c7', fg: '#92400e' },
-  tip: { bg: '#ccfbf1', fg: '#115e59' }
 };
 
 const color = (value: string): RGB => {
@@ -120,15 +115,29 @@ type context = { label: string };
 
 export type notes_source = { id?: string; title: string; url: string; domain?: string; snippet?: string; excerpt?: string };
 
-export const render_notes = async (note: notes, options: { theme?: string; style?: string; image?: generated_image | null; images?: Map<string, generated_image>; sources?: notes_source[]; date?: Date } = {}) => {
+export const render_notes = async (note: notes, options: { theme?: string; style?: string; appearance?: notes_appearance; image?: generated_image | null; images?: Map<string, generated_image>; sources?: notes_source[]; date?: Date } = {}) => {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
-  const font = await doc.embedFont(await readFile(join(process.cwd(), 'public', 'assets', 'fonts', 'opsans.ttf')));
+  const font = await doc.embedFont(await readFile(join(process.cwd(), 'public', 'assets', 'fonts', 'opsans.ttf')), { features: { liga: false, clig: false } });
   const supported = new Set(font.getCharacterSet());
   const theme = pick_theme(options.theme, note.title);
-  const style = notes_style_spec(options.style);
+  const base_style = notes_style_spec(options.style);
+  const style: notes_style = options.appearance?.design === 'liquid-glass'
+    ? { ...base_style, panel: 'soft', title: 'plain', cover: 'folio', table: 'zebra', callout: 'box', edge: 'none' }
+    : options.appearance?.design === 'nothing'
+      ? { ...base_style, panel: 'outline', title: 'side', cover: 'grid', table: 'grid', callout: 'side', edge: 'frame' }
+      : options.appearance?.design === 'material'
+        ? { ...base_style, panel: 'soft', title: 'tabs', cover: 'stack', table: 'headerbar', callout: 'topbar', edge: 'none' }
+        : base_style;
   const metrics = style_metrics(style);
-  const palette = style_palette(themes[theme], style);
+  const base = style_palette(themes[theme], style);
+  const custom = options.appearance && has_notes_appearance(options.appearance)
+    ? notes_appearance_palette(base.bg, base.accent, options.appearance, options.theme !== undefined && options.theme !== 'auto') : null;
+  const palette = custom ?? base;
+  const dark = custom?.dark ?? (style.surface === 'night');
+  const tone_colors = note_tones(dark);
+  const on_accent = custom?.on_accent ?? (dark ? palette.bg : '#ffffff');
+  const accent_ink = color(on_accent);
   const scale = metrics.scale, density = metrics.density;
   const sz = (value: number) => value * scale;
   const gap = (value: number) => value * density;
@@ -347,6 +356,9 @@ export const render_notes = async (note: notes, options: { theme?: string; style
     const y = topY - h;
     const fill = opts.fill ?? palette.card, border = opts.border ?? palette.border, accent = opts.accent ?? palette.accent, opacity = opts.opacity ?? 1;
     switch (style.panel) {
+      case 'soft':
+        draw_notes_panel(page, x, topY, w, h, c(fill), c(border), 0.8, opacity);
+        break;
       case 'flat': page.drawRectangle({ x, y, width: w, height: h, color: c(fill), opacity }); break;
       case 'shadow':
         page.drawRectangle({ x: x + 3.5, y: y - 3.5, width: w, height: h, color: c(palette.ink), opacity: 0.09 * opacity });
@@ -458,7 +470,7 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       const left = align === 'center' ? x - width / 2 : x;
       if (style.display === 'inverse') page.drawRectangle({ x: left - 4, y: y - fitSize - 3, width: width + 8, height: fitSize + 7, color: c(palette.accent) });
       else if (style.display === 'boxed') page.drawRectangle({ x: left - 4, y: y - fitSize - 3, width: width + 8, height: fitSize + 7, borderColor: c(palette.accent), borderWidth: 0.9 });
-      draw_line_text(page, line, left, y - fitSize, fitSize, style.display === 'inverse' ? rgb(1, 1, 1) : display_fill(opts.fill, opts.on, opts.fallback), 1);
+      draw_line_text(page, line, left, y - fitSize, fitSize, style.display === 'inverse' ? accent_ink : display_fill(opts.fill, opts.on, opts.fallback), 1);
       y -= lineHeight;
     }
     return y;
@@ -496,16 +508,18 @@ export const render_notes = async (note: notes, options: { theme?: string; style
     page = add_page();
     context = { label: 'Cover' };
     const variant = style.cover;
-    const light_cover = variant === 'minimal' || variant === 'ledger';
-    const cover_bg = light_cover ? palette.bg : palette.cover_bg;
-    const cover_ink = light_cover ? palette.ink : palette.cover_ink;
-    const cover_muted = light_cover ? palette.muted : palette.cover_muted;
-    const cover_accent = light_cover ? palette.accent : palette.cover_accent;
-    const cover_secondary = light_cover ? palette.accent2 : palette.cover_secondary;
+    const use_page_palette = !!options.appearance?.surface || dark || variant === 'minimal' || variant === 'ledger' || variant === 'folio' || variant === 'field';
+    const has_sidebar = variant === 'sidebar' || variant === 'index';
+    const cover_bg = use_page_palette ? palette.bg : palette.cover_bg;
+    const cover_ink = use_page_palette ? palette.ink : palette.cover_ink;
+    const cover_muted = use_page_palette ? palette.muted : palette.cover_muted;
+    const cover_accent = use_page_palette ? palette.accent : palette.cover_accent;
+    const cover_secondary = use_page_palette ? palette.accent2 : palette.cover_secondary;
     page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: c(cover_bg) });
 
     const draw_art = async (x: number, y: number, w: number, h: number) => {
-      page.drawRectangle({ x, y, width: w, height: h, color: c(cover_ink), opacity: 0.05, borderColor: c(cover_muted), borderWidth: 0.8, borderOpacity: 0.4 });
+      if (variant === 'folio' || variant === 'field' || variant === 'index') draw_notes_panel(page, x, y + h, w, h, c(palette.accent_soft), c(palette.border), 0.9);
+      else page.drawRectangle({ x, y, width: w, height: h, color: c(cover_ink), opacity: 0.05, borderColor: c(cover_muted), borderWidth: 0.8, borderOpacity: 0.4 });
       let embedded: PDFImage | undefined;
       if (image) {
         try { embedded = image.mime === 'image/png' ? await doc.embedPng(image.data) : await doc.embedJpg(image.data); } catch { embedded = undefined; }
@@ -516,6 +530,37 @@ export const render_notes = async (note: notes, options: { theme?: string; style
         const ix = x + (w - iw) / 2, iy = y + (h - ih) / 2;
         page.drawImage(embedded, { x: ix, y: iy, width: iw, height: ih });
         page.drawRectangle({ x: ix, y: iy, width: iw, height: ih, borderColor: c(cover_accent), borderWidth: 1, borderOpacity: 0.7 });
+        return;
+      }
+      if (variant === 'folio') {
+        const unit = Math.min(w, h), radius = unit * .35;
+        const cx = x + w * .57, cy = y + h * .5;
+        page.drawCircle({ x: cx, y: cy, size: radius * .62, color: c(cover_secondary), opacity: .58 });
+        page.drawCircle({ x: cx, y: cy, size: radius * .39, color: c(cover_accent), opacity: .8 });
+        for (let i = 0; i < 4; i++) {
+          page.drawEllipse({ x: cx - i * unit * .11, y: cy, xScale: radius * (1.05 + i * .12), yScale: radius * (.7 + i * .13), borderColor: c(cover_accent), borderWidth: 1.05, borderOpacity: .42 + i * .1 });
+        }
+        page.drawCircle({ x: cx + radius * .94, y: cy + radius * .32, size: 4.5, color: c(cover_ink) });
+        return;
+      }
+      if (variant === 'field') {
+        for (let i = 0; i < 6; i++) {
+          const t = i * .075;
+          const path = `M ${w * .07},${h * (.44 + t)} C ${w * .24},${h * (.25 + t)} ${w * .26},${h * (.89 - t)} ${w * .48},${h * (.69 - t)} S ${w * .74},${h * (.05 + t)} ${w * .93},${h * (.35 + t)}`;
+          page.drawSvgPath(path, { x, y: y + h, borderColor: c(cover_accent), borderWidth: 1, borderOpacity: .3 + i * .09 });
+        }
+        return;
+      }
+      if (variant === 'index') {
+        for (let i = 1; i < 11; i++) for (let j = 1; j < 7; j++) {
+          page.drawCircle({ x: x + w * i / 11, y: y + h * j / 7, size: 1.25, color: c(cover_muted), opacity: .24 });
+        }
+        for (const [i, j, k] of [[2, 5, 7], [3, 4, 8], [4, 3, 9]]) {
+          const start = w * i / 11, end = w * k / 11, row = h * j / 7;
+          page.drawSvgPath(`M ${start},${row} H ${w / 2} L ${w * .62},${row - h / 7} H ${end}`, { x, y: y + h, borderColor: c(cover_accent), borderWidth: 1.6 });
+          page.drawCircle({ x: x + start, y: y + h - row, size: 3.4, color: c(cover_secondary) });
+          page.drawCircle({ x: x + end, y: y + h - row + h / 7, size: 3.4, color: c(cover_secondary) });
+        }
         return;
       }
       const unit = Math.min(w, h);
@@ -539,7 +584,11 @@ export const render_notes = async (note: notes, options: { theme?: string; style
     let align: 'left' | 'center' = 'left';
     let panel_rect = { x: MARGIN, y: 430, w: CONTENT_W, h: 246 };
 
-    if (variant === 'classic') {
+    if (variant === 'folio') {
+      title_top = 392;
+      panel_rect = { x: MARGIN, y: 448, w: CONTENT_W, h: 238 };
+      page.drawLine({ start: { x: MARGIN, y: 728 }, end: { x: W - MARGIN, y: 728 }, color: c(palette.line), thickness: 0.9 });
+    } else if (variant === 'classic') {
       page.drawCircle({ x: W - 50, y: H - 80, size: 155, color: c(cover_accent), opacity: 0.14 });
       page.drawCircle({ x: 26, y: 66, size: 190, color: c(cover_secondary), opacity: 0.1 });
       page.drawCircle({ x: W - 140, y: 130, size: 86, color: c(cover_accent), opacity: 0.09 });
@@ -565,6 +614,10 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       page.drawRectangle({ x: 0, y: 0, width: W, height: 10, color: c(cover_accent) });
       panel_rect = { x: 306, y: 438, w: 258, h: 248 };
       title_top = 392;
+    } else if (variant === 'field') {
+      title_top = 650;
+      panel_rect = { x: MARGIN, y: 179, w: CONTENT_W, h: 175 };
+      page.drawLine({ start: { x: MARGIN, y: 726 }, end: { x: W - MARGIN, y: 726 }, color: c(palette.line), thickness: 0.9 });
     } else if (variant === 'minimal') {
       page.drawRectangle({ x: MARGIN, y: H - 62, width: CONTENT_W, height: 1.2, color: c(cover_accent), opacity: 0.55 });
       page.drawRectangle({ x: MARGIN, y: H - 62, width: 46, height: 1.2, color: c(cover_secondary) });
@@ -579,7 +632,7 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       for (let gy = 24; gy <= H - 24; gy += 36) page.drawLine({ start: { x: 24, y: gy }, end: { x: W - 24, y: gy }, thickness: 0.35, color: c(cover_muted), opacity: 0.16 });
       page.drawRectangle({ x: MARGIN - 6, y: 418, width: CONTENT_W + 12, height: 266, borderColor: c(cover_accent), borderWidth: 0.7 });
       panel_rect = { x: MARGIN, y: 438, w: CONTENT_W, h: 238 };
-    } else if (variant === 'sidebar') {
+    } else if (has_sidebar) {
       page.drawRectangle({ x: 0, y: 0, width: 146, height: H, color: c(cover_accent), opacity: 0.17 });
       page.drawRectangle({ x: 142, y: 0, width: 4, height: H, color: c(cover_accent) });
       page.drawText('PAGELM', { x: 32, y: 724, size: 10, font, color: c(cover_accent) });
@@ -615,8 +668,8 @@ export const render_notes = async (note: notes, options: { theme?: string; style
     draw_decor(page, true);
     draw_edge(page, true);
 
-    const label_x = variant === 'split' ? 214 : variant === 'sidebar' ? 178 : MARGIN;
-    const label_right = variant === 'split' ? 564 : variant === 'sidebar' ? 564 : MARGIN + CONTENT_W;
+    const label_x = cx;
+    const label_right = MARGIN + CONTENT_W;
     draw_text(display_text('PAGELM / SMARTNOTES'), label_x, 744, 9.5, c(cover_accent));
     draw_right(format_date(options.date ?? new Date()), label_right, 744, 9.5, c(cover_muted));
 
@@ -637,7 +690,7 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       draw_line_text(page, display_text('STUDY GUIDE'), cx + 40, eyebrow_y, 9, c(cover_accent));
     }
 
-    const max_title = variant === 'poster' ? 40 : variant === 'minimal' ? 31 : variant === 'sidebar' || variant === 'split' ? 29 : 36;
+    const max_title = variant === 'folio' ? 43 : variant === 'poster' ? 40 : variant === 'minimal' ? 31 : has_sidebar || variant === 'split' ? 29 : 36;
     let title_size = Math.min(50, max_title * scale);
     const wrap_w = cw / (1 + (tracking ? 0.035 : 0));
     let title_lines = lines(display_text(note.title), title_size, wrap_w);
@@ -701,10 +754,10 @@ export const render_notes = async (note: notes, options: { theme?: string; style
     if (style.section === 'band' || style.section === 'tab') {
       const band_height = 25;
       page.drawRectangle({ x: style.section === 'tab' ? MARGIN : 0, y: top - band_height + 4, width: style.section === 'tab' ? Math.min(CONTENT_W, measure_text(overline_text, 8.5) + 28) : W, height: band_height, color: c(palette.accent) });
-      draw_line_text(page, overline_text, MARGIN + (style.section === 'tab' ? 12 : 0), top - 12.5, 8.5, rgb(1, 1, 1));
+      draw_line_text(page, overline_text, MARGIN + (style.section === 'tab' ? 12 : 0), top - 12.5, 8.5, accent_ink);
     } else if (style.section === 'numbered') {
       page.drawCircle({ x: MARGIN + 8, y: top - 4, size: 7.5, color: c(palette.accent) });
-      page.drawText(String(Math.min(99, note.sections.length)).padStart(2, '0').slice(-1), { x: MARGIN + 5, y: top - 8, size: 8, font, color: rgb(1, 1, 1) });
+      page.drawText(String(Math.min(99, note.sections.length)).padStart(2, '0').slice(-1), { x: MARGIN + 5, y: top - 8, size: 8, font, color: accent_ink });
       draw_line_text(page, overline_text, MARGIN + 22, top - 7.5, 8.5, c(palette.accent));
     } else if (style.section === 'margin') {
       page.drawRectangle({ x: MARGIN, y: top - 12, width: 3, height: 12, color: c(palette.accent) });
@@ -727,7 +780,7 @@ export const render_notes = async (note: notes, options: { theme?: string; style
     } else if (style.title === 'side') {
       page.drawRectangle({ x: MARGIN, y: top - title_lines.length * heading_size * 1.24, width: 4, height: title_lines.length * heading_size * 1.24, color: c(palette.accent) });
     }
-    const title_fill = style.title === 'tabs' ? rgb(1, 1, 1) : c(style.title === 'highlight' ? palette.accent : tone === 'ink' ? palette.ink : palette.ink);
+    const title_fill = style.title === 'tabs' ? accent_ink : c(style.title === 'highlight' ? palette.accent : tone === 'ink' ? palette.ink : palette.ink);
     if (centered && style.title === 'highlight') {
       const widest = Math.max(...title_lines.map(line => measure_text(display_text(line), heading_size)));
       const title_bottom = top - title_lines.length * heading_size * 1.24;
@@ -833,7 +886,7 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       page.drawCircle({ x: MARGIN + 15, y: top - 15, size: 15, color: c(palette.accent) });
       const number = String(index + 1).padStart(2, '0');
       const nw = font.widthOfTextAtSize(number, 10);
-      page.drawText(number, { x: MARGIN + 15 - nw / 2, y: top - 18.5, size: 10, font, color: rgb(1, 1, 1) });
+      page.drawText(number, { x: MARGIN + 15 - nw / 2, y: top - 18.5, size: 10, font, color: accent_ink });
       draw_line_text(page, badge.replace(/^SECTION\s*/, 'SECTION '), MARGIN + 38, top - 8.5, 8, c(palette.muted));
       top -= 19;
       top = styled_heading(heading_lines, MARGIN + 38, top, heading_size, CONTENT_W - 38, { align: 'left', fill: c(palette.ink), lineHeight: heading_size * 1.24 });
@@ -843,7 +896,7 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       const width = Math.min(CONTENT_W, Math.max(...heading_lines.map(line => measure_text(display_text(line), heading_size))) + 28);
       page.drawRectangle({ x: MARGIN, y: top - block_h - 30, width, height: block_h + 34, color: c(style.section === 'tab' ? palette.accent_soft : palette.card), borderColor: c(palette.accent), borderWidth: 0.9 });
       page.drawRectangle({ x: MARGIN, y: box_top - 13, width: Math.min(width, measure_text(badge, 8) + 20), height: 15, color: c(palette.accent) });
-      draw_line_text(page, badge, MARGIN + 8, box_top - 9, 8, rgb(1, 1, 1));
+      draw_line_text(page, badge, MARGIN + 8, box_top - 9, 8, accent_ink);
       top -= 20;
       top = styled_heading(heading_lines, MARGIN + 12, top, heading_size, CONTENT_W - 24, { align: 'left', fill: c(palette.ink), lineHeight: heading_size * 1.24 });
       top -= 19;
@@ -944,7 +997,7 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       page.drawRectangle({ x: MARGIN, y: top - box_height, width: 4, height: box_height, color: c(colors.fg) });
       if (variant === 'tag') page.drawRectangle({ x: MARGIN + 12, y: top - pad - 13, width: Math.min(inner_w, font.widthOfTextAtSize(label_lines[0] || '', 8.5) + 12), height: 14, color: c(colors.fg) });
     }
-    const label_fill = variant === 'banner' || variant === 'tag' ? rgb(1, 1, 1) : c(colors.fg);
+    const label_fill = variant === 'banner' || variant === 'tag' ? accent_ink : c(colors.fg);
     draw_text(label_lines[0] || '', label_x + (variant === 'tag' ? 6 : 0), top - pad - 8.5 - (variant === 'banner' ? 0 : 0), 8.5, label_fill);
     let y = top - pad - 13 - 6 - (variant === 'banner' || variant === 'topbar' ? extra : 0);
     for (const line of body_lines) {
@@ -985,7 +1038,7 @@ export const render_notes = async (note: notes, options: { theme?: string; style
           page.drawRectangle({ x, y: top - header_height, width: widths[index], height: header_height, color: c(palette.accent_soft) });
         }
         let y = top - pad_y;
-        const header_text = filled ? rgb(1, 1, 1) : c(variant === 'grid' || variant === 'boxed' || variant === 'tabs' ? palette.ink : palette.accent);
+        const header_text = filled ? accent_ink : c(variant === 'grid' || variant === 'boxed' || variant === 'tabs' ? palette.ink : palette.accent);
         for (const line of header_cells[index]) {
           page.drawText(line, { x: x + pad_x, y: y - size, size, font, color: header_text });
           y -= leading;
@@ -1044,7 +1097,7 @@ export const render_notes = async (note: notes, options: { theme?: string; style
     ensure(box_height + 10);
     panel(MARGIN, top, CONTENT_W, box_height, { fill: palette.card, border: palette.border, accent: palette.accent2 });
     let y = top - pad;
-    draw_text(display_text('WORKED EXAMPLE'), 64, y - 8, 8, c(palette.accent2));
+    draw_text(display_text('WORKED EXAMPLE'), 64, y - 8, 8, contrast(c(palette.accent2), c(palette.card)) < 4.5 ? c(palette.accent) : c(palette.accent2));
     y -= 12 + 6;
     for (const line of question_lines) {
       draw_text(line, 64, y - question_size, question_size, c(palette.ink));
@@ -1111,6 +1164,9 @@ export const render_notes = async (note: notes, options: { theme?: string; style
     bottom: CONTENT_BOTTOM,
     font,
     palette,
+    on_accent,
+    dark,
+    rounded: style.panel === 'soft',
     color: c,
     lines,
     clip: (items, max, size, width) => clip(items, max, font, size, width),
@@ -1157,7 +1213,7 @@ export const render_notes = async (note: notes, options: { theme?: string; style
           const label = fit_text(normalize(edge.label).replace(/\s+/g, ' '), font, 7.3, 86);
           const mx = from.cx + (to.cx - from.cx) * 0.56, my = from.cy + (to.cy - from.cy) * 0.56;
           const width = font.widthOfTextAtSize(label, 7.3);
-          page.drawRectangle({ x: mx - width / 2 - 4, y: my - 3, width: width + 8, height: 11, color: rgb(1, 1, 1), opacity: 0.92 });
+          page.drawRectangle({ x: mx - width / 2 - 4, y: my - 3, width: width + 8, height: 11, color: c(dark ? palette.bg : '#ffffff'), opacity: 0.92 });
           draw_text(label, mx - width / 2, my, 7.3, c(palette.muted));
         }
       }
@@ -1188,7 +1244,7 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       page.drawCircle({ x: cx, y: cy, size: 16, color: c(palette.accent) });
       const number = String(index + 1).padStart(2, '0');
       const number_width = font.widthOfTextAtSize(number, 8.5);
-      page.drawText(number, { x: cx - number_width / 2, y: cy - 3, size: 8.5, font, color: rgb(1, 1, 1) });
+      page.drawText(number, { x: cx - number_width / 2, y: cy - 3, size: 8.5, font, color: accent_ink });
       const card_x = MARGIN + 56, card_w = CONTENT_W - 56;
       page.drawRectangle({ x: card_x, y: top - card_height, width: card_w, height: card_height, color: c(palette.card), borderColor: c(palette.border), borderWidth: 0.7 });
       page.drawRectangle({ x: card_x, y: top - card_height, width: 4, height: card_height, color: c(palette.accent2) });
@@ -1243,7 +1299,7 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       page.drawRectangle({ x: MARGIN + 12, y: top - 12 - 24, width: 24, height: 24, color: c(palette.accent) });
       const number = String(index + 1).padStart(2, '0');
       const number_width = font.widthOfTextAtSize(number, 8.5);
-      page.drawText(number, { x: MARGIN + 12 + 12 - number_width / 2, y: top - 12 - 24 + 8, size: 8.5, font, color: rgb(1, 1, 1) });
+      page.drawText(number, { x: MARGIN + 12 + 12 - number_width / 2, y: top - 12 - 24 + 8, size: 8.5, font, color: accent_ink });
       let y = top - 12;
       for (const line of question_lines) {
         draw_text(line, MARGIN + 46, y - 10.5, 10.5, c(palette.ink));

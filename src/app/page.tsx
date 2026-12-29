@@ -15,6 +15,7 @@ export default function page() {
     <link rel="stylesheet" href="/workspace-preview/refine.css" />
     <link rel="stylesheet" href="/workspace-preview/areas/studio.css" />
     <link rel="stylesheet" href="/workspace-preview/areas/notes-planner.css" />
+    <link rel="stylesheet" href="/workspace-preview/areas/smartnotes.css" />
     <link rel="stylesheet" href="/workspace-preview/areas/practice.css" />
     <canvas id="atmosphere" aria-hidden="true" />
     <div className="app" id="app" inert={status !== 'ready'}>

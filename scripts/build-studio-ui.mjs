@@ -1,4 +1,6 @@
 import { build } from 'esbuild';
+import { compile } from 'tailwindcss';
+import { readFile, writeFile } from 'node:fs/promises';
 import { mkdirSync } from 'node:fs';
 
 const outdir = 'public/workspace-preview/vendor';
@@ -15,3 +17,6 @@ await build({
   legalComments: 'none',
   logLevel: 'info'
 });
+
+const smartnotes = await compile(await readFile('scripts/studio-ui/smartnotes.css', 'utf8'));
+await writeFile('public/workspace-preview/areas/smartnotes.css', smartnotes.build([]));

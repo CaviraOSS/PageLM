@@ -1,9 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { generated_image } from '../../providers/images/index.ts';
+import { has_notes_appearance, type notes_appearance } from './notes_appearance.ts';
 import { pick_theme, type notes_source, type theme_name } from './notes_pdf.ts';
 import { is_three_component, render_notes_component } from './notes_kit.ts';
+import { notes_print_styles } from './notes_print_styles.ts';
+import { notes_recipe_css } from './notes_recipe_css.ts';
+import { html_visible_lines } from './notes_rich_pdf.ts';
 import type { notes } from './notes_schema.ts';
+import { default_notes_style, notes_style_meta, notes_style_spec, style_palette } from './notes_styles.ts';
 
 type palette = {
   ink: string; muted: string; accent: string; accent_soft: string; accent2: string;
@@ -35,10 +40,13 @@ const palettes: Record<theme_name, palette> = {
 };
 
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] as string));
-const data_url = (mime: string, data: Uint8Array) => `data:${mime};base64,${Buffer.from(data).toString('base64')}`;
+const data_url = (mime: string, data: Uint8Array) => /^image\/(?:png|jpeg|webp|gif)$/i.test(mime) ? `data:${mime};base64,${Buffer.from(data).toString('base64')}` : '';
 
 export type notes_html_options = {
   theme?: string;
+  style?: string;
+  appearance?: notes_appearance;
+  print?: boolean;
   image?: generated_image | null;
   images?: Map<string, { data: Uint8Array; mime: string }>;
   sources?: notes_source[];
@@ -397,19 +405,28 @@ const three_runtime = `
 export const render_notes_html = async (note: notes, options: notes_html_options = {}): Promise<string> => {
   const theme = pick_theme(options.theme, note.title);
   const palette = palettes[theme];
+  const has_palette = !!options.theme && Object.hasOwn(palettes, options.theme);
+  const customized = has_notes_appearance(options.appearance);
+  const spec = notes_style_spec(options.style);
+  const layout_colors = style_palette({ bg: '#ffffff', ...palette }, spec);
+  const print = options.print ? notes_print_styles(options.style ?? default_notes_style, options.appearance, has_palette ? palette.accent : undefined, layout_colors.bg) : null;
+  const accents = print && !customized && has_palette ? (() => {
+    return `body.${print.class_name}{--accent:${layout_colors.accent};--accent2:${layout_colors.accent2};--accent-soft:color-mix(in srgb,var(--accent) ${spec.surface === 'night' ? 17 : 12}%,var(--paper));--cover-accent:var(--accent)}`;
+  })() : '';
   const font = await readFile(join(process.cwd(), 'public', 'assets', 'fonts', 'opsans.ttf'));
   const font_b64 = font.toString('base64');
-  const three = note_uses_three(note) ? (await readFile(join(process.cwd(), 'public', 'workspace-preview', 'vendor', 'three.min.js'), 'utf8')).replace(/<\/script/gi, '<\\/script') : '';
+  const three = !options.print && note_uses_three(note) ? (await readFile(join(process.cwd(), 'public', 'workspace-preview', 'vendor', 'three.min.js'), 'utf8')).replace(/<\/script/gi, '<\\/script') : '';
   const sources = (options.sources || []).slice(0, 8);
   const date = (options.date || new Date()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const images = options.images || new Map();
+  const extended_summary = !!print && note.summary.length > 420;
+  const cover_summary = extended_summary ? `${note.summary.slice(0, 420).replace(/\s+\S*$/, '')}…` : note.summary;
   const cover_url = options.image ? data_url(options.image.mime, options.image.data) : '';
   const image_for = (src: string | undefined) => {
     if (!src) return '';
     const found = images.get(src);
     return found ? data_url(found.mime, found.data) : '';
   };
-  const bodyBlocks: string[] = [];
   const used_credits: string[] = [];
   const render_block = (block: notes['sections'][number]['blocks'][number]) => {
     if (block.type === 'paragraph') return `<div class="block"><p>${esc(block.text)}</p></div>`;
@@ -430,8 +447,8 @@ export const render_notes_html = async (note: notes, options: notes_html_options
       return `<div class="block">${html}${block.caption ? `<figcaption>${esc(block.caption)}</figcaption>` : ''}</div>`;
     }
     if (block.type === 'html') {
-      // Already validated by notes_html_safe at the trust boundary.
-      return `<div class="block"><section class="nk-raw-html">${block.html}</section>${block.caption ? `<figcaption>${esc(block.caption)}</figcaption>` : ''}</div>`;
+      const markup = options.print ? html_visible_lines(block.html).map(line => `<p>${esc(line)}</p>`).join('') : block.html;
+      return `<div class="block"><section class="nk-raw-html">${options.print && block.title ? `<h4>${esc(block.title)}</h4>` : ''}${markup}</section>${block.caption ? `<figcaption>${esc(block.caption)}</figcaption>` : ''}</div>`;
     }
     return '';
   };
@@ -455,24 +472,25 @@ export const render_notes_html = async (note: notes, options: notes_html_options
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src ${options.print ? "'none'" : "'unsafe-inline'"}; font-src data:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(note.title)}</title>
-<style>${css_for(palette).replace('__FONT__', font_b64)}</style>
+<style>${css_for(palette).replace('__FONT__', font_b64)}${notes_recipe_css}${print?.css ?? ''}${accents}</style>
 </head>
-<body>
+<body${print ? ` class="${print.class_name}"${print.design ? ` data-notes-design="${print.design}"` : ''}` : ''}>
 <article class="notes">
 <header class="cover">
   <div class="cover-top"><span class="cover-kicker">SmartNotes · Study guide</span></div>
   <div class="cover-mid">
     <h1>${esc(note.title)}</h1>
     ${note.subtitle ? `<p class="cover-sub">${esc(note.subtitle)}</p>` : ''}
-    ${cover_url ? `<div class="cover-art"><img src="${cover_url}" alt=""></div>` : '<div class="cover-art vector" aria-hidden="true"><i></i><i></i><i></i></div>'}
-    ${note.summary ? `<p class="cover-summary">${esc(note.summary)}</p>` : ''}
+    ${cover_url ? `<div class="cover-art"><img src="${cover_url}" alt=""></div>` : `<div class="cover-art vector" aria-hidden="true">${print?.cover ?? '<i></i><i></i><i></i>'}</div>`}
+    ${cover_summary ? `<p class="cover-summary">${esc(cover_summary)}</p>` : ''}
   </div>
-  <div class="cover-foot"><div><strong>PageLM SmartNotes</strong><br>${note.sections.length} sections · ${esc(theme)} edition</div><div>${esc(date)}</div></div>
+  <div class="cover-foot"><div><strong>PageLM SmartNotes</strong><br>${note.sections.length} sections · ${esc(print?.design_name ?? (print ? notes_style_meta(options.style).name : `${theme} edition`))}</div><div>${esc(date)}</div></div>
 </header>
 ${toc ? `<nav class="contents"><h3>What’s inside</h3><ol>${toc}</ol></nav>` : ''}
+${extended_summary ? `<section class="page-section"><div class="titled"><h2>Overview</h2></div><div class="block"><p>${esc(note.summary)}</p></div></section>` : ''}
 ${sections}
 ${diagram}
 ${terms}

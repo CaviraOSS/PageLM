@@ -274,4 +274,32 @@ for (const listener of listeners.keydown) listener({
 });
 assert.equal(prevented, false);
 
+for (const [name, value] of [['notes_paper', 'mild-dark'], ['notes_design', 'nothing'], ['notes_accent_color', '#4050B0']]) {
+  change({ form: { id: 'liveNotesForm' }, name, value });
+}
+assert.match(node('notesAppearancePreview').innerHTML, /data-paper="mild-dark" data-design="nothing" style="--sample-accent:#4050b0"/);
+assert.deepEqual(JSON.parse(storage.get('pagelm.smartnotes.appearance')), {
+  surface: 'mild-dark', design: 'nothing', accent: '#4050b0', palette: 'forest'
+});
+const previous_posts = requests.filter(([url, options]) => url === '/smartnotes' && options.method === 'POST').length;
+fetch_hook = async (url, options) => url === '/smartnotes' && options.method === 'POST'
+  ? Response.json({ stream: `/ws/smartnotes?noteId=${note_id}`, noteId: note_id })
+  : null;
+submit();
+await flush();
+const appearance_posts = requests.filter(([url, options]) => url === '/smartnotes' && options.method === 'POST').slice(previous_posts);
+assert.equal(appearance_posts.length, 1);
+assert.deepEqual(JSON.parse(appearance_posts[0][1].body), {
+  topic: 'Quantum tunnelling', theme: 'forest', illustrations: false,
+  appearance: { surface: 'mild-dark', design: 'nothing', accent: '#4050b0' }
+});
+vm.runInContext('notes_busy = false', context);
+click_button('#notesAppearance [data-notes-accent]', { notesAccent: '' });
+assert.match(node('notesAppearancePreview').innerHTML, /--sample-accent:#166534/);
+change({ form: { id: 'liveNotesForm' }, name: 'notes_accent_color', value: '#022355' });
+change({ form: { id: 'liveNotesForm' }, name: 'theme', value: 'ocean' });
+assert.deepEqual(JSON.parse(storage.get('pagelm.smartnotes.appearance')), {
+  surface: 'mild-dark', design: 'nothing', accent: '', palette: 'ocean'
+});
+
 console.log('notes picker tests passed');

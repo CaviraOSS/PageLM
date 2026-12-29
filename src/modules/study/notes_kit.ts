@@ -3,6 +3,8 @@
 // print-safe HTML and SVG. Three.js components add a canvas runtime on top of
 // the SVG fallback so the same HTML prints well when WebGL is unavailable.
 
+import { get_notes_recipe, normalize_notes_tag, notes_recipe_text, render_notes_recipe } from './notes_recipes.ts';
+
 export type notes_props = Record<string, unknown>;
 
 export type notes_component = {
@@ -65,10 +67,13 @@ const aliases: Record<string, string> = {
 export const notes_component_ids = new Set<string>(notes_components.map(item => item.id));
 export const notes_three_components = new Set<string>(notes_components.filter(item => item.three).map(item => item.id));
 export const canonical_notes_component = (name: string) => {
-  const id = name.trim().toLowerCase();
-  return aliases[id] || id;
+  const id = normalize_notes_tag(name);
+  return Object.hasOwn(aliases, id) ? aliases[id] : id;
 };
-export const is_notes_component = (name: string) => notes_component_ids.has(canonical_notes_component(name));
+export const is_notes_component = (name: string) => {
+  const id = canonical_notes_component(name);
+  return notes_component_ids.has(id) || !!get_notes_recipe(id);
+};
 export const is_three_component = (name: string) => notes_three_components.has(canonical_notes_component(name));
 
 // Compact guide: one line per component keeps the generation prompt small.
@@ -399,6 +404,7 @@ const render_component_inner = (id: string, props: notes_props): string => {
 
 export const render_notes_component = (name: string, raw_props: unknown): string => {
   const id = canonical_notes_component(name);
+  if (get_notes_recipe(id)) return render_notes_recipe(id, raw_props);
   if (!notes_component_ids.has(id)) return '';
   const html = render_component_inner(id, obj(raw_props));
   if (!html) return '';
@@ -409,6 +415,7 @@ export const render_notes_component = (name: string, raw_props: unknown): string
 // Plain-text projection used when a rich note has to fall back to the vector PDF renderer.
 export const notes_component_text = (name: string, raw_props: unknown): string[] => {
   const id = canonical_notes_component(name);
+  if (get_notes_recipe(id)) return notes_recipe_text(id, raw_props);
   const p = obj(raw_props);
   const lines: string[] = [];
   const add = (value: unknown, max = 500) => { const text = text_of(value, max); if (text) lines.push(text); };

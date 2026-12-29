@@ -1172,8 +1172,9 @@ const filter_studio_tools = () => {
     if (match) visible++;
   }
   for (const section of document.querySelectorAll('[data-studio-section]')) {
-    const any = [...section.querySelectorAll('[data-studio-tool]')].some(card => !card.hidden);
-    section.hidden = !any;
+    const count = section.querySelectorAll('[data-studio-tool]:not([hidden])').length;
+    section.hidden = !count;
+    section.querySelector('[data-studio-count]').textContent = `${count} tool${count === 1 ? '' : 's'}`;
   }
   const count = document.getElementById('studioToolCount'), empty = document.getElementById('studioToolEmpty');
   if (count) count.textContent = `${visible} of ${tools.length} tools`;
@@ -1182,11 +1183,11 @@ const filter_studio_tools = () => {
 views.practice = () => {
   const reviewed = deck.map((_, i) => Object.hasOwn(state.ratings, i));
   const checked = quiz_items.map((_, i) => !!quiz_checked[i]);
-  const visible = studio_tool_matches();
-  const group_markup = studio_groups.map(([id, label, routes]) => {
-    const list = visible.filter(([route]) => routes.split(' ').includes(route));
-    if (!list.length) return '';
-    return `<section class="studio-group" data-studio-section><div class="studio-group-head"><h2>${esc(label)}</h2><span>${list.length} tool${list.length === 1 ? '' : 's'}</span></div><div class="tools-list">${list.map(([route, label, k, desc]) => `<button class="tool-link" data-route="${route}" data-studio-tool data-studio-group="${studio_tool_group(route)}" data-studio-search="${esc(`${label} ${desc} ${route}`.toLowerCase())}">${icon(k, 24)}<span><strong>${esc(label)}</strong><small>${esc(desc)}</small></span>${icon('chevron', 15)}</button>`).join('')}</div></section>`;
+  const visible = studio_tool_matches(), visible_routes = new Set(visible.map(([route]) => route));
+  const group_markup = studio_groups.map(([id, label]) => {
+    const list = tools.filter(([route]) => studio_tool_group(route) === id);
+    const count = list.filter(([route]) => visible_routes.has(route)).length;
+    return `<section class="studio-group" data-studio-section ${count ? '' : 'hidden'}><div class="studio-group-head"><h2>${esc(label)}</h2><span data-studio-count>${count} tool${count === 1 ? '' : 's'}</span></div><div class="tools-list">${list.map(([route, label, k, desc]) => `<button class="tool-link" data-route="${route}" data-studio-tool data-studio-group="${id}" data-studio-search="${esc(`${label} ${desc} ${route}`.toLowerCase())}" ${visible_routes.has(route) ? '' : 'hidden'}><span class="studio-tool-icon" aria-hidden="true">${icon(k, 20)}</span><span><strong>${esc(label)}</strong><small>${esc(desc)}</small></span>${icon('chevron', 15)}</button>`).join('')}</div></section>`;
   }).join('');
   return page(head(prefs.layout === 'workspace' ? 'Studio' : 'Practice', 'Everything you need to create, practise and organise your learning') + `<div class="practice-lead study-practice"><button class="practice-tile texture-surface" data-route="cards"><div class="practice-widget-body"><div class="tile-top">${icon('card', 23)}<span>Flashcards</span></div><div class="tile-bottom"><span class="study-readout">${reviewed.filter(Boolean).length}/${deck.length}</span><p>Cards reviewed</p></div>${ledProgress(deck.length, reviewed, 'Cards reviewed')}</div><span class="widget-arrow">${icon('right', 23)}</span></button><button class="practice-tile secondary texture-surface" data-route="quiz"><div class="practice-widget-body"><div class="tile-top">${icon('quiz', 23)}<span>Practice quiz</span></div><div class="tile-bottom"><span class="study-readout">${checked.filter(Boolean).length}/${quiz_items.length}</span><p>Questions checked</p></div>${ledProgress(quiz_items.length, checked, 'Questions checked')}</div><span class="widget-arrow">${icon('right', 23)}</span></button></div><div class="studio-toolbar"><div><div class="section-title" style="margin-bottom:4px">Studio toolkit</div><p class="studio-toolbar-count" id="studioToolCount">${visible.length} of ${tools.length} tools</p></div><label class="studio-search"><span class="sr-only">Search studio tools</span>${icon('search', 18)}<input id="studioToolSearch" type="search" placeholder="Search tools…" autocomplete="off" value="${esc(studio_query)}"></label></div><div class="studio-filters" role="group" aria-label="Filter studio tools by category">${[['all', 'All tools'], ...studio_groups.map(([id, label]) => [id, label])].map(([id, label]) => `<button class="studio-filter ${studio_category === id ? 'active' : ''}" type="button" data-studio-category="${id}" aria-pressed="${studio_category === id}">${esc(label)}</button>`).join('')}</div><div id="studioGroups">${group_markup}</div><p class="studio-empty" id="studioToolEmpty" ${visible.length ? 'hidden' : ''}>No studio tools match your search.</p>`);
 };
@@ -1197,9 +1198,14 @@ document.addEventListener('input', event => {
 });
 document.addEventListener('click', event => {
   const button = event.target?.closest?.('[data-studio-category]');
-  if (!button) return;
-  studio_category = button.dataset.studioCategory || 'all';
-  if (state.route === 'practice') render({ keep: true });
+  if (state.route !== 'practice' || !button?.dataset?.studioCategory) return;
+  studio_category = button.dataset.studioCategory;
+  for (const filter of document.querySelectorAll('[data-studio-category]')) {
+    const active = filter.dataset.studioCategory === studio_category;
+    filter.classList.toggle('active', active);
+    filter.setAttribute('aria-pressed', String(active));
+  }
+  filter_studio_tools();
 });
 views.quiz = () => {
   const q = state.quiz, item = quiz_items[q.index];
@@ -2214,7 +2220,76 @@ document.addEventListener('click', event => {
   }).catch(() => { saved.busy = false; saved.error = 'Could not delete the file.'; if (saved.refresh) { saved.refresh = false; void load_saved(kind); } if (state.route === kind) render({ keep: true }); });
 });
 let notes_mode = 'topic', notes_topic = '', notes_attachment = '', notes_theme = 'auto', notes_illustrations = true, notes_busy = false, notes_file = '', notes_error = '', notes_status = '';
-let notes_pdf_style = '', notes_styles = [], notes_styles_default = '', notes_styles_loading = false, notes_styles_loaded = false, notes_styles_error = '', notes_styles_query = '', notes_styles_category = 'all', notes_styles_all = false;
+let notes_pdf_style = '', notes_styles = [], notes_styles_default = '', notes_styles_loading = false, notes_styles_loaded = false, notes_styles_error = '', notes_styles_query = '', notes_styles_category = 'all', notes_styles_all = false, notes_catalog_open = false;
+const notes_paper_options = [['', 'Match layout'], ['white', 'White'], ['mild-dark', 'Mild dark'], ['dark', 'Dark']];
+const notes_design_options = [['', 'Match layout'], ['liquid-glass', 'Liquid Glass'], ['nothing', 'Nothing'], ['material', 'Material']];
+const notes_palette_options = [['auto', 'Auto'], ['ocean', 'Ocean'], ['forest', 'Forest'], ['sunset', 'Sunset'], ['violet', 'Violet'], ['graphite', 'Graphite']];
+const notes_color_choices = [['Blue', '#397af0'], ['Teal', '#168575'], ['Amber', '#b56319'], ['Violet', '#8058cf'], ['Rose', '#ca4272']];
+const notes_accent_hex = value => typeof value === 'string' && value.length === 7 && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : '';
+const notes_appearance_storage = 'pagelm.smartnotes.appearance';
+const notes_read_appearance = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(notes_appearance_storage) || '{}') || {};
+    return {
+      surface: notes_paper_options.some(([value]) => value === saved.surface) ? saved.surface : '',
+      design: notes_design_options.some(([value]) => value === saved.design) ? saved.design : '',
+      accent: notes_accent_hex(saved.accent),
+      palette: notes_palette_options.some(([value]) => value === saved.palette) ? saved.palette : 'auto'
+    };
+  } catch { return { surface: '', design: '', accent: '', palette: 'auto' }; }
+};
+let notes_appearance = notes_read_appearance();
+notes_theme = notes_appearance.palette;
+const notes_preview_accent = () => notes_appearance.accent || ({
+  ocean: '#0369a1', forest: '#166534', sunset: '#b45309', violet: '#6d28d9', graphite: '#475569'
+})[notes_theme] || ({
+  'liquid-glass': '#6e83ee', nothing: '#d52e3c', material: '#7356bc'
+})[notes_appearance.design] || ({
+  'light-daylight': '#174d9a', 'light-field-guide': '#535a32', 'dark-midnight': '#b2b9ff', 'dark-carbon': '#a6ebce'
+})[notes_pdf_style] || '#397af0';
+const notes_appearance_sample = () => {
+  const current = notes_styles.find(style => style.id === notes_pdf_style);
+  const paper = notes_appearance.surface || (current?.category === 'Dark' ? 'dark' : current?.id === 'light-field-guide' ? 'warm' : 'white');
+  return `<div class="sn-appearance-sample" data-paper="${paper}" data-design="${notes_appearance.design || 'base'}" style="--sample-accent:${notes_preview_accent()}" aria-hidden="true">
+    <span class="sn-sample-kicker">SmartNotes</span><strong>Study guide</strong><div class="sn-sample-art"></div><span class="sn-sample-card"><i></i><span>Key idea<small>A short example</small></span></span>
+  </div>`;
+};
+const notes_update_appearance = (save = false) => {
+  if (save) {
+    try { localStorage.setItem(notes_appearance_storage, JSON.stringify({ ...notes_appearance, palette: notes_theme })); } catch {}
+  }
+  const preview = document.getElementById('notesAppearancePreview');
+  if (preview) preview.innerHTML = notes_appearance_sample();
+  const panel = document.getElementById('notesAppearance');
+  for (const option of panel?.querySelectorAll('[data-notes-accent]') || []) {
+    option.setAttribute('aria-pressed', String(notes_appearance.accent === option.dataset.notesAccent));
+  }
+  const color = panel?.querySelector('[name="notes_accent_color"]');
+  const accent = notes_preview_accent();
+  if (color && color.value !== accent) color.value = accent;
+};
+const notes_appearance_controls = disabled => `
+  <section class="sn-panel sn-appearance" id="notesAppearance" aria-labelledby="notesAppearanceHeading">
+    <div><h2 id="notesAppearanceHeading">PDF appearance</h2><p class="sn-hint">Change the paper, design, and accent without changing the workspace.</p></div>
+    <div class="sn-appearance-body">
+      <fieldset class="sn-appearance-fields" ${disabled}>
+        <legend class="sr-only">Customize the PDF</legend>
+        <label class="sn-field">Paper<select name="notes_paper">${notes_paper_options.map(([value, label]) => `<option value="${value}" ${notes_appearance.surface === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+        <label class="sn-field">Design<select name="notes_design">${notes_design_options.map(([value, label]) => `<option value="${value}" ${notes_appearance.design === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+        <label class="sn-field">Palette<select name="theme">${notes_palette_options.map(([value, label]) => `<option value="${value}" ${notes_theme === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+        <div class="sn-accent">
+          <span id="notesAccentHeading">Custom accent</span>
+          <div class="sn-swatch-row" role="group" aria-labelledby="notesAccentHeading" aria-describedby="notesAccentHint">
+            ${notes_color_choices.map(([name, color]) => `<button type="button" class="sn-swatch" aria-label="${name}" title="${name}" data-notes-accent="${color}" aria-pressed="${notes_appearance.accent === color}" style="--swatch:${color}"></button>`).join('')}
+            <label class="sn-color-control"><span class="sr-only">Choose any accent color</span><input type="color" name="notes_accent_color" value="${notes_preview_accent()}"></label>
+            <button type="button" class="sn-accent-default" data-notes-accent="" aria-pressed="${!notes_appearance.accent}">Auto</button>
+          </div>
+          <p id="notesAccentHint" class="sn-hint">Auto uses the palette. Picking a palette clears your custom color.</p>
+        </div>
+      </fieldset>
+      <div class="sn-appearance-visual"><span>Appearance preview</span><div id="notesAppearancePreview">${notes_appearance_sample()}</div></div>
+    </div>
+  </section>`;
 const notes_style_id = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,79}$/i.test(value);
 const notes_style_text = (value, limit) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, limit) : '';
 const notes_style_search_text = item => `${item.name} ${item.category} ${item.description} ${item.id}`.toLowerCase();
@@ -2232,8 +2307,8 @@ const notes_style_picture = (id, part) => notes_style_id(id) ? `<span class="not
 document.addEventListener('error', event => { if (event.target?.dataset?.notesStyleImage !== undefined) event.target.closest('.notes-style-page')?.classList.add('is-missing'); }, true);
 const notes_style_preview_markup = () => {
   const selected = notes_styles.find(item => item.id === notes_pdf_style);
-  if (!selected) return `<span class="notes-style-preview-mark" aria-hidden="true">${icon('notes', 18)}</span><div class="notes-style-preview-copy"><div class="notes-style-preview-top"><strong>Standard PageLM layout</strong></div><p>Pick a component style to preview its category and description here.</p></div>`;
-  return `<span class="notes-style-preview-mark" aria-hidden="true">${icon('notes', 18)}</span><div class="notes-style-preview-copy"><div class="notes-style-preview-top"><strong>${esc(selected.name)}</strong><span class="notes-style-badge">${esc(selected.category)}</span></div><p>${esc(selected.description)}</p><small>A sample cover and page in the Graphite palette. Your PDF uses the palette you pick above.</small></div><div class="notes-style-pages" aria-hidden="true">${notes_style_picture(selected.id, 'cover')}${notes_style_picture(selected.id, 'inside')}</div>`;
+  if (!selected) return `<div class="notes-style-preview-copy"><div class="notes-style-preview-top"><strong>Standard PageLM layout</strong></div><p>You can generate a PDF with the standard layout.</p></div>`;
+  return `<div class="notes-style-preview-copy"><div class="notes-style-preview-top"><strong>${esc(selected.name)}</strong><span class="notes-style-badge">${esc(selected.category)}</span></div><p>${esc(selected.description)}</p></div><div class="notes-style-pages" aria-hidden="true">${notes_style_picture(selected.id, 'cover')}${notes_style_picture(selected.id, 'inside')}</div>`;
 };
 const update_notes_style_preview = () => {
   const preview = document.getElementById('notesStylePreview');
@@ -2326,7 +2401,8 @@ const notes_styles_view = () => {
   const active = notes_styles_category, query = notes_styles_query.trim().toLowerCase();
   let shown = 0;
   const lead = notes_styles.find(item => item.id === notes_styles_default)?.category;
-  const groups = [...categories].sort(([a], [b]) => Number(b === lead) - Number(a === lead)).map(([category]) => {
+  const rank = category => category === lead ? 0 : ['Light', 'Dark'].includes(category) ? 1 : 2;
+  const groups = [...categories].sort(([a], [b]) => rank(a) - rank(b)).map(([category]) => {
     const items = notes_styles.filter(item => item.category === category);
     let visible = false;
     const options = items.map(item => {
@@ -2339,7 +2415,6 @@ const notes_styles_view = () => {
   return `<fieldset class="notes-style-picker" ${notes_busy ? 'disabled' : ''}>
     <legend class="notes-style-legend">PDF component style</legend>
     <div class="notes-style-shell">
-      <div class="notes-style-preview" id="notesStylePreview" aria-label="Selected style preview">${notes_style_preview_markup()}</div>
       <div class="notes-style-controls">
         <label class="notes-style-control notes-style-search"><span>Search styles</span><span class="notes-style-field">${icon('search', 15)}<input type="search" name="notes_style_search" value="${esc(notes_styles_query)}" maxlength="80" placeholder="Try “table”, “editorial” or “dark”" autocomplete="off" spellcheck="false"></span></label>
         <label class="notes-style-control notes-style-category"><span>Category</span><select name="notes_style_category"><option value="all" ${active === 'all' ? 'selected' : ''}>All categories (${notes_styles.length})</option>${categories.map(([name, count]) => `<option value="${esc(name)}" ${active === name ? 'selected' : ''}>${esc(name)} (${count})</option>`).join('')}</select></label>
@@ -2360,28 +2435,78 @@ go = (route, options = {}) => {
   }
 };
 const notes_result = () => {
-  if (notes_error) return `<p role="alert">${esc(notes_error)}</p>`;
+  if (notes_error) return `<div class="notes-result is-error"><p role="alert">${esc(notes_error)}</p></div>`;
   if (notes_file) return `<div class="notes-result is-ready"><p role="status">${esc(notes_status || 'Your notes are ready.')}</p><a class="action primary" href="${esc(notes_file)}" download>${icon('download', 17)}<span>Download PDF</span></a></div>`;
   return notes_status ? `<div class="notes-result ${notes_busy ? 'is-busy' : ''}"><p role="status">${esc(notes_status)}</p></div>` : '';
 };
 views.notes = () => {
   ensure_notes_styles();
-  const source = notes_mode === 'topic' ? `<label>Topic<input name="topic" maxlength="4000" value="${esc(notes_topic)}" placeholder="e.g. the water cycle" ${notes_busy ? 'disabled' : ''}></label>` : notes_mode === 'attachment' ? `<label>Planner attachment<select name="attachment" ${notes_busy ? 'disabled' : ''}><option value="">Choose a file</option>${state.sources.map(source => { const path = `/tasks/${source.task_id}/files/${source.id}`; return `<option value="${esc(path)}" ${notes_attachment === path ? 'selected' : ''}>${esc(source.task)} · ${esc(source.name)}</option>`; }).join('')}</select></label>${!state.sources.length ? `<p>${esc(tasks_error || 'Add a source to a planner task first.')}</p>` : ''}` : '<p>Generate from the notes in the editor below.</p>';
-  const style = `<label>Palette<select name="theme" ${notes_busy ? 'disabled' : ''}>${[['auto', 'Auto'], ['ocean', 'Ocean'], ['forest', 'Forest'], ['sunset', 'Sunset'], ['violet', 'Violet'], ['graphite', 'Graphite']].map(([value, label]) => `<option value="${value}" ${notes_theme === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`;
-  const art = `<label class="check"><input type="checkbox" name="illustrations" ${notes_illustrations ? 'checked' : ''} ${notes_busy ? 'disabled' : ''}> Generate a cover illustration</label>`;
-  return page(back() + head('SmartNotes', 'Turn a topic or study material into a rich, illustrated revision guide', button('Export text', 'export-notes', 'download', 'secondary')) + `<form id="liveNotesForm" class="live-card-form"><label>Start with<select name="mode" ${notes_busy ? 'disabled' : ''}><option value="topic" ${notes_mode === 'topic' ? 'selected' : ''}>A topic</option><option value="notes" ${notes_mode === 'notes' ? 'selected' : ''}>My notes</option><option value="attachment" ${notes_mode === 'attachment' ? 'selected' : ''}>A planner attachment</option></select></label>${source}<div class="live-form-row">${style}${art}</div>${notes_styles_view()}<button class="action primary" type="submit" ${notes_busy ? 'disabled' : ''}>${notes_busy ? 'Generating…' : 'Generate PDF'}</button><small>The PDF font supports Latin, Greek, Cyrillic and many symbols; other scripts may not be supported.</small></form>${notes_result()}${saved_view('notes')}<div class="section-title">Notes editor</div><textarea id="notesEditor" class="editor" aria-label="Edit your notes" maxlength="50000" placeholder="Write or paste your notes…">${esc(state.notes)}</textarea>`);
+  const disabled = notes_busy ? 'disabled' : '';
+  const editor = `<label for="notesEditor">Notes editor</label><textarea id="notesEditor" class="editor" aria-label="Edit your notes" maxlength="50000" placeholder="Write or paste your notes…" ${notes_mode === 'notes' ? disabled : ''}>${esc(state.notes)}</textarea>`;
+  const source = notes_mode === 'topic'
+    ? `<label class="sn-field">Topic<input name="topic" type="text" maxlength="4000" value="${esc(notes_topic)}" placeholder="e.g. The water cycle" ${disabled}></label>`
+    : notes_mode === 'attachment'
+      ? `<label class="sn-field">Planner attachment<select name="attachment" ${disabled}><option value="">Choose a file</option>${state.sources.map(source => { const path = `/tasks/${source.task_id}/files/${source.id}`; return `<option value="${esc(path)}" ${notes_attachment === path ? 'selected' : ''}>${esc(source.task)} · ${esc(source.name)}</option>`; }).join('')}</select></label>${state.sources.length ? '' : `<p class="sn-hint">${esc(tasks_error || (tasks_busy ? 'Loading planner attachments…' : 'Add a source to a planner task first.'))}</p>`}`
+      : `<div class="sn-editor">${editor}</div>`;
+  return page(back() + head('SmartNotes', 'Turn a topic, your notes, or a planner attachment into a study guide.', button('Export text', 'export-notes', 'download', 'secondary')) + `
+    <div class="smartnotes-shell">
+      <form id="liveNotesForm" class="live-card-form">
+        <section class="sn-panel" aria-labelledby="notesSourceHeading">
+          <h2 id="notesSourceHeading">Source material</h2>
+          <fieldset class="sn-choices" ${disabled}>
+            <legend class="sr-only">Start with</legend>
+            <div class="sn-segment">${[['topic', 'Topic', 'search'], ['notes', 'My notes', 'notes'], ['attachment', 'Attachment', 'file']].map(([value, label, symbol]) =>
+              `<label><input class="sr-only" id="notesMode-${value}" type="radio" name="mode" value="${value}" ${notes_mode === value ? 'checked' : ''}><span>${icon(symbol, 16)}${label}</span></label>`).join('')}</div>
+          </fieldset>
+          ${source}
+          <label class="sn-check"><input type="checkbox" name="illustrations" ${notes_illustrations ? 'checked' : ''} ${disabled}><span>Generate cover art</span></label>
+        </section>
+        <section class="sn-panel sn-preview-panel" aria-labelledby="notesLayoutHeading">
+          <h2 id="notesLayoutHeading">PDF layout</h2>
+          <div class="notes-style-preview" id="notesStylePreview" aria-label="Selected style preview">${notes_style_preview_markup()}</div>
+          <div class="sn-preview-foot">
+            <button class="action secondary" type="button" data-notes-catalog aria-controls="notesCatalog" aria-expanded="${notes_catalog_open}">${notes_catalog_open ? 'Hide styles' : 'Browse styles'}</button>
+            <small>Sample pages from the selected layout.</small>
+          </div>
+        </section>
+        ${notes_appearance_controls(disabled)}
+        <div class="sn-actions">
+          <small>The PDF font supports Latin, Greek, Cyrillic and many symbols. Other scripts may not render.</small>
+          <button class="action primary" type="submit" ${disabled}>${notes_busy ? 'Generating…' : 'Generate PDF'}</button>
+        </div>
+        ${notes_result()}
+        <div class="sn-catalog" id="notesCatalog" ${notes_catalog_open ? '' : 'hidden'}>${notes_styles_view()}</div>
+      </form>
+      ${notes_mode !== 'notes' ? `<section class="sn-panel sn-editor">${editor}</section>` : ''}
+      ${saved_view('notes')}
+    </div>`);
 };
 
 document.addEventListener('change', event => {
   const target = event.target;
   if (target.form?.id !== 'liveNotesForm') return;
-  if (target.name === 'mode') { notes_mode = target.value; render({ keep: true }); }
+  if (target.name === 'mode' && ['topic', 'notes', 'attachment'].includes(target.value)) {
+    notes_mode = target.value;
+    render({ keep: true });
+    document.getElementById(`notesMode-${notes_mode}`)?.focus({ preventScroll: true });
+  }
   if (target.name === 'attachment') notes_attachment = target.value;
-  if (target.name === 'theme') notes_theme = target.value;
+  if (target.name === 'theme' && notes_palette_options.some(([value]) => value === target.value)) {
+    notes_theme = target.value; notes_appearance.accent = ''; notes_update_appearance(true);
+  }
+  if (target.name === 'notes_paper' && notes_paper_options.some(([value]) => value === target.value)) {
+    notes_appearance.surface = target.value; notes_update_appearance(true);
+  }
+  if (target.name === 'notes_design' && notes_design_options.some(([value]) => value === target.value)) {
+    notes_appearance.design = target.value; notes_update_appearance(true);
+  }
+  if (target.name === 'notes_accent_color' && notes_accent_hex(target.value)) {
+    notes_appearance.accent = notes_accent_hex(target.value); notes_update_appearance(true);
+  }
   if (target.name === 'illustrations') notes_illustrations = target.checked;
   if (target.name === 'pdf_style' && !notes_busy) {
     const chosen = notes_styles.find(item => item.id === target.value);
-    if (chosen) { notes_pdf_style = chosen.id; update_notes_style_preview(); }
+    if (chosen) { notes_pdf_style = chosen.id; update_notes_style_preview(); notes_update_appearance(); }
   }
   if (target.name === 'notes_style_category') {
     const category = typeof target.value === 'string' ? target.value : '';
@@ -2393,6 +2518,9 @@ document.addEventListener('input', event => {
   const target = event.target;
   if (target.form?.id !== 'liveNotesForm') return;
   if (target.name === 'topic') notes_topic = target.value;
+  if (target.name === 'notes_accent_color' && notes_accent_hex(target.value)) {
+    notes_appearance.accent = notes_accent_hex(target.value); notes_update_appearance();
+  }
   if (target.name === 'notes_style_search') {
     notes_styles_query = typeof target.value === 'string' ? target.value.slice(0, 80) : '';
     filter_notes_styles();
@@ -2406,7 +2534,21 @@ document.addEventListener('keydown', event => {
 document.addEventListener('click', event => {
   const target = event.target;
   if (typeof target?.closest !== 'function') return;
+  const catalog = target.closest('[data-notes-catalog]');
+  if (catalog?.dataset?.notesCatalog !== undefined) {
+    notes_catalog_open = !notes_catalog_open;
+    const region = document.getElementById('notesCatalog');
+    region.hidden = !notes_catalog_open;
+    catalog.setAttribute('aria-expanded', String(notes_catalog_open));
+    catalog.textContent = notes_catalog_open ? 'Hide styles' : 'Browse styles';
+    if (notes_catalog_open) region.querySelector('input[type="search"]')?.focus();
+    return;
+  }
   if (target.closest('[data-notes-style-reset]')) { reset_notes_style_filters(); return; }
+  const accent = target.closest('#notesAppearance [data-notes-accent]');
+  if (accent && !notes_busy) {
+    notes_appearance.accent = notes_accent_hex(accent.dataset.notesAccent); notes_update_appearance(true); return;
+  }
   if (target.closest('[data-notes-style-more]')) {
     notes_styles_all = !notes_styles_all; sync_notes_style_length();
     if (!notes_styles_all) document.getElementById('notesStyleList')?.scrollIntoView({ block: 'nearest' });
@@ -2421,6 +2563,8 @@ document.addEventListener('submit', event => {
   const source = notes_mode === 'topic' ? { topic: notes_topic.trim() } : notes_mode === 'notes' ? { notes: state.notes.trim() } : { filePath: notes_attachment };
   if (!Object.values(source)[0]) return toast('Choose material for your notes first.');
   const input = { ...source, theme: notes_theme, illustrations: notes_illustrations };
+  const { surface, design, accent } = notes_appearance;
+  if (surface || design || accent) input.appearance = { surface: surface || undefined, design: design || undefined, accent: accent || undefined };
   if (notes_styles_loaded && notes_pdf_style && notes_styles.some(item => item.id === notes_pdf_style)) input.style = notes_pdf_style;
   notes_busy = true; notes_error = ''; notes_file = ''; notes_status = 'Writing notes…'; render({ keep: true });
   void (async () => {

@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { delimiter, isAbsolute, join, relative } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
+import { print_notes_html } from '../dist/modules/study/notes_print.js';
+
+const run_file = promisify(execFile);
+const fixture_csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`;
+const fixture = `<!doctype html><html><head><meta charset="utf-8">
+${fixture_csp}
+<style>@page{size:letter;margin:.5in} section{break-before:page}</style></head>
+<body><h1>Static SmartNotes fixture</h1><section>Second printed page</section></body></html>`;
+const posix_only = process.platform === 'win32' ? 'fake browser uses a POSIX executable fixture' : false;
+
+const temp = async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'pagelm-print-test-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  return folder;
+};
+
+const fake_chrome = async (t, behavior) => {
+  const folder = await temp(t);
+  const executable = join(folder, 'fake chrome; test');
+  const log = join(folder, 'invocations.jsonl');
+  await writeFile(executable, `#!${process.execPath}
+const fs = require('node:fs');
+const { fileURLToPath } = require('node:url');
+const args = process.argv.slice(2);
+const option = key => args.find(arg => arg.startsWith(key + '=')).slice(key.length + 1);
+const output = option('--print-to-pdf');
+const profile = option('--user-data-dir');
+const input = fs.readFileSync(fileURLToPath(args.at(-1)), 'utf8');
+fs.mkdirSync(profile, { recursive: true });
+fs.writeFileSync(profile + '/nested-file', 'test profile');
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
+  args, cwd: process.cwd(), input,
+  leaked: ['PAGELM_TEST_PROVIDER_KEY', 'PAGELM_TEST_WORKSPACE_KEY', 'NODE_V8_COVERAGE', 'NODE_OPTIONS', 'HTTPS_PROXY']
+    .filter(key => Boolean(process.env[key]))
+}) + '\\n');
+${behavior}
+`, { mode: 0o700 });
+  return {
+    executable,
+    calls: async () => (await readFile(log, 'utf8')).trim().split('\n').map(JSON.parse)
+  };
+};
+
+const set_env = (t, key, value) => {
+  const old = process.env[key];
+  process.env[key] = value;
+  t.after(() => {
+    if (old === undefined) delete process.env[key];
+    else process.env[key] = old;
+  });
+};
+
+test('an unavailable configured browser returns null', async t => {
+  await assert.equal(await print_notes_html(fixture, { executable: join(await temp(t), 'missing') }), null);
+});
+
+test('prints only the private local HTML with sandboxing, network restrictions and a clean environment', { skip: posix_only }, async t => {
+  const chrome = await fake_chrome(t, "fs.writeFileSync(output, '%PDF-1.7\\nprinted fixture\\n%%EOF');");
+  set_env(t, 'PAGELM_CHROME_PATH', chrome.executable);
+  set_env(t, 'PAGELM_TEST_PROVIDER_KEY', 'dummy');
+  set_env(t, 'PAGELM_TEST_WORKSPACE_KEY', 'dummy');
+  set_env(t, 'NODE_V8_COVERAGE', join(await temp(t), 'do-not-pass'));
+  set_env(t, 'NODE_OPTIONS', '--trace-warnings');
+  set_env(t, 'HTTPS_PROXY', 'http://example.invalid');
+
+  const bytes = await print_notes_html(fixture);
+  assert.ok(bytes instanceof Uint8Array);
+  assert.equal(Buffer.from(bytes).toString(), '%PDF-1.7\nprinted fixture\n%%EOF');
+  const [call] = await chrome.calls();
+  assert.equal(call.input, fixture);
+  assert.deepEqual(call.leaked, []);
+  assert.ok(call.args.includes('--disable-background-networking'));
+  assert.ok(call.args.includes('--disable-extensions'));
+  assert.ok(call.args.some(arg => arg.startsWith('--host-resolver-rules=')));
+  assert.ok(call.args.includes('--proxy-bypass-list=<-loopback>'));
+  assert.ok(!call.args.some(arg => arg.includes('no-sandbox') || arg.includes('disable-setuid-sandbox')));
+  const option = key => call.args.find(arg => arg.startsWith(`${key}=`)).slice(key.length + 1);
+  const local_args = call.args.filter(arg => !arg.startsWith('--'));
+  assert.equal(local_args.length, 1);
+  for (const target of [fileURLToPath(local_args[0]), option('--user-data-dir'), option('--print-to-pdf')]) {
+    const subpath = relative(call.cwd, target);
+    assert.ok(subpath && !subpath.startsWith('..') && !isAbsolute(subpath));
+  }
+  await assert.rejects(access(call.cwd), { code: 'ENOENT' });
+});
+
+for (const [label, behavior] of [
+  ['non-PDF output', "fs.writeFileSync(output, 'not a PDF');"],
+  ['oversized PDF output', "fs.writeFileSync(output, '%PDF-1.7'); fs.truncateSync(output, 64 * 1024 * 1024);"],
+  ['excessive subprocess output', "process.stdout.write('x'.repeat(2 * 1024 * 1024), () => fs.writeFileSync(output, '%PDF-1.7'));"],
+  ['nonzero exit', "fs.writeFileSync(output, '%PDF-1.7'); process.exit(2);"]
+]) {
+  test(`returns null and cleans up on ${label}`, { skip: posix_only }, async t => {
+    const chrome = await fake_chrome(t, behavior);
+    assert.equal(await print_notes_html(fixture, { executable: chrome.executable }), null);
+    const [call] = await chrome.calls();
+    await assert.rejects(access(call.cwd), { code: 'ENOENT' });
+  });
+}
+
+test('times out a stalled browser even when it ignores graceful termination', { skip: posix_only, timeout: 4000 }, async t => {
+  const chrome = await fake_chrome(t, "process.on('SIGTERM', () => {}); setInterval(() => {}, 60000);");
+  assert.equal(await print_notes_html(fixture, { executable: chrome.executable, timeout_ms: 1200 }), null);
+  const [call] = await chrome.calls();
+  await assert.rejects(access(call.cwd), { code: 'ENOENT' });
+});
+
+test('limits live print jobs and isolates their paths', { skip: posix_only }, async t => {
+  const chrome = await fake_chrome(t, "setTimeout(() => fs.writeFileSync(output, '%PDF-1.7\\n%%EOF'), 150);");
+  const results = await Promise.all(Array.from({ length: 6 }, () => print_notes_html(fixture, { executable: chrome.executable })));
+  assert.equal(results.filter(Boolean).length, 2);
+  const calls = await chrome.calls();
+  assert.equal(calls.length, 2);
+  assert.equal(new Set(calls.map(call => call.cwd)).size, 2);
+  for (const call of calls) await assert.rejects(access(call.cwd), { code: 'ENOENT' });
+  assert.ok(await print_notes_html(fixture, { executable: chrome.executable }));
+});
+
+test('rejects oversized markup before starting a browser', { skip: posix_only }, async t => {
+  const chrome = await fake_chrome(t, "fs.writeFileSync(output, '%PDF-1.7\\n%%EOF');");
+  assert.equal(await print_notes_html('é'.repeat(17 * 1024 * 1024), { executable: chrome.executable }), null);
+  await assert.rejects(chrome.calls(), { code: 'ENOENT' });
+});
+
+test('renders a paginated static file with installed sandbox-capable Chromium', { timeout: 30000 }, async t => {
+  const candidates = [
+    process.env.PAGELM_CHROME_PATH,
+    ...(process.platform === 'linux' ? [
+      '/usr/bin/google-chrome-stable', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'
+    ] : process.platform === 'darwin' ? [
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium'
+    ] : [
+      ...[process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean)
+        .map(root => join(root, 'Google', 'Chrome', 'Application', 'chrome.exe'))
+    ])
+  ].filter(Boolean);
+  let executable;
+  for (const path of candidates) {
+    if (await access(path).then(() => true, () => false)) {
+      executable = path;
+      break;
+    }
+  }
+  if (!executable) return t.skip('Chrome or Chromium is not installed');
+
+  const folder = await temp(t);
+  const input = join(folder, 'probe.html');
+  await writeFile(input, fixture);
+  const root = process.env.SystemRoot ?? process.env.WINDIR;
+  try {
+    const probe = await run_file(executable, [
+      '--headless', '--disable-background-networking', '--disable-extensions',
+      '--host-resolver-rules=MAP * ~NOTFOUND',
+      '--proxy-server=http://blocked.invalid:9', '--proxy-bypass-list=<-loopback>',
+      `--user-data-dir=${join(folder, 'probe-profile')}`, '--dump-dom', pathToFileURL(input).href
+    ], {
+      timeout: 6000, killSignal: 'SIGKILL', maxBuffer: 128 * 1024, windowsHide: true,
+      env: {
+        HOME: folder, TMPDIR: folder, TEMP: folder, TMP: folder,
+        USERPROFILE: folder, LOCALAPPDATA: folder, APPDATA: folder, SystemRoot: root, WINDIR: root,
+        PATH: process.platform === 'win32' && root ? [join(root, 'System32'), root].join(delimiter) : '/usr/bin:/bin',
+        NODE_V8_COVERAGE: undefined
+      }
+    });
+    assert.match(probe.stdout, /Static SmartNotes fixture/);
+  } catch (error) {
+    if (!/No usable sandbox|Running as root without --no-sandbox|Failed to move to new namespace|error while loading shared libraries/i.test(error.stderr ?? '')) throw error;
+    return t.skip('Installed browser cannot start with its sandbox on this host');
+  }
+
+  const pdf = await print_notes_html(fixture);
+  assert.ok(pdf instanceof Uint8Array);
+  const { PDFParse } = await import('pdf-parse');
+  const parser = new PDFParse({ data: pdf, isEvalSupported: false, useSystemFonts: false });
+  try {
+    const result = await parser.getText();
+    assert.equal(result.total, 2);
+    assert.match(result.text, /Static SmartNotes fixture/);
+    assert.match(result.text, /Second printed page/);
+    assert.doesNotMatch(result.text, /file:\/\//);
+  } finally { await parser.destroy(); }
+
+  let requests = 0;
+  const server = createServer((_request, response) => {
+    requests++;
+    response.writeHead(204).end();
+  });
+  await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const probe_html = fixture.replace(fixture_csp, '').replace('</body>',
+    `<img src="http://127.0.0.1:${server.address().port}/image" alt="" width="1" height="1">
+    <script>document.body.append('Dynamic marker');</script></body>`);
+  const probe_pdf = await print_notes_html(probe_html, { executable });
+  assert.ok(probe_pdf instanceof Uint8Array);
+  assert.equal(requests, 0);
+  const probe_parser = new PDFParse({ data: probe_pdf, isEvalSupported: false, useSystemFonts: false });
+  try {
+    assert.doesNotMatch((await probe_parser.getText()).text, /Dynamic marker/);
+  } finally { await probe_parser.destroy(); }
+});

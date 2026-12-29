@@ -1,6 +1,8 @@
-import { degrees, rgb, type PDFFont, type PDFPage, type RGB } from 'pdf-lib';
+import { degrees, type PDFFont, type PDFPage, type RGB } from 'pdf-lib';
 import type { notes } from './notes_schema.ts';
-import { canonical_notes_component } from './notes_kit.ts';
+import { canonical_notes_component, notes_component_text } from './notes_kit.ts';
+import { get_notes_recipe } from './notes_recipes.ts';
+import { note_tones } from './notes_styles.ts';
 
 type block = Extract<notes['sections'][number]['blocks'][number], { type: 'component' }>;
 type html_block = Extract<notes['sections'][number]['blocks'][number], { type: 'html' }>;
@@ -20,10 +22,19 @@ export type notes_rich_context = {
   bottom: number;
   font: PDFFont;
   palette: rich_palette;
+  on_accent: string;
+  dark: boolean;
+  rounded: boolean;
   color: (hex: string) => RGB;
   lines: (value: string, size: number, width: number) => string[];
   clip: (lines: string[], max: number, size: number, width: number) => string[];
   fit_text: (value: string, size: number, width: number) => string;
+};
+
+export const draw_notes_panel = (page: PDFPage, x: number, top: number, w: number, h: number, fill: RGB, border: RGB, border_width: number, opacity = 1) => {
+  const r = Math.min(12, w / 4, h / 4);
+  const path = `M ${r},0 H ${w - r} Q ${w},0 ${w},${r} V ${h - r} Q ${w},${h} ${w - r},${h} H ${r} Q 0,${h} 0,${h - r} V ${r} Q 0,0 ${r},0 Z`;
+  page.drawSvgPath(path, { x, y: top, color: fill, borderColor: border, borderWidth: border_width, opacity });
 };
 
 const str = (value: unknown, max = 1000) => typeof value === 'string' ? value.trim().slice(0, max) : typeof value === 'number' ? String(value) : '';
@@ -69,7 +80,6 @@ class Painter {
   get margin() { return this.ctx.margin; }
   get width() { return this.ctx.content_w; }
   col(hex: string) { return this.ctx.color(hex); }
-  whites() { return rgb(1, 1, 1); }
   ensure(height: number) { this.ctx.ensure(height); }
   space(height: number) { this.ctx.set_top(this.ctx.top() - height); }
   new_page() { this.ctx.next_page(); }
@@ -93,7 +103,8 @@ class Painter {
     this.page.drawRectangle({ x, y: topY - h, width: w, height: h, color: this.col(fillHex), opacity, ...(borderHex ? { borderColor: this.col(borderHex), borderWidth } : {}) });
   }
   panel(x: number, topY: number, w: number, h: number, fillHex = this.p.card, borderHex = this.p.border, borderWidth = 0.7) {
-    this.rect(x, topY, w, h, fillHex, borderHex, borderWidth);
+    if (this.ctx.rounded) draw_notes_panel(this.page, x, topY, w, h, this.col(fillHex), this.col(borderHex), borderWidth);
+    else this.rect(x, topY, w, h, fillHex, borderHex, borderWidth);
   }
   line(x1: number, y1: number, x2: number, y2: number, colorHex: string, thickness = 0.8, opacity = 1) {
     this.page.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness, color: this.col(colorHex), opacity });
@@ -138,7 +149,7 @@ class Painter {
     for (const row of layout.rows) {
       for (const pill of row) {
         this.rect(x + pill.x, y, pill.w, 15, theme === 'accent' ? this.p.accent : this.p.accent_soft, theme === 'accent' ? undefined : this.p.accent, 0.6);
-        this.text(pill.label, x + pill.x + 7, y - 1.5, size, theme === 'accent' ? '#ffffff' : this.p.accent);
+        this.text(pill.label, x + pill.x + 7, y - 1.5, size, theme === 'accent' ? this.ctx.on_accent : this.p.accent);
       }
       y -= 20;
     }
@@ -154,11 +165,6 @@ class Painter {
   }
 }
 
-const tone_colors = {
-  idea: { bg: '#e0f2fe', fg: '#075985' },
-  caution: { bg: '#fef3c7', fg: '#92400e' },
-  tip: { bg: '#ccfbf1', fg: '#115e59' }
-};
 const chart_palette = ['#0f766e', '#2563eb', '#d97706', '#db2777', '#7c3aed', '#0891b2', '#65a30d', '#dc2626'];
 const element_colors: Record<string, string> = { H: '#94a3b8', C: '#334155', N: '#3b82f6', O: '#ef4444', S: '#eab308', Cl: '#22c55e', Na: '#a855f7', Fe: '#b45309', Ca: '#64748b' };
 
@@ -232,7 +238,7 @@ const draw_table = (p: Painter, columns: string[], rows: string[][]) => {
     for (let index = 0; index < widths.length; index++) {
       p.rect(x, p.top, widths[index], header_h, p.p.accent);
       let y = p.top - pad_y;
-      for (const line of header_cells[index]) { p.text(line, x + pad_x, y - size, size, '#ffffff'); y -= leading; }
+      for (const line of header_cells[index]) { p.text(line, x + pad_x, y - size, size, p.ctx.on_accent); y -= leading; }
       x += widths[index];
     }
     p.top = p.top - header_h;
@@ -272,7 +278,7 @@ const draw_qa = (p: Painter, props: Record<string, unknown>, quiz: boolean) => {
     p.panel(p.margin, y, p.width, height, p.p.card, p.p.border);
     if (quiz) {
       p.circle(p.margin + 22, y - 22, 11, p.p.accent);
-      p.center(String(index + 1).padStart(2, '0'), p.margin + 22, y - 15.5, 8, '#ffffff');
+      p.center(String(index + 1).padStart(2, '0'), p.margin + 22, y - 15.5, 8, p.ctx.on_accent);
       p.lines_at(q_lines, p.margin + 42, y - 10, 10.2, 14, p.p.ink);
     } else {
       p.rect(p.margin + 10, y - 10, 22, 18, p.p.accent_soft, p.p.accent, 0.65);
@@ -573,13 +579,14 @@ const render_component = (p: Painter, id: string, props: Record<string, unknown>
   if (id === 'callout') {
     const title = str(props.title, 100);
     const body = str(props.text, 1800);
-    const tone = str(props.tone, 12).toLowerCase() === 'caution' ? tone_colors.caution : str(props.tone, 12).toLowerCase() === 'tip' ? tone_colors.tip : { bg: p.p.accent_soft, fg: p.p.accent };
+    const tones = note_tones(p.ctx.dark), key = str(props.tone, 12).toLowerCase();
+    const tone = key === 'caution' || key === 'tip' ? tones[key] : { bg: p.p.accent_soft, fg: p.p.accent };
     const lines = p.clip(p.wrap(body, 10, p.width - 52), 32, 10, p.width - 52);
     const height = 16 + (title ? 14 : 0) + lines.length * 14.5 + 14;
     p.ensure(height + 10);
     const y = p.top;
     p.panel(p.margin, y, p.width, height, tone.bg, tone.fg, 0.6);
-    p.rect(p.margin, y, 4, height, tone.fg);
+    if (!p.ctx.rounded) p.rect(p.margin, y, 4, height, tone.fg);
     let cursor = y - 12;
     if (title) { p.text(title, p.margin + 16, cursor, 8.8, tone.fg); cursor -= 14; }
     p.lines_at(lines, p.margin + 16, cursor, 10, 14.5, p.p.ink);
@@ -631,7 +638,7 @@ const render_component = (p: Painter, id: string, props: Record<string, unknown>
       const y = p.top;
       p.line(p.margin + 15, y + 4, p.margin + 15, y - height + 4, p.p.line, 1.2);
       p.circle(p.margin + 15, y - 11, 11, p.p.accent);
-      p.center(String(index + 1), p.margin + 15, y - 15, 8.5, '#ffffff');
+      p.center(String(index + 1), p.margin + 15, y - 15, 8.5, p.ctx.on_accent);
       p.lines_at(lines, p.margin + 38, y, 10, 14.5, p.p.ink);
       p.top = y - height - 4;
     }
@@ -965,7 +972,7 @@ const render_component = (p: Painter, id: string, props: Record<string, unknown>
         const mx = (from.x + to.x) / 2, my = (from.y + to.y) / 2;
         const fitted = p.fit(label, 6.8, 70);
         const w = p.text_width(fitted, 6.8);
-        p.rect(mx - w / 2 - 3, my + 5, w + 6, 10, '#ffffff', undefined, 0, 0.92);
+        p.rect(mx - w / 2 - 3, my + 5, w + 6, 10, p.ctx.dark ? p.p.bg : '#ffffff', undefined, 0, 0.92);
         p.text(fitted, mx - w / 2, my - 3, 6.8, p.p.muted);
       }
     }
@@ -1129,7 +1136,16 @@ export const render_rich_component = (block: block, ctx: notes_rich_context) => 
   const p = new Painter(ctx);
   const id = canonical_notes_component(block.name);
   if (!id) return;
-  render_component(p, id, obj(block.props));
+  if (get_notes_recipe(id)) {
+    const [title, ...lines] = notes_component_text(id, block.props);
+    p.title(title);
+    for (const line of lines) {
+      const wrapped = p.wrap(line, 9.6, p.width - 18);
+      p.ensure(wrapped.length * 13 + 5);
+      p.lines_at(wrapped, p.margin + 10, p.top, 9.6, 13, p.p.ink);
+      p.space(wrapped.length * 13 + 3);
+    }
+  } else render_component(p, id, obj(block.props));
   if (block.caption) p.caption(block.caption);
   p.space(10);
 };

@@ -5,7 +5,7 @@
 // input validation, renderer and tests.
 
 export type notes_style_title = 'bar' | 'underline' | 'box' | 'pill' | 'tabs' | 'center' | 'side' | 'rule' | 'highlight' | 'numbered' | 'bracket' | 'plain';
-export type notes_style_panel = 'flat' | 'outline' | 'shadow' | 'double' | 'leftbar' | 'topbar' | 'corner' | 'inset' | 'stripe' | 'ticket' | 'dashed' | 'solid';
+export type notes_style_panel = 'flat' | 'outline' | 'shadow' | 'double' | 'leftbar' | 'topbar' | 'corner' | 'inset' | 'stripe' | 'ticket' | 'dashed' | 'solid' | 'soft';
 export type notes_style_section = 'overline' | 'band' | 'numbered' | 'rule' | 'boxed' | 'tab' | 'center' | 'split' | 'margin' | 'underline';
 export type notes_style_list = 'dot' | 'dash' | 'square' | 'arrow' | 'check' | 'number' | 'diamond' | 'ring' | 'plus' | 'bar' | 'star' | 'leaf';
 export type notes_style_table = 'solid' | 'outline' | 'zebra' | 'grid' | 'rules' | 'band' | 'headerbar' | 'minimal' | 'striped' | 'tabs' | 'ledger' | 'boxed';
@@ -16,8 +16,8 @@ export type notes_style_density = 'tight' | 'compact' | 'normal' | 'relaxed' | '
 export type notes_style_scale = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 export type notes_style_display = 'normal' | 'upper' | 'tracked' | 'wide' | 'boxed' | 'inverse' | 'accent' | 'light';
 export type notes_style_edge = 'sharp' | 'cut' | 'notch' | 'bracket' | 'tick' | 'double' | 'frame' | 'none';
-export type notes_style_surface = 'paper' | 'white' | 'tinted' | 'cream' | 'cool' | 'contrast' | 'vivid' | 'muted' | 'duotone' | 'line' | 'glass' | 'warm';
-export type notes_style_cover = 'classic' | 'split' | 'band' | 'poster' | 'minimal' | 'frame' | 'grid' | 'sidebar' | 'stack' | 'arch' | 'ledger' | 'badge';
+export type notes_style_surface = 'paper' | 'white' | 'tinted' | 'cream' | 'cool' | 'contrast' | 'vivid' | 'muted' | 'duotone' | 'line' | 'glass' | 'warm' | 'night';
+export type notes_style_cover = 'classic' | 'split' | 'band' | 'poster' | 'minimal' | 'frame' | 'grid' | 'sidebar' | 'stack' | 'arch' | 'ledger' | 'badge' | 'folio' | 'field' | 'index';
 export type notes_style_decor = 'none' | 'dots' | 'grid' | 'stripes' | 'corners' | 'rail' | 'diagonal' | 'ticks' | 'frame' | 'waves' | 'stars' | 'leaves';
 export type notes_style_divider = 'line' | 'double' | 'dashed' | 'dotted' | 'thick' | 'short' | 'center' | 'none' | 'slashes' | 'zigzag' | 'wave' | 'blocks';
 
@@ -73,6 +73,22 @@ const seed = (overrides: Partial<style_seed> = {}): style_seed => ({
 });
 
 const categories: category_def[] = [
+  {
+    id: 'light', category: 'Light',
+    base: seed({ title: 'plain', panel: 'soft', section: 'numbered', list: 'dot', table: 'zebra', callout: 'topbar', card: 'grid', chart: 'capsules', density: 'relaxed', scale: 'lg', surface: 'cool', cover: 'folio', edge: 'none', divider: 'line' }),
+    variants: [
+      { slug: 'daylight', name: 'Daylight', description: 'Bright pages with geometric cover art, clear section numbers and blue accents.' },
+      { slug: 'field-guide', name: 'Field Guide', description: 'Warm paper, contour-line art, and serif headings inspired by field manuals.', patch: { title: 'underline', section: 'margin', list: 'check', table: 'rules', callout: 'side', card: 'timeline', chart: 'track', scale: 'md', surface: 'cream', cover: 'field', divider: 'short' } }
+    ]
+  },
+  {
+    id: 'dark', category: 'Dark',
+    base: seed({ title: 'plain', panel: 'soft', section: 'split', list: 'ring', table: 'grid', callout: 'box', card: 'offset', chart: 'frame', density: 'normal', scale: 'lg', surface: 'night', cover: 'folio', edge: 'none', divider: 'short' }),
+    variants: [
+      { slug: 'midnight', name: 'Midnight', description: 'Deep blue pages with luminous cover art and soft accents for easier reading.' },
+      { slug: 'carbon', name: 'Carbon', description: 'Charcoal reference pages with technical grid art and crisply framed headings.', patch: { title: 'side', panel: 'leftbar', section: 'margin', list: 'dash', table: 'headerbar', callout: 'side', card: 'list', chart: 'segments', density: 'compact', scale: 'md', cover: 'index', divider: 'line' } }
+    ]
+  },
   {
     id: 'editorial', category: 'Editorial',
     base: seed({ title: 'bar', panel: 'outline', section: 'overline', list: 'dash', table: 'solid', callout: 'bar', card: 'grid', chart: 'bars', cover: 'classic' }),
@@ -290,7 +306,7 @@ const build = () => {
 const built = build();
 
 export const notes_styles: notes_style[] = built.catalog;
-export const default_notes_style = 'editorial-classic';
+export const default_notes_style = 'light-daylight';
 
 const spec_by_id = new Map(built.specs.map(spec => [spec.id, spec]));
 export const notes_style_ids = new Set(notes_styles.map(item => item.id));
@@ -339,6 +355,14 @@ export const style_metrics = (spec: notes_style_spec) => {
 type surface_palette = {
   bg: string; ink: string; muted: string; accent: string; accent_soft: string; accent2: string;
   card: string; border: string; line: string; table_alt: string;
+};
+
+export const note_tones = (dark: boolean) => dark ? {
+  tip: { bg: '#112b2a', fg: '#83ebd6' },
+  caution: { bg: '#302517', fg: '#ffce91' }
+} : {
+  tip: { bg: '#ccfbf1', fg: '#115e59' },
+  caution: { bg: '#fef3c7', fg: '#92400e' }
 };
 
 const hex_to_rgb = (hex: string): [number, number, number] => {
@@ -442,6 +466,18 @@ export const style_palette = <T extends surface_palette>(base: T, spec: notes_st
       out.border = mix(base.border, '#e6cfb6', 0.45);
       out.line = mix(base.line, '#e6cfb6', 0.4);
       out.table_alt = mix(base.table_alt, '#fbf1e6', 0.5);
+      break;
+    case 'night':
+      out.bg = '#0c1018';
+      out.ink = '#edf2fb';
+      out.muted = '#adbacc';
+      out.accent = mix(base.accent2, '#e0eaff', 0.55);
+      out.accent2 = mix(base.accent2, '#f3f7ff', 0.73);
+      out.accent_soft = mix(out.bg, out.accent, 0.16);
+      out.card = mix(out.bg, out.accent, 0.055);
+      out.border = mix(out.bg, out.accent, 0.26);
+      out.line = mix(out.bg, out.accent, 0.22);
+      out.table_alt = mix(out.bg, out.accent, 0.095);
       break;
   }
   return out;
