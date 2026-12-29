@@ -92,8 +92,8 @@ function syncHub() {
           prevBtnText: 'Back',
           doneBtnText: 'Done',
           steps: [
-            { element: '.practice-lead', popover: { title: 'Start with the basics', description: 'Jump straight into flashcards or a practice quiz from these quick-start tiles.', side: 'bottom', align: 'start' } },
-            { element: '.studio-search', popover: { title: 'Find any tool', description: 'Type a name or task to filter the whole toolkit as you go.', side: 'bottom', align: 'end' } },
+            { element: '[data-studio-practice]', popover: { title: 'Start with the basics', description: 'Jump straight into flashcards or a practice quiz from these quick-start tiles.', side: 'bottom', align: 'start' } },
+            { element: '[data-studio-search]', popover: { title: 'Find any tool', description: 'Type a name or task to filter the whole toolkit as you go.', side: 'bottom', align: 'end' } },
             { element: '.studio-filters', popover: { title: 'Filter by category', description: 'Narrow the toolkit to create, study, practise or organise.', side: 'bottom', align: 'start' } },
             { element: '#studioGroups', popover: { title: 'The full toolkit', description: 'Open any tool here. Your library and planner stay close by.', side: 'top', align: 'start' } }
           ],

@@ -65,9 +65,13 @@ test('studio expansion styles cover responsive layouts and podcast artwork', () 
   const mindmap = read('src/app/(workspace)/workspace/mindmap/MindmapPage.tsx');
   const runtime = read('src/app/(workspace)/_runtime/app.js') + read('src/app/(workspace)/_runtime/live.js');
   assert.match(css, /^\/\*! tailwindcss v4/);
-  for (const token of ['studio-toolbar', 'studio-filters', 'tools-list', 'tool-link']) {
+  for (const token of ['studio-toolbar', 'studio-filters', 'studio-hub-grid', 'studio-hub-card', 'studio-hub-icon']) {
     assert.match(studio, new RegExp(`${token}[^"<]*#tw-sheet-`), token);
   }
+  assert.match(studio, /background:color-mix\(in_srgb,var\(--studio-accent\)_12%,#0a0a0a\)/);
+  assert.match(studio, /_svg\]:\[stroke:currentColor\]/);
+  assert.match(studio, /<ToolIcon route=\{tool.route\} icon=\{tool.icon\}/);
+  assert.doesNotMatch(studio, /className="tool-link /);
   assert.match(runtime, /map-toolbar[^"<]*#tw-sheet-style/);
   assert.match(mindmap, /map-center[^"<]*@media\(max-width:640px\)/);
   const podcastCss = read('public/assets/workspace/areas/podcast.css');
