@@ -188,7 +188,7 @@ test('routes, chats flag, wizard, styling and docs are wired', () => {
   const discover_route = read('src/app/api/v1/setup/discover/route.ts');
   const chats_route = read('src/app/chats/[[...id]]/route.ts');
   const live = read('src/app/(workspace)/_runtime/live.js');
-  const css = read('public/workspace-preview/style.css');
+  const css = read('public/assets/workspace/style.css');
   const env = read('.env.example');
   const readme = read('README.md');
   assert.match(setup_route, /allowed\(req\)/);

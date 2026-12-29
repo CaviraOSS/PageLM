@@ -40,16 +40,16 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
     return () => { cancelled = true; };
   }, []);
   return <>
-    <link rel="stylesheet" href="/workspace-preview/fonts.css" />
-    <link rel="stylesheet" href="/workspace-preview/style.css" />
-    <link rel="stylesheet" href="/workspace-preview/amoled.css" />
-    <link rel="stylesheet" href="/workspace-preview/vendor/studio-ui.css" />
-    <link rel="stylesheet" href="/workspace-preview/refine.css" />
-    <link rel="stylesheet" href="/workspace-preview/areas/studio.css" />
-    <link rel="stylesheet" href="/workspace-preview/areas/notes-planner.css" />
-    <link rel="stylesheet" href="/workspace-preview/areas/smartnotes.css" />
-    <link rel="stylesheet" href="/workspace-preview/areas/practice.css" />
-    <link rel="stylesheet" href="/workspace-preview/areas/podcast.css" />
+    <link rel="stylesheet" href="/assets/workspace/fonts.css" />
+    <link rel="stylesheet" href="/assets/workspace/style.css" />
+    <link rel="stylesheet" href="/assets/workspace/amoled.css" />
+    <link rel="stylesheet" href="/assets/workspace/vendor/studio-ui.css" />
+    <link rel="stylesheet" href="/assets/workspace/refine.css" />
+    <link rel="stylesheet" href="/assets/workspace/areas/studio.css" />
+    <link rel="stylesheet" href="/assets/workspace/areas/notes-planner.css" />
+    <link rel="stylesheet" href="/assets/workspace/areas/smartnotes.css" />
+    <link rel="stylesheet" href="/assets/workspace/areas/practice.css" />
+    <link rel="stylesheet" href="/assets/workspace/areas/podcast.css" />
     <Atmosphere />
     <div className="app" id="app" inert={status !== 'ready'}>
       <button className="sidebar-scrim" data-action="sidebar-close" aria-label="Close navigation" hidden />
@@ -72,6 +72,6 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
       <p>{status === 'error' ? 'The workspace could not load. Reload the page to try again.' : 'Loading workspace…'}</p>
     </div>}
     <noscript>JavaScript is required to use PageLM.</noscript>
-    {status === 'ready' && <Script id="workspace-studio-ui" src="/workspace-preview/vendor/studio-ui.js" strategy="afterInteractive" />}
+    {status === 'ready' && <Script id="workspace-studio-ui" src="/assets/workspace/vendor/studio-ui.js" strategy="afterInteractive" />}
   </>;
 }

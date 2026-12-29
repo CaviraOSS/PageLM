@@ -134,7 +134,7 @@ test('learning profile reports daily goal, focus events and activity streaks', a
 
 test('workspace UI exposes spaced repetition and learning activity controls', () => {
   const live = readFileSync(join(root, 'src', 'app', '(workspace)', '_runtime', 'live.js'), 'utf8');
-  const css = readFileSync(join(root, 'public', 'workspace-preview', 'style.css'), 'utf8');
+  const css = readFileSync(join(root, 'public', 'assets', 'workspace', 'style.css'), 'utf8');
   for (const needle of ['/flashcards/import', '/review', 'daily_goal', 'focus', 'activity-days', 'data-card-export', 'liveCardImportForm']) {
     assert.ok(live.includes(needle), `live.js should include ${needle}`);
   }

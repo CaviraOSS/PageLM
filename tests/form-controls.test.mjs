@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const css = read('public/workspace-preview/refine.css');
+const css = read('public/assets/workspace/refine.css');
 
 test('the refinement layer loads after every shared stylesheet and only area styles follow it', () => {
-  const sheets = [...read('src/app/(workspace)/_components/WorkspaceShell.tsx').matchAll(/workspace-preview\/([\w/-]+\.css)/g)].map(match => match[1]);
+  const sheets = [...read('src/app/(workspace)/_components/WorkspaceShell.tsx').matchAll(/assets\/workspace\/([\w/-]+\.css)/g)].map(match => match[1]);
   const refine = sheets.indexOf('refine.css');
   assert.ok(refine > 0);
   assert.ok(sheets.slice(0, refine).every(sheet => !sheet.startsWith('areas/')));

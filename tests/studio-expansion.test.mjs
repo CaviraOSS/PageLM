@@ -59,9 +59,9 @@ test('studio hub is React-owned and expanded tools remain wired in live.js', () 
 });
 
 test('studio expansion styles cover responsive layouts and podcast artwork', () => {
-  const css = read('public/workspace-preview/style.css');
+  const css = read('public/assets/workspace/style.css');
   for (const needle of ['.studio-toolbar', '.studio-filters', '.studio-group .tools-list', '.studio-group .tool-link', '.map-toolbar']) assert.ok(css.includes(needle), needle);
-  const podcastCss = read('public/workspace-preview/areas/podcast.css');
+  const podcastCss = read('public/assets/workspace/areas/podcast.css');
   for (const needle of ['.pod-layout', '.pod-cover-bars', '.pod-format-grid', '.pod-library', '.pod-turn', '.pod-wave', '.pod-play']) assert.ok(podcastCss.includes(needle), needle);
   assert.match(podcastCss, /@media\s*\(min-width:\s*1120px\)/);
   assert.match(podcastCss, /@media\s*\(max-width:\s*600px\)/);

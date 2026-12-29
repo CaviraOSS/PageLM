@@ -11,8 +11,8 @@ test('studio integration bundle and stylesheet are wired into the workspace page
   const page = read('src/app/(workspace)/_components/WorkspaceShell.tsx');
   const pkg = JSON.parse(read('package.json'));
 
-  assert.match(page, /href="\/workspace-preview\/vendor\/studio-ui\.css"/);
-  assert.match(page, /id="workspace-studio-ui"[^>]*src="\/workspace-preview\/vendor\/studio-ui\.js"/);
+  assert.match(page, /href="\/assets\/workspace\/vendor\/studio-ui\.css"/);
+  assert.match(page, /id="workspace-studio-ui"[^>]*src="\/assets\/workspace\/vendor\/studio-ui\.js"/);
   assert.match(page, /import\('..\/_runtime\/runtime.generated.js'\)/);
   assert.match(page, /runtime.initializeWorkspace\(\)/);
   assert.equal(pkg.scripts['build:studio'], 'node scripts/build-studio-ui.mjs');
@@ -60,26 +60,26 @@ test('studio integration source keeps existing workspaces as fallbacks', () => {
 });
 
 test('built studio bundle, stylesheet and third-party notices exist', () => {
-  const js = join(root, 'public/workspace-preview/vendor/studio-ui.js');
-  const css = join(root, 'public/workspace-preview/vendor/studio-ui.css');
-  const licenses = join(root, 'public/workspace-preview/vendor/studio-ui.LICENSES.txt');
+  const js = join(root, 'public/assets/workspace/vendor/studio-ui.js');
+  const css = join(root, 'public/assets/workspace/vendor/studio-ui.css');
+  const licenses = join(root, 'public/assets/workspace/vendor/studio-ui.LICENSES.txt');
   assert.equal(existsSync(js), true, 'run npm run build:studio first');
   assert.equal(existsSync(css), true);
   assert.equal(existsSync(licenses), true);
   assert.ok(statSync(js).size > 500000, 'bundle should contain the bundled components');
 
-  const bundle = read('public/workspace-preview/vendor/studio-ui.js');
+  const bundle = read('public/assets/workspace/vendor/studio-ui.js');
   for (const marker of ['studio-planner-tabs', 'studio-tour-btn', 'studio-markmap', 'studio-upload', 'studio-reveal']) {
     assert.ok(bundle.includes(marker), `bundle should include ${marker}`);
   }
 
-  const styles = read('public/workspace-preview/vendor/studio-ui.css');
+  const styles = read('public/assets/workspace/vendor/studio-ui.css');
   for (const marker of ['.studio-tour-btn', '.studio-tablist', '.studio-markmap', '.ts-wrapper', '.studio-upload', '.studio-wave', '.studio-reveal']) {
     assert.ok(styles.includes(marker), `stylesheet should include ${marker}`);
   }
   assert.match(styles, /--fc-classic-background:\s*#000[;}]/);
 
-  const notices = read('public/workspace-preview/vendor/studio-ui.LICENSES.txt');
+  const notices = read('public/assets/workspace/vendor/studio-ui.LICENSES.txt');
   for (const name of ['@formkit/auto-animate', 'driver.js', 'tom-select', 'wavesurfer.js', '@uppy/core', '@markmap/view', 'fullcalendar', 'reveal.js', '@zag-js/tabs']) {
     assert.ok(notices.includes(name), `notices should list ${name}`);
   }

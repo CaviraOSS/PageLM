@@ -1,5 +1,5 @@
 // Catalog of every component bundled with the PageLM lesson kit.
-// The browser runtime lives in public/workspace-preview/lesson-kit.js and
+// The browser runtime lives in public/assets/lessons/lesson-kit.js and
 // lesson-kit-components.js, which mounts `[data-pl="<id>"]` from script.pl-config.
 export type interactive_component_kind =
   | 'numeric' | 'plot' | 'choice' | 'sort' | 'sequence' | 'match' | 'flashcards'

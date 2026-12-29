@@ -438,7 +438,7 @@
     if (three_promise) return three_promise;
     three_promise = new Promise((resolve, reject) => {
       const script = doc.createElement('script');
-      script.src = window.__PAGELM_THREE_SRC__ || '/workspace-preview/vendor/three.min.js';
+      script.src = window.__PAGELM_THREE_SRC__ || '/assets/lessons/vendor/three.min.js';
       script.async = true;
       script.onload = () => window.THREE ? resolve(window.THREE) : reject(new Error('Three.js did not load'));
       script.onerror = () => reject(new Error('Three.js could not load'));

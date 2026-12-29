@@ -1,7 +1,7 @@
 Studio UI bundle — third-party notices
 ======================================
 
-public/workspace-preview/vendor/studio-ui.js bundles the following packages.
+public/assets/workspace/vendor/studio-ui.js bundles the following packages.
 Generated from the installed node_modules license files. Versions reflect package.json.
 
 Packages bundled: 125

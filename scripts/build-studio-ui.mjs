@@ -1,10 +1,11 @@
 import { build } from 'esbuild';
 import { compile } from 'tailwindcss';
-import { mkdir, readdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
 const source = resolve('styles/workspace');
-const output = 'public/workspace-preview';
+const output = 'public/assets/workspace';
+const lesson_output = 'public/assets/lessons';
 const theme = await readFile(join(source, 'theme.css'), 'utf8');
 const workspace_css = async path => {
   const css = await readFile(path, 'utf8');
@@ -21,12 +22,12 @@ await Promise.all([
   // publish classic-script globals (notably the old history() view).
   (async () => {
     const runtime = 'src/app/(workspace)/_runtime';
-    await Promise.all(['app.js', 'live.js', 'amoled.js'].map(entry => rm(join(output, entry), { force: true })));
     const parts = await Promise.all(['app.js', 'live.js', 'amoled.js'].map(entry => readFile(join(runtime, entry), 'utf8')));
     await writeFile(join(runtime, 'runtime.generated.js'), 'export function initializeWorkspace() {\n' + parts.join('\n;\n') + '\n}\n');
   })(),
   ...entries.map(async entry => {
-    const path = join(output, entry);
+    const target = ['lesson-kit.css', 'lesson-frame.css'].includes(entry) ? lesson_output : output;
+    const path = join(target, entry);
     const css = await workspace_css(join(source, entry));
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, css);

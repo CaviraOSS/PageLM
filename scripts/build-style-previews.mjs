@@ -14,7 +14,7 @@ import { parse_notes, resolve_notes } from '../dist/modules/study/notes_schema.j
 import { notes_styles } from '../dist/modules/study/notes_styles.js';
 
 const run = promisify(execFile);
-const out = 'public/workspace-preview/style-previews';
+const out = 'public/assets/notes/style-previews';
 const requested = new Set(process.argv.slice(2));
 const targets = requested.size ? notes_styles.filter(({ id }) => requested.has(id)) : notes_styles;
 if (requested.size && targets.length !== requested.size) throw new Error('Unknown SmartNotes style ID');

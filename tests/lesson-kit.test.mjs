@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 
-const kit = readFileSync(new URL('../public/workspace-preview/lesson-kit.js', import.meta.url), 'utf8');
-const components = readFileSync(new URL('../public/workspace-preview/lesson-kit-components.js', import.meta.url), 'utf8');
-const css = readFileSync(new URL('../public/workspace-preview/lesson-kit.css', import.meta.url), 'utf8');
+const kit = readFileSync(new URL('../public/assets/lessons/lesson-kit.js', import.meta.url), 'utf8');
+const components = readFileSync(new URL('../public/assets/lessons/lesson-kit-components.js', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../public/assets/lessons/lesson-kit.css', import.meta.url), 'utf8');
 const live = readFileSync(new URL('../src/app/(workspace)/_runtime/live.js', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../src/app/(workspace)/_runtime/app.js', import.meta.url), 'utf8');
-const style = readFileSync(new URL('../public/workspace-preview/style.css', import.meta.url), 'utf8');
+const style = readFileSync(new URL('../public/assets/workspace/style.css', import.meta.url), 'utf8');
 const source_style = readFileSync(new URL('../styles/workspace/style.css', import.meta.url), 'utf8');
 const source_kit = readFileSync(new URL('../styles/workspace/lesson-kit.css', import.meta.url), 'utf8');
-const frame_css = readFileSync(new URL('../public/workspace-preview/lesson-frame.css', import.meta.url), 'utf8');
+const frame_css = readFileSync(new URL('../public/assets/lessons/lesson-frame.css', import.meta.url), 'utf8');
 
 assert.match(kit, /window\.PL\s*=\s*\{/);
 for (const api of ['plot', 'bars', 'three', 'ticker', 'bind', 'mount']) assert.match(kit, new RegExp(`\\b${api}\\b`));
@@ -71,10 +71,6 @@ assert.match(style, /\.lesson-figure-source\s*\{/);
 assert.match(source_style, /PageLM button system: dark graphite controls everywhere/);
 assert.doesNotMatch(style, /\.action\.primary\s*\{[^}]*background:\s*#e8e8e5/);
 assert.doesNotMatch(style, /\.pill-link\s*\{[^}]*background:\s*#eaeae8/);
-const loaders_css = readFileSync(new URL('../public/workspace-preview/loaders.css', import.meta.url), 'utf8');
-assert.doesNotMatch(loaders_css, /\.pill-link\s*\{[^}]*background:\s*#eaeae8/);
-assert.doesNotMatch(loaders_css, /\.pick\s*\{[^}]*background:\s*#eaeae8/);
-assert.doesNotMatch(loaders_css, /\.filter\.is-active\s*\{[^}]*background:\s*#eaeae8/);
 assert.match(app, /const chat_loaders=\[/);
 for (const id of ['01', '02', '03', '04', '05', '06', '09', '23', '24']) assert.match(app, new RegExp(`id:'${id}'`));
 assert.match(app, /const default_chat_loader='04'/);
@@ -89,10 +85,10 @@ assert.match(style, /\.chat-loader \.cl-shiny-text\s*\{\s*background:\s*none\s*!
 assert.match(style, /\.perf-lite \.chat-loader \*/);
 assert.match(style, /\.interactive-embed iframe\s*\{[^}]*width:\s*100%/);
 
-assert.equal(existsSync(new URL('../public/workspace-preview/vendor/three.min.js', import.meta.url)), true);
-const three = readFileSync(new URL('../public/workspace-preview/vendor/three.min.js', import.meta.url), 'utf8');
+assert.equal(existsSync(new URL('../public/assets/lessons/vendor/three.min.js', import.meta.url)), true);
+const three = readFileSync(new URL('../public/assets/lessons/vendor/three.min.js', import.meta.url), 'utf8');
 assert.match(three, /WebGLRenderer/);
-assert.equal(existsSync(new URL('../public/workspace-preview/vendor/three.LICENSE.txt', import.meta.url)), true);
+assert.equal(existsSync(new URL('../public/assets/lessons/vendor/three.LICENSE.txt', import.meta.url)), true);
 
 // Vivid 3D scenes: palette and component materials should carry color, not grayscale.
 assert.match(kit, /const PALETTE = \['#58c7ff', '#ffc857', '#ff7b8f'/);

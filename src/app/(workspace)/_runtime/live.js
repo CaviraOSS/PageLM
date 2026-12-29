@@ -102,7 +102,7 @@ render = (options = {}) => {
 const safe_media_src = src => typeof src === 'string' && (/^\/api\/v1\/media\/[a-f0-9-]{36}\.(?:png|jpg)$/i.test(src) || /^\/storage\/[a-z0-9/_-]+\.(?:png|jpg|jpeg)$/i.test(src));
 const safe_link_url = url => typeof url === 'string' && /^https?:\/\//i.test(url);
 const interactive_host = typeof location !== 'undefined' && location.origin && location.origin !== 'null' ? location.origin : '';
-const interactive_base = interactive_host ? interactive_host + '/workspace-preview/' : '/workspace-preview/';
+const interactive_base = interactive_host ? interactive_host + '/assets/lessons/' : '/assets/lessons/';
 const interactive_document = (html, title) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'${interactive_host ? ' ' + interactive_host : ''}; script-src 'unsafe-inline'${interactive_host ? ' ' + interactive_host : ''}; img-src data:; media-src data:; font-src data:; connect-src 'none'"><title>${esc(title)}</title><link rel="stylesheet" href="${interactive_base}lesson-kit.css"><link rel="stylesheet" href="${interactive_base}lesson-frame.css"><script>window.__PAGELM_THREE_SRC__=${JSON.stringify(interactive_base + 'vendor/three.min.js')};</script><script src="${interactive_base}lesson-kit.js"></script><script src="${interactive_base}lesson-kit-components.js"></script></head><body>${html}<script>(()=>{let last=0;const send=()=>{try{const h=Math.ceil(Math.max(document.body.scrollHeight,document.documentElement.scrollHeight));if(h!==last){last=h;parent.postMessage({type:'pagelm:embed-height',height:h},'*')}}catch{}};if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(send);ro.observe(document.documentElement);if(document.body)ro.observe(document.body)}window.addEventListener('load',send);window.addEventListener('resize',send);setTimeout(send,60);setTimeout(send,300)})();</script></body></html>`;
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('message', event => {
@@ -2254,7 +2254,7 @@ const notes_style_count_text = shown => {
   const total = notes_styles.length;
   return shown === total ? `${total} style${total === 1 ? '' : 's'}` : `${shown} of ${total} styles shown`;
 };
-const notes_style_picture = (id, part) => notes_style_id(id) ? `<span class="notes-style-page is-${part}"><img src="/workspace-preview/style-previews/${encodeURIComponent(id)}.webp" width="720" height="466" alt="" loading="lazy" decoding="async" data-notes-style-image></span>` : '';
+const notes_style_picture = (id, part) => notes_style_id(id) ? `<span class="notes-style-page is-${part}"><img src="/assets/notes/style-previews/${encodeURIComponent(id)}.webp" width="720" height="466" alt="" loading="lazy" decoding="async" data-notes-style-image></span>` : '';
 document.addEventListener('error', event => { if (event.target?.dataset?.notesStyleImage !== undefined) event.target.closest('.notes-style-page')?.classList.add('is-missing'); }, true);
 const notes_style_preview_markup = () => {
   const selected = notes_styles.find(item => item.id === notes_pdf_style);

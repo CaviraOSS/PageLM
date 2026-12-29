@@ -416,7 +416,7 @@ export const render_notes_html = async (note: notes, options: notes_html_options
   })() : '';
   const font = await readFile(join(process.cwd(), 'public', 'assets', 'fonts', 'opsans.ttf'));
   const font_b64 = font.toString('base64');
-  const three = !options.print && note_uses_three(note) ? (await readFile(join(process.cwd(), 'public', 'workspace-preview', 'vendor', 'three.min.js'), 'utf8')).replace(/<\/script/gi, '<\\/script') : '';
+  const three = !options.print && note_uses_three(note) ? (await readFile(join(process.cwd(), 'public', 'assets', 'lessons', 'vendor', 'three.min.js'), 'utf8')).replace(/<\/script/gi, '<\\/script') : '';
   const sources = (options.sources || []).slice(0, 8);
   const date = (options.date || new Date()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const images = options.images || new Map();

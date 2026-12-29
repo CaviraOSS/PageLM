@@ -161,7 +161,7 @@ test('report and video API endpoints enforce auth, validation and listing', asyn
 
 test('workspace UI exposes studio reports, video overview and learning profile', () => {
   const live = readFileSync(join(root, 'src', 'app', '(workspace)', '_runtime', 'live.js'), 'utf8');
-  const css = readFileSync(join(root, 'public', 'workspace-preview', 'style.css'), 'utf8');
+  const css = readFileSync(join(root, 'public', 'assets', 'workspace', 'style.css'), 'utf8');
   for (const needle of ['/report', '/video', '/learning', '/learning/events', '/learning/preferences']) assert.ok(live.includes(needle), `live.js should call ${needle}`);
   assert.match(live, /views\.report\s*=/);
   assert.match(live, /views\.video\s*=/);

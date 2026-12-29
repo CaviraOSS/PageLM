@@ -1,6 +1,6 @@
 node_modules
 *.woff2
-!public/workspace-preview/opsans-400.woff2
+!public/assets/fonts/opsans-400.woff2
 sessions.json
 notes.txt
 .env
@@ -13,20 +13,16 @@ tmp
 build
 /storage/
 .next/
-public/workspace-preview/amoled.css
-public/workspace-preview/areas/*.css
-public/workspace-preview/fonts.css
-public/workspace-preview/lesson-frame.css
-public/workspace-preview/lesson-kit.css
-public/workspace-preview/loaders.css
-public/workspace-preview/refine.css
-public/workspace-preview/style.css
-public/workspace-preview/vendor/studio-ui.css
-public/workspace-preview/vendor/studio-ui.js
+public/assets/workspace/amoled.css
+public/assets/workspace/areas/*.css
+public/assets/workspace/fonts.css
+public/assets/lessons/lesson-frame.css
+public/assets/lessons/lesson-kit.css
+public/assets/workspace/refine.css
+public/assets/workspace/style.css
+public/assets/workspace/vendor/studio-ui.css
+public/assets/workspace/vendor/studio-ui.js
 
 # Generated compatibility bundles (sources live in the App Router).
-public/workspace-preview/app.js
-public/workspace-preview/live.js
-public/workspace-preview/amoled.js
 
 /src/app/(workspace)/_runtime/runtime.generated.js
