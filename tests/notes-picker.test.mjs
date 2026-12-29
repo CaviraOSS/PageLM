@@ -107,6 +107,9 @@ assert.equal(style_requests(), 1);
 assert.equal(vm.runInContext('notes_styles.length', context), 120);
 assert.equal(vm.runInContext('notes_styles_loaded', context), true);
 assert.equal(vm.runInContext('notes_pdf_style', context), 'style-042');
+assert.match(html(), /name="notes_length"[\s\S]*?<option value="standard" selected>/);
+assert.match(html(), /name="notes_detail"[\s\S]*?<option value="explained" selected>/);
+assert.match(html(), /800–1,250 teaching words/);
 assert.equal((html().match(/name="pdf_style"/g) || []).length, 120);
 assert.match(html(), /<fieldset class="notes-style-picker"\s*>/);
 assert.match(html(), /class="notes-style-legend">PDF component style<\/legend>/);
@@ -182,7 +185,10 @@ vm.runInContext("notes_topic = 'Quantum tunnelling'; notes_styles_query = ''; no
 submit();
 await flush();
 assert.equal(posted.length, 1);
-assert.deepEqual(posted[0], { topic: 'Quantum tunnelling', theme: 'forest', illustrations: false, style: 'style-010' });
+assert.deepEqual(posted[0], {
+  topic: 'Quantum tunnelling', theme: 'forest', illustrations: false, style: 'style-010',
+  guide: { length: 'standard', detail: 'explained' }
+});
 assert.match(html(), /<fieldset class="notes-style-picker" disabled>/);
 assert.match(html(), /<button class="action primary" type="submit" disabled>Generating…<\/button>/);
 assert.match(html(), /value="style-010" checked/);
@@ -202,7 +208,9 @@ assert.match(html(), /<button class="action primary" type="submit"\s*>Generate P
 submit();
 await flush();
 assert.equal(posted.length, 1);
-assert.deepEqual(posted[0], { topic: 'Quantum tunnelling', theme: 'forest', illustrations: false });
+assert.deepEqual(posted[0], {
+  topic: 'Quantum tunnelling', theme: 'forest', illustrations: false, guide: { length: 'standard', detail: 'explained' }
+});
 assert.equal(Object.hasOwn(posted[0], 'style'), false);
 vm.runInContext("notes_busy = false; notes_status = ''; notes_error = ''; notes_file = ''", context);
 
@@ -291,6 +299,7 @@ const appearance_posts = requests.filter(([url, options]) => url === '/smartnote
 assert.equal(appearance_posts.length, 1);
 assert.deepEqual(JSON.parse(appearance_posts[0][1].body), {
   topic: 'Quantum tunnelling', theme: 'forest', illustrations: false,
+  guide: { length: 'standard', detail: 'explained' },
   appearance: { surface: 'mild-dark', design: 'nothing', accent: '#4050b0' }
 });
 vm.runInContext('notes_busy = false', context);
@@ -300,6 +309,39 @@ change({ form: { id: 'liveNotesForm' }, name: 'notes_accent_color', value: '#022
 change({ form: { id: 'liveNotesForm' }, name: 'theme', value: 'ocean' });
 assert.deepEqual(JSON.parse(storage.get('pagelm.smartnotes.appearance')), {
   surface: 'mild-dark', design: 'nothing', accent: '', palette: 'ocean'
+});
+
+for (const [name, value] of [['notes_length', 'extended'], ['notes_detail', 'in-depth'], ['notes_length', 'invalid']]) {
+  change({ form: { id: 'liveNotesForm' }, name, value });
+}
+vm.runInContext("render({ keep: true })", context);
+assert.match(html(), /name="notes_length"[\s\S]*?<option value="extended" selected>/);
+assert.match(html(), /name="notes_detail"[\s\S]*?<option value="in-depth" selected>/);
+assert.match(html(), /1,600–2,400 teaching words/);
+assert.deepEqual(JSON.parse(storage.get('pagelm.smartnotes.guide')).topic, { length: 'extended', detail: 'in-depth' });
+
+const latest_post = () => JSON.parse(requests.findLast(([url, options]) => url === '/smartnotes' && options.method === 'POST')[1].body);
+submit();
+await flush();
+assert.deepEqual(latest_post().guide, { length: 'extended', detail: 'in-depth' });
+
+vm.runInContext("notes_busy = false; state.notes = 'Notes from class.'", context);
+change({ form: { id: 'liveNotesForm' }, name: 'mode', value: 'notes' });
+assert.match(html(), /name="notes_length"[\s\S]*?<option value="" selected>Match source<\/option>/);
+assert.match(html(), /name="notes_detail" disabled/);
+submit();
+await flush();
+assert.equal(latest_post().notes, 'Notes from class.');
+assert.equal(Object.hasOwn(latest_post(), 'guide'), false);
+
+vm.runInContext('notes_busy = false', context);
+change({ form: { id: 'liveNotesForm' }, name: 'notes_length', value: 'compact' });
+change({ form: { id: 'liveNotesForm' }, name: 'notes_detail', value: 'overview' });
+submit();
+await flush();
+assert.deepEqual(latest_post().guide, { length: 'compact', detail: 'overview' });
+assert.deepEqual(JSON.parse(storage.get('pagelm.smartnotes.guide')), {
+  topic: { length: 'extended', detail: 'in-depth' }, source: { length: 'compact', detail: 'overview' }
 });
 
 console.log('notes picker tests passed');

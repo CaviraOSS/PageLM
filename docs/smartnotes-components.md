@@ -46,9 +46,23 @@ The [recipe registry](../src/modules/study/notes_recipes.ts) lists the structure
 | `decision` | Compare options, trade-offs, and remaining uncertainty |
 | `evidence` | Distinguish what a source shows from what it cannot establish |
 
-## Topic depth
+## Guide length and detail
 
-Topic-only requests aim for a complete study guide: explanations, an example or case study, and misconceptions or trade-offs where useful. SmartNotes requires at least 450 words of teaching content and four distinct sections with at least 50 words each. The cover, references, glossary, and recall answers don't count toward that minimum. If no eligible model produces enough teaching content, SmartNotes reports an error rather than saving a thin guide. Pasted notes and attachments have no minimum length so short sources can stay short.
+**Length** measures the guide's teaching body, not its page count. Cover text, contents, references, image captions, glossary and recall answers do not count.
+
+| Length | Teaching words | Developed sections |
+| --- | ---: | ---: |
+| Compact | 350–600 | 3–4 |
+| Standard | 800–1,250 | 5–7 |
+| Extended | 1,600–2,400 | 7–10 |
+
+**Detail** is independent of length. Overview focuses on key ideas and one relevant connection. Explained adds at least one worked example. In-depth requires multiple worked examples and connections, plus a limitation or misconception. Connected sections explain how a related topic links back to the main subject rather than listing keywords. For example, a guide on transatlantic slavery can explain the role of British merchants and ports in the wider Atlantic system, and distinguish Britain's abolition of the slave trade from the abolition of slavery in most of its colonies.
+
+The browser remembers topic and source choices separately. Topics default to **Standard / Explained**. Pasted notes and attachments default to **Match source**, which preserves short sources without adding a length target. Choosing a fixed length keeps the source authoritative and allows clearly distinguished background when it helps explain a connection.
+
+Clients of `POST /smartnotes` can send `"guide": {"length":"extended","detail":"in-depth"}`. Accepted lengths are `compact`, `standard`, `extended`; detail values are `overview`, `explained`, `in-depth`. Both fields are required when `guide` is sent. A draft outside the selected bounds or missing the required teaching structures is not published. SmartNotes may retry generation; if no model meets the settings, it reports an error rather than saving a shorter, longer, or less detailed guide.
+
+When `guide` is omitted, the original API behavior remains: topic-only guides require 450 teaching words and four sections of 50 words or more, and short sourced guides have no minimum.
 
 ## PDF rendering
 

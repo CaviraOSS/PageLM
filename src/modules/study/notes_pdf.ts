@@ -115,7 +115,7 @@ type context = { label: string };
 
 export type notes_source = { id?: string; title: string; url: string; domain?: string; snippet?: string; excerpt?: string };
 
-export const render_notes = async (note: notes, options: { theme?: string; style?: string; appearance?: notes_appearance; image?: generated_image | null; images?: Map<string, generated_image>; sources?: notes_source[]; date?: Date } = {}) => {
+export const render_notes = async (note: notes, options: { theme?: string; style?: string; appearance?: notes_appearance; image?: generated_image | null; images?: Map<string, generated_image>; sources?: notes_source[]; date?: Date; preserveBody?: boolean } = {}) => {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   const font = await doc.embedFont(await readFile(join(process.cwd(), 'public', 'assets', 'fonts', 'opsans.ttf')), { features: { liga: false, clig: false } });
@@ -482,12 +482,13 @@ export const render_notes = async (note: notes, options: { theme?: string; style
     draw_edge(created);
     return created;
   };
+  const running_top = H - 68;
   const running_header = (label: string) => {
     const safe = fit_text(display_text(label.replace(/\s+/g, ' ').trim() || 'SmartNotes'), font, 8, 430);
     page.drawText(safe, { x: MARGIN, y: H - 34, size: 8, font, color: c(palette.muted) });
     draw_right(display_text('SMARTNOTES'), MARGIN + CONTENT_W, H - 34, 8, c(palette.accent));
     draw_divider(MARGIN, H - 44, CONTENT_W, c(palette.line), 0.7);
-    top = H - 68;
+    top = running_top;
   };
   const next_page = () => {
     page = add_page();
@@ -932,6 +933,9 @@ export const render_notes = async (note: notes, options: { theme?: string; style
     flow_lines(para_lines, MARGIN, size, 15.1 * density, c(palette.ink));
     top -= 7 * density;
   };
+  const flow_body_text = (...parts: string[]) =>
+    draw_paragraph({ type: 'paragraph', text: parts.join('\n').replace(/\n{3,}/g, '\n\n') });
+  const oversized_body = (height: number) => options.preserveBody && height > running_top - CONTENT_BOTTOM;
 
   const draw_list = (block: Extract<notes['sections'][number]['blocks'][number], { type: 'list' }>) => {
     if (block.title) {
@@ -963,6 +967,10 @@ export const render_notes = async (note: notes, options: { theme?: string; style
     const pad = 13;
     const extra = variant === 'banner' || variant === 'topbar' ? 7 : 0;
     const box_height = pad * 2 + 13 + 6 + body_lines.length * 15 + 2 + extra;
+    if (oversized_body(box_height + 12 + body_lines.length * Math.max(0, 15 * (Math.min(1.2, density) - 1)))) {
+      flow_body_text(block.label, block.text);
+      return;
+    }
     ensure(box_height + 12);
     if (variant === 'quote') {
       draw_text('“', MARGIN + 2, top - 20, 24, c(colors.fg));
@@ -1027,6 +1035,10 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       const count = Math.max(...cells.map(item => item.length));
       return { cells, height: count * leading + pad_y * 2 };
     });
+    if (rows.some(row => oversized_body(header_height + Math.max(row.height, 30)))) {
+      flow_body_text(block.columns.join(' | '), ...block.rows.map(row => row.join(' | ')));
+      return;
+    }
     const draw_header = (with_gap: boolean) => {
       ensure(header_height + 30);
       let x = MARGIN;
@@ -1094,6 +1106,10 @@ export const render_notes = async (note: notes, options: { theme?: string; style
     const answer_lines = lines(block.explanation, answer_size, inner);
     const pad = 12;
     const box_height = pad * 2 + 12 + 6 + question_lines.length * 15 * density + 8 + 11 + 3 + answer_lines.length * 14.8 * density + 2;
+    if (oversized_body(box_height + 10)) {
+      flow_body_text('Worked example', block.question, 'How it works', block.explanation);
+      return;
+    }
     ensure(box_height + 10);
     panel(MARGIN, top, CONTENT_W, box_height, { fill: palette.card, border: palette.border, accent: palette.accent2 });
     let y = top - pad;

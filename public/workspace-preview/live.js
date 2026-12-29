@@ -2183,6 +2183,45 @@ document.addEventListener('click', event => {
 });
 let notes_mode = 'topic', notes_topic = '', notes_attachment = '', notes_theme = 'auto', notes_illustrations = true, notes_busy = false, notes_file = '', notes_error = '', notes_status = '';
 let notes_pdf_style = '', notes_styles = [], notes_styles_default = '', notes_styles_loading = false, notes_styles_loaded = false, notes_styles_error = '', notes_styles_query = '', notes_styles_category = 'all', notes_styles_all = false, notes_catalog_open = false;
+const notes_length_options = [
+  ['compact', 'Compact', '350–600 teaching words'],
+  ['standard', 'Standard', '800–1,250 teaching words'],
+  ['extended', 'Extended', '1,600–2,400 teaching words']
+];
+const notes_detail_options = [
+  ['overview', 'Overview', 'Key ideas and a relevant connection.'],
+  ['explained', 'Explained', 'How it works, a worked example, and related topics.'],
+  ['in-depth', 'In-depth', 'Deeper explanations, multiple examples and connections, and what can be misunderstood.']
+];
+const notes_guide_storage = 'pagelm.smartnotes.guide';
+const notes_guides = (() => {
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(notes_guide_storage) || '{}'); } catch {}
+  const read = (value, default_length) => ({
+    length: notes_length_options.some(([id]) => id === value?.length) ? value.length : default_length,
+    detail: notes_detail_options.some(([id]) => id === value?.detail) ? value.detail : 'explained'
+  });
+  return { topic: read(saved?.topic, 'standard'), source: read(saved?.source, '') };
+})();
+const notes_guide_key = () => notes_mode === 'topic' ? 'topic' : 'source';
+const notes_guide_hint = ({ length, detail }) => {
+  if (!length) return 'Let your source set the length and level of detail.';
+  const words = notes_length_options.find(([id]) => id === length)[2];
+  const coverage = notes_detail_options.find(([id]) => id === detail)[2];
+  return `${words}. ${coverage}`;
+};
+const notes_guide_controls = disabled => {
+  const key = notes_guide_key(), guide = notes_guides[key];
+  const options = (items, current) => items.map(([id, label]) => `<option value="${id}" ${id === current ? 'selected' : ''}>${label}</option>`).join('');
+  return `<fieldset class="sn-guide" ${disabled}>
+    <legend class="sr-only">Guide length and detail</legend>
+    <div class="sn-guide-fields">
+      <label class="sn-field">Length<select name="notes_length" aria-describedby="notesGuideHint">${options(key === 'source' ? [['', 'Match source'], ...notes_length_options] : notes_length_options, guide.length)}</select></label>
+      <label class="sn-field">Detail<select name="notes_detail" ${guide.length ? '' : 'disabled'} aria-describedby="notesGuideHint">${options(notes_detail_options, guide.detail)}</select></label>
+    </div>
+    <p class="sn-hint" id="notesGuideHint" aria-live="polite">${notes_guide_hint(guide)}</p>
+  </fieldset>`;
+};
 const notes_paper_options = [['', 'Match layout'], ['white', 'White'], ['mild-dark', 'Mild dark'], ['dark', 'Dark']];
 const notes_design_options = [['', 'Match layout'], ['liquid-glass', 'Liquid Glass'], ['nothing', 'Nothing'], ['material', 'Material']];
 const notes_palette_options = [['auto', 'Auto'], ['ocean', 'Ocean'], ['forest', 'Forest'], ['sunset', 'Sunset'], ['violet', 'Violet'], ['graphite', 'Graphite']];
@@ -2421,6 +2460,7 @@ views.notes = () => {
               `<label><input class="sr-only" id="notesMode-${value}" type="radio" name="mode" value="${value}" ${notes_mode === value ? 'checked' : ''}><span>${icon(symbol, 16)}${label}</span></label>`).join('')}</div>
           </fieldset>
           ${source}
+          ${notes_guide_controls(disabled)}
           <label class="sn-check"><input type="checkbox" name="illustrations" ${notes_illustrations ? 'checked' : ''} ${disabled}><span>Generate cover art</span></label>
         </section>
         <section class="sn-panel sn-preview-panel" aria-labelledby="notesLayoutHeading">
@@ -2453,6 +2493,20 @@ document.addEventListener('change', event => {
     document.getElementById(`notesMode-${notes_mode}`)?.focus({ preventScroll: true });
   }
   if (target.name === 'attachment') notes_attachment = target.value;
+  if (!notes_busy && (target.name === 'notes_length' || target.name === 'notes_detail')) {
+    const key = notes_guide_key(), guide = notes_guides[key], value = target.value;
+    if (target.name === 'notes_length' && (key === 'source' && value === '' || notes_length_options.some(([id]) => id === value))) {
+      notes_guides[key] = { ...guide, length: value };
+      const detail = target.form.querySelector?.('select[name="notes_detail"]');
+      if (detail) detail.disabled = !value;
+    } else if (target.name === 'notes_detail' && guide.length && notes_detail_options.some(([id]) => id === value)) {
+      notes_guides[key] = { ...guide, detail: value };
+    } else return;
+    const hint = document.getElementById('notesGuideHint');
+    if (hint) hint.textContent = notes_guide_hint(notes_guides[key]);
+    try { localStorage.setItem(notes_guide_storage, JSON.stringify(notes_guides)); } catch {}
+    return;
+  }
   if (target.name === 'theme' && notes_palette_options.some(([value]) => value === target.value)) {
     notes_theme = target.value; notes_appearance.accent = ''; notes_update_appearance(true);
   }
@@ -2525,6 +2579,8 @@ document.addEventListener('submit', event => {
   const source = notes_mode === 'topic' ? { topic: notes_topic.trim() } : notes_mode === 'notes' ? { notes: state.notes.trim() } : { filePath: notes_attachment };
   if (!Object.values(source)[0]) return toast('Choose material for your notes first.');
   const input = { ...source, theme: notes_theme, illustrations: notes_illustrations };
+  const guide = notes_guides[notes_guide_key()];
+  if (guide.length) input.guide = guide;
   const { surface, design, accent } = notes_appearance;
   if (surface || design || accent) input.appearance = { surface: surface || undefined, design: design || undefined, accent: accent || undefined };
   if (notes_styles_loaded && notes_pdf_style && notes_styles.some(item => item.id === notes_pdf_style)) input.style = notes_pdf_style;

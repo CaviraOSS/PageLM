@@ -51,7 +51,7 @@ export const notes_result = z.object({
   title: text(200),
   subtitle: z.string().trim().max(240),
   summary: z.string().trim().max(3000),
-  sections: z.array(z.object({ heading: text(200), blocks: z.array(block).min(1).max(12) }).strict()).min(1).max(10),
+  sections: z.array(z.object({ heading: text(200), kind: z.literal('connection').optional(), blocks: z.array(block).min(1).max(12) }).strict()).min(1).max(10),
   keyTerms: z.array(z.object({ term: text(100), definition: text(600) }).strict()).max(16),
   questions: z.array(z.object({ question: text(500), answer: text(1500) }).strict()).max(12),
   imagePrompt: text(500),
@@ -61,10 +61,30 @@ export const notes_result = z.object({
 export type notes = z.infer<typeof notes_result>;
 export const notes_format = output_format(notes_result);
 
+const guide_sizes = {
+  compact: { words: [350, 600], sections: [3, 4], section_words: 55 },
+  standard: { words: [800, 1250], sections: [5, 7], section_words: 80 },
+  extended: { words: [1600, 2400], sections: [7, 10], section_words: 110 }
+} as const;
+
+const guide_depths = {
+  overview: { examples: [0, 1], connections: [1, 1], caution: false },
+  explained: { examples: [1, 2], connections: [1, 2], caution: false },
+  'in-depth': { examples: [2, 3], connections: [2, 3], caution: true }
+} as const;
+
+const guide_input = z.object({
+  length: z.enum(Object.keys(guide_sizes) as (keyof typeof guide_sizes)[]),
+  detail: z.enum(Object.keys(guide_depths) as (keyof typeof guide_depths)[])
+}).strict();
+
+type notes_guide = z.infer<typeof guide_input>;
+
 export const notes_input = z.object({
   topic: z.string().trim().min(1).max(4000).optional(),
   notes: z.string().trim().min(1).max(50000).optional(),
   filePath: z.string().max(100).regex(/^\/tasks\/[a-f0-9-]{36}\/files\/[a-f0-9-]{36}$/i).optional(),
+  guide: guide_input.optional(),
   theme: z.enum(['auto', 'ocean', 'forest', 'sunset', 'violet', 'graphite']).optional(),
   illustrations: z.boolean().optional(),
   appearance: z.object({
@@ -140,6 +160,24 @@ Cover the essential ideas and how or why they work, a concrete worked example or
 
 export const notes_source_prompt = `Use the pasted notes or attached file as the source of truth. Organize and clarify what it contains without adding unsupported claims or filling gaps with generic background. Keep short sources short; include key terms and recall questions only when the material supports them. Web material may corroborate the source but must not substitute for it.`;
 
+const range_text = ([min, max]: readonly [number, number]) => min === max ? `${min}` : `${min}–${max}`;
+const outside_range = (value: number, [min, max]: readonly [number, number]) => value < min || value > max;
+const connection_words = 35, example_words = 25, caution_words = 25;
+
+export const notes_guide_prompt = (guide: notes_guide, topic_only: boolean) => {
+  const size = guide_sizes[guide.length], depth = guide_depths[guide.detail];
+  const framing = topic_only
+    ? 'The user message names a topic. Teach it as a standalone guide.'
+    : 'Use the pasted notes or attached file as the source of truth. Teach from it first and keep its claims distinct from external context. If a relevant connection draws on outside material, visibly label it as external context (for example, a specific heading prefixed with "Context:") and make clear what supports it. Do not attribute outside material to the supplied notes.';
+  const connections = depth.connections[0] === depth.connections[1]
+    ? 'exactly one developed connection section'
+    : `${range_text(depth.connections)} developed connection sections`;
+  return `${framing}
+The learner chose ${guide.length} length and ${guide.detail} depth. Treat both as strict requirements. Write ${range_text(size.words)} teaching body words in ${range_text(size.sections)} distinct teaching sections, each with at least ${size.section_words} words of new teaching content. Meet the minimums with paragraphs and other standard text blocks; rich components and raw HTML are supplemental and their teaching text still counts toward the maximum. Repeated sentences and example setups count toward the maximum, not the minimum. Do not count titles, summaries, image captions, glossaries, recall questions or references. Omit or merge any section that cannot support a developed explanation.
+Include ${range_text(depth.examples)} worked example blocks (type "example"), each with a concrete setup and an explanation of at least ${example_words} words showing how it works. Include ${connections} within the teaching section total. Set "kind":"connection" only on those sections. Give each one a specific heading that names the ideas being connected and explain the relationship, action or mechanism in at least ${connection_words} words of prose across multiple sentences, not a list of related topics.${depth.caution ? ` Include at least one caution callout (type "callout", tone "caution") with at least ${caution_words} words explaining a substantive limitation or misconception and what follows from it.` : ''}
+Plan silently: trace the direct and, where illuminating, second-order relationships that help explain the central topic. Select the ones that fit the chosen depth and develop them in the guide instead of listing names or drifting into unrelated background. Use only supported claims; be clear about uncertainty and label illustrative examples as such. Cite web evidence only with provided source IDs; do not invent citations or imply that external facts came from the supplied material. Write only the finished guide JSON.`;
+};
+
 type note_block = notes['sections'][number]['blocks'][number];
 
 const resolve_note_content = (block: note_block): note_block | null => {
@@ -175,42 +213,132 @@ const teaching_text = (block: note_block | null): string[] => {
 };
 
 const appendix_heading = /^(?:table of contents|contents|references(?: and further reading)?|sources(?: consulted)?|bibliography|citations|further reading|image credits|glossary|key terms|recall(?: questions)?|review questions|answer key)$/;
+const guide_front_matter = /^(?:preface|foreword|about this guide|title page|summary|executive summary|visual summary|at a glance|works cited)$/;
+const generic_connection_heading = /^(?:context )?(?:(?:broader |related |thematic )?(?:connections?|links?|relationships?)|related (?:topics?|ideas?)|broader context|context)(?: (?:to )?(?:related |other )?(?:topics?|ideas?|concepts?)| \d+)?$/;
 const sentence_breaks = new Intl.Segmenter(undefined, { granularity: 'sentence' });
 const word_breaks = new Intl.Segmenter(undefined, { granularity: 'word' });
 
+const heading_key = (heading: string) => heading.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const sentence_words = function* (passages: string[]) {
+  for (const passage of passages) {
+    const prose = passage.replace(/(?:https?:\/\/|www\.)\S+|\[(?:s?\d+(?:\s*[,–-]\s*s?\d+)*)\]/gi, ' ');
+    for (const { segment } of sentence_breaks.segment(prose.normalize('NFKC'))) {
+      const words = Array.from(word_breaks.segment(segment.toLowerCase()))
+        .filter(part => part.isWordLike && /\p{L}/u.test(part.segment)).map(part => part.segment);
+      if (words.length) yield words;
+    }
+  }
+};
+
+const body_measure = (passages: string[], seen?: Set<string>) => {
+  let total = 0, distinct = 0;
+  for (const words of sentence_words(passages)) {
+    total += words.length;
+    if (!seen) continue;
+    const key = words.join(' ');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    distinct += words.length;
+  }
+  return { total, distinct };
+};
+
 export const topic_notes_have_depth = (note: notes) => {
-  const seen_sentences = new Set<string>();
-  const developed = new Set<string>();
+  const seen = new Set<string>(), developed = new Set<string>();
   let body_words = 0;
   for (const section of note.sections) {
-    const heading = section.heading.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const heading = heading_key(section.heading);
     if (!heading || appendix_heading.test(heading)) continue;
-    let section_words = 0;
-    for (const block of section.blocks) {
-      for (const passage of teaching_text(resolve_note_content(block))) {
-        const prose = passage.replace(/(?:https?:\/\/|www\.)\S+|\[(?:s?\d+(?:\s*[,–-]\s*s?\d+)*)\]/gi, ' ');
-        for (const { segment } of sentence_breaks.segment(prose.normalize('NFKC'))) {
-          const words = Array.from(word_breaks.segment(segment.toLowerCase()))
-            .filter(part => part.isWordLike && /\p{L}/u.test(part.segment)).map(part => part.segment);
-          const key = words.join(' ');
-          if (!key || seen_sentences.has(key)) continue;
-          seen_sentences.add(key);
-          section_words += words.length;
-        }
-      }
-    }
-    if (section_words >= min_topic_section_words) developed.add(heading);
-    body_words += section_words;
+    const { distinct } = body_measure(section.blocks.flatMap(block => teaching_text(resolve_note_content(block))), seen);
+    if (distinct >= min_topic_section_words) developed.add(heading);
+    body_words += distinct;
   }
   return developed.size >= min_topic_sections && body_words >= min_topic_body_words;
 };
 
-export const resolve_notes = (note: notes, assets: research_assets): notes => {
+const has_developed_prose = (passages: string[], seen: Set<string>, min: number, min_sentences: number) => {
+  const added = new Set<string>(), vocabulary = new Set<string>();
+  let distinct = 0;
+  for (const words of sentence_words(passages)) {
+    if (words.length < 8) continue;
+    const key = words.join(' ');
+    if (seen.has(key) || added.has(key)) continue;
+    added.add(key);
+    distinct += words.length;
+    for (const word of words) vocabulary.add(word);
+  }
+  if (distinct >= min && added.size >= min_sentences && vocabulary.size >= 10) {
+    for (const key of added) seen.add(key);
+    return true;
+  }
+  return false;
+};
+
+export const notes_guide_issues = (note: notes, guide: notes_guide): string[] => {
+  const size = guide_sizes[guide.length], depth = guide_depths[guide.detail];
+  const seen_body = new Set<string>(), headings = new Set<string>();
+  const seen_example = new Set<string>(), seen_connection = new Set<string>();
+  const issues: string[] = [];
+  let total = 0, distinct = 0, sections = 0, examples = 0, connections = 0, has_caution = false;
+  for (const [index, section] of note.sections.entries()) {
+    const heading = heading_key(section.heading);
+    if (!heading || appendix_heading.test(heading) || guide_front_matter.test(heading)) {
+      if (section.kind === 'connection') issues.push(`Connection section ${index + 1} needs a specific teaching title.`);
+      continue;
+    }
+    sections++;
+    if (headings.has(heading)) issues.push(`Section ${index + 1} repeats an earlier section title.`);
+    headings.add(heading);
+    let section_words = 0, undeveloped_examples = 0;
+    const connection_prose: string[] = [];
+    for (const raw of section.blocks) {
+      const block = resolve_note_content(raw);
+      const rich = block?.type === 'component' || block?.type === 'html';
+      const measure = body_measure(teaching_text(block), rich ? undefined : seen_body);
+      total += measure.total;
+      section_words += measure.distinct;
+      if (block?.type === 'example') {
+        const setup = body_measure([block.question]);
+        total += setup.total;
+        if (setup.total >= 4 && has_developed_prose([block.explanation], seen_example, example_words, 1)) examples++;
+        else undeveloped_examples++;
+      }
+      if (depth.caution && block?.type === 'callout' && block.tone === 'caution') {
+        has_caution ||= has_developed_prose([block.text], new Set(), caution_words, 1);
+      }
+      if (block?.type === 'paragraph' || block?.type === 'callout') connection_prose.push(block.text);
+      else if (block?.type === 'example') connection_prose.push(block.explanation);
+    }
+    distinct += section_words;
+    if (section_words < size.section_words) {
+      issues.push(`Section ${index + 1} has ${section_words} distinct teaching words; needs at least ${size.section_words}.`);
+    }
+    if (undeveloped_examples) {
+      issues.push(`Section ${index + 1} has ${undeveloped_examples} undeveloped example blocks; each needs a concrete setup and at least ${example_words} words of new explanation.`);
+    }
+    if (section.kind === 'connection') {
+      if (generic_connection_heading.test(heading)) issues.push(`Connection section ${index + 1} needs a more specific title.`);
+      else if (section_words >= size.section_words && has_developed_prose(connection_prose, seen_connection, connection_words, 2)) connections++;
+      else issues.push(`Connection section ${index + 1} needs at least ${connection_words} words of new explanatory prose across multiple sentences.`);
+    }
+  }
+  if (distinct < size.words[0]) issues.unshift(`${distinct} distinct teaching words; needs at least ${size.words[0]}.`);
+  if (total > size.words[1]) issues.unshift(`${total} total teaching words; needs at most ${size.words[1]}.`);
+  if (outside_range(sections, size.sections)) issues.unshift(`${sections} teaching sections; needs ${range_text(size.sections)}.`);
+  if (outside_range(examples, depth.examples)) issues.push(`${examples} developed example blocks; needs ${range_text(depth.examples)}.`);
+  if (outside_range(connections, depth.connections)) issues.push(`${connections} developed connection sections; needs ${range_text(depth.connections)}.`);
+  if (depth.caution && !has_caution) issues.push(`Needs a caution callout explaining a limitation or misconception in at least ${caution_words} words.`);
+  return issues;
+};
+
+export const resolve_notes = (note: notes, assets: research_assets, guided = false): notes => {
   const sections = note.sections
     .map(section => ({
       ...section,
       blocks: section.blocks
-        .map(block => block.type === 'image' ? resolve_block(block, assets) as note_block | null : resolve_note_content(block))
+        .map(block => block.type !== 'image' ? resolve_note_content(block)
+          : guided && !assets.images.has(block.imageId) ? null
+          : resolve_block(block, assets) as note_block | null)
         .filter((block): block is note_block => !!block)
     }))
     .filter(section => section.blocks.length)
