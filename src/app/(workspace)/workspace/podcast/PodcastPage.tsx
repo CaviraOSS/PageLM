@@ -3,6 +3,7 @@
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { Icon } from '../../_components/Icon';
 import PodcastPlayer, { PodcastCover } from './PodcastPlayer';
+import { podcastDesign } from './podcast-design';
 
 type Option = [string, string, string];
 
@@ -75,7 +76,18 @@ const formatIcons: Record<string, string> = {
 
 function CreateEpisode({ model }: { model: PodcastModel }) {
   const disabled = model.busy || !!model.opening;
-  const style = model.styles.find(option => option[0] === model.style);
+  const [speech, setSpeech] = useState<{ label: string; expressiveTags: boolean } | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/v1/tts', { cache: 'no-store', signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(result => {
+        const selected = result?.data?.providers?.find((p: { id: string }) => p.id === result.data.active);
+        if (selected && !controller.signal.aborted) setSpeech({ label: selected.label, expressiveTags: selected.expressiveTags === true });
+      }).catch(() => {});
+    return () => controller.abort();
+  }, []);
+
 
   return (
     <form
@@ -87,7 +99,7 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
         model.generate();
       }}
     >
-      <h2>Create an episode</h2>
+      <div className="pod-creator-title"><span className="podcast-mark"><Icon name="audio" size={25} /></span><h2>Create an episode</h2></div>
 
       <label className="pod-topic">
         <span>Topic</span>
@@ -96,7 +108,7 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
           aria-label="Podcast topic"
           placeholder="What would you like to listen to?"
           maxLength={4000}
-          rows={3}
+          rows={2}
           required
           value={model.topic}
           disabled={disabled}
@@ -130,12 +142,11 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
               }}
             >
               <Icon name={formatIcons[id] || 'audio'} size={17} />
-              <span>{label}</span>
+              <span className="pod-format-copy"><strong>{label}</strong><small>{description}</small></span>
               {model.style === id && <Icon name="check" size={15} />}
             </button>
           ))}
         </div>
-        <p className="pod-format-hint">{style?.[2]}</p>
       </fieldset>
 
       <fieldset className="pod-fieldset">
@@ -166,9 +177,10 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
         </div>
       </fieldset>
 
+      {speech && <div className="pod-voice-info"><Icon name="mic" size={17} /><strong>{speech.label}</strong><span>· {speech.expressiveTags ? 'Expressive audio tags enabled' : 'Natural dialogue'}</span></div>}
       <div className="pod-create-footer">
         <span>
-          <Icon name="mic" size={16} /> Two-host audio & transcript
+          Two hosts · Full transcript
         </span>
         <button
           className="pod-generate"
@@ -224,7 +236,7 @@ function Transcript({ model }: { model: PodcastModel }) {
   const words = episode.segments.reduce(
     (count, segment) =>
       count +
-      (segment.md.trim() ? segment.md.trim().split(/\s+/).length : 0),
+      (segment.md.replace(/\[[a-z][a-z ]*\]/g, '').trim().split(/\s+/).filter(Boolean).length),
     0,
   );
 
@@ -290,7 +302,8 @@ function Transcript({ model }: { model: PodcastModel }) {
               <span className="pod-speaker-avatar">{segment.spk}</span>
               <div>
                 <h3>Speaker {segment.spk}</h3>
-                <p>{segment.md}</p>
+                <p>{segment.md.split(/(\[[a-z][a-z ]*\])/g).map((part, i) =>
+                  /^\[[a-z][a-z ]*\]$/.test(part) ? <span className="pod-cue" key={i}>{part.slice(1,-1)}</span> : part)}</p>
               </div>
             </article>
           );
@@ -486,8 +499,8 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
   // Once an episode exists the creator closes itself; the request effect only
   // fires when that counter actually changes, so it won't fight the user.
   useEffect(() => {
-    if (model.episode) setCreatorOpen(false);
-  }, [model.episode]);
+    if (model.episode && !model.busy) setCreatorOpen(false);
+  }, [model.episode, model.busy]);
   useEffect(() => {
     if (model.createRequest) setCreatorOpen(true);
   }, [model.createRequest]);
@@ -496,7 +509,7 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
 
   return (
     <div className="page-scroll [&:where(*,#tw-sheet-style)]:[height:100%] [&:where(*,#tw-sheet-style)]:[overflow:auto] [&:where(*,#tw-sheet-style)]:[scrollbar-width:thin] [&:where(*,#tw-sheet-style)]:[scrollbar-color:#393939_transparent] [&:where(*,#tw-sheet-style)]:[overscroll-behavior:contain] [@mediaprint]:[&:where(*,#tw-sheet-style)]:[overflow:visible]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[height:auto]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[max-height:none]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[position:static]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[background:transparent]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[padding:0px]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[border:0]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[box-shadow:none]! [&:where(*,#tw-sheet-style)]:[max-width:100%] [&:where(*,#tw-sheet-style)]:[min-width:0px] [&:where(*,#tw-sheet-style)]:[background:transparent] [&:where(*,#tw-sheet-style)_.practice-tile]:[background:#050505] [&:where(*,#tw-sheet-style)_.practice-tile]:[border-color:#ffffff1c] [&:where(*,#tw-sheet-style)_.practice-tile]:[box-shadow:none] [&:where(*,#tw-sheet-style)_.practice-tile]:[backdrop-filter:none] [&:where(*,#tw-sheet-style)_.practice-tile]:[-webkit-backdrop-filter:none] [&:where(*,#tw-sheet-style)_.practice-tile:hover]:[background:#0b0b0b] [&:where(*,#tw-sheet-style)_.practice-tile:hover]:[border-color:#ffffff4a] [&:where(*,#tw-sheet-style)_.practice-tile:hover]:[box-shadow:none] [&:where(*,#tw-sheet-style)_.live-card-form_input]:[background:#030303] [&:where(*,#tw-sheet-style)_.live-card-form_input]:[border-color:#ffffff24] [&:where(*,#tw-sheet-style)_.live-card-form_input]:[box-shadow:none] [&:where(*,#tw-sheet-style)_.live-card-form_select]:[background:#030303] [&:where(*,#tw-sheet-style)_.live-card-form_select]:[border-color:#ffffff24] [&:where(*,#tw-sheet-style)_.live-card-form_select]:[box-shadow:none] [&:where(*,#tw-sheet-style)_.live-card-form_textarea]:[background:#030303] [&:where(*,#tw-sheet-style)_.live-card-form_textarea]:[border-color:#ffffff24] [&:where(*,#tw-sheet-style)_.live-card-form_textarea]:[box-shadow:none]">
-      <div className="page pod-page [&:where(*,#tw-sheet-style)]:[max-width:100%] [&:where(*,#tw-sheet-style)]:[margin:auto] [&:where(*,#tw-sheet-style)]:[padding:33px_30px_85px] [@media(max-width:780px)]:[&:where(*,#tw-sheet-style)]:[padding:28px_23px_70px] [@media(max-width:600px)]:[&:where(*,#tw-sheet-style)]:[padding:25px_16px_45px] [@media(max-width:740px)]:[&:where(*,#tw-sheet-style)]:[padding:16px_16px_28px] [@mediaprint]:[&:where(*,#tw-sheet-style)]:[overflow:visible]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[height:auto]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[max-height:none]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[position:static]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[background:transparent]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[padding:0px]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[border:0]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[box-shadow:none]! [&:where(*,#tw-sheet-style)]:[min-width:0px] [&:where(*,#tw-sheet-style)_>_*]:[max-width:100%] [&:where(*,#tw-sheet-style)_>_*]:[min-width:0px] [&:where(*,#tw-sheet-style)_:is(img,svg,canvas,video,iframe)]:[max-width:100%] [&:where(*,#tw-sheet-style)_:is(p,h1,h2,h3,h4,h5,h6,li,dd,dt,blockquote,figcaption,code,span,strong,a,small)]:[overflow-wrap:anywhere] [&:where(*,#tw-sheet-style)_input]:[max-width:100%] [&:where(*,#tw-sheet-style)_input]:[min-width:0px] [&:where(*,#tw-sheet-style)_select]:[max-width:100%] [&:where(*,#tw-sheet-style)_select]:[min-width:0px] [&:where(*,#tw-sheet-style)_textarea]:[max-width:100%] [&:where(*,#tw-sheet-style)_textarea]:[min-width:0px] [&:where(*,#tw-sheet-style)_pre]:[max-width:100%] [&:where(*,#tw-sheet-style)_pre]:[overflow-x:auto] [&:where(*,#tw-sheet-style)_table]:[max-width:100%] [&:where(*,#tw-sheet-style)_td]:[min-width:0px] [&:where(*,#tw-sheet-style)_td]:[overflow-wrap:anywhere] [&:where(*,#tw-sheet-style)_th]:[min-width:0px] [&:where(*,#tw-sheet-style)_th]:[overflow-wrap:anywhere] [&:where(*,#tw-sheet-amoled)]:[max-width:980px] [&:where(*,#tw-sheet-amoled)]:[padding:32px_32px_88px] [@media(max-width:960px)]:[&:where(*,#tw-sheet-amoled)]:[padding:26px_20px_84px] [@media(max-width:760px)]:[&:where(*,#tw-sheet-amoled)]:[padding:22px_16px_84px]" data-react-podcast="">
+      <div className={"page pod-page " + podcastDesign} data-react-podcast="">
         <button
           type="button"
           className="backlink [&:where(*,#tw-sheet-style)]:[display:flex] [&:where(*,#tw-sheet-style)]:[align-items:center] [&:where(*,#tw-sheet-style)]:[gap:7px] [&:where(*,#tw-sheet-style)]:[color:#a7a7a7] [&:where(*,#tw-sheet-style)]:[margin-bottom:17px] [&:where(*,#tw-sheet-style)]:[min-height:35px] [&:where(*,#tw-sheet-style)]:[font-size:13px] [&:where(*,#tw-sheet-amoled)]:[margin-bottom:16px] [&:where(*,#tw-sheet-amoled)]:[display:inline-flex] [&:where(*,#tw-sheet-amoled)]:[align-items:center] [&:where(*,#tw-sheet-amoled)]:[gap:6px] [&:where(*,#tw-sheet-amoled)]:[padding:0px] [&:where(*,#tw-sheet-amoled)]:[color:#8d8d94] [&:where(*,#tw-sheet-amoled)]:[background:transparent] [&:where(*,#tw-sheet-amoled)]:[border:0] [&:where(*,#tw-sheet-amoled)]:[cursor:pointer] [&:where(*,#tw-sheet-amoled)]:[font-size:12px] [&:where(*,#tw-sheet-amoled)]:[font-weight:600] [&:where(*,#tw-sheet-amoled):hover]:[color:#fff] [&:where(*,#tw-sheet-amoled)]:[-webkit-tap-highlight-color:transparent] [&:where(*,#tw-sheet-amoled)]:[position:relative] [&:where(*,#tw-sheet-amoled)]:[overflow:hidden]"

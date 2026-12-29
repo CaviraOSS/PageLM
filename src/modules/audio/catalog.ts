@@ -15,7 +15,7 @@ const defaults = (id: string, env: Env): AudioModel[] => id === 'gradium' ? [
   { id: 'full-duplex-tts', name: 'Full-duplex TTS', source: 'configured', mode: 'tts' },
   { id: 'default', name: 'Gradium transcription', source: 'configured', mode: 'stt' }
 ] : [
-  ...[...new Set([env.ELEVEN_TTS_MODEL || 'eleven_multilingual_v2','eleven_multilingual_v2','eleven_flash_v2_5','eleven_turbo_v2_5','eleven_v3'])].map(id=>({id,name:id,source:'configured' as const,mode:'tts' as const})),
+  ...[...new Set([env.ELEVEN_TTS_MODEL || 'eleven_multilingual_v2','eleven_multilingual_v2','eleven_flash_v2_5','eleven_turbo_v2_5','eleven_v3','eleven_v4','eleven_v4_turbo'])].map(id=>({id,name:id,source:'configured' as const,mode:'tts' as const})),
   ...eleven_stt.map(id=>({id,name:id,source:'configured' as const,mode:'stt' as const}))
 ];
 const gradium_host = (env: Env) => {

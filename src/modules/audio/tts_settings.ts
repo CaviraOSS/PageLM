@@ -1,3 +1,4 @@
+import { podcast_tag_dialect } from './podcast_tags.ts';
 import { provider_branding } from '../llm/branding.ts';
 import { update_env_file } from '../../modules/llm/setup.ts';
 
@@ -180,6 +181,7 @@ export const tts_settings = (environment: tts_env = process.env) => {
         label: provider.label,
         ...provider_branding(provider.id),
         description: provider.description,
+        expressiveTags: podcast_tag_dialect(provider.id, environment) !== 'plain',
         needs: provider.needs,
         fields: provider.fields.map(field => ({ ...field, secret: !!field.secret })),
         configured,

@@ -8,6 +8,7 @@ import { voxcpm } from './voxcpm.ts';
 import { sdk_audio } from '../../providers/speechsdk/index.ts';
 import { gradium_audio } from '../../providers/gradium/index.ts';
 import { transcode } from './ffmpeg.ts';
+import { podcast_tag_dialect, podcast_tag_prompt, clean_podcast_turn } from './podcast_tags.ts';
 
 const script = z.object({ title: z.string().trim().min(1).max(500), summary: z.string().max(4000), segments: z.array(z.object({ spk: z.enum(['A', 'B']), md: z.string().trim().min(1).max(1200) }).strip()).min(8).max(16) }).strict();
 const format = output_format(script);
@@ -69,7 +70,9 @@ export const synthesize = async (segments: segment[], key: string, request: type
   let total = 0;
   const client = provider === 'google' && !google ? new (await import('@google-cloud/text-to-speech')).v1beta1.TextToSpeechClient() : null;
   try {
-  for (const [index, segment] of segments.entries()) {
+  for (const [index, original] of segments.entries()) {
+    const segment = { ...original, md: clean_podcast_turn(original.md, podcast_tag_dialect(provider)) };
+    if (!segment.md) throw new Error('invalid speech text');
     if (provider === 'edge') {
       const voice = segment.spk === 'A' ? process.env.TTS_VOICE_EDGE || 'en-US-AvaNeural' : process.env.TTS_VOICE_ALT_EDGE || 'en-US-AndrewNeural';
       if (!/^[a-zA-Z0-9-]{3,100}$/.test(voice)) throw new Error('invalid voice');
@@ -167,9 +170,12 @@ export const start_podcast = (token: string, topic: string, options: { style?: p
     if (provider !== 'openai' && provider !== 'openrouter' && provider !== 'eleven' && provider !== 'google' && provider !== 'voxcpm' && provider !== 'edge' && provider !== 'speechsdk' && provider !== 'gradium') throw new Error('unsupported speech provider');
     const key = provider === 'openai' ? process.env.OPENAI_API_KEY : provider === 'openrouter' ? process.env.OPENROUTER_API_KEY : provider === 'eleven' ? process.env.ELEVEN_API_KEY || process.env.ELEVENLABS_API_KEY : provider === 'voxcpm' ? process.env.VOXCPM_API_KEY : '';
     if (provider !== 'google' && provider !== 'edge' && provider !== 'speechsdk' && provider !== 'gradium' && !key) throw new Error('missing credentials');
-    const prompt = `write a natural educational two-speaker podcast. Return JSON only: title, summary, segments of {spk: A or B, md: spoken text}. Use 8 to 16 alternating segments. Format: ${style.replace('-', ' ')}. ${style_guides[style]} ${length_targets[length]} Keep each segment concise and speakable.`;
+    const dialect = podcast_tag_dialect(provider);
+    const prompt = `write a natural educational two-speaker podcast. Return JSON only: title, summary, segments of {spk: A or B, md: spoken text}. Use 8 to 16 alternating segments. Format: ${style.replace('-', ' ')}. ${style_guides[style]} ${length_targets[length]} Keep each segment concise and speakable. ${podcast_tag_prompt(dialect)}`;
     const raw = await study_model(prompt, topic, process.env, [], format, undefined, value => { try { script.parse(parse_json_text(value)); return true; } catch { return false; } });
-    const data = script.parse(parse_json_text(raw));
+    const parsed = script.parse(parse_json_text(raw));
+    const currentDialect = podcast_tag_dialect(provider);
+    const data = script.parse({ ...parsed, segments: parsed.segments.map(turn => ({ ...turn, md: clean_podcast_turn(turn.md, currentDialect === dialect ? dialect : 'plain') })) });
     queue.emit(id, { type: 'script', data });
     const progress = (index: number) => queue.emit(id, { type: 'audio_progress', i: index, len: data.segments.length });
     const audio = provider === 'speechsdk' ? await sdk_audio(data.segments) : provider === 'gradium' ? await gradium_audio(data.segments, progress) : await synthesize(data.segments, key || '', fetch, progress, provider);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { clean_podcast_turn, podcast_tag_dialect } from '../../modules/audio/podcast_tags.ts';
 
 type segment = { spk: 'A' | 'B'; md: string };
 const model_id = z.string().regex(/^[a-zA-Z0-9_-]+\/[a-zA-Z0-9_.-]{1,100}$/);
@@ -8,7 +9,9 @@ export const sdk_audio = async (segments: segment[], request: typeof fetch = fet
   const [provider, name] = configured.split('/');
   const voice_a = process.env.SPEECH_SDK_VOICE_A || 'alloy', voice_b = process.env.SPEECH_SDK_VOICE_B || 'echo';
   if (![voice_a, voice_b].every(voice => /^[a-zA-Z0-9_-]{1,100}$/.test(voice))) throw new Error('invalid voice');
-  const turns = segments.map(segment => ({ text: segment.md, voice: segment.spk === 'A' ? voice_a : voice_b }));
+  const dialect = podcast_tag_dialect('speechsdk', { SPEECH_SDK_MODEL: configured });
+  const turns = segments.map(segment => ({ text: clean_podcast_turn(segment.md, dialect), voice: segment.spk === 'A' ? voice_a : voice_b }));
+  if (turns.some(turn => !turn.text)) throw new Error('invalid speech text');
   if (process.env.SPEECHBASE_API_KEY) {
     if (!/^[a-z0-9-]+\/[a-zA-Z0-9_.-]+$/.test(configured)) throw new Error('invalid speechbase model');
     const response = await request('https://api.speechbase.ai/v1/audio/conversation', {
