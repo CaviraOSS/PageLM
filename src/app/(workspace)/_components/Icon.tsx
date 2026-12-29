@@ -1,45 +1,226 @@
 import type { ReactNode } from 'react';
 
+// Hand-drawn little line icons. Apparently nobody wanted an icon dependency,
+// so here's a pile of SVG paths instead. Fuck it, it works and it's tiny.
 const glyphs: Record<string, ReactNode> = {
-  home: <><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></>,
-  folder: <><path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></>,
-  studio: <><rect x="4" y="4" width="6" height="6" rx="1.3"/><rect x="14" y="4" width="6" height="6" rx="1.3"/><rect x="4" y="14" width="6" height="6" rx="1.3"/><rect x="14" y="14" width="6" height="6" rx="1.3"/></>,
-  learn: <><path d="M5 5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 3v-4a2 2 0 0 1-2-2V7a2 2 0 0 1 3-2Z"/><path d="M7 10h10M7 13h6"/></>,
-  library: <><path d="M4 4h6v16H4zM10 6h5v14h-5m5-15 4-1 4 15-4 1Z"/></>,
-  practice: <><rect x="4" y="3" width="12" height="16" rx="3"/><path d="M16 6h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2M7 10l2 2 4-5"/></>,
-  history: <><path d="M3 11a9 9 0 1 1 3 7M3 5v6h6m3-4v5l3 2"/></>,
-  search: <><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></>,
-  settings: <><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="#141414"/><circle cx="15" cy="17" r="2.5" fill="#141414"/></>,
-  panel: <><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></>,
-  plus: <><path d="M12 5v14M5 12h14"/></>,
-  up: <><path d="M12 19V5m-6 6 6-6 6 6"/></>,
-  right: <><path d="M4 12h16m-6-6 6 6-6 6"/></>,
-  left: <><path d="M20 12H4m6-6-6 6 6 6"/></>,
-  chevron: <><path d="m9 6 6 6-6 6"/></>,
-  down: <><path d="m6 9 6 6 6-6"/></>,
-  file: <><path d="M6 3h8l4 4v14H6Z M14 3v5h4M9 12h6m-6 4h6"/></>,
-  card: <><rect x="6" y="6" width="14" height="15" rx="3"/><path d="M16 3H5a2 2 0 0 0-2 2v12m7-4h6"/></>,
-  quiz: <><path d="m4 6 2 2 3-4m-5 9 2 2 3-4m3-4h8m-8 7h8m-8 6h8"/></>,
-  notes: <><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></>,
-  info: <><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.1"/></>,
-  close: <><path d="m6 6 12 12M18 6 6 18"/></>,
-  check: <><path d="m5 12 4 4L19 6"/></>,
-  copy: <><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></>,
-  audio: <><path d="M4 14v-4m4 8V6m4 15V3m4 15V6m4 8v-4"/></>,
-  clock: <><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></>,
-  map: <><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4m-6 4v-4h12v4"/></>,
-  mic: <><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/></>,
-  play: <><path d="m7 4 14 8-14 8Z"/></>,
-  pause: <><path d="M8 5v14m8-14v14"/></>,
-  trash: <><path d="M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7"/></>,
-  download: <><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></>,
-  edit: <><path d="m4 16 12-12 4 4L8 20H4Zm9-9 4 4"/></>,
+  home: (
+    <>
+      <path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z" />
+    </>
+  ),
+  folder: (
+    <>
+      <path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+    </>
+  ),
+  studio: (
+    <>
+      <rect x="4" y="4" width="6" height="6" rx="1.3" />
+      <rect x="14" y="4" width="6" height="6" rx="1.3" />
+      <rect x="4" y="14" width="6" height="6" rx="1.3" />
+      <rect x="14" y="14" width="6" height="6" rx="1.3" />
+    </>
+  ),
+  learn: (
+    <>
+      <path d="M5 5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 3v-4a2 2 0 0 1-2-2V7a2 2 0 0 1 3-2Z" />
+      <path d="M7 10h10M7 13h6" />
+    </>
+  ),
+  library: (
+    <>
+      <path d="M4 4h6v16H4zM10 6h5v14h-5m5-15 4-1 4 15-4 1Z" />
+    </>
+  ),
+  practice: (
+    <>
+      <rect x="4" y="3" width="12" height="16" rx="3" />
+      <path d="M16 6h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2M7 10l2 2 4-5" />
+    </>
+  ),
+  history: (
+    <>
+      <path d="M3 11a9 9 0 1 1 3 7M3 5v6h6m3-4v5l3 2" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="m16 16 5 5" />
+    </>
+  ),
+  settings: (
+    <>
+      <path d="M4 7h16M4 17h16" />
+      <circle cx="9" cy="7" r="2.5" fill="#141414" />
+      <circle cx="15" cy="17" r="2.5" fill="#141414" />
+    </>
+  ),
+  panel: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <path d="M15 4v16" />
+    </>
+  ),
+  plus: (
+    <>
+      <path d="M12 5v14M5 12h14" />
+    </>
+  ),
+  up: (
+    <>
+      <path d="M12 19V5m-6 6 6-6 6 6" />
+    </>
+  ),
+  right: (
+    <>
+      <path d="M4 12h16m-6-6 6 6-6 6" />
+    </>
+  ),
+  left: (
+    <>
+      <path d="M20 12H4m6-6-6 6 6 6" />
+    </>
+  ),
+  chevron: (
+    <>
+      <path d="m9 6 6 6-6 6" />
+    </>
+  ),
+  down: (
+    <>
+      <path d="m6 9 6 6 6-6" />
+    </>
+  ),
+  file: (
+    <>
+      <path d="M6 3h8l4 4v14H6Z M14 3v5h4M9 12h6m-6 4h6" />
+    </>
+  ),
+  card: (
+    <>
+      <rect x="6" y="6" width="14" height="15" rx="3" />
+      <path d="M16 3H5a2 2 0 0 0-2 2v12m7-4h6" />
+    </>
+  ),
+  quiz: (
+    <>
+      <path d="m4 6 2 2 3-4m-5 9 2 2 3-4m3-4h8m-8 7h8m-8 6h8" />
+    </>
+  ),
+  notes: (
+    <>
+      <rect x="4" y="3" width="16" height="18" rx="3" />
+      <path d="M8 8h8M8 12h8M8 16h5" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5m0-9v.1" />
+    </>
+  ),
+  close: (
+    <>
+      <path d="m6 6 12 12M18 6 6 18" />
+    </>
+  ),
+  check: (
+    <>
+      <path d="m5 12 4 4L19 6" />
+    </>
+  ),
+  copy: (
+    <>
+      <rect x="8" y="8" width="12" height="12" rx="2" />
+      <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" />
+    </>
+  ),
+  audio: (
+    <>
+      <path d="M4 14v-4m4 8V6m4 15V3m4 15V6m4 8v-4" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 6v6l4 2" />
+    </>
+  ),
+  map: (
+    <>
+      <rect x="9" y="3" width="6" height="5" rx="1" />
+      <rect x="3" y="16" width="6" height="5" rx="1" />
+      <rect x="15" y="16" width="6" height="5" rx="1" />
+      <path d="M12 8v4m-6 4v-4h12v4" />
+    </>
+  ),
+  mic: (
+    <>
+      <rect x="9" y="3" width="6" height="12" rx="3" />
+      <path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6" />
+    </>
+  ),
+  play: (
+    <>
+      <path d="m7 4 14 8-14 8Z" />
+    </>
+  ),
+  pause: (
+    <>
+      <path d="M8 5v14m8-14v14" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7" />
+    </>
+  ),
+  download: (
+    <>
+      <path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4" />
+    </>
+  ),
+  edit: (
+    <>
+      <path d="m4 16 12-12 4 4L8 20H4Zm9-9 4 4" />
+    </>
+  ),
 };
 
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{glyphs[name] ?? glyphs.file}</svg>;
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {glyphs[name] ?? glyphs.file}
+    </svg>
+  );
 }
 
-export function Mark({size = 29}: {size?: number}) {
-  return <svg width={size} height={size} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 26V8C12 5 7 4 3 6v17c4-2 9-1 13 3Zm0 0V8c4-3 9-4 13-2v17c-4-2-9-1-13 3Z"/><path d="M7 11c2-.2 4 .3 6 1M19 12c2-.7 4-1.2 6-1"/></svg>;
+export function Mark({ size = 29 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M16 26V8C12 5 7 4 3 6v17c4-2 9-1 13 3Zm0 0V8c4-3 9-4 13-2v17c-4-2-9-1-13 3Z" />
+      <path d="M7 11c2-.2 4 .3 6 1M19 12c2-.7 4-1.2 6-1" />
+    </svg>
+  );
 }

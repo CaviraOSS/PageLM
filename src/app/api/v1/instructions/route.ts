@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { allowed, read_body, reply } from '../../../../modules/next/http.ts';
-import { instruction_templates, read_custom_instructions, save_custom_instructions } from '../../../../providers/llm/instructions.ts';
+import { instruction_templates, read_custom_instructions, save_custom_instructions } from '../../../../modules/llm/instructions.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

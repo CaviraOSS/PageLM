@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
-import type { generated_image } from '../../providers/images/index.ts';
+import type { generated_image } from '../images/index.ts';
 import type { notes } from './notes_schema.ts';
 import { has_notes_appearance, notes_appearance_palette, type notes_appearance } from './notes_appearance.ts';
 import { draw_notes_panel, render_html_block, render_rich_component, type notes_rich_context } from './notes_rich_pdf.ts';

@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { embeddings } from '../../providers/embeddings/index.ts';
+import { embeddings } from '../embeddings/index.ts';
 import { embedding_limit } from '../db/sqlite.ts';
 
 type document = { id: string; content: string };

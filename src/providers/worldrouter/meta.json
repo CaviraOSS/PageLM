@@ -1,0 +1,15 @@
+{
+  "id": "worldrouter",
+  "name": "Worldrouter",
+  "type": "text",
+  "description": "OpenAI-compatible chat models through Worldrouter.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "WORLDROUTER_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Worldrouter API key."
+    }
+  ]
+}

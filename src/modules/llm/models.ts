@@ -1,8 +1,8 @@
-import { catalog } from '../litellm/index.ts';
-import { read_json } from '../http.ts';
 import {
   provider_has, provider_ids, provider_label, provider_manual_env_names, provider_settings, provider_connection_envs, normalize_provider, provider_custom_base
 } from './index.ts';
+import { provider_definition_for } from './registry.ts';
+import type { provider_model } from '../../providers/types.ts';
 import { provider_branding } from './branding.ts';
 import {
   ModelError, add_runtime_manual, env_list, read_model_config, remove_runtime_manual, runtime_state, save_selection, valid_model_name,
@@ -26,47 +26,20 @@ const validate_discovery = (provider: string, settings: settings, env: env): URL
 };
 
 const discover_remote = async (provider: string, settings: settings, abort?: AbortSignal): Promise<model_entry[]> => {
+  const definition = provider_definition_for(provider);
+  if (!definition?.discover) throw new Error('model list unavailable');
   const timeout = AbortSignal.timeout(5000);
   const signal = abort ? AbortSignal.any([abort, timeout]) : timeout;
   signal.throwIfAborted();
-  const address = settings.address.replace(/\/+$/, '');
-  const auth: Record<string, string> = settings.key ? { authorization: `Bearer ${settings.key}` } : {};
-  if (provider === 'ollama') {
-    const data = await read_json(await fetch(`${address}/api/tags`, { headers: auth, redirect: 'error', signal })) as { models?: { name?: unknown; model?: unknown }[] };
-    if (!data || !Array.isArray(data.models)) throw new Error('invalid model catalog');
-    return data.models.map(item => typeof item.name === 'string' ? item.name : typeof item.model === 'string' ? item.model : '').filter(Boolean).map(id => ({ id, source: 'provider' as const }));
-  }
-  if (provider === 'claude') {
-    const data = await read_json(await fetch(`${address}/models`, { headers: { 'x-api-key': settings.key!, 'anthropic-version': '2023-06-01' }, redirect: 'error', signal })) as { data?: { id?: unknown; display_name?: unknown }[] };
-    if (!data || !Array.isArray(data.data)) throw new Error('invalid model catalog');
-    return data.data.filter(item => typeof item.id === 'string' && item.id.trim()).map(item => ({ id: item.id as string, source: 'provider' as const, ...(typeof item.display_name === 'string' && item.display_name ? { name: item.display_name } : {}) }));
-  }
-  if (provider === 'gemini') {
-    const data = await read_json(await fetch('https://generativelanguage.googleapis.com/v1beta/models', { headers: { 'x-goog-api-key': settings.key! }, redirect: 'error', signal })) as { models?: { name?: unknown; displayName?: unknown; supportedGenerationMethods?: unknown }[] };
-    if (!data || !Array.isArray(data.models)) throw new Error('invalid model catalog');
-    const entries: model_entry[] = [];
-    for (const item of data.models) {
-      if (typeof item.name !== 'string') continue;
-      if (Array.isArray(item.supportedGenerationMethods) && !item.supportedGenerationMethods.includes('generateContent') && !item.supportedGenerationMethods.includes('predict')) continue;
-      const id = item.name.replace(/^models\//, '');
-      if (!id) continue;
-      entries.push({ id, source: 'provider', ...(typeof item.displayName === 'string' && item.displayName ? { name: item.displayName } : {}) });
-    }
-    return entries;
-  }
-  if (provider === 'litellm') {
-    const base = new URL(settings.address);
-    const models = await catalog(base, settings.key, signal);
-    return models.map(model => ({ id: model.name, source: 'provider' as const, ...(model.mode ? { mode: model.mode } : {}) }));
-  }
-  const data = await read_json(await fetch(`${address}/models`, { headers: auth, redirect: 'error', signal })) as { data?: { id?: unknown }[]; models?: { id?: unknown; name?: unknown }[] };
-  if (data && Array.isArray(data.data)) {
-    return data.data.filter(item => item && typeof item.id === 'string' && item.id.trim()).map(item => ({ id: item.id as string, source: 'provider' as const }));
-  }
-  if (data && Array.isArray(data.models)) {
-    return data.models.map(item => typeof item.id === 'string' ? item.id : typeof item.name === 'string' ? item.name : '').filter(Boolean).map(id => ({ id, source: 'provider' as const }));
-  }
-  throw new Error('invalid model catalog');
+  const models = await definition.discover(settings, signal);
+  return models.map((model: provider_model) => ({
+    id: model.id,
+    source: 'provider' as const,
+    ...(model.name ? { name: model.name } : {}),
+    ...(model.mode ? { mode: model.mode } : {}),
+    ...(model.max ? { max: model.max } : {}),
+    ...(model.metadata ? { metadata: model.metadata } : {})
+  }));
 };
 
 const add_entry = (list: model_entry[], seen: Set<string>, entry: model_entry) => {

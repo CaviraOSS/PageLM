@@ -1,0 +1,15 @@
+{
+  "id": "cloudgpu",
+  "name": "Cloudgpu",
+  "type": "text",
+  "description": "OpenAI-compatible chat models through Cloudgpu.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "CLOUDGPU_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Cloudgpu API key."
+    }
+  ]
+}

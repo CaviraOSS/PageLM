@@ -10,48 +10,48 @@
 }
 
 :is(#app, #overlay) input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.notes-style-option input) {
-  -webkit-appearance: none; appearance: none;
-  flex: none; @apply w-[18px] h-[18px] min-w-[18px] min-h-[18px] m-0 p-0;
-  border: 0 !important; @apply rounded-[6px]; box-shadow: inset 0 0 0 1.5px #636363;
-  background: #000 center / 14px no-repeat !important;
-  @apply cursor-pointer; transition: background-color .15s;
+  @apply [-webkit-appearance:none]; @apply [appearance:none];
+  @apply flex-[none]; @apply w-[18px] h-[18px] min-w-[18px] min-h-[18px] m-0 p-0;
+  @apply [border:0]!; @apply rounded-[6px]; @apply [box-shadow:inset_0_0_0_1.5px_#636363];
+  @apply [background:#000_center_/_14px_no-repeat]!;
+  @apply cursor-pointer; @apply [transition:background-color_.15s];
 }
 :is(#app, #overlay) input[type="radio"]:not(.sr-only):not(.notes-style-option input) { @apply rounded-[50%]; }
-:is(#app, #overlay) input[type="checkbox"]:not(.sr-only):not(.notes-style-option input):hover:not(:disabled) { background-color: var(--control-hover) !important; }
-:is(#app, #overlay) input[type="checkbox"]:not(.sr-only):not(.notes-style-option input):checked { box-shadow: inset 0 0 0 1px var(--state-mark); background-color: var(--rf-on) !important; background-image: var(--rf-tick) !important; }
-:is(#app, #overlay) input[type="checkbox"]:not(.sr-only):not(.notes-style-option input):indeterminate { box-shadow: inset 0 0 0 1px var(--state-mark); background-color: var(--rf-on) !important; background-image: linear-gradient(#fff, #fff) !important; background-size: 9px 2px !important; }
-:is(#app, #overlay) input[type="radio"]:not(.sr-only):not(.notes-style-option input):checked { box-shadow: inset 0 0 0 1px var(--state-mark); background: radial-gradient(circle, #fff 0 3px, var(--rf-on) 3.7px) !important; }
+:is(#app, #overlay) input[type="checkbox"]:not(.sr-only):not(.notes-style-option input):hover:not(:disabled) { @apply bg-[var(--control-hover)]!; }
+:is(#app, #overlay) input[type="checkbox"]:not(.sr-only):not(.notes-style-option input):checked { @apply [box-shadow:inset_0_0_0_1px_var(--state-mark)]; @apply bg-[var(--rf-on)]!; @apply [background-image:var(--rf-tick)]!; }
+:is(#app, #overlay) input[type="checkbox"]:not(.sr-only):not(.notes-style-option input):indeterminate { @apply [box-shadow:inset_0_0_0_1px_var(--state-mark)]; @apply bg-[var(--rf-on)]!; @apply bg-[linear-gradient(#fff,_#fff)]!; @apply [background-size:9px_2px]!; }
+:is(#app, #overlay) input[type="radio"]:not(.sr-only):not(.notes-style-option input):checked { @apply [box-shadow:inset_0_0_0_1px_var(--state-mark)]; @apply [background:radial-gradient(circle,_#fff_0_3px,_var(--rf-on)_3.7px)]!; }
 :is(#app, #overlay) input:is([type="checkbox"], [type="radio"]):disabled { @apply opacity-[.45] cursor-not-allowed; }
 
 :is(#app, #overlay) select:not([multiple]):not([size]) {
-  -webkit-appearance: none; appearance: none;
+  @apply [-webkit-appearance:none]; @apply [appearance:none];
   @apply pr-[36px];
-  border: 1px solid var(--control-edge) !important;
-  background: var(--rf-chevron) right 11px center / 16px no-repeat, var(--field) !important;
+  @apply [border:1px_solid_var(--control-edge)]!;
+  @apply [background:var(--rf-chevron)_right_11px_center_/_16px_no-repeat,_var(--field)]!;
 }
-:is(#app, #overlay) select option, :is(#app, #overlay) select optgroup { background: #000; color: #ececef; }
-input::-webkit-calendar-picker-indicator { @apply w-[16px] h-[16px] p-[4px] rounded-[6px]; background: var(--rf-calendar) center / 16px no-repeat; @apply opacity-[1] cursor-pointer; }
-input::-webkit-calendar-picker-indicator:hover { background-color: #545454; }
-input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
-input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; @apply m-0; }
-input[type="search"]::-webkit-search-decoration, input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
+:is(#app, #overlay) select option, :is(#app, #overlay) select optgroup { @apply [background:#000]; @apply text-[#ececef]; }
+input::-webkit-calendar-picker-indicator { @apply w-[16px] h-[16px] p-[4px] rounded-[6px]; @apply [background:var(--rf-calendar)_center_/_16px_no-repeat]; @apply opacity-[1] cursor-pointer; }
+input::-webkit-calendar-picker-indicator:hover { @apply bg-[#545454]; }
+input[type="number"] { @apply [-moz-appearance:textfield]; @apply [appearance:textfield]; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { @apply [-webkit-appearance:none]; @apply m-0; }
+input[type="search"]::-webkit-search-decoration, input[type="search"]::-webkit-search-cancel-button { @apply [-webkit-appearance:none]; }
 input::file-selector-button {
-  @apply m-[0_12px_0_0] p-[6px_12px]; border: 0; @apply rounded-[8px];
-  background: #000; color: #ececef; font: 600 12px var(--font); @apply cursor-pointer; transition: background-color .15s;
+  @apply m-[0_12px_0_0] p-[6px_12px]; @apply [border:0]; @apply rounded-[8px];
+  @apply [background:#000]; @apply text-[#ececef]; @apply [font:600_12px_var(--font)]; @apply cursor-pointer; @apply [transition:background-color_.15s];
 }
-input::file-selector-button:hover { background: var(--control-hover); }
+input::file-selector-button:hover { @apply [background:var(--control-hover)]; }
 
 :is(#app, #overlay) :is(select, input[type="checkbox"], input[type="radio"]):focus-visible {
-  outline: 2px solid var(--focus-ring, #879ddd);
-  outline-offset: 2px;
+  @apply [outline:2px_solid_var(--focus-ring,_#879ddd)];
+  @apply [outline-offset:2px];
 }
 
 @media (forced-colors: active) {
   :is(#app, #overlay) input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.notes-style-option input),
   :is(#app, #overlay) select:not([multiple]):not([size]) {
-    appearance: auto;
-    border: revert !important;
-    background: revert !important;
-    box-shadow: none !important;
+    @apply [appearance:auto];
+    @apply [border:revert]!;
+    @apply [background:revert]!;
+    @apply [box-shadow:none]!;
   }
 }

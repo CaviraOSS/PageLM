@@ -1,0 +1,15 @@
+{
+  "id": "claude",
+  "name": "Claude",
+  "type": "text",
+  "description": "Anthropic Claude models through the Messages API.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "ANTHROPIC_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Claude API key."
+    }
+  ]
+}

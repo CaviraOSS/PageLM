@@ -1,0 +1,21 @@
+{
+  "id": "apiroute",
+  "name": "API Route",
+  "type": "text",
+  "description": "OpenAI-compatible model routing through API Route.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "API_ROUTE_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "API Route API key."
+    },
+    {
+      "name": "APIROUTE_API_KEY",
+      "type": "string",
+      "required": false,
+      "description": "API Route API key (alternative)."
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "bf16",
+  "name": "BF16",
+  "type": "text",
+  "description": "OpenAI-compatible chat models through BF16.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "BF16_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "BF16 API key."
+    }
+  ]
+}

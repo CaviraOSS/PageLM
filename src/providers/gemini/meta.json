@@ -1,10 +1,21 @@
 {
-  "id": "google.gemini",
+  "id": "gemini",
   "name": "Gemini",
-  "vendor": "Google",
-  "version": "0.1.0",
+  "type": "text",
   "description": "Google Gemini text and multimodal generation.",
-  "homepage": "https://ai.google.dev",
   "models": [],
-  "secrets": [{ "name": "GEMINI_API_KEY", "type": "string", "required": true, "description": "Gemini API key." }]
+  "secrets": [
+    {
+      "name": "GEMINI_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Gemini API key."
+    },
+    {
+      "name": "GOOGLE_API_KEY",
+      "type": "string",
+      "required": false,
+      "description": "Gemini API key (alternative)."
+    }
+  ]
 }

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { allowed, read_body, reply } from '../../../../modules/next/http.ts';
-import { ModelError, list_models, provider_summaries, select_model } from '../../../../providers/llm/models.ts';
+import { ModelError, list_models, provider_summaries, select_model } from '../../../../modules/llm/models.ts';
 
 import { audio_catalog, audio_provider_summaries, is_audio_provider, select_audio_model } from '../../../../modules/audio/catalog.ts';
 

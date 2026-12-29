@@ -1,0 +1,15 @@
+{
+  "id": "rapidmlx",
+  "name": "RapidMLX",
+  "type": "text",
+  "description": "Local RapidMLX OpenAI-compatible chat server.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "RAPID_MLX_API_KEY",
+      "type": "string",
+      "required": false,
+      "description": "RapidMLX API key."
+    }
+  ]
+}

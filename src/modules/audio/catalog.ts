@@ -1,7 +1,7 @@
 // Audio providers share the model catalog, but never enter the text-model router.
 import { read_json } from '../../providers/http.ts';
-import { update_env_file } from '../../providers/llm/setup.ts';
-import { ModelError } from '../../providers/llm/state.ts';
+import { update_env_file } from '../../modules/llm/setup.ts';
+import { ModelError } from '../../modules/llm/state.ts';
 import { tts_settings } from './tts_settings.ts';
 
 type Env = Record<string, string | undefined>;

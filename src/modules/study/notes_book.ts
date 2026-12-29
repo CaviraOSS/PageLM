@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { generate_with } from '../../providers/llm/index.ts';
-import { ProviderError } from '../../providers/llm/response.ts';
-import { run_text_task } from '../../providers/llm/task-router.ts';
+import { generate_with } from '../../modules/llm/index.ts';
+import { ProviderError } from '../../modules/llm/response.ts';
+import { run_text_task } from '../../modules/llm/task-router.ts';
 import { output_format } from '../ai/schema.ts';
 import { heading_key, notes_book_section_limit, notes_prose_block, notes_result, notes_teaching_heading, printable_word_count, sentence_words, type notes } from './notes_schema.ts';
 import { chapter_visual_block, chapter_visual_issue, chapter_visual_key, chapter_visual_schema, insert_chapter_figure } from './notes_book_visuals.ts';

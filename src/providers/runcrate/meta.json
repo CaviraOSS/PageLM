@@ -1,0 +1,15 @@
+{
+  "id": "runcrate",
+  "name": "Runcrate",
+  "type": "text",
+  "description": "OpenAI-compatible chat models through Runcrate.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "RUNCRATE_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Runcrate API key."
+    }
+  ]
+}

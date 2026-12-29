@@ -1,5 +1,5 @@
-import type { generated_image } from '../../providers/images/index.ts';
-import { rank_candidates, run_image_task } from '../../providers/llm/task-router.ts';
+import type { generated_image } from '../images/index.ts';
+import { rank_candidates, run_image_task } from '../../modules/llm/task-router.ts';
 import { notes_validate_text } from './notes_pdf.ts';
 import type { notes } from './notes_schema.ts';
 

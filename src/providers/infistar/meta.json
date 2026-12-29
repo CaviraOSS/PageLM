@@ -1,0 +1,15 @@
+{
+  "id": "infistar",
+  "name": "Infistar CC",
+  "type": "text",
+  "description": "OpenAI-compatible chat models through Infistar CC.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "INFISTAR_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Infistar CC API key."
+    }
+  ]
+}

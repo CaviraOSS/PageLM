@@ -20,8 +20,8 @@ before(async () => {
     models: ['config-global'],
     providers: { openai: { models: ['config-openai'] }, ollama: ['config-ollama'] }
   }));
-  models = await import('../dist/providers/llm/models.js');
-  ({ generate } = await import('../dist/providers/llm/index.js'));
+  models = await import('../dist/modules/llm/models.js');
+  ({ generate } = await import('../dist/modules/llm/index.js'));
   hits = [];
   server = createServer((req, res) => {
     hits.push({ url: req.url, auth: req.headers.authorization });

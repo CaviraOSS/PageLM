@@ -1,9 +1,10 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { provider_model_metadata } from '../../providers/types.ts';
 
 export type env = Record<string, string | undefined>;
 export type model_source = 'provider' | 'manual' | 'configured';
-export type model_entry = { id: string; source: model_source; name?: string; mode?: string };
+export type model_entry = { id: string; source: model_source; name?: string; mode?: string; max?: number; metadata?: provider_model_metadata };
 export type model_config = { global: string[]; providers: Record<string, string[]> };
 export type runtime_settings = { provider: string | null; model: string | null; manual: Record<string, string[]>; updated: number };
 

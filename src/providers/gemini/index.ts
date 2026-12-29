@@ -1,4 +1,7 @@
-const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models';
+import { discover_gemini_models } from '../discovery.ts';
+import type { provider_definition } from '../types.ts';
+
+export const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models';
 const default_model = 'gemini-3.5-flash-lite';
 
 export const settings = (env: Record<string, string | undefined>) => ({
@@ -6,6 +9,18 @@ export const settings = (env: Record<string, string | undefined>) => ({
   key: env.GEMINI_API_KEY || env.GOOGLE_API_KEY || env.gemini,
   name: env.GEMINI_MODEL || env.gemini_model || default_model
 });
+
+export const provider = {
+  image: { adapter: 'gemini', endpoint },
+  response: { thought_content: true },
+  discover: (settings, signal) => discover_gemini_models(settings, signal, endpoint),
+  id: 'gemini',
+  label: 'Gemini',
+  accent: '#9db9ff',
+  connection: { keys: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'], model: 'GEMINI_MODEL', required: true },
+  manual_env_extras: ['GOOGLE_MANUAL_MODELS'],
+  settings
+} satisfies provider_definition;
 
 export interface Options { model?: string; system?: string; temperature?: number; tokens?: number }
 export interface Part { text?: string; inlineData?: { mimeType: string; data: string } }

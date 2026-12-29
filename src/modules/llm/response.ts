@@ -1,4 +1,5 @@
-import { read_json } from '../http.ts';
+import { read_json } from '../../providers/http.ts';
+import type { provider_response } from '../../providers/types.ts';
 
 export type provider_error_code = 'auth' | 'rate_limit' | 'request' | 'not_found' | 'unavailable' | 'network' | 'incomplete' | 'invalid';
 
@@ -79,12 +80,12 @@ const join_parts = (content: unknown): string | undefined => {
   return content.map((part: unknown) => typeof part === 'string' ? part : part && typeof part === 'object' && 'type' in part && part.type === 'text' && 'text' in part && typeof part.text === 'string' ? part.text : '').join('');
 };
 
-const extract_nonstream = (data: payload, provider: string, protocol: 'ollama' | 'claude' | 'openai', local: boolean, schema?: Record<string, unknown>) => {
+const extract_nonstream = (data: payload, protocol: 'ollama' | 'claude' | 'openai', local: boolean, response: provider_response | undefined, schema?: Record<string, unknown>) => {
   if (data?.done_reason === 'length' || data?.stop_reason === 'max_tokens' || data?.choices?.[0]?.finish_reason === 'length' || (schema && (data?.stop_reason === 'refusal' || data?.choices?.[0]?.finish_reason === 'content_filter' || data?.choices?.[0]?.message?.refusal))) throw new ProviderError('incomplete model response', 'incomplete');
   let content = local ? data?.message?.content : protocol === 'claude'
     ? Array.isArray(data?.content) ? data.content.filter(part => part.type === 'text' && typeof part.text === 'string').map(part => part.text).join('') : undefined
     : data?.choices?.[0]?.message?.content;
-  if (Array.isArray(content) && provider === 'litellm') content = join_parts(content);
+  if (Array.isArray(content) && response?.array_content) content = join_parts(content);
   if (typeof content !== 'string' || content.length > 128000) throw new ProviderError('invalid model response', 'invalid');
   return { content, usage: extract_usage(data, protocol, local) };
 };
@@ -96,6 +97,7 @@ type stream_options = {
   schema?: Record<string, unknown>;
   on_token?: (text: string) => void;
   on_usage?: (usage: usage_metrics) => void;
+  response?: provider_response;
 };
 
 const stream_error = (error: unknown): ProviderError => {
@@ -110,7 +112,7 @@ const stream_error = (error: unknown): ProviderError => {
 const read_stream = async (response: Response, options: stream_options, limit = 256000) => {
   const reader = response.body?.getReader();
   if (!reader) throw new ProviderError('invalid model response', 'invalid');
-  const { provider, protocol, local, schema, on_token, on_usage } = options;
+  const { protocol, local, schema, on_token, on_usage, response: response_flags } = options;
   const decoder = new TextDecoder();
   let bytes = 0, content = '', finish = '', refused = false, saw_content = false;
   let buffer = '', plain = '', plain_active = false;
@@ -159,11 +161,10 @@ const read_stream = async (response: Response, options: stream_options, limit = 
     if (choice.finish_reason === 'length') finish = 'length';
     if (choice.finish_reason === 'content_filter') refused = true;
     if (choice.delta?.refusal || choice.message?.refusal) refused = true;
-    // Gemini's OpenAI-compatible stream exposes reasoning as content flagged with thought=true.
-    if (choice.delta?.extra_content?.google?.thought === true) return;
+    if (response_flags?.thought_content && choice.delta?.extra_content?.google?.thought === true) return;
     const piece = choice.delta && 'content' in choice.delta ? choice.delta.content : choice.message ? choice.message.content : choice.text;
     if (piece === undefined || piece === null) return;
-    if (Array.isArray(piece) && provider !== 'litellm') return;
+    if (Array.isArray(piece) && !response_flags?.array_content) return;
     const text = Array.isArray(piece) ? join_parts(piece) : typeof piece === 'string' ? piece : undefined;
     if (text === undefined) throw new ProviderError('invalid model response', 'invalid');
     saw_content = true;
@@ -251,7 +252,7 @@ export const read_model_response = async (response: Response, options: stream_op
       if (err instanceof Error && err.message === 'model request failed') throw new ProviderError('model request failed', 'request');
       throw err;
     }
-    const { content, usage } = extract_nonstream(data, options.provider, options.protocol, options.local, options.schema);
+    const { content, usage } = extract_nonstream(data, options.protocol, options.local, options.response, options.schema);
     if (options.on_usage && Object.keys(usage).length) options.on_usage(usage);
     if (options.on_token && content) options.on_token(content);
     return content;
@@ -264,7 +265,7 @@ export const read_model_response = async (response: Response, options: stream_op
       if (err instanceof Error && err.message === 'model request failed') throw new ProviderError('model request failed', 'request');
       throw err;
     }
-    const { content, usage } = extract_nonstream(data, options.provider, options.protocol, options.local, options.schema);
+    const { content, usage } = extract_nonstream(data, options.protocol, options.local, options.response, options.schema);
     if (options.on_usage && Object.keys(usage).length) options.on_usage(usage);
     if (options.on_token && content) options.on_token(content);
     return content;

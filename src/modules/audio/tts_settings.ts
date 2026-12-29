@@ -1,4 +1,4 @@
-import { update_env_file } from '../../providers/llm/setup.ts';
+import { update_env_file } from '../../modules/llm/setup.ts';
 
 type tts_env = Record<string, string | undefined>;
 

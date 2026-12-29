@@ -1,0 +1,15 @@
+{
+  "id": "lunomi",
+  "name": "Lunomi",
+  "type": "text",
+  "description": "OpenAI-compatible chat models through Lunomi.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "LUNOMI_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Lunomi API key."
+    }
+  ]
+}

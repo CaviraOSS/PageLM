@@ -48,7 +48,7 @@ test('studio hub is React-owned and expanded tools remain wired in live.js', () 
   assert.match(podcast, /model.open\(file.id\)/);
   assert.match(podcast, /model.delete\(file.id\)/);
   assert.match(player, /WaveSurfer.create/);
-  assert.match(player, /media:audio/);
+  assert.match(player, /media:\s*audio/);
   assert.match(player, /audio.playbackRate=rate/);
   assert.match(live, /views.podcast = \(\) => ''/);
   const map = read('src/app/(workspace)/workspace/mindmap/MindmapPage.tsx');

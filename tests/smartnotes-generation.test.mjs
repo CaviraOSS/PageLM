@@ -11,7 +11,7 @@ import { planner_db } from '../dist/modules/planner/index.js';
 import { realtime_jobs } from '../dist/modules/realtime/jobs.js';
 import * as schema from '../dist/modules/study/notes_schema.js';
 import { get_notes, start_notes } from '../dist/modules/study/smartnotes.js';
-import { usage_summary } from '../dist/providers/llm/usage.js';
+import { usage_summary } from '../dist/modules/llm/usage.js';
 import { bookOutline, bookChapter } from './fixtures/smartnotes-book.mjs';
 import { water_cycle } from './fixtures/smartnotes-water-cycle.mjs';
 

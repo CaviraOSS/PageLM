@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { allowed, read_body, reply } from '../../../../../modules/next/http.ts';
-import { ModelError } from '../../../../../providers/llm/state.ts';
-import { discover_setup_models } from '../../../../../providers/llm/setup.ts';
+import { ModelError } from '../../../../../modules/llm/state.ts';
+import { discover_setup_models } from '../../../../../modules/llm/setup.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

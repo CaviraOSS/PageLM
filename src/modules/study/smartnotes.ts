@@ -15,8 +15,8 @@ import { notes_styles_payload, resolve_notes_style } from './notes_styles.ts';
 import { learning_context, record_event } from '../ai/learning.ts';
 import { research_assets_from } from '../ai/assets.ts';
 import { research_context, research_topic, web_research_enabled, type research_result } from '../web/research.ts';
-import { run_image_task, run_text_task, TaskRoutingError } from '../../providers/llm/task-router.ts';
-import { generate_with } from '../../providers/llm/index.ts';
+import { run_image_task, run_text_task, TaskRoutingError } from '../../modules/llm/task-router.ts';
+import { generate_with } from '../../modules/llm/index.ts';
 
 export { notes_input } from './notes_schema.ts';
 export { notes_styles, notes_styles_payload, notes_style_ids, notes_style_spec, resolve_notes_style, default_notes_style } from './notes_styles.ts';

@@ -10,8 +10,8 @@ const work = mkdtempSync(join(tmpdir(), 'pagelm-setup-'));
 let setup, generate, server, port;
 
 before(async () => {
-  setup = await import('../dist/providers/llm/setup.js');
-  ({ generate } = await import('../dist/providers/llm/index.js'));
+  setup = await import('../dist/modules/llm/setup.js');
+  ({ generate } = await import('../dist/modules/llm/index.js'));
   server = createServer((req, res) => {
     if (req.url === '/v1/models') {
       res.writeHead(200, { 'content-type': 'application/json' });

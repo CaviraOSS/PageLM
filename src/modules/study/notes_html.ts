@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { generated_image } from '../../providers/images/index.ts';
+import type { generated_image } from '../images/index.ts';
 import { has_notes_appearance, type notes_appearance } from './notes_appearance.ts';
 import { pick_theme, type notes_source, type theme_name } from './notes_pdf.ts';
 import { is_three_component, render_notes_component } from './notes_kit.ts';

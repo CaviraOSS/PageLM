@@ -6,18 +6,18 @@ import { join } from 'node:path';
 import {
   normalize_provider, provider_has, provider_label, provider_connection_envs,
   provider_custom_base, generate_with
-} from '../dist/providers/llm/index.js';
-import { validate_provider_config, list_models, provider_summaries } from '../dist/providers/llm/models.js';
-import { provider_branding } from '../dist/providers/llm/branding.js';
+} from '../dist/modules/llm/index.js';
+import { validate_provider_config, list_models, provider_summaries } from '../dist/modules/llm/models.js';
+import { provider_branding } from '../dist/modules/llm/branding.js';
 import {
   instruction_templates, save_custom_instructions, read_custom_instructions, custom_instruction_block
-} from '../dist/providers/llm/instructions.js';
+} from '../dist/modules/llm/instructions.js';
 import {
   record_usage, usage_summary, save_model_rate, reset_model_rate,
   save_default_rate, reset_default_rate, DEFAULT_RATE
-} from '../dist/providers/llm/usage.js';
-import { embeddings } from '../dist/providers/embeddings/index.js';
-import { image_adapter } from '../dist/providers/images/index.js';
+} from '../dist/modules/llm/usage.js';
+import { embeddings } from '../dist/modules/embeddings/index.js';
+import { image_adapter } from '../dist/modules/images/index.js';
 
 const temp_env = (extra = {}) => {
   const dir = mkdtempSync(join(tmpdir(), 'pagelm-usage-'));

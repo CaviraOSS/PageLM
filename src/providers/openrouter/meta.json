@@ -1,0 +1,15 @@
+{
+  "id": "openrouter",
+  "name": "OpenRouter",
+  "type": "text",
+  "description": "Multi-model chat routing through OpenRouter.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "OPENROUTER_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "OpenRouter API key."
+    }
+  ]
+}

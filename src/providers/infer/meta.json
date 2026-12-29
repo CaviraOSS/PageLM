@@ -1,0 +1,15 @@
+{
+  "id": "infer",
+  "name": "Infer",
+  "type": "text",
+  "description": "OpenAI-compatible chat models through Infer.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "INFER_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Infer API key."
+    }
+  ]
+}

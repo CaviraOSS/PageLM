@@ -1,6 +1,7 @@
 'use strict';
 
-// Keep the original workspace renderer while its study tools are ported.
+// The old workspace renderer is still hanging around while the study tools get
+// ported over. Ugly? Sure. Breaking? Only when somebody touches it without reading.
 state.sessions = [{ id: 'draft', title: 'New chat', when: 'Now', messages: [] }];
 state.active = 'draft';
 state.sources = [];
@@ -15,7 +16,8 @@ let session_revision = 0;
 const deleting_chats = new Set();
 const deleting_documents = new Set();
 
-// Chat history belongs in the server database, not browser storage.
+// Chat history lives in the server database now. Local storage was a terrible
+// idea and we're not doing that shit again.
 save = () => {
   try {
     for (const key of ['notes', 'tasks', 'ratings', 'quiz', 'exam', 'card']) localStorage.setItem('pagelm-access-' + key, JSON.stringify(state[key]));
@@ -28,7 +30,8 @@ const read_memory_preference = () => {
 };
 let memory_enabled = read_memory_preference();
 let web_enabled = (() => { try { return JSON.parse(localStorage.getItem('pagelm-access-web') || 'null') !== false; } catch { return true; } })();
-// Model, composer-picker and Settings state is declared before the first render.
+// Model, composer-picker and Settings state must be declared before first render,
+// otherwise something touches a const before it exists and shits itself.
 let models_summary = null, models_provider = '', models_data = null;
 let models_summary_loading = false, models_loading = false, models_busy = false, models_loaded = false, models_error = '';
 const model_source_labels = { provider: 'Provider', manual: 'Manual', configured: 'Config' };
@@ -897,7 +900,8 @@ const load_cards = async () => {
     const data = await response.json();
     if (!Array.isArray(data.flashcards)) throw new Error('Could not load flashcards.');
     card_rows = data.flashcards.slice();
-    // Scheduled decks show due cards first; unscheduled decks keep their original order.
+    // Due cards first for scheduled decks. Unscheduled decks keep the order they
+    // were born with — don't let some sort comparator ruin someone's deck.
     if (card_rows.some(card => typeof card.due === 'number')) {
       const due_rank = card => typeof card.due === 'number' ? card.due : 0;
       card_rows.sort((a, b) => due_rank(a) - due_rank(b));
@@ -970,7 +974,8 @@ go = (route, options = {}) => {
   if (route === 'cards' && !cards_loaded) void load_cards();
 };
 
-// Empty, loading and moved states shared by quiz, flashcards, mind map and learning
+// Shared empty/loading/moved states for quiz, flashcards, mind map and learning.
+// One copy so the CSS doesn't drift into four different shades of broken.
 const practice_empty = (mark, title, copy, extra = '') => `<div class="practice-empty">${icon(mark, 22)}<div><strong>${esc(title)}</strong><p>${esc(copy)}</p></div>${extra}</div>`;
 const practice_loading = (label, rows = 3) => `<div class="practice-loading"><p role="status">${esc(label)}</p>${'<i aria-hidden="true"></i>'.repeat(rows)}</div>`;
 const practice_seen = {};
@@ -3241,7 +3246,8 @@ document.addEventListener('submit', event => {
 });
 void connect_reminders();
 
-// NotebookLM-style studio tools and the personal learning profile.
+// Studio tools and the personal learning profile. Yeah, the UI borrows a bit
+// from NotebookLM, no point pretending otherwise.
 const studio_request = async (path, options = {}) => {
   await ensure_session();
   const response = await fetch(path, options);
@@ -3260,7 +3266,7 @@ const record_learning_event = payload => {
   void ensure_session().then(() => fetch('/learning/events', studio_json('POST', payload))).catch(() => {});
 };
 
-// Reports
+// Reports — long-form generated docs. Probably cursed, definitely useful.
 let report_topic = '', report_kind = 'briefing', report_data = null, report_meta = null, report_busy = false, report_error = '';
 let report_saved = [], report_saved_loaded = false, report_saved_loading = false, report_saved_error = '';
 let report_loading_id = '', report_deleting_id = '';
@@ -3319,7 +3325,7 @@ const load_studio_reports = async (silent = false) => {
   finally { report_saved_loading = false; if (state.route === 'report') render({ keep: true }); }
 };
 
-// Video overviews
+// Video overviews. Reveal.js does the slides; we just feed it the goods.
 let video_topic = '', video_style = 'editorial', video_data = null, video_meta = null, video_index = 0, video_busy = false, video_error = '';
 let video_playing = false, video_play_token = 0, video_timer = null;
 let video_saved = [], video_saved_loaded = false, video_saved_loading = false, video_saved_error = '';
@@ -3405,7 +3411,7 @@ const load_studio_videos = async (silent = false) => {
   finally { video_saved_loading = false; if (state.route === 'video') render({ keep: true }); }
 };
 
-// Learning profile
+// Learning profile: stats and progress the backend actually remembers.
 const studio_preferences = value => ({
   goal: typeof value?.goal === 'string' ? value.goal : '',
   level: typeof value?.level === 'string' ? value.level : '',
@@ -3726,7 +3732,7 @@ document.addEventListener('click', event => {
   }
 });
 
-// Record practice results so the learning profile stays current.
+// Throw practice results at the backend so the learning profile isn't lying stale.
 let studio_quiz_recorded = '';
 const before_studio_quiz_action = quizAction;
 quizAction = name => {
@@ -3778,7 +3784,7 @@ if (state.route === 'video' && !video_saved_loaded) void load_studio_videos();
 if (state.route === 'learning' && !learning_loading) void load_learning_profile();
 if (['report', 'video', 'learning'].includes(state.route)) render({ keep: true });
 
-// AI model discovery and selection
+// Model discovery and selection. Fuck around with provider payloads and it breaks.
 const model_error_message = (data, fallback) => typeof data?.message === 'string' && data.message ? data.message : fallback;
 function models_providers() { return Array.isArray(models_summary?.providers) ? models_summary.providers : []; }
 function provider_name(id) { return models_providers().find(item => item.id === id)?.label || id; }
@@ -3958,7 +3964,8 @@ go = (route, options = {}) => {
 };
 if (state.route === 'models' && !models_loading && (!models_loaded || (!models_data && !models_provider))) void load_models_page();
 
-// Chat model picker and provider settings dialog
+// Chat model picker and provider settings dialog. yeah idk wtf does this do claude wrote it,
+// plus about a hundred event listeners — tread carefully.
 function model_picker_list_markup() {
   const providers = models_providers().filter(provider=>provider.capability!=='audio');
   if (!providers.length) {
@@ -4517,7 +4524,8 @@ function tts_settings_markup() {
     (dual?'<label class="audio-use-option"><input id="ttsTranscription" type="checkbox" '+(tts_transcription?'checked':'')+'> Set as transcription provider on save</label>':'')+
     '<div class="setup-actions"><button class="action primary" type="submit" '+(tts_busy||tts_discovering?'disabled':'')+'>'+ (tts_busy?'Saving…':'Save connection')+'</button></div></form></section>';
 }
-// A provider appears once, with capability-specific configuration in its detail view.
+// One entry per provider, capability-specific config lives in its detail view.
+// Duplicate provider buttons were a bug and people complained loudly.
 function settings_provider_entries() {
   const audio=tts_data?.providers||[];
   const entries=setup_providers_list.map(item=>({...item,text:true,audio:audio.find(provider=>provider.id===item.id)||null}));
@@ -5166,7 +5174,7 @@ if (document.addEventListener) {
   });
 }
 
-// First-run web setup and provider connection settings
+// First-run web setup / provider connection wizard. No config files, no bullshit.
 let setup_required_flag = false, setup_skipped = false, setup_complete = false;
 let setup_loaded = false, setup_loading = false, setup_providers_list = [], setup_provider_id = '';
 let setup_api_key = '', setup_base_url = '', setup_model = '', setup_models = [];
@@ -5630,7 +5638,8 @@ render = (options = {}) => {
 };
 if (typeof document !== 'undefined') mount_chat_loaders();
 
-// Explicit read/action boundary for the existing third-party widget adapters.
+// Explicit read/action boundary for the third-party widget adapters. Keeps
+// random plugins from poking whatever the hell they like.
 window.__pagelmWidgets = {
   get route() { return state.route; },
   get tasks() { return server_tasks; },
@@ -5648,7 +5657,8 @@ window.__pagelmWidgets = {
 };
 
 // A chat shortcut opens the same tool route and draft used by Studio. Nothing
-// is generated until the learner confirms the tool's own form.
+// gets generated until the learner actually confirms the tool's form. Don't
+// surprise people with an API bill just because they clicked a chip.
 const chat_studio_tools = [['cards','Flashcards','card'],['quiz','Practice quiz','quiz'],...tools.map(([route,label,glyph])=>[route,label,glyph])];
 let chat_studio_topic = '';
 document.addEventListener('click', event => {

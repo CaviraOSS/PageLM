@@ -47,9 +47,9 @@ test('no standalone HTML templates remain in the public workspace', () => {
 test('session chat suppresses only the material while Studio has color-coded shortcut icons', () => {
   const css = read('styles/workspace/amoled.css'), studio = read('styles/workspace/areas/studio.css');
   const app = read('src/app/(workspace)/_runtime/app.js'), live = read('src/app/(workspace)/_runtime/live.js');
-  assert.match(css, /html\.session-chat #atmosphere\s*\{\s*visibility: hidden/);
+  assert.match(css, /html\.session-chat #atmosphere\s*\{\s*@apply invisible/);
   assert.match(app, /classList\.toggle\('session-chat',state\.route==='learn'/);
-  assert.match(css, /#main \.page-scroll\s*\{\s*background-color: transparent/);
+  assert.match(css, /#main \.page-scroll\s*\{\s*@apply bg-\[transparent\]/);
   assert.match(studio, /data-route-color="podcast"/);
   assert.match(live, /data-chat-studio-route/);
   assert.match(live, /podcast_topic=topic;podcast_create_request\+\+/);
@@ -81,6 +81,6 @@ test('settings provider picker has one entry per provider and opens capability-s
   assert.match(audioMarkup,/aria-checked="true"[^>]+data-tts-provider="eleven"/);
   assert.match(audioMarkup,/data-total="4">1\/4/);
   const css=read('styles/workspace/amoled.css');
-  assert.match(css,/\.settings-provider-catalog \.setup-provider-grid \{[^}]*max-height:none; overflow:visible/);
-  assert.match(css,/\.settings-provider-catalog \.setup-provider-filter \{[^}]*width:100%/);
+  assert.match(css,/\.settings-provider-catalog \.setup-provider-grid \{[^}]*@apply max-h-none; @apply overflow-visible/);
+  assert.match(css,/\.settings-provider-catalog \.setup-provider-filter \{[^}]*@apply w-full/);
 });

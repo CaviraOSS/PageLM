@@ -37,7 +37,7 @@ const icons={
   edit:'<path d="m4 16 12-12 4 4L8 20H4Zm9-9 4 4"/>'
 };
 const icon=(n,size=20)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[n]||icons.file}</svg>`;
-// Neutral, original line-art open-book glyph.
+// The original little line-art book glyph. Nobody panic, it's just a logo.
 const mark=(size=29)=>`<svg width="${size}" height="${size}" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 26V8C12 5 7 4 3 6v17c4-2 9-1 13 3Zm0 0V8c4-3 9-4 13-2v17c-4-2-9-1-13 3Z"/><path d="M7 11c2-.2 4 .3 6 1M19 12c2-.7 4-1.2 6-1"/></svg>`;
 const nav=[['learn','Learn','learn'],['library','Library','library'],['practice','Practice','practice'],['history','History','history']];
 const tools=[
@@ -87,7 +87,7 @@ const defaultSources=[{id:'chem',name:'Chemical bonding.pdf',size:'Sample · PDF
 const copy=v=>JSON.parse(JSON.stringify(v));
 function stored(key,fallback){try{const v=JSON.parse(localStorage.getItem('pagelm-access-'+key)||'null');return v??copy(fallback)}catch{return copy(fallback)}}
 let prefs={layout:'workspace',material:'dither',intensity:80,color:'blue',motion:true,focus:false,...stored('prefs',{})};
-// Default to ordered dither, but preserve the user's selected material.
+// Dither is the default, but if somebody already picked a fancy material, don't be a dick and overwrite it.
 if(!['dither','glass','grain','hybrid'].includes(prefs.material))prefs.material='dither';
 if(!prefs.workspaceLayoutSeen){prefs.layout='workspace';prefs.workspaceLayoutSeen=true}
 if(!['workspace','library','dock','islands'].includes(prefs.layout))prefs.layout='workspace';
@@ -119,7 +119,7 @@ if(!Array.isArray(state.sources))state.sources=copy(defaultSources);
 state.sessions=state.sessions.filter(x=>Array.isArray(x.messages)&&x.messages.length).map(x=>x.id==='draft'?{...x,id:'saved-'+Date.now()+'-'+Math.random().toString(36).slice(2)}:x);
 state.sessions.unshift({id:'draft',title:'New chat',when:'Now',messages:[]});
 const active=()=>state.sessions.find(x=>x.id===state.active)||state.sessions[0];
-// Preserve unsent work when moving between a conversation and Home.
+// Don't lose half-typed garbage when someone hops between chat and Home. They will absolutely fucking riot.
 const drafts=new Map();
 function stashDraft(){drafts.set(state.active,{draft:state.draft,attachments:[...state.attachments]})}
 function activateSession(sessionId){stashDraft();state.active=sessionId;const saved=drafts.get(sessionId);state.draft=saved?.draft||'';state.attachments=[...(saved?.attachments||[])];state.contextOpen=false}
@@ -147,8 +147,8 @@ function selectLayout(name){
  if(state.dialog==='settings')for(const el of $('dialog').querySelectorAll('[data-layout]')){const selected=el.dataset.layout===name;el.classList.toggle('active',selected);el.setAttribute('aria-pressed',String(selected));const title=el.querySelector('.layout-title');if(title)title.innerHTML=layouts.find(x=>x[0]===el.dataset.layout)[1]+(selected?icon('check',14):'')}
  else $('workspaceBar').querySelector('.layout-trigger')?.focus({preventScroll:true});
 }
-// React owns the navigation markup. Keep legacy state and actions at the boundary
-// until the remaining pages can use a shared React store.
+// React owns the nav markup these days. The old state/actions stay here at the
+// boundary until every last page gets dragged kicking and screaming into React.
 function sessionSummaries(){
  return state.sessions.filter(s=>s.messages.length).map(s=>({id:s.id,title:s.title,when:s.when,disabled:!!s.pending||sessionHistoryBusy(s.id)}));
 }
@@ -214,8 +214,8 @@ function workspaceHome(){
  const recent=state.sessions.filter(x=>x.messages.length).slice(0,4);
  const learned=deck.filter((_,i)=>Object.prototype.hasOwnProperty.call(state.ratings,i)).length;
  const sessionRows=recent.map(s=>`<button class="work-session" data-session="${esc(s.id)}"><span class="work-item-icon">${icon('learn',19)}</span><span class="work-item-copy"><strong>${esc(s.title)}</strong><small>Learning session · ${esc(s.when)}</small></span>${icon('chevron',16)}</button>`);
- // If the session grid has a free spot, offer an actual tool and actual
- // progress instead of inventing sessions or review counts.
+ // If the session grid has a free slot, show a real tool with real progress.
+ // No fake sessions or made-up reviewer counts, that's some bullshit.
  if(sessionRows.length<4)sessionRows.push(`<button class="work-session" data-route="cards"><span class="work-item-icon">${icon('card',19)}</span><span class="work-item-copy"><strong>Review flashcards</strong><small>${learned} / ${deck.length} reviewed</small></span>${icon('chevron',16)}</button>`);
  const sources=state.sources.slice(0,3);
  return `<div class="workspace-home">
@@ -235,7 +235,7 @@ function learn(){
  const blank=`<div class="new-chat-start"><section class="start-content"><div class="start-heading"><div class="heading-copy"><h1>Ask a question.</h1><p class="hero-line" aria-label="Explain a concept, work through a problem, or revise your notes."><span>Explain a concept,</span> <span>work through a problem,</span> <span>or revise your notes.</span></p></div></div>${composer()}<div class="start-links"><button data-action="attach">${icon('file',18)}<span>Add a document</span></button><button data-route="cards">${icon('card',18)}<span>Flashcards</span></button><button data-route="quiz">${icon('quiz',18)}<span>Practice quiz</span></button></div><button class="sample-prompt" data-prompt="Explain ionic and covalent bonds">${icon('learn',16)} Try a sample question ${icon('right',14)}</button></section></div>`;
  return `<div class="workbench ${state.contextOpen?'':'context-hidden'} ${isEmpty?'is-empty':''}"><section class="conversation" ${state.contextOpen&&innerWidth<=1050?'inert':''}>${isEmpty?(prefs.layout==='workspace'?workspaceHome():blank):`<div class="scroll-area" id="conversationScroll"><div class="transcript">${s.messages.map(messageView).join('')}</div></div>${composer()}`}</section>${contextView()}</div>`
 }
-// Route registration is retained for existing #history links. React owns the view.
+// Kept around for old #history links. React draws the actual view, this is just the redirect-ish glue.
 function historyView(){return ''}
 function libraryList(filter=''){return state.sources.filter(s=>s.name.toLowerCase().includes(filter.toLowerCase())).map(s=>sourceRow(s,true)).join('')||'<p style="color:#aaa;padding:14px 0">No matching files.</p>'}
 function library(){return page(head(prefs.layout==='workspace'?'Sources':'Library',`${state.sources.length} study materials`,button('Add files','add-source','plus','primary'))+`<button class="drop-area texture-surface" id="libraryDrop" data-action="add-source"><span class="drop-art"><i>${icon('file',24)}</i><i>${icon('plus',23)}</i></span><div><strong>Drop study materials here</strong><span>PDFs, documents or notes</span></div></button>`+searchField('librarySearch','Search your materials')+`<div class="list" id="libraryList">${libraryList()}</div><p style="color:#8b8b8b;font-size:12px;line-height:1.6">Files are recorded by name and size in this demo; their content is not uploaded or indexed.</p>`)}
@@ -260,7 +260,7 @@ function ledProgress(total,completed,label){
  const n=done.filter(Boolean).length;
  return `<div class="led-progress" role="progressbar" aria-label="${esc(label)}" aria-valuenow="${n}" aria-valuemin="0" aria-valuemax="${total}">${Array.from({length:total},(_,i)=>`<i class="${done[i]?'lit':''}" aria-hidden="true"></i>`).join('')}</div>`
 }
-// Route registration retained for #practice; the Studio screen is React-owned.
+// Same deal for #practice links; the Studio screen itself is React's problem now.
 function practice(){return ''}
 let studioPageModel=()=>({title:prefs.layout==='workspace'?'Studio':'Practice',reviewed:deck.map((_,i)=>Object.hasOwn(state.ratings,i)),checked:bank.map((_,i)=>Object.hasOwn(state.quiz.answers,i)),tools:tools.map(([route,label,icon,description])=>({route,label,icon,description})),query:'',category:'all',setFilters:()=>{},go:route=>go(route)});
 function quiz(exam=false){
@@ -291,7 +291,7 @@ function resizePrompt(){
  const mobile=innerWidth<=740;
  p.rows=mobile?1:2;p.placeholder=mobile?'Ask anything…':'Ask a question or attach your notes…';
  if(mobile){
-   // Measure content from a collapsed row. Empty placeholders must never resize the input.
+   // Measure from a collapsed row, because an empty placeholder stretching the composer is annoying as fuck.
    p.style.height='0px';const limit=Math.max(48,Math.min(112,Math.round(innerHeight*.19)));
    p.style.height=(p.value?Math.min(limit,Math.max(46,p.scrollHeight+2)):46)+'px';
  }else{p.style.height='auto';p.style.height=Math.min(180,Math.max(48,p.scrollHeight))+'px'}
@@ -305,7 +305,7 @@ function render(opts={}){
  }else if(state.route==='practice'&&window.__pagelmWorkspace){
   window.__pagelmWorkspace.studio(studioPageModel());
  }else if(window.__pagelmWorkspace && renderMigratedTool(state.route)) {
-  // The route component owns the tool UI.
+  // The route component owns the tool UI. This old shell just gets out of the way.
  }else{
   window.__pagelmWorkspace?.clearPage();
   (window.__pagelmWorkspace?$('legacyPage'):$('main')).innerHTML=(views[state.route]||views.learn)();
@@ -402,7 +402,7 @@ function openMenu(trigger){
 const materialOptions=[['dither','Ordered dither'],['glass','Refracted glass'],['grain','Grain & light'],['hybrid','Hybrid']];
 const colors={blue:[87,131,255],silver:[185,187,199],amber:[235,157,72],violet:[158,113,240]};
 function dialogHead(title){return `<div class="dialog-head"><h2>${esc(title)}</h2>${ib('close-dialog','close','Close dialog')}</div>`}
-// Optional locally supplied OPSans/One Sans font; never uploaded to a server.
+// Optional local OPSans/One Sans font. Stays on the machine, never uploaded — fuck cloud fonts.
 const fontKey='pagelm-opsans-font-v1';
 let importedFont=null,fontLabel='',fontSaved=false;
 function fontStatus(){return fontLabel?fontLabel+(fontSaved?' · saved locally':' · this session'):'OPSans if installed; Inter fallback'}
@@ -552,12 +552,12 @@ function keyboard(){if(!vv)return;const app=$('app'),editing=/INPUT|TEXTAREA/.te
 vv?.addEventListener('resize',keyboard);document.addEventListener('focusin',keyboard);document.addEventListener('focusout',()=>requestAnimationFrame(keyboard));
 let examTimer=0;
 function syncExamTimer(){if(typeof clearInterval==='function'&&examTimer)clearInterval(examTimer);examTimer=0;if(typeof setInterval==='function'&&state.route==='exam'&&!state.exam.finished&&state.exam.end)examTimer=setInterval(updateTimer,1000)}
-// Procedurally generated materials. The grid stays in screen space while its density field shifts.
-// Temporary preference boundary for the React-owned background and settings previews.
+// Procedural background materials. Grid stays put in screen space while the density field moves around like it's got somewhere to be.
+// Temporary prefs bridge for the React background and settings previews. Yes, temporary. Like every other "temporary" thing in this repo.
 function invalidateMaterial(){
  window.__pagelmAtmosphere?.update({kind:prefs.material,color:prefs.color,intensity:prefs.intensity,motion:prefs.motion,focus:prefs.focus||document.documentElement.classList.contains('session-chat'),lite:perfLite()});
 }
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change',()=>{syncSurfaceTheme();invalidateMaterial()});
-// Initialize once, after all render and interaction functions have been defined.
+// Boot once at the bottom after every render/interaction function finally exists. Order matters, don't move this shit up.
 {const dest=locationRoute();state.route=dest.route;if(dest.route==='learn'&&dest.session)state.active=dest.session;}
 render();restoreFont();invalidateMaterial();

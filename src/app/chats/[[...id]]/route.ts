@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { delete_chat, get_chat, list_chats } from '../../../modules/next/chat.ts';
 import { allowed, get_session, reply, set_session } from '../../../modules/next/http.ts';
 import { realtime_jobs } from '../../../modules/realtime/jobs.ts';
-import { setup_required } from '../../../providers/llm/setup.ts';
+import { setup_required } from '../../../modules/llm/setup.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

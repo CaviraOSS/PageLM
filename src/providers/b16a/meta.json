@@ -1,0 +1,15 @@
+{
+  "id": "b16a",
+  "name": "B16A",
+  "type": "text",
+  "description": "OpenAI-compatible chat models through B16A.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "B16A_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "B16A API key."
+    }
+  ]
+}

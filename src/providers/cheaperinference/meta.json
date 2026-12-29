@@ -1,0 +1,15 @@
+{
+  "id": "cheaperinference",
+  "name": "Cheaper Inference",
+  "type": "text",
+  "description": "Low-cost OpenAI-compatible inference through Cheaper Inference.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "CHEAPER_INFERENCE_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Cheaper Inference API key."
+    }
+  ]
+}

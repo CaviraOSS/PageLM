@@ -12,7 +12,7 @@ import { learning_context } from '../ai/learning.ts';
 import { semantic_chunks } from '../documents/retrieve.ts';
 import { research_assets_from } from '../ai/assets.ts';
 import { import_cards } from '../study/flashcards.ts';
-import { ProviderError } from '../../providers/llm/response.ts';
+import { ProviderError } from '../../modules/llm/response.ts';
 
 type file = { filename: string; content: string };
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });

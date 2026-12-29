@@ -1,0 +1,21 @@
+{
+  "id": "grok",
+  "name": "Grok",
+  "type": "text",
+  "description": "xAI Grok chat models.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "XAI_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Grok API key."
+    },
+    {
+      "name": "GROK_API_KEY",
+      "type": "string",
+      "required": false,
+      "description": "Grok API key (alternative)."
+    }
+  ]
+}

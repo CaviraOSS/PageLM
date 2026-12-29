@@ -64,14 +64,15 @@ function mount(key: string, root: Element | null | undefined, init: () => Cleanu
 }
 
 /* ------------------------------------------------------------------ */
-/* Studio hub: Driver.js guided tour                                   */
+/* Studio hub: Driver.js guided tour. Yes, the tiny wizard popup.      */
 /* ------------------------------------------------------------------ */
 function syncHub() {
   const toolbar = document.querySelector('#main .studio-toolbar') as HTMLElement | null;
   const groups = document.getElementById('studioGroups');
   const button = toolbar?.querySelector('.studio-tour-btn[data-studio-tour]') as HTMLButtonElement | null;
   if (!toolbar || !groups || !button) { unmount('hub'); return; }
-  // The React Studio page owns the button; Driver.js only attaches its behavior.
+  // React owns the button itself; Driver.js just latches onto it and does the
+  // spotlight nonsense. Don't let this shit render its own duplicate button.
   mount('hub', toolbar, () => {
     let active: any = null;
     const onClick = () => {
@@ -114,7 +115,7 @@ function syncHub() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Planner: Zag.js tabs + FullCalendar                                 */
+/* Planner: Zag.js tabs + FullCalendar. Absolute unit of a widget.     */
 /* ------------------------------------------------------------------ */
 function planner_events() {
   const tasks = read(() => widgets()?.tasks, []) as any[];
@@ -170,7 +171,9 @@ function planner_hours(events: any[]) {
   }
   return { slotMinTime: `${String(from).padStart(2, '0')}:00:00`, slotMaxTime: `${String(to).padStart(2, '0')}:00:00` };
 }
-// The planner is redrawn after every change, so the open tab, calendar view and day outlive the DOM.
+// The planner gets blown away and redrawn on every change, so the open tab,
+// calendar view and selected day have to live in JS state. Lose that and the
+// whole thing snaps back to Monday like a bastard.
 const planner_view: { tab: string; calendar: string; date: Date | null; day: Date | null } = { tab: 'list', calendar: 'dayGridMonth', date: null, day: null };
 
 function init_planner_tabs(root: HTMLElement): Cleanup {
@@ -299,7 +302,8 @@ function init_planner_tabs(root: HTMLElement): Cleanup {
     enable_fallback();
   }
   if (!fallback && !root.querySelector('[data-selected]')) {
-    // If a future Zag version changes selectors, make sure the first view still works.
+    // yeah idk wtf does this do claude wrote it — Zag internals changed selectors
+    // between versions once already, so this fallback keeps the first tab usable.
     const selected = triggers.find(trigger => trigger.getAttribute('aria-selected') === 'true' || trigger.dataset.selected !== undefined);
     if (!selected) {
       try { machine?.send({ type: 'SET_VALUE', value: 'list' }); } catch {}
@@ -334,7 +338,7 @@ function syncPlanner() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Mind map: Markmap                                                   */
+/* Mind map: Markmap. Pan/zoom/drag. Watch the coordinates, they bite. */
 /* ------------------------------------------------------------------ */
 function syncMindmap() {
   const mindmap = document.querySelector('#main .mindmap') as HTMLElement | null;
@@ -425,7 +429,7 @@ function syncMindmap() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Library: Tom Select, Uppy uploads, AutoAnimate                      */
+/* Library: Tom Select, Uppy uploads, AutoAnimate. Bundle-o-rama.      */
 /* ------------------------------------------------------------------ */
 const SOURCE_MIMES: Record<string, string> = {
   txt: 'text/plain',
@@ -666,7 +670,7 @@ function syncLibrary() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Video overview: Reveal.js presentation mode                         */
+/* Video overview: Reveal.js presentation mode, the slide deck thing.  */
 /* ------------------------------------------------------------------ */
 let reveal_overlay: HTMLElement | null = null;
 let reveal_instance: any = null;
@@ -774,7 +778,7 @@ function syncVideo() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Boot                                                                */
+/* Boot. Fuck it, start everything up once the DOM is ready.           */
 /* ------------------------------------------------------------------ */
 let sync_timer = 0;
 let observer: MutationObserver | null = null;

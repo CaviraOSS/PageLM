@@ -1,9 +1,9 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { allowed, read_body, reply } from '../../../../modules/next/http.ts';
-import { provider_summaries } from '../../../../providers/llm/models.ts';
-import { resolve_task_models, task_ids, tasks_overview, type task_id } from '../../../../providers/llm/task-router.ts';
-import { save_task_preference } from '../../../../providers/llm/task-state.ts';
+import { provider_summaries } from '../../../../modules/llm/models.ts';
+import { resolve_task_models, task_ids, tasks_overview, type task_id } from '../../../../modules/llm/task-router.ts';
+import { save_task_preference } from '../../../../modules/llm/task-state.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

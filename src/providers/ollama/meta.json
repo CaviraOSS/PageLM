@@ -1,0 +1,15 @@
+{
+  "id": "ollama",
+  "name": "Ollama",
+  "type": "text",
+  "description": "Local and remote Ollama chat models.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "OLLAMA_API_KEY",
+      "type": "string",
+      "required": false,
+      "description": "Ollama API key."
+    }
+  ]
+}

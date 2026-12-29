@@ -1,0 +1,15 @@
+{
+  "id": "hopscotch",
+  "name": "Hopscotch",
+  "type": "text",
+  "description": "OpenAI-compatible chat models through Hopscotch.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "HOPSCOTCH_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Hopscotch API key."
+    }
+  ]
+}

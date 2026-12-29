@@ -1,1 +1,1 @@
-export { generate as model } from '../../providers/llm/index.ts';
+export { generate as model } from '../../modules/llm/index.ts';

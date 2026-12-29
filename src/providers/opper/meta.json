@@ -1,0 +1,15 @@
+{
+  "id": "opper",
+  "name": "Opper",
+  "type": "text",
+  "description": "OpenAI-compatible chat models through Opper.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "OPPER_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Opper API key."
+    }
+  ]
+}

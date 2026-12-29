@@ -1,0 +1,15 @@
+{
+  "id": "minimax",
+  "name": "MiniMax",
+  "type": "text",
+  "description": "MiniMax chat models.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "MINIMAX_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "MiniMax API key."
+    }
+  ]
+}

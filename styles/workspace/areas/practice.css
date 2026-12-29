@@ -1,170 +1,170 @@
-/* Quiz, flashcards, mind map and learning. Loaded after studio.css. */
+/*  Quiz, flashcards, mind map and learning. Loaded after studio.css. — leave it the hell alone, it works  */
 
-/* ---------- empty and loading ---------- */
-#main .practice-empty { @apply flex items-center gap-[18px] mt-[24px] p-[28px_26px] rounded-[18px]; background: var(--pane); box-shadow: none; }
-#main .practice-empty > svg { flex: none; box-sizing: content-box; @apply p-[13px] rounded-[14px]; background: transparent; color: #d9d9df; }
-#main .practice-empty strong { color: #f2f2f0; @apply text-[16px] font-[600] tracking-[-.015em]; }
-#main .practice-empty p { @apply max-w-[60ch] m-[4px_0_0]; color: var(--rf-text-2); @apply text-[13.5px] leading-[1.55]; }
+/*  ---------- empty and loading — don't fuck with this unless you know why it's here ----------  */
+#main .practice-empty { @apply flex items-center gap-[18px] mt-[24px] p-[28px_26px] rounded-[18px]; @apply [background:var(--pane)]; @apply [box-shadow:none]; }
+#main .practice-empty > svg { @apply flex-[none]; @apply box-content; @apply p-[13px] rounded-[14px]; @apply [background:transparent]; @apply text-[#d9d9df]; }
+#main .practice-empty strong { @apply text-[#f2f2f0]; @apply text-[16px] font-[600] tracking-[-.015em]; }
+#main .practice-empty p { @apply max-w-[60ch] m-[4px_0_0]; @apply text-[var(--rf-text-2)]; @apply text-[13.5px] leading-[1.55]; }
 #main .practice-loading { @apply grid gap-[10px] mt-[24px]; }
-#main .practice-loading p { @apply m-[0_0_4px]; color: var(--rf-text-2); @apply text-[13.5px]; }
-#main .practice-loading i { @apply h-[58px] rounded-[16px]; background: #000; box-shadow: inset 0 0 0 1px var(--loading-mark); }
+#main .practice-loading p { @apply m-[0_0_4px]; @apply text-[var(--rf-text-2)]; @apply text-[13.5px]; }
+#main .practice-loading i { @apply h-[58px] rounded-[16px]; @apply [background:#000]; @apply [box-shadow:inset_0_0_0_1px_var(--loading-mark)]; }
 #main .practice-loading i:first-of-type { @apply h-[104px]; }
 #main .practice-cards .practice-loading i { @apply h-[268px]; }
 
-/* ---------- progress: segments across the full width ---------- */
-#main .practice-shell > .quiz-counters { @apply m-[26px_0_10px]; color: var(--rf-text-2); font: 500 12.5px var(--font); font-variant-numeric: tabular-nums; }
+/*  ---------- progress: segments across the full width — this shit is load-bearing, apparently ----------  */
+#main .practice-shell > .quiz-counters { @apply m-[26px_0_10px]; @apply text-[var(--rf-text-2)]; @apply [font:500_12.5px_var(--font)]; @apply [font-variant-numeric:tabular-nums]; }
 #main .practice-shell > .led-progress + .quiz-counters { @apply m-[-6px_0_16px]; }
-#main .practice-shell > .led-progress { @apply gap-[4px] h-[4px] m-[0_0_18px] rounded-[99px]; background: transparent; }
-#main .practice-shell > .led-progress i { flex: 1 1 0; width: auto; @apply min-w-0 h-[4px]; border: 0; @apply rounded-[99px]; background: var(--control-hover); transition: background .3s; }
-#main .practice-shell > .led-progress i.lit { background: #d8d8d8; }
+#main .practice-shell > .led-progress { @apply gap-[4px] h-[4px] m-[0_0_18px] rounded-[99px]; @apply [background:transparent]; }
+#main .practice-shell > .led-progress i { @apply flex-[1_1_0]; @apply w-auto; @apply min-w-0 h-[4px]; @apply [border:0]; @apply rounded-[99px]; @apply [background:var(--control-hover)]; @apply [transition:background_.3s]; }
+#main .practice-shell > .led-progress i.lit { @apply [background:#d8d8d8]; }
 #main .practice-shell > .led-progress:has(> :nth-child(41)) { @apply gap-0; }
 #main .practice-shell > .led-progress:has(> :nth-child(41)) i { @apply rounded-none; }
 
-/* ---------- quiz ---------- */
+/*  ---------- quiz — fuck around with this and the layout will bite you ----------  */
 #main .practice-shell .quiz-prompt { @apply m-[0_0_12px] p-[26px_24px]; }
-#main .practice-shell .quiz-question { @apply max-w-[46ch]; font-size: clamp(20px, 2.2vw, 26px); text-wrap: pretty; }
+#main .practice-shell .quiz-question { @apply max-w-[46ch]; @apply text-[clamp(20px,_2.2vw,_26px)]; @apply text-pretty; }
 #main .practice-shell .option-list { @apply gap-[8px] mt-0; }
-#main .practice-shell .option { @apply min-h-[58px] p-[13px_16px]; color: #e6e6e9; @apply text-[14.5px] leading-[1.45] opacity-[1]; }
-#main .practice-quiz .option:disabled:not(.correct, .wrong) { color: var(--rf-text-3); }
-#main .practice-shell .option .letter:nth-child(n) { flex: 0 0 28px; @apply w-[28px] min-w-[28px] h-[28px]; border: 0; @apply rounded-[9px]; background: transparent; color: #c3c3ca; font: 600 12px var(--font); }
-#main .practice-shell .option.selected .letter { background: #545454; color: #fff; }
-#main .practice-shell .option.correct .letter { background: #2f6b4b; color: #e3ffee; }
-#main .practice-shell .option.wrong .letter { background: #7a343c; color: #ffe3e5; }
-#main .practice-shell .feedback { @apply m-[12px_0_0] p-[16px_18px]; border: 0; @apply rounded-[16px]; background: transparent; color: #cfcfd5; @apply text-[14px] leading-[1.6]; }
-#main .practice-shell .feedback b { @apply mb-[3px]; color: #f2f2f0; @apply font-[600]; }
-#main .practice-shell .feedback.is-right b { color: #a9dfbf; }
-#main .practice-shell .feedback.is-wrong b { color: #f3b4b9; }
+#main .practice-shell .option { @apply min-h-[58px] p-[13px_16px]; @apply text-[#e6e6e9]; @apply text-[14.5px] leading-[1.45] opacity-[1]; }
+#main .practice-quiz .option:disabled:not(.correct, .wrong) { @apply text-[var(--rf-text-3)]; }
+#main .practice-shell .option .letter:nth-child(n) { @apply flex-[0_0_28px]; @apply w-[28px] min-w-[28px] h-[28px]; @apply [border:0]; @apply rounded-[9px]; @apply [background:transparent]; @apply text-[#c3c3ca]; @apply [font:600_12px_var(--font)]; }
+#main .practice-shell .option.selected .letter { @apply [background:#545454]; @apply text-[#fff]; }
+#main .practice-shell .option.correct .letter { @apply [background:#2f6b4b]; @apply text-[#e3ffee]; }
+#main .practice-shell .option.wrong .letter { @apply [background:#7a343c]; @apply text-[#ffe3e5]; }
+#main .practice-shell .feedback { @apply m-[12px_0_0] p-[16px_18px]; @apply [border:0]; @apply rounded-[16px]; @apply [background:transparent]; @apply text-[#cfcfd5]; @apply text-[14px] leading-[1.6]; }
+#main .practice-shell .feedback b { @apply mb-[3px]; @apply text-[#f2f2f0]; @apply font-[600]; }
+#main .practice-shell .feedback.is-right b { @apply text-[#a9dfbf]; }
+#main .practice-shell .feedback.is-wrong b { @apply text-[#f3b4b9]; }
 #main .practice-shell > .bottom-actions { @apply mt-[18px]; }
 
 #main .practice-quiz .result-panel { @apply justify-start gap-[22px] m-[26px_0_0] p-[26px]; }
-#main .practice-quiz .result-panel .action { margin-left: auto; }
+#main .practice-quiz .result-panel .action { @apply ml-auto; }
 @property --ring { syntax: "<number>"; inherits: true; initial-value: 0; }
-#main .result-ring { --ring: var(--score); @apply relative grid; flex: none; @apply place-items-center w-[92px] h-[92px]; }
-#main .result-ring::before { content: ""; @apply absolute; inset: 0; @apply rounded-[50%]; background: conic-gradient(#d8d8d8 calc(var(--ring) * 1%), #ffffff1f 0); -webkit-mask: radial-gradient(closest-side, #0000 calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(closest-side, #0000 calc(100% - 8px), #000 calc(100% - 7px)); }
-#main .result-ring span { color: #f2f2f0; @apply text-[18px] font-[600] tracking-[-.02em]; font-variant-numeric: tabular-nums; }
+#main .result-ring { --ring: var(--score); @apply relative grid; @apply flex-[none]; @apply place-items-center w-[92px] h-[92px]; }
+#main .result-ring::before { @apply [content:""]; @apply absolute; @apply inset-[0]; @apply rounded-[50%]; @apply [background:conic-gradient(#d8d8d8_calc(var(--ring)_*_1%),_#ffffff1f_0)]; @apply [-webkit-mask:radial-gradient(closest-side,_#0000_calc(100%_-_8px),_#000_calc(100%_-_7px))]; @apply [mask:radial-gradient(closest-side,_#0000_calc(100%_-_8px),_#000_calc(100%_-_7px))]; }
+#main .result-ring span { @apply text-[#f2f2f0]; @apply text-[18px] font-[600] tracking-[-.02em]; @apply [font-variant-numeric:tabular-nums]; }
 #main .practice-quiz .result-number { @apply m-0 text-[44px] leading-[1] tracking-[-.05em]; }
-#main .practice-quiz .result-number span { color: var(--rf-text-3); @apply text-[.5em] tracking-[0]; }
-#main .practice-quiz .result-copy p { @apply m-[6px_0_0]; color: var(--rf-text-2); @apply text-[13.5px]; }
+#main .practice-quiz .result-number span { @apply text-[var(--rf-text-3)]; @apply text-[.5em] tracking-[0]; }
+#main .practice-quiz .result-copy p { @apply m-[6px_0_0]; @apply text-[var(--rf-text-2)]; @apply text-[13.5px]; }
 #main .practice-quiz h2.section-title { @apply m-[30px_0_4px]; }
-#main .quiz-review .row { @apply items-start gap-[14px] p-[18px_2px]; border: 0; border-bottom: 1px solid var(--rf-rule); @apply rounded-none; background: transparent; }
-#main .quiz-review .row:last-child { border-bottom: 0; }
+#main .quiz-review .row { @apply items-start gap-[14px] p-[18px_2px]; @apply [border:0]; @apply [border-bottom:1px_solid_var(--rf-rule)]; @apply rounded-none; @apply [background:transparent]; }
+#main .quiz-review .row:last-child { @apply [border-bottom:0]; }
 #main .quiz-review .row h3 { @apply overflow-visible m-[2px_0_6px] text-[14.5px] leading-[1.45] whitespace-normal; }
-#main .quiz-review .row p { @apply overflow-visible m-0; color: var(--rf-text-2); @apply text-[13.5px] leading-[1.6] whitespace-normal; }
-#main .quiz-review .row .quiz-answer { @apply mb-[4px]; color: #dcdce1; }
-#main .quiz-mark { @apply grid; flex: none; @apply place-items-center w-[26px] h-[26px] rounded-[9px]; background: #7a343c; color: #ffe3e5; }
-#main .is-right > .quiz-mark { background: #2f6b4b; color: #e3ffee; }
+#main .quiz-review .row p { @apply overflow-visible m-0; @apply text-[var(--rf-text-2)]; @apply text-[13.5px] leading-[1.6] whitespace-normal; }
+#main .quiz-review .row .quiz-answer { @apply mb-[4px]; @apply text-[#dcdce1]; }
+#main .quiz-mark { @apply grid; @apply flex-[none]; @apply place-items-center w-[26px] h-[26px] rounded-[9px]; @apply [background:#7a343c]; @apply text-[#ffe3e5]; }
+#main .is-right > .quiz-mark { @apply [background:#2f6b4b]; @apply text-[#e3ffee]; }
 
-/* ---------- flashcards ---------- */
+/*  ---------- flashcards — the CSS gods demand this exact pile of bollocks ----------  */
 #main .practice-cards .recall-card { @apply min-h-[268px] p-[24px]! gap-[20px]; }
-#main .practice-cards .recall-card.revealed { background: var(--pane) !important; }
+#main .practice-cards .recall-card.revealed { @apply [background:var(--pane)]!; }
 #main .practice-cards .recall-top { @apply flex justify-between gap-[16px] w-full; }
-#main .practice-cards :is(.card-index, .card-place, .recall-card small) { color: var(--rf-text-2); font: 500 12.5px var(--font); @apply tracking-[0] opacity-[1]; }
-#main .practice-cards .card-index { color: #e6e6e9; }
-#main .practice-cards .card-place { @apply min-w-0; overflow-wrap: anywhere; @apply text-right; font-variant-numeric: tabular-nums; }
-#main .practice-cards .recall-card strong { @apply max-w-[34ch]; margin-block: auto; overflow-wrap: anywhere; font-size: clamp(22px, 2.6vw, 30px); @apply font-[650]; text-wrap: pretty; }
-#main .practice-cards .recall-card.revealed strong { @apply max-w-[52ch]; font-size: clamp(18px, 2vw, 22px); @apply font-[500] tracking-[-.015em] leading-[1.45]; }
+#main .practice-cards :is(.card-index, .card-place, .recall-card small) { @apply text-[var(--rf-text-2)]; @apply [font:500_12.5px_var(--font)]; @apply tracking-[0] opacity-[1]; }
+#main .practice-cards .card-index { @apply text-[#e6e6e9]; }
+#main .practice-cards .card-place { @apply min-w-0; @apply wrap-anywhere; @apply text-right; @apply [font-variant-numeric:tabular-nums]; }
+#main .practice-cards .recall-card strong { @apply max-w-[34ch]; @apply my-auto; @apply wrap-anywhere; @apply text-[clamp(22px,_2.6vw,_30px)]; @apply font-[650]; @apply text-pretty; }
+#main .practice-cards .recall-card.revealed strong { @apply max-w-[52ch]; @apply text-[clamp(18px,_2vw,_22px)]; @apply font-[500] tracking-[-.015em] leading-[1.45]; }
 #main .practice-cards .recall-controls { @apply mt-[10px]; }
-#main .practice-cards .rating-set { grid-template-columns: repeat(4, minmax(0, 1fr)); @apply gap-[8px] m-0; }
-#main .practice-cards .rating-set button { @apply flex items-center justify-center gap-[9px] min-h-[48px] rounded-[14px]!; background: #000 !important; color: #ededf0 !important; @apply text-[13.5px]; }
-#main .practice-cards .rating-set button span:not(.am-ripple)::before { content: ""; @apply inline-block w-[7px] h-[7px] mr-[9px] rounded-[50%]; background: var(--tone); vertical-align: 1px; }
+#main .practice-cards .rating-set { @apply grid-cols-[repeat(4,_minmax(0,_1fr))]; @apply gap-[8px] m-0; }
+#main .practice-cards .rating-set button { @apply flex items-center justify-center gap-[9px] min-h-[48px] rounded-[14px]!; @apply [background:#000]!; @apply text-[#ededf0]!; @apply text-[13.5px]; }
+#main .practice-cards .rating-set button span:not(.am-ripple)::before { @apply [content:""]; @apply inline-block w-[7px] h-[7px] mr-[9px] rounded-[50%]; @apply [background:var(--tone)]; @apply [vertical-align:1px]; }
 #main .practice-cards .recall-reveal { @apply flex justify-center gap-[10px] w-full min-h-[48px] rounded-[14px] text-[13.5px]; }
 #main :is([data-rate="Again"], [data-tone="Again"]) { --tone: #d9737d; }
 #main :is([data-rate="Hard"], [data-tone="Hard"]) { --tone: #d9a066; }
 #main :is([data-rate="Good"], [data-tone="Good"]) { --tone: #6dbb8f; }
 #main :is([data-rate="Easy"], [data-tone="Easy"]) { --tone: #a4a4a4; }
-#main .recall-controls kbd { @apply min-h-0 p-[1px_6px]; border: 0; @apply rounded-[6px]; background: var(--control-hover); box-shadow: none; color: #b4b4bc; font: 500 11px var(--font); }
-#main .practice-cards .recall-schedule { @apply m-[14px_2px_0]; color: var(--rf-text-2); @apply text-[12.5px]; }
+#main .recall-controls kbd { @apply min-h-0 p-[1px_6px]; @apply [border:0]; @apply rounded-[6px]; @apply [background:var(--control-hover)]; @apply [box-shadow:none]; @apply text-[#b4b4bc]; @apply [font:500_11px_var(--font)]; }
+#main .practice-cards .recall-schedule { @apply m-[14px_2px_0]; @apply text-[var(--rf-text-2)]; @apply text-[12.5px]; }
 @media (hover: none) { #main .recall-controls kbd { @apply hidden; } }
 
-#main .deck-done { @apply grid; grid-template-columns: minmax(0, 1fr) auto; @apply items-center gap-[22px] p-[26px] rounded-[18px]; background: var(--pane); box-shadow: none; }
-#main .deck-done h2 { @apply m-0; color: #f2f2f0; @apply text-[22px] font-[650] tracking-[-.025em]; }
-#main .deck-done p { @apply m-[5px_0_0]; color: var(--rf-text-2); @apply text-[13.5px]; }
-#main .deck-done .action { grid-area: 1 / 2; }
-#main .deck-tally { @apply grid; grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); @apply gap-[8px] m-0; }
-#main .deck-tally div { @apply p-[14px_16px] rounded-[14px]; background: transparent; }
-#main .deck-tally dt { color: var(--rf-text-2); @apply text-[12.5px]; }
-#main .deck-tally dt::before { content: ""; @apply inline-block w-[7px] h-[7px] mr-[8px] rounded-[50%]; background: var(--tone); vertical-align: 1px; }
-#main .deck-tally dd { @apply m-[4px_0_0]; color: #f2f2f0; @apply text-[24px] font-[600] tracking-[-.03em]; font-variant-numeric: tabular-nums; }
+#main .deck-done { @apply grid; @apply grid-cols-[minmax(0,_1fr)_auto]; @apply items-center gap-[22px] p-[26px] rounded-[18px]; @apply [background:var(--pane)]; @apply [box-shadow:none]; }
+#main .deck-done h2 { @apply m-0; @apply text-[#f2f2f0]; @apply text-[22px] font-[650] tracking-[-.025em]; }
+#main .deck-done p { @apply m-[5px_0_0]; @apply text-[var(--rf-text-2)]; @apply text-[13.5px]; }
+#main .deck-done .action { @apply [grid-area:1_/_2]; }
+#main .deck-tally { @apply grid; @apply col-[1_/_-1]; @apply grid-cols-[repeat(4,_minmax(0,_1fr))]; @apply gap-[8px] m-0; }
+#main .deck-tally div { @apply p-[14px_16px] rounded-[14px]; @apply [background:transparent]; }
+#main .deck-tally dt { @apply text-[var(--rf-text-2)]; @apply text-[12.5px]; }
+#main .deck-tally dt::before { @apply [content:""]; @apply inline-block w-[7px] h-[7px] mr-[8px] rounded-[50%]; @apply [background:var(--tone)]; @apply [vertical-align:1px]; }
+#main .deck-tally dd { @apply m-[4px_0_0]; @apply text-[#f2f2f0]; @apply text-[24px] font-[600] tracking-[-.03em]; @apply [font-variant-numeric:tabular-nums]; }
 
 #main .practice-cards > .section-title { @apply m-[38px_0_12px]; }
 #main .practice-cards #liveCardForm textarea { @apply min-h-[84px]; }
 #main .practice-cards .card-tools { @apply mt-[12px]; }
-#main .practice-cards .card-tools > summary { @apply m-[-14px_-16px] p-[14px_16px]; border-radius: inherit; }
-#main .practice-cards .card-tools > summary:hover { color: #fff; }
+#main .practice-cards .card-tools > summary { @apply m-[-14px_-16px] p-[14px_16px]; @apply rounded-[inherit]; }
+#main .practice-cards .card-tools > summary:hover { @apply text-[#fff]; }
 #main .practice-cards .card-tools .live-card-form { @apply mt-[26px]; }
 @media (min-width: 700px) {
-  #main .practice-cards #liveCardForm { @apply grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; @apply gap-[14px]; }
-  #main .practice-cards #liveCardForm .action { justify-self: start; @apply min-h-[42px]; }
+  #main .practice-cards #liveCardForm { @apply grid; @apply grid-cols-[repeat(2,_minmax(0,_1fr))]; @apply [align-items:end]; @apply gap-[14px]; }
+  #main .practice-cards #liveCardForm .action { @apply [justify-self:start]; @apply min-h-[42px]; }
 }
 
-/* ---------- mind map ---------- */
-#main .mindmap { grid-template-columns: repeat(6, minmax(0, 1fr)); @apply gap-[10px]; align-content: start; @apply min-h-0 m-[24px_0_0] p-0; border: 0; @apply rounded-none; background: transparent; box-shadow: none; }
-#main .mindmap .map-center { grid-column: 1 / -1; @apply min-h-0 p-[26px_24px]; color: #f7f7f5; @apply text-[24px] font-[650] tracking-[-.03em] text-center; }
-#main .mindmap .map-center small { color: var(--rf-text-2); @apply text-[13.5px] font-[400] opacity-[1]; }
-#main .mindmap .map-node { grid-column: span 2; @apply items-start justify-start min-h-[104px] m-0 p-[18px] gap-[6px] text-left; }
-#main .mindmap .map-node.wide { grid-column: span 3; }
-#main .mindmap .map-node strong { color: #ededf0; @apply text-[14.5px] font-[600]; }
-#main .mindmap .map-node:nth-child(n) small { max-width: none; color: var(--rf-text-2); @apply text-[12.5px] leading-[1.5]; }
-#main .mindmap .map-node.selected:nth-child(n) small { color: #cfcfd5; }
+/*  ---------- mind map — honestly a bit of a bodge, but it's our bodge ----------  */
+#main .mindmap { @apply grid-cols-[repeat(6,_minmax(0,_1fr))]; @apply gap-[10px]; @apply [align-content:start]; @apply min-h-0 m-[24px_0_0] p-0; @apply [border:0]; @apply rounded-none; @apply [background:transparent]; @apply [box-shadow:none]; }
+#main .mindmap .map-center { @apply col-[1_/_-1]; @apply min-h-0 p-[26px_24px]; @apply text-[#f7f7f5]; @apply text-[24px] font-[650] tracking-[-.03em] text-center; }
+#main .mindmap .map-center small { @apply text-[var(--rf-text-2)]; @apply text-[13.5px] font-[400] opacity-[1]; }
+#main .mindmap .map-node { @apply col-[span_2]; @apply items-start justify-start min-h-[104px] m-0 p-[18px] gap-[6px] text-left; }
+#main .mindmap .map-node.wide { @apply col-[span_3]; }
+#main .mindmap .map-node strong { @apply text-[#ededf0]; @apply text-[14.5px] font-[600]; }
+#main .mindmap .map-node:nth-child(n) small { @apply max-w-none; @apply text-[var(--rf-text-2)]; @apply text-[12.5px] leading-[1.5]; }
+#main .mindmap .map-node.selected:nth-child(n) small { @apply text-[#cfcfd5]; }
 #main .map-actions { @apply justify-end; }
-#main .map-detail { @apply flex items-center justify-between gap-[24px] m-[10px_0_0] p-[20px_22px] rounded-[18px]; background: var(--pane); box-shadow: none; }
+#main .map-detail { @apply flex items-center justify-between gap-[24px] m-[10px_0_0] p-[20px_22px] rounded-[18px]; @apply [background:var(--pane)]; @apply [box-shadow:none]; }
 #main .map-detail-copy { @apply min-w-0; }
-#main .map-detail .map-progress { color: var(--rf-text-3); font: 500 12px var(--font); font-variant-numeric: tabular-nums; }
-#main .map-detail strong { @apply block m-[4px_0]; color: #f2f2f0; @apply text-[17px] font-[600] tracking-[-.02em]; }
-#main .map-detail p { @apply max-w-[68ch] m-0; color: #cfcfd5; @apply text-[14px] leading-[1.6]; }
-#main .map-detail .studio-actions { flex: none; }
+#main .map-detail .map-progress { @apply text-[var(--rf-text-3)]; @apply [font:500_12px_var(--font)]; @apply [font-variant-numeric:tabular-nums]; }
+#main .map-detail strong { @apply block m-[4px_0]; @apply text-[#f2f2f0]; @apply text-[17px] font-[600] tracking-[-.02em]; }
+#main .map-detail p { @apply max-w-[68ch] m-0; @apply text-[#cfcfd5]; @apply text-[14px] leading-[1.6]; }
+#main .map-detail .studio-actions { @apply flex-[none]; }
 #app #main .studio-markmap { @apply mt-[10px]; }
-#main .studio-markmap-head { @apply p-[18px_20px_0]; border: 0; background: transparent; }
-#main .studio-markmap-head strong { color: #f2f2f0; @apply text-[14.5px] font-[600]; }
-#main .studio-markmap-head small { color: var(--rf-text-3); @apply text-[12px]; }
+#main .studio-markmap-head { @apply p-[18px_20px_0]; @apply [border:0]; @apply [background:transparent]; }
+#main .studio-markmap-head strong { @apply text-[#f2f2f0]; @apply text-[14.5px] font-[600]; }
+#main .studio-markmap-head small { @apply text-[var(--rf-text-3)]; @apply text-[12px]; }
 #main .studio-markmap-tools .action { @apply min-h-[34px] p-[7px_12px] text-[12px]; }
-#main .studio-markmap-canvas { @apply min-h-0; background: transparent; }
+#main .studio-markmap-canvas { @apply min-h-0; @apply [background:transparent]; }
 #main .studio-markmap-canvas svg { @apply h-[340px]; }
 #main .studio-markmap-canvas .markmap { --mm-text: #e6e6e9; --mm-toggle-bg: #ffffff11; }
 
-/* ---------- learning ---------- */
-#main .learning-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 360px); @apply gap-[12px]; max-width: none; }
-#main :is(.learning-insights, .learning-side) { @apply grid; align-content: start; @apply gap-[12px] min-w-0; }
+/*  ---------- learning — yes it's ugly, no I'm not rewriting it today ----------  */
+#main .learning-grid { @apply grid-cols-[minmax(0,_1fr)_minmax(0,_360px)]; @apply gap-[12px]; @apply max-w-none; }
+#main :is(.learning-insights, .learning-side) { @apply grid; @apply [align-content:start]; @apply gap-[12px] min-w-0; }
 #main .learning-section { @apply m-0 p-[22px]; }
 #main .learning-panel { @apply p-[22px]; }
-#main .learning-panel > h2, #main .learning-section-head h2, #main .learning-start h2 { color: #f2f2f0; @apply text-[15.5px] font-[600] tracking-[-.015em]; }
-#main .learning-section-head span { color: var(--rf-text-2); @apply text-[12.5px]; }
-#main .learning-empty { color: var(--rf-text-2); @apply text-[13.5px]; }
+#main .learning-panel > h2, #main .learning-section-head h2, #main .learning-start h2 { @apply text-[#f2f2f0]; @apply text-[15.5px] font-[600] tracking-[-.015em]; }
+#main .learning-section-head span { @apply text-[var(--rf-text-2)]; @apply text-[12.5px]; }
+#main .learning-empty { @apply text-[var(--rf-text-2)]; @apply text-[13.5px]; }
 #main .learning-start h2 { @apply m-[0_0_6px]; }
 #main .learning-start .studio-actions { @apply flex flex-wrap gap-[8px] mt-[18px]; }
 #main .activity-goal { @apply mb-[12px]; }
-#main .activity-goal strong { color: #f7f7f5; @apply text-[32px] font-[650] leading-[1]; font-variant-numeric: tabular-nums; }
-#main .activity-goal span { color: var(--rf-text-2); @apply text-[13px]; }
+#main .activity-goal strong { @apply text-[#f7f7f5]; @apply text-[32px] font-[650] leading-[1]; @apply [font-variant-numeric:tabular-nums]; }
+#main .activity-goal span { @apply text-[var(--rf-text-2)]; @apply text-[13px]; }
 #main .learning-activity .learning-empty { @apply mt-[16px]; }
-#main .mastery-track { @apply h-[5px]; background: var(--control-hover); }
-#main .mastery-track i { background: #d8d8d8; transition: width .5s var(--glide); }
+#main .mastery-track { @apply h-[5px]; @apply [background:var(--control-hover)]; }
+#main .mastery-track i { @apply [background:#d8d8d8]; @apply [transition:width_.5s_var(--glide)]; }
 #main .mastery-row + .mastery-row { @apply mt-[18px]; }
 #main .mastery-top { @apply mb-[8px] text-[13.5px]; }
-#main .mastery-top span { color: var(--rf-text-2); @apply text-[12.5px]; font-variant-numeric: tabular-nums; }
+#main .mastery-top span { @apply text-[var(--rf-text-2)]; @apply text-[12.5px]; @apply [font-variant-numeric:tabular-nums]; }
 #main .activity-days { @apply gap-[6px] h-[112px] mt-[22px]; }
-#main .activity-day { @apply gap-[8px] p-0; border: 0; @apply rounded-none; background: transparent; }
-#main .activity-day i { @apply min-h-[4px] rounded-[5px]; background: var(--control-hover); }
-#main .activity-day.active i { background: #5c5c5c; }
-#main .activity-day.active.is-today i { background: #d8d8d8; }
-#main .activity-day small { font-variant-numeric: tabular-nums; }
-#main .activity-day.is-today small { color: #fff; }
-#main .weak-chip { @apply p-[8px_12px]; border: 0; @apply rounded-[10px]; background: transparent; color: #e6e6e9; @apply text-[13px]; }
-#main .learning-recommendations { @apply gap-[10px]; color: #dcdce1; @apply text-[13.5px]; }
-#main .learning-recommendations li::marker { color: var(--rf-text-3); }
-#main .learning-event { @apply p-[13px_0]; border-bottom-color: var(--rf-rule); }
+#main .activity-day { @apply gap-[8px] p-0; @apply [border:0]; @apply rounded-none; @apply [background:transparent]; }
+#main .activity-day i { @apply min-h-[4px] rounded-[5px]; @apply [background:var(--control-hover)]; }
+#main .activity-day.active i { @apply [background:#5c5c5c]; }
+#main .activity-day.active.is-today i { @apply [background:#d8d8d8]; }
+#main .activity-day small { @apply [font-variant-numeric:tabular-nums]; }
+#main .activity-day.is-today small { @apply text-[#fff]; }
+#main .weak-chip { @apply p-[8px_12px]; @apply [border:0]; @apply rounded-[10px]; @apply [background:transparent]; @apply text-[#e6e6e9]; @apply text-[13px]; }
+#main .learning-recommendations { @apply gap-[10px]; @apply text-[#dcdce1]; @apply text-[13.5px]; }
+#main .learning-recommendations li::marker { @apply text-[var(--rf-text-3)]; }
+#main .learning-event { @apply p-[13px_0]; @apply border-b-[var(--rf-rule)]; }
 #main .learning-event:first-child { @apply pt-0; }
-#main .learning-event-kind { flex-basis: 76px; color: var(--rf-text-2); @apply text-[12.5px] font-[500]; }
+#main .learning-event-kind { @apply basis-[76px]; @apply text-[var(--rf-text-2)]; @apply text-[12.5px] font-[500]; }
 #main .learning-event-copy strong { @apply text-[13.5px]; }
-#main .learning-event-copy small, #main .learning-event-meta { color: var(--rf-text-2); @apply text-[12.5px]; }
-#main .focus-clock { @apply block m-[2px_0_12px]; color: var(--rf-text-2); @apply text-[46px] font-[600] leading-[1] tracking-[-.045em]; font-variant-numeric: tabular-nums; transition: color .4s; }
-#main .learning-focus.is-running .focus-clock { color: #fff; }
+#main .learning-event-copy small, #main .learning-event-meta { @apply text-[var(--rf-text-2)]; @apply text-[12.5px]; }
+#main .focus-clock { @apply block m-[2px_0_12px]; @apply text-[var(--rf-text-2)]; @apply text-[46px] font-[600] leading-[1] tracking-[-.045em]; @apply [font-variant-numeric:tabular-nums]; @apply [transition:color_.4s]; }
+#main .learning-focus.is-running .focus-clock { @apply text-[#fff]; }
 #main .learning-focus .action { @apply w-full mt-[16px] justify-center; }
-#main .learning-clear { justify-self: start; }
+#main .learning-clear { @apply [justify-self:start]; }
 
-@media (max-width: 1100px) { #main .learning-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1100px) { #main .learning-grid { @apply grid-cols-[minmax(0,_1fr)]; } }
 @media (max-width: 860px) {
-  #main .mindmap .map-node:nth-child(n) { grid-column: span 3; }
-  #main .mindmap .map-node:last-child:nth-child(even) { grid-column: 1 / -1; }
+  #main .mindmap .map-node:nth-child(n) { @apply col-[span_3]; }
+  #main .mindmap .map-node:last-child:nth-child(even) { @apply col-[1_/_-1]; }
 }
 @media (max-width: 560px) {
   #main .practice-empty { @apply items-start gap-[14px] p-[20px_18px]; }
@@ -173,38 +173,38 @@
   #main .practice-quiz .result-panel .action { @apply w-full m-0; }
   #main .practice-cards .recall-card { @apply min-h-[240px] p-[20px]!; }
   #main .practice-cards .rating-set { @apply gap-[6px]; }
-  #main .practice-cards .rating-set button { padding-inline: 4px; }
+  #main .practice-cards .rating-set button { @apply px-[4px]; }
   #main .practice-cards .rating-set button span:not(.am-ripple)::before { @apply mr-[6px]; }
-  #main .deck-done { grid-template-columns: minmax(0, 1fr); @apply p-[20px]; }
-  #main .deck-done .action { grid-area: auto; }
-  #main .deck-tally { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #main .deck-done { @apply grid-cols-[minmax(0,_1fr)]; @apply p-[20px]; }
+  #main .deck-done .action { @apply [grid-area:auto]; }
+  #main .deck-tally { @apply grid-cols-[repeat(2,_minmax(0,_1fr))]; }
   #main .mindmap { @apply flex flex-col gap-[8px]; }
   #main .mindmap .map-center { @apply p-[22px_18px] text-[21px]; }
   #main .mindmap .map-node { @apply min-h-0 p-[16px]; }
   #main .map-detail { @apply flex-col items-stretch gap-[16px] p-[18px]; }
-  #main .map-detail .studio-actions { @apply grid; grid-template-columns: 1fr 1fr; @apply gap-[8px]; }
+  #main .map-detail .studio-actions { @apply grid; @apply grid-cols-[1fr_1fr]; @apply gap-[8px]; }
   #main .studio-markmap-canvas svg { @apply h-[280px]; }
   #main :is(.learning-section, .learning-panel) { @apply p-[18px]; }
   #main .activity-days { @apply gap-[4px]; }
-  #main .learning-event { @apply grid; grid-template-columns: minmax(0, 1fr) auto; @apply gap-[4px_12px]; }
-  #main .learning-event-copy { grid-column: 1 / -1; }
-  #main .learning-event-meta { grid-area: 1 / 2; }
+  #main .learning-event { @apply grid; @apply grid-cols-[minmax(0,_1fr)_auto]; @apply gap-[4px_12px]; }
+  #main .learning-event-copy { @apply col-[1_/_-1]; }
+  #main .learning-event-meta { @apply [grid-area:1_/_2]; }
 }
 
-/* ---------- motion ---------- */
+/*  ---------- motion — this shit is load-bearing, apparently ----------  */
 @keyframes practice-turn { from { opacity: 0; transform: translateX(18px); } }
 @keyframes practice-sheen { from { background-position: 110% 0; } to { background-position: -110% 0; } }
 @keyframes practice-ring { from { --ring: 0; } }
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.optical-still, .perf-lite) #main:not(.is-entering) .is-next:is(.quiz-prompt, .recall-card, .result-panel) { animation: practice-turn .4s var(--glide) both; }
-  html:not(.optical-still, .perf-lite) #main:not(.is-entering) .option-list.is-next > .option { animation: practice-turn .4s var(--glide) both; }
-  html:not(.optical-still, .perf-lite) #main .option-list.is-next > :nth-child(2) { animation-delay: 45ms; }
-  html:not(.optical-still, .perf-lite) #main .option-list.is-next > :nth-child(3) { animation-delay: 90ms; }
-  html:not(.optical-still, .perf-lite) #main .option-list.is-next > :nth-child(n+4) { animation-delay: 135ms; }
-  html:not(.optical-still, .perf-lite) #main:not(.is-entering) .map-detail.is-next .map-detail-copy > * { animation: gl-rise .4s var(--glide) both; }
-  html:not(.optical-still, .perf-lite) #main .practice-loading i { animation: practice-sheen 1.7s linear infinite; }
-  html:not(.optical-still, .perf-lite) #main .practice-loading i:nth-of-type(even) { animation-delay: -.25s; }
-  html:not(.optical-still, .perf-lite) #main :is(.is-next .result-ring, .rating-set, .deck-done) { animation: gl-rise .35s var(--glide) both; }
-  html:not(.optical-still, .perf-lite) #main .is-next .result-ring::before, html:not(.optical-still, .perf-lite) #main.is-entering .result-ring { animation: practice-ring 1s var(--glide) both; }
-  html:not(.optical-still, .perf-lite) #main.is-entering .mindmap > * { animation: gl-rise .5s var(--glide) calc(120ms + var(--since, 0ms)) both; }
+  html:not(.optical-still, .perf-lite) #main:not(.is-entering) .is-next:is(.quiz-prompt, .recall-card, .result-panel) { @apply animate-[practice-turn_.4s_var(--glide)_both]; }
+  html:not(.optical-still, .perf-lite) #main:not(.is-entering) .option-list.is-next > .option { @apply animate-[practice-turn_.4s_var(--glide)_both]; }
+  html:not(.optical-still, .perf-lite) #main .option-list.is-next > :nth-child(2) { @apply [animation-delay:45ms]; }
+  html:not(.optical-still, .perf-lite) #main .option-list.is-next > :nth-child(3) { @apply [animation-delay:90ms]; }
+  html:not(.optical-still, .perf-lite) #main .option-list.is-next > :nth-child(n+4) { @apply [animation-delay:135ms]; }
+  html:not(.optical-still, .perf-lite) #main:not(.is-entering) .map-detail.is-next .map-detail-copy > * { @apply animate-[gl-rise_.4s_var(--glide)_both]; }
+  html:not(.optical-still, .perf-lite) #main .practice-loading i { @apply animate-[practice-sheen_1.7s_linear_infinite]; }
+  html:not(.optical-still, .perf-lite) #main .practice-loading i:nth-of-type(even) { @apply [animation-delay:-.25s]; }
+  html:not(.optical-still, .perf-lite) #main :is(.is-next .result-ring, .rating-set, .deck-done) { @apply animate-[gl-rise_.35s_var(--glide)_both]; }
+  html:not(.optical-still, .perf-lite) #main .is-next .result-ring::before, html:not(.optical-still, .perf-lite) #main.is-entering .result-ring { @apply animate-[practice-ring_1s_var(--glide)_both]; }
+  html:not(.optical-still, .perf-lite) #main.is-entering .mindmap > * { @apply animate-[gl-rise_.5s_var(--glide)_calc(120ms_+_var(--since,_0ms))_both]; }
 }

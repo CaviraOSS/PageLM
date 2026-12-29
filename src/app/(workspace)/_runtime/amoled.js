@@ -17,7 +17,7 @@
     return '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
   }
 
-  /* ---------- settings: icons + roving keyboard tabs ---------- */
+  /* ---------- settings: icons + keyboard tabs that don't trap your arse ---------- */
   function enhance_settings() {
     const dialog = document.getElementById('dialog');
     if (!dialog || dialog.dataset.dialog !== 'settings') return;
@@ -120,7 +120,7 @@
     }
   }
 
-  /* ---------- chat: Important Topics rail ---------- */
+  /* ---------- chat: the Important Topics rail ---------- */
   function lesson_topics(lesson) {
     if (!lesson) return [];
     const found = [];
@@ -262,7 +262,8 @@
 
   /* ======================================================================
      Catalog enhancements: motion 04 / 07 / 14 / 15 + component patterns.
-     Every helper is idempotent because the observer calls enhance() often.
+     Everything here has to be idempotent because the observer calls enhance()
+     constantly. Run twice without guards and the DOM turns into a shitshow.
      ====================================================================== */
 
   const EYE_OPEN = '<svg viewBox="0 0 16 16"><path d="M1.5 8s2.4-4.2 6.5-4.2S14.5 8 14.5 8s-2.4 4.2-6.5 4.2S1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="1.9"/></svg>';
@@ -310,7 +311,7 @@
     return Math.abs(hash).toString(36) + '-' + value.length;
   }
 
-  /* ---------- motion 04 / E2: measured sliding thumb on segmented controls ---------- */
+  /* ---------- motion 04 / E2: the sliding thumb on segmented controls ---------- */
   function position_segment(seg, instant) {
     if (!seg || !seg.isConnected) return;
     const thumb = seg.querySelector(':scope > .am-thumb');
@@ -394,7 +395,7 @@
     });
   }
 
-  /* ---------- E15 / E16: settings field extras ---------- */
+  /* ---------- E15 / E16: extra settings field bits and bobs ---------- */
   function enhance_settings_fields(dialog) {
     const key = dialog.querySelector('#liveSetupApiKey');
     if (key) {
@@ -551,7 +552,7 @@
     decorate_results();
   }
 
-  /* ---------- F3 / F12 / F14 / F15 / F17 / F26 / F29 / F35: chat surfaces ---------- */
+  /* ---------- F3..F35: chat surfaces, bubbles, citations and all that bollocks ---------- */
   function enhance_source_lists() {
     document.querySelectorAll('.lesson-sources').forEach(list => {
       if (list.classList.contains('am-source-list')) return;
@@ -753,7 +754,7 @@
     });
   }
 
-  /* ---------- G4: flashcard flip + keyboard shortcuts ---------- */
+  /* ---------- G4: card flip plus keyboard shortcuts, because mouse clicking is slow ---------- */
   function enhance_cards() {
     const shell = document.querySelector('#main .practice-shell');
     if (!shell) return;
@@ -768,7 +769,7 @@
     }
   }
 
-  /* ---------- G11 / G12: carousel transitions + real audio console ---------- */
+  /* ---------- G11 / G12: carousel motion and the actual audio console ---------- */
   function enhance_video() {
     const stage = document.querySelector('#main .video-stage');
     if (stage) stage.classList.add('am-carousel');
@@ -849,7 +850,7 @@
     });
   }
 
-  /* ---------- G15: companion dictation + read aloud (real Web Speech) ---------- */
+  /* ---------- G15: companion dictation and read-aloud with real Web Speech ---------- */
   function reset_speaking() {
     if (speaking_btn && speaking_btn.isConnected) {
       speaking_btn.setAttribute('aria-pressed', 'false');
@@ -967,7 +968,7 @@
     });
   }
 
-  /* ---------- motion 15: staggered real grids (studio, not home) ---------- */
+  /* ---------- motion 15: staggered grids for Studio. Keep this shit off Home. ---------- */
   function enhance_stagger() {
     const grids = Array.from(document.querySelectorAll('#main .tools-list:not([data-react-studio-grid]), #main .practice-lead:not([data-react-studio-grid])'));
     grids.forEach(grid => {
@@ -992,7 +993,7 @@
     });
   }
 
-  /* ---------- delegated interactions ---------- */
+  /* ---------- delegated click/interaction handlers ---------- */
   document.addEventListener('click', event => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;

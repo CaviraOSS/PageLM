@@ -1,0 +1,15 @@
+{
+  "id": "llmtr",
+  "name": "LLMTR",
+  "type": "text",
+  "description": "OpenAI-compatible chat models through LLMTR.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "LLMTR_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "LLMTR API key."
+    }
+  ]
+}

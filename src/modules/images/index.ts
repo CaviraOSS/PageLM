@@ -1,5 +1,6 @@
-import { read_json } from '../http.ts';
+import { read_json } from '../../providers/http.ts';
 import { normalize_provider, provider_custom_base, provider_settings } from '../llm/index.ts';
+import { provider_definition_for } from '../llm/registry.ts';
 
 type env = Record<string, string | undefined>;
 export type generated_image = { data: Uint8Array; mime: 'image/png' | 'image/jpeg' };
@@ -58,7 +59,7 @@ const decode_base64 = (value: string): generated_image => {
 
 const openai_image = async (provider: string, model: string, prompt: string, env: env, signal: AbortSignal) => {
   const settings = provider_settings(provider, env).settings;
-  if (settings.protocol !== 'openai' && provider !== 'leaflow' && provider !== 'openai') throw new Error('image provider unsupported');
+  if (provider_definition_for(provider)?.image?.adapter !== 'openai') throw new Error('image provider unsupported');
   const base = new URL(settings.address), local = loopback(base);
   const custom_http = provider_custom_base(provider, env);
   if (base.username || base.password || base.search || base.hash || (base.protocol !== 'https:' && !((settings.proxy || custom_http) && base.protocol === 'http:' && local))) throw new Error('invalid image url');
@@ -84,10 +85,12 @@ const openai_image = async (provider: string, model: string, prompt: string, env
 
 const gemini_image = async (provider: string, model: string, prompt: string, env: env, signal: AbortSignal) => {
   const settings = provider_settings(provider, env).settings;
+  const endpoint = provider_definition_for(provider)?.image?.endpoint;
+  if (!endpoint) throw new Error('image provider unsupported');
   if (!settings.key) throw new Error('model credentials missing');
   const id = model.replace(/^models\//, '');
   if (!/^[a-zA-Z0-9._-]{1,120}$/.test(id)) throw new Error('invalid image model');
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(id)}:predict`;
+  const url = `${endpoint}/${encodeURIComponent(id)}:predict`;
   const response = await fetch(url, {
     method: 'POST', redirect: 'error', signal,
     headers: { 'content-type': 'application/json', 'x-goog-api-key': settings.key },
@@ -101,12 +104,10 @@ const gemini_image = async (provider: string, model: string, prompt: string, env
 
 export const image_adapter = (provider: string, env: env = process.env): 'openai' | 'gemini' | null => {
   const id = normalize_provider(provider);
-  if (id === 'gemini') return 'gemini';
-  try {
-    const settings = provider_settings(id, env).settings;
-    if (id === 'leaflow' || id === 'openai' || settings.protocol === 'openai') return 'openai';
-  } catch {}
-  return null;
+  const definition = provider_definition_for(id);
+  if (!definition) return null;
+  try { definition.settings(env); } catch { return null; }
+  return definition.image?.adapter ?? null;
 };
 
 export const generate_image_with = async (provider: string, model: string, prompt: string, env: env = process.env, abort?: AbortSignal): Promise<generated_image> => {
@@ -124,6 +125,7 @@ export const generate_image_with = async (provider: string, model: string, promp
 };
 
 export const illustration = async (prompt: string, env: env = process.env, abort?: AbortSignal): Promise<generated_image | null> => {
-  if (!env.LEAFLOW_API_KEY || confirms_off(env)) return null;
-  return generate_image_with('leaflow', env.LEAFLOW_IMAGE_MODEL || 'qwen-image-2.1-turbo', prompt, env, abort);
+  const definition = provider_definition_for('leaflow'), image = definition?.image;
+  if (!definition || !image?.default_model || !definition.settings(env).key || confirms_off(env)) return null;
+  return generate_image_with('leaflow', (image.model_env && env[image.model_env]) || image.default_model, prompt, env, abort);
 };

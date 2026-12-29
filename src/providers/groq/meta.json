@@ -1,0 +1,15 @@
+{
+  "id": "groq",
+  "name": "GROQ",
+  "type": "text",
+  "description": "OpenAI-compatible chat models through GROQ.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "GROQ_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "GROQ API key."
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "atlara",
+  "name": "Atlara",
+  "type": "text",
+  "description": "OpenAI-compatible chat models through Atlara.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "ATLARA_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Atlara API key."
+    }
+  ]
+}

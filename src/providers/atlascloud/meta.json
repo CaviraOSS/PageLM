@@ -1,0 +1,15 @@
+{
+  "id": "atlascloud",
+  "name": "Atlascloud",
+  "type": "text",
+  "description": "OpenAI-compatible chat models through Atlascloud.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "ATLASCLOUD_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Atlascloud API key."
+    }
+  ]
+}

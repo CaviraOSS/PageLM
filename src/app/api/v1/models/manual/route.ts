@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { allowed, read_body, reply } from '../../../../../modules/next/http.ts';
-import { ModelError, add_manual_model, remove_manual_model } from '../../../../../providers/llm/models.ts';
+import { ModelError, add_manual_model, remove_manual_model } from '../../../../../modules/llm/models.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

@@ -1,5 +1,5 @@
-import { generate_with } from '../../providers/llm/index.ts';
-import { run_text_task, type routing_attempt } from '../../providers/llm/task-router.ts';
+import { generate_with } from '../../modules/llm/index.ts';
+import { run_text_task, type routing_attempt } from '../../modules/llm/task-router.ts';
 
 type env = Record<string, string | undefined>;
 type history = { role: string; content: string }[];

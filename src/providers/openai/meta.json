@@ -1,0 +1,15 @@
+{
+  "id": "openai",
+  "name": "OpenAI",
+  "type": "text",
+  "description": "OpenAI chat and reasoning models.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "OPENAI_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "OpenAI API key."
+    }
+  ]
+}

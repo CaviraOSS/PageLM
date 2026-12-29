@@ -1,0 +1,15 @@
+{
+  "id": "leaflow",
+  "name": "Leaflow",
+  "type": "text",
+  "description": "Leaflow OpenAI-compatible chat, embeddings, and image generation.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "LEAFLOW_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Leaflow API key."
+    }
+  ]
+}

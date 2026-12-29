@@ -1,0 +1,15 @@
+{
+  "id": "martllm",
+  "name": "Martllm",
+  "type": "text",
+  "description": "OpenAI-compatible chat models through Martllm.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "MARTLLM_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Martllm API key."
+    }
+  ]
+}

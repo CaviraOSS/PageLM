@@ -1,0 +1,15 @@
+{
+  "id": "requesty",
+  "name": "Requesty",
+  "type": "text",
+  "description": "OpenAI-compatible model routing through Requesty.",
+  "models": [],
+  "secrets": [
+    {
+      "name": "REQUESTY_API_KEY",
+      "type": "string",
+      "required": true,
+      "description": "Requesty API key."
+    }
+  ]
+}

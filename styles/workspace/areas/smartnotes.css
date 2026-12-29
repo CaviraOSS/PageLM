@@ -1,59 +1,59 @@
 #main .smartnotes-shell { @apply grid min-w-0 gap-4; }
 #main #liveNotesForm {
   @apply grid min-w-0 items-start gap-4 m-0 p-0 border-0;
-  background: transparent;
-  box-shadow: none;
+  @apply [background:transparent];
+  @apply [box-shadow:none];
 }
 
 #main .smartnotes-shell :is(.sn-panel, details[data-saved-files="notes"]) {
   @apply min-w-0 rounded-[14px] border border-solid m-0;
-  background: var(--workspace-surface);
-  border-color: var(--workspace-edge);
+  @apply [background:var(--workspace-surface)];
+  @apply border-[var(--workspace-edge)];
 }
 #main .smartnotes-shell .sn-panel { @apply grid gap-4 p-4; }
 #main .smartnotes-shell :is(.sn-panel h2, label[for="notesEditor"]) {
   @apply m-0 text-[15px] font-[650];
-  color: var(--ink);
+  @apply text-[var(--ink)];
 }
 #main #liveNotesForm .sn-choices { @apply min-w-0 m-0 p-0 border-0; }
 #main .sn-segment {
   @apply grid grid-cols-3 gap-1 rounded-[10px] p-1;
-  background: var(--workspace-control);
-  border: 1px solid var(--workspace-edge);
+  @apply [background:var(--workspace-control)];
+  @apply [border:1px_solid_var(--workspace-edge)];
 }
 #main .sn-segment label { @apply block min-w-0 m-0; }
 #main .sn-segment span {
   @apply flex min-h-[38px] items-center justify-center gap-1.5 rounded-[7px] px-1 text-[12px] font-[650] cursor-pointer;
-  border: 1px solid transparent;
-  color: #bcbcc5;
+  @apply [border:1px_solid_transparent];
+  @apply text-[#bcbcc5];
 }
-#main .sn-segment input:not(:disabled) + span:hover { background: var(--workspace-control); color: var(--ink); }
+#main .sn-segment input:not(:disabled) + span:hover { @apply [background:var(--workspace-control)]; @apply text-[var(--ink)]; }
 #main .sn-segment input:checked + span {
-  background: #111827;
-  border-color: #405577;
-  color: #fff;
+  @apply [background:#111827];
+  @apply border-[#405577];
+  @apply text-[#fff];
 }
-#main .sn-segment input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-#main .sn-segment input:disabled + span { opacity: .65; cursor: default; }
+#main .sn-segment input:focus-visible + span { @apply [outline:2px_solid_var(--focus-ring)]; @apply [outline-offset:-2px]; }
+#main .sn-segment input:disabled + span { @apply opacity-[.65]; @apply cursor-default; }
 #main .sn-segment svg { @apply shrink-0; }
 
 #main #liveNotesForm :is(.sn-field, .sn-check, .sn-editor > label) {
   @apply min-w-0 text-[13px] font-[600];
-  color: #dddde2;
+  @apply text-[#dddde2];
 }
 #main #liveNotesForm .sn-field :is(input, select) {
   @apply w-full min-w-0 min-h-[42px];
-  background-color: var(--workspace-control);
+  @apply bg-[var(--workspace-control)];
 }
 #main #liveNotesForm .sn-check {
   @apply flex min-h-[42px] items-center gap-2;
-  min-width: max-content;
+  @apply min-w-[max-content];
 }
-#main #liveNotesForm .sn-check input { flex: none; }
-#main #liveNotesForm .sn-hint { @apply m-0 text-[13px]; color: #adadb6; }
+#main #liveNotesForm .sn-check input { @apply flex-[none]; }
+#main #liveNotesForm .sn-hint { @apply m-0 text-[13px]; @apply text-[#adadb6]; }
 #main #liveNotesForm .sn-guide {
   @apply grid min-w-0 gap-2 m-0 p-0 pt-3 border-0;
-  border-top: 1px solid var(--workspace-edge);
+  @apply [border-top:1px_solid_var(--workspace-edge)];
 }
 #main #liveNotesForm .sn-guide-fields { @apply grid min-w-0 grid-cols-2 gap-3; }
 #main #liveNotesForm .sn-guide-fields .sn-field { @apply grid content-start gap-1.5 m-0; }
@@ -61,84 +61,84 @@
 #main .smartnotes-shell .sn-editor { @apply grid min-w-0 gap-2; }
 #main .smartnotes-shell #notesEditor {
   @apply w-full min-w-0 min-h-[116px] rounded-[10px] px-3 py-3 text-[14px] leading-[1.5];
-  background: var(--workspace-control);
-  border-color: var(--workspace-button-edge);
+  @apply [background:var(--workspace-control)];
+  @apply border-[var(--workspace-button-edge)];
 }
-#main .smartnotes-shell #notesEditor:focus-visible { border-color: var(--focus-ring); }
+#main .smartnotes-shell #notesEditor:focus-visible { @apply border-[var(--focus-ring)]; }
 
 #main #liveNotesForm .notes-style-preview {
   @apply grid min-w-0 gap-3 rounded-[10px] p-3;
-  grid-template-columns: 1fr;
-  background: var(--workspace-control);
-  border-color: var(--workspace-edge);
+  @apply grid-cols-[1fr];
+  @apply [background:var(--workspace-control)];
+  @apply border-[var(--workspace-edge)];
 }
-#main #liveNotesForm .notes-style-preview-copy { grid-column: auto; }
+#main #liveNotesForm .notes-style-preview-copy { @apply col-[auto]; }
 #main #liveNotesForm .notes-style-preview-top strong { @apply text-[14px]; }
-#main #liveNotesForm .notes-style-preview-copy p { @apply text-[13px]; color: #adadb6; }
+#main #liveNotesForm .notes-style-preview-copy p { @apply text-[13px]; @apply text-[#adadb6]; }
 #main #liveNotesForm .notes-style-pages {
   @apply justify-center gap-2 py-2 order-first;
 }
 #main #liveNotesForm .notes-style-pages .notes-style-page {
-  width: min(35%, 118px);
-  border-radius: 5px;
-  box-shadow: 0 6px 12px #0007;
+  @apply w-[min(35%,_118px)];
+  @apply rounded-[5px];
+  @apply [box-shadow:0_6px_12px_#0007];
 }
 #main #liveNotesForm .sn-preview-foot {
   @apply flex min-w-0 items-center gap-3 flex-wrap;
 }
-#main #liveNotesForm .sn-preview-foot small { @apply flex-1 min-w-[14ch] text-[12px]; color: #adadb6; }
-#main #liveNotesForm .sn-catalog .notes-style-shell { background: var(--workspace-surface); }
-#main #liveNotesForm .sn-catalog :is(.notes-style-control, .notes-style-meta, .notes-style-group-title, .notes-style-desc) { color: #adadb6; }
+#main #liveNotesForm .sn-preview-foot small { @apply flex-1 min-w-[14ch] text-[12px]; @apply text-[#adadb6]; }
+#main #liveNotesForm .sn-catalog .notes-style-shell { @apply [background:var(--workspace-surface)]; }
+#main #liveNotesForm .sn-catalog :is(.notes-style-control, .notes-style-meta, .notes-style-group-title, .notes-style-desc) { @apply text-[#adadb6]; }
 
-#main #liveNotesForm .sn-appearance { container: sn-appearance / inline-size; }
+#main #liveNotesForm .sn-appearance { @apply [container:sn-appearance_/_inline-size]; }
 #main #liveNotesForm .sn-appearance h2 { @apply mb-1; }
 #main #liveNotesForm .sn-appearance-body { @apply grid min-w-0 gap-4; }
 #main #liveNotesForm .sn-appearance-fields {
   @apply grid min-w-0 grid-cols-2 content-start gap-3 m-0 p-0 border-0;
-  color: #dddde2;
+  @apply text-[#dddde2];
 }
 #main #liveNotesForm .sn-appearance-fields .sn-field { @apply grid content-start gap-1.5; }
 #main #liveNotesForm .sn-appearance-fields select { @apply m-0; }
-#main #liveNotesForm :is(.sn-accent, .sn-appearance-fields .sn-field:nth-of-type(3)) { grid-column: 1 / -1; }
+#main #liveNotesForm :is(.sn-accent, .sn-appearance-fields .sn-field:nth-of-type(3)) { @apply col-[1_/_-1]; }
 #main #liveNotesForm .sn-accent { @apply grid gap-1.5 text-[13px] font-[600]; }
 #main #liveNotesForm .sn-accent .sn-hint { @apply font-[400]; }
 #main #liveNotesForm .sn-swatch-row { @apply flex min-w-0 flex-wrap items-center gap-0.5; }
 #main #liveNotesForm .sn-swatch {
   @apply relative grid size-8 shrink-0 place-items-center rounded-full border border-solid p-0 cursor-pointer;
-  background: transparent;
-  border-color: transparent;
+  @apply [background:transparent];
+  @apply border-[transparent];
 }
 #main #liveNotesForm .sn-swatch::before {
-  content: "";
+  @apply [content:""];
   @apply size-5 rounded-full border border-solid;
-  border-color: #fff4;
-  background: var(--swatch);
+  @apply border-[#fff4];
+  @apply [background:var(--swatch)];
 }
-#main #liveNotesForm .sn-swatch:hover:not(:disabled) { border-color: var(--workspace-button-edge); }
-#main #liveNotesForm .sn-swatch[aria-pressed="true"] { border-color: var(--ink); }
+#main #liveNotesForm .sn-swatch:hover:not(:disabled) { @apply border-[var(--workspace-button-edge)]; }
+#main #liveNotesForm .sn-swatch[aria-pressed="true"] { @apply border-[var(--ink)]; }
 #main #liveNotesForm .sn-color-control { @apply block size-8 shrink-0 m-0; }
 #main #liveNotesForm .sn-color-control input {
   @apply block size-8 min-h-0 rounded-[8px] border border-solid m-0 p-[5px] cursor-pointer;
-  background: var(--workspace-control);
-  border-color: var(--workspace-button-edge);
+  @apply [background:var(--workspace-control)];
+  @apply border-[var(--workspace-button-edge)];
 }
-#main #liveNotesForm .sn-color-control input::-webkit-color-swatch-wrapper { padding: 0; }
-#main #liveNotesForm .sn-color-control input::-webkit-color-swatch { border: 1px solid #fff4; border-radius: 3px; }
-#main #liveNotesForm .sn-color-control input::-moz-color-swatch { border: 1px solid #fff4; border-radius: 3px; }
+#main #liveNotesForm .sn-color-control input::-webkit-color-swatch-wrapper { @apply [padding:0]; }
+#main #liveNotesForm .sn-color-control input::-webkit-color-swatch { @apply [border:1px_solid_#fff4]; @apply rounded-[3px]; }
+#main #liveNotesForm .sn-color-control input::-moz-color-swatch { @apply [border:1px_solid_#fff4]; @apply rounded-[3px]; }
 #main #liveNotesForm .sn-accent-default {
   @apply min-h-8 rounded-[7px] border border-solid px-2.5 text-[12px] font-[650] cursor-pointer;
-  background: transparent;
-  border-color: var(--workspace-button-edge);
-  color: inherit;
+  @apply [background:transparent];
+  @apply border-[var(--workspace-button-edge)];
+  @apply text-[inherit];
 }
-#main #liveNotesForm .sn-accent-default[aria-pressed="true"] { background: var(--workspace-control); border-color: #82828a; }
-#main #liveNotesForm .sn-appearance-fields :is(button, input, select):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-#main #liveNotesForm .sn-appearance-fields :is(button, input):disabled { opacity: .55; cursor: default; }
+#main #liveNotesForm .sn-accent-default[aria-pressed="true"] { @apply [background:var(--workspace-control)]; @apply border-[#82828a]; }
+#main #liveNotesForm .sn-appearance-fields :is(button, input, select):focus-visible { @apply [outline:2px_solid_var(--focus-ring)]; @apply [outline-offset:2px]; }
+#main #liveNotesForm .sn-appearance-fields :is(button, input):disabled { @apply opacity-[.55]; @apply cursor-default; }
 #main .sn-appearance-visual {
   @apply grid items-start self-start gap-2 min-w-0 rounded-[10px] border border-solid p-3 text-[12px];
-  background: var(--workspace-control);
-  border-color: var(--workspace-edge);
-  color: #adadb6;
+  @apply [background:var(--workspace-control)];
+  @apply border-[var(--workspace-edge)];
+  @apply text-[#adadb6];
 }
 #main .sn-appearance-sample {
   --sample-paper: #fff;
@@ -147,98 +147,98 @@
   --sample-tint: color-mix(in srgb, var(--sample-accent) 18%, var(--sample-paper));
   --sample-edge: color-mix(in srgb, var(--sample-ink) 24%, var(--sample-paper));
   @apply grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] content-start items-center gap-x-2 gap-y-1 rounded-[5px] border border-solid p-2.5 leading-[1.25];
-  color: var(--sample-ink);
-  background: var(--sample-paper);
-  border-color: var(--sample-edge);
+  @apply text-[var(--sample-ink)];
+  @apply [background:var(--sample-paper)];
+  @apply border-[var(--sample-edge)];
 }
 #main .sn-appearance-sample[data-paper="warm"] { --sample-paper: #f8f3e8; }
 #main .sn-appearance-sample[data-paper="mild-dark"] { --sample-paper: #242830; }
 #main .sn-appearance-sample[data-paper="dark"] { --sample-paper: #0f1115; }
 #main .sn-appearance-sample:is([data-paper="dark"], [data-paper="mild-dark"]) { --sample-ink: #f4f6fa; }
 #main .sn-sample-kicker { @apply text-[8px] font-[700] uppercase tracking-[.13em]; }
-#main #liveNotesForm .sn-appearance-sample > strong { @apply row-start-2 text-[14px] font-[700]; color: var(--sample-ink); }
+#main #liveNotesForm .sn-appearance-sample > strong { @apply row-start-2 text-[14px] font-[700]; @apply text-[var(--sample-ink)]; }
 #main .sn-sample-art {
   @apply relative col-start-2 row-span-3 row-start-1 self-stretch min-h-[62px] overflow-hidden rounded-[4px];
-  background: linear-gradient(140deg,var(--sample-tint),var(--sample-paper));
+  @apply [background:linear-gradient(140deg,var(--sample-tint),var(--sample-paper))];
 }
-#main .sn-sample-art::before,#main .sn-sample-art::after { content: ""; position: absolute; }
-#main .sn-sample-art::before { inset: 14% 22%; border: 2px solid var(--sample-detail); border-radius: 50%; }
-#main .sn-sample-art::after { inset: 23% 30%; border: 1px solid var(--sample-detail); border-radius: 50%; }
+#main .sn-sample-art::before,#main .sn-sample-art::after { @apply [content:""]; @apply absolute; }
+#main .sn-sample-art::before { @apply inset-[14%_22%]; @apply [border:2px_solid_var(--sample-detail)]; @apply rounded-[50%]; }
+#main .sn-sample-art::after { @apply inset-[23%_30%]; @apply [border:1px_solid_var(--sample-detail)]; @apply rounded-[50%]; }
 #main .sn-sample-card { @apply flex items-start gap-1.5 text-[9px] font-[600]; }
-#main .sn-sample-card i { @apply mt-0.5 h-5 w-0.5 shrink-0; background: var(--sample-detail); }
-#main #liveNotesForm .sn-sample-card small { @apply block text-[8px] font-[400]; color: color-mix(in srgb,var(--sample-ink) 77%,var(--sample-paper)); }
+#main .sn-sample-card i { @apply mt-0.5 h-5 w-0.5 shrink-0; @apply [background:var(--sample-detail)]; }
+#main #liveNotesForm .sn-sample-card small { @apply block text-[8px] font-[400]; @apply text-[color-mix(in_srgb,var(--sample-ink)_77%,var(--sample-paper))]; }
 #main .sn-appearance-sample[data-design="liquid-glass"] { @apply rounded-[8px]; }
-#main [data-design="liquid-glass"] .sn-sample-art { border-radius: 7px; }
+#main [data-design="liquid-glass"] .sn-sample-art { @apply rounded-[7px]; }
 #main [data-design="liquid-glass"] .sn-sample-art::before {
-  inset: 20% 9% -36%;
-  border: 8px solid color-mix(in srgb,var(--sample-accent) 55%,var(--sample-paper));
-  box-shadow: inset 0 0 0 2px var(--sample-edge), 0 -2px 0 var(--sample-edge);
+  @apply inset-[20%_9%_-36%];
+  @apply [border:8px_solid_color-mix(in_srgb,var(--sample-accent)_55%,var(--sample-paper))];
+  @apply [box-shadow:inset_0_0_0_2px_var(--sample-edge),_0_-2px_0_var(--sample-edge)];
 }
 #main [data-design="liquid-glass"] .sn-sample-art::after {
-  inset: 24% auto auto 43%;
-  width: 20px;
-  height: 20px;
-  background: linear-gradient(130deg,var(--sample-paper),var(--sample-accent));
-  border-color: var(--sample-edge);
+  @apply inset-[24%_auto_auto_43%];
+  @apply w-[20px];
+  @apply h-[20px];
+  @apply [background:linear-gradient(130deg,var(--sample-paper),var(--sample-accent))];
+  @apply border-[var(--sample-edge)];
 }
-#main .sn-appearance-sample[data-design="nothing"] { border-radius: 0; font-family: ui-monospace, monospace; }
-#main [data-design="nothing"] .sn-sample-art { border: 1px dashed var(--sample-edge); border-radius: 0; }
+#main .sn-appearance-sample[data-design="nothing"] { @apply rounded-[0]; @apply font-[ui-monospace,_monospace]; }
+#main [data-design="nothing"] .sn-sample-art { @apply [border:1px_dashed_var(--sample-edge)]; @apply rounded-[0]; }
 #main [data-design="nothing"] .sn-sample-art::before {
-  inset: 10% 15%;
-  border: 0;
-  border-radius: 0;
-  background: radial-gradient(circle,var(--sample-detail) 1px,transparent 1.6px) 0 0 / 5px 5px;
-  clip-path: polygon(0 0, 19% 0, 81% 65%, 81% 0, 100% 0, 100% 100%, 81% 100%, 19% 35%, 19% 100%, 0 100%);
+  @apply inset-[10%_15%];
+  @apply [border:0];
+  @apply rounded-[0];
+  @apply [background:radial-gradient(circle,var(--sample-detail)_1px,transparent_1.6px)_0_0_/_5px_5px];
+  @apply [clip-path:polygon(0_0,_19%_0,_81%_65%,_81%_0,_100%_0,_100%_100%,_81%_100%,_19%_35%,_19%_100%,_0_100%)];
 }
-#main [data-design="nothing"] .sn-sample-art::after { content: none; }
+#main [data-design="nothing"] .sn-sample-art::after { @apply [content:none]; }
 #main .sn-appearance-sample[data-design="material"] { @apply rounded-[9px]; }
-#main [data-design="material"] .sn-sample-art { border-radius: 12px; background: var(--sample-tint); }
+#main [data-design="material"] .sn-sample-art { @apply rounded-[12px]; @apply [background:var(--sample-tint)]; }
 #main [data-design="material"] .sn-sample-art::before {
-  inset: 20% 51% 20% 12%;
-  background: var(--sample-detail);
-  border: 0;
-  border-radius: 99px;
+  @apply inset-[20%_51%_20%_12%];
+  @apply [background:var(--sample-detail)];
+  @apply [border:0];
+  @apply rounded-[99px];
 }
-#main [data-design="material"] .sn-sample-art::after { inset: 20% 12% 20% 51%; border: 3px solid var(--sample-detail); border-radius: 50% 50% 50% 2px; }
+#main [data-design="material"] .sn-sample-art::after { @apply inset-[20%_12%_20%_51%]; @apply [border:3px_solid_var(--sample-detail)]; @apply rounded-[50%_50%_50%_2px]; }
 
 #main #liveNotesForm .sn-actions {
   @apply flex items-center justify-between flex-wrap gap-3 rounded-[12px] border border-solid px-4 py-3;
-  background: var(--workspace-surface);
-  border-color: var(--workspace-edge);
+  @apply [background:var(--workspace-surface)];
+  @apply border-[var(--workspace-edge)];
 }
-#main #liveNotesForm .sn-actions small { @apply text-[12px]; color: #adadb6; }
+#main #liveNotesForm .sn-actions small { @apply text-[12px]; @apply text-[#adadb6]; }
 #app #main #liveNotesForm .sn-actions > .action.primary {
   @apply min-h-[44px] px-5;
-  background: #d9e3ff !important;
-  border-color: #d9e3ff !important;
-  color: #14213d !important;
+  @apply [background:#d9e3ff]!;
+  @apply border-[#d9e3ff]!;
+  @apply text-[#14213d]!;
 }
-#app #main #liveNotesForm .sn-actions > .action.primary:hover:not(:disabled) { background: #f0f4ff !important; }
+#app #main #liveNotesForm .sn-actions > .action.primary:hover:not(:disabled) { @apply [background:#f0f4ff]!; }
 #main .smartnotes-shell .notes-result { @apply m-0; }
-#main .smartnotes-shell .notes-result.is-error { background: #2a151e; }
+#main .smartnotes-shell .notes-result.is-error { @apply [background:#2a151e]; }
 
 @container sn-appearance (min-width: 440px) {
-  #main #liveNotesForm .sn-appearance-body { grid-template-columns: minmax(0, 1fr) minmax(180px, 30%); }
+  #main #liveNotesForm .sn-appearance-body { @apply grid-cols-[minmax(0,_1fr)_minmax(180px,_30%)]; }
 }
 @container sn-appearance (min-width: 620px) {
-  #main #liveNotesForm .sn-appearance-fields { grid-template-columns: repeat(3,minmax(0,1fr)); }
-  #main #liveNotesForm .sn-appearance-fields .sn-field:nth-of-type(3) { grid-column: auto; }
+  #main #liveNotesForm .sn-appearance-fields { @apply grid-cols-[repeat(3,_minmax(0,_1fr))]; }
+  #main #liveNotesForm .sn-appearance-fields .sn-field:nth-of-type(3) { @apply col-[auto]; }
 }
 @media (min-width: 1000px) {
-  #main #liveNotesForm { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
-  #main .smartnotes-shell .sn-panel { @apply p-5; align-content: start; }
-  #main #liveNotesForm :is(.sn-catalog, .sn-appearance, .sn-actions, .notes-result) { grid-column: 1 / -1; }
+  #main #liveNotesForm { @apply grid-cols-[minmax(0,_1fr)_minmax(0,_1fr)]; @apply items-stretch; }
+  #main .smartnotes-shell .sn-panel { @apply p-5; @apply [align-content:start]; }
+  #main #liveNotesForm :is(.sn-catalog, .sn-appearance, .sn-actions, .notes-result) { @apply col-[1_/_-1]; }
 }
 @media (max-width: 465px) {
-  #main .sn-segment svg { display: none; }
-  #main #liveNotesForm .notes-style-preview:has(.notes-style-pages) { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+  #main .sn-segment svg { @apply hidden; }
+  #main #liveNotesForm .notes-style-preview:has(.notes-style-pages) { @apply grid-cols-[minmax(0,_.9fr)_minmax(0,_1.1fr)]; }
   #main #liveNotesForm .notes-style-pages { @apply self-center p-0 gap-1; }
-  #main #liveNotesForm .notes-style-pages .notes-style-page { width: calc((100% - 4px) / 2); }
+  #main #liveNotesForm .notes-style-pages .notes-style-page { @apply w-[calc((100%_-_4px)_/_2)]; }
   #main #liveNotesForm .sn-actions > button { @apply w-full justify-center; }
 }
 @media (forced-colors: active) {
-  #main .sn-segment input:checked + span { border-color: Highlight; color: LinkText; }
-  #main .sn-segment input:focus-visible + span { outline-color: Highlight; }
-  #main #liveNotesForm .sn-swatch::before { forced-color-adjust: none; }
-  #main #liveNotesForm .sn-swatch[aria-pressed="true"], #main #liveNotesForm .sn-accent-default[aria-pressed="true"] { border-color: Highlight; }
+  #main .sn-segment input:checked + span { @apply border-[Highlight]; @apply text-[LinkText]; }
+  #main .sn-segment input:focus-visible + span { @apply [outline-color:Highlight]; }
+  #main #liveNotesForm .sn-swatch::before { @apply [forced-color-adjust:none]; }
+  #main #liveNotesForm .sn-swatch[aria-pressed="true"], #main #liveNotesForm .sn-accent-default[aria-pressed="true"] { @apply border-[Highlight]; }
 }
