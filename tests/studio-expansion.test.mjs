@@ -29,10 +29,12 @@ test('podcast API supports formats, lengths and saved episode metadata', () => {
   assert.match(detail, /podcast_record\(session\.token, id\)/);
 });
 
-test('studio hub and expanded tools are wired in live.js', () => {
+test('studio hub is React-owned and expanded tools remain wired in live.js', () => {
   const live = read('public/workspace-preview/live.js');
+  const studio = read('src/app/workspace/StudioPage.tsx');
+  for (const needle of ['studioGroups', 'studioToolSearch', 'studioToolCount', 'data-studio-category']) assert.ok(studio.includes(needle), needle);
+  assert.match(live, /studioPageModel = /);
   for (const needle of [
-    'studio_groups', 'studioToolSearch', 'studioToolCount', 'data-studio-category',
     'podcast_styles_ui', 'podcast_lengths_ui', 'data-podcast-rate', 'data-podcast-copy-transcript',
     'data-podcast-download-transcript', 'podcastTranscriptSearch', 'podcastLibrarySearch',
     'data-open-podcast', '/podcast/${encodeURIComponent(id)}',

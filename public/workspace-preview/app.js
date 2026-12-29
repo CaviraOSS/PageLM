@@ -87,8 +87,8 @@ const defaultSources=[{id:'chem',name:'Chemical bonding.pdf',size:'Sample · PDF
 const copy=v=>JSON.parse(JSON.stringify(v));
 function stored(key,fallback){try{const v=JSON.parse(localStorage.getItem('pagelm-access-'+key)||'null');return v??copy(fallback)}catch{return copy(fallback)}}
 let prefs={layout:'workspace',material:'dither',intensity:80,color:'blue',motion:true,focus:false,...stored('prefs',{})};
-// Material one is always the initial selection. Other preferences persist.
-prefs.material='dither';
+// Default to ordered dither, but preserve the user's selected material.
+if(!['dither','glass','grain','hybrid'].includes(prefs.material))prefs.material='dither';
 if(!prefs.workspaceLayoutSeen){prefs.layout='workspace';prefs.workspaceLayoutSeen=true}
 if(!['workspace','library','dock','islands'].includes(prefs.layout))prefs.layout='workspace';
 if(!['auto','full','lite'].includes(prefs.performance))prefs.performance='auto';
@@ -138,14 +138,6 @@ const routeLabels={learn:'Chat',library:'Library',practice:'All study tools',his
 const layouts=[['workspace','Workspace','Floating sidebar, recent study and bottom composer'],['library','Library','Full sidebar and recent chats'],['dock','Dock','Bottom app navigation'],['islands','Islands','Separate floating navigation groups']];
 const layoutName=()=>layouts.find(x=>x[0]===prefs.layout)?.[1]||'Workspace';
 const isDrawer=()=>innerWidth<=740||!['library','workspace'].includes(prefs.layout);
-const navDestinations=[['learn','Chat','learn'],['library','Library','library'],['cards','Cards','card'],['quiz','Quiz','quiz'],['notes','Notes','notes'],['practice','Tools','practice'],['history','History','history']];
-const floatingNav=([r,l,k],extra='')=>`<button class="float-item ${currentTab()===r?'active':''} ${extra}" data-route="${r}" title="${routeLabels[r]||l}" aria-label="${routeLabels[r]||l}" ${currentTab()===r?'aria-current="page"':''}>${icon(k,21)}<span>${l}</span></button>`;
-const floatingAction=(a,l,k,extra='')=>`<button class="float-item ${extra}" data-action="${a}" title="${l}" aria-label="${l}">${icon(k,20)}<span>${l}</span></button>`;
-function renderFloating(){
- $('studyDock').innerHTML=`<div class="dock-inner">${navDestinations.map(n=>floatingNav(n,['notes','practice'].includes(n[0])?'dock-extra':'')).join('')}<i class="dock-divider" aria-hidden="true"></i>${floatingAction('sidebar-toggle','Chats','panel','dock-open')}</div>`;
- $('islandStack').innerHTML=`<div class="island-group island-start"><button class="island-mark" data-action="new" title="New chat" aria-label="New chat">${mark(28)}</button>${floatingAction('new','New','plus')}</div><div class="island-group island-main">${navDestinations.filter(n=>n[0]!=='history').map(n=>floatingNav(n)).join('')}</div><div class="island-group island-utility">${floatingNav(navDestinations[6])}${floatingAction('search','Search','search')}${floatingAction('sidebar-toggle','Chats','panel')}</div>`;
- $('islandMobile').innerHTML=`<div class="island-group island-phone-main">${navDestinations.slice(0,4).map(n=>floatingNav(n)).join('')}</div><div class="island-group island-phone-utility">${floatingNav(navDestinations[6])}${floatingNav(navDestinations[5])}</div>`;
-}
 function layoutChoices(){return `<div class="layout-choices">${layouts.map(([n,title,desc])=>`<button class="layout-choice ${prefs.layout===n?'active':''}" data-layout="${n}" aria-pressed="${prefs.layout===n}"><span class="layout-preview layout-preview-${n}" aria-hidden="true"><i></i><b></b><em></em><u></u></span><span class="layout-title">${title}${prefs.layout===n?icon('check',14):''}</span><small>${desc}</small></button>`).join('')}</div>`}
 function selectLayout(name){
  if(!layouts.some(x=>x[0]===name))return;
@@ -155,43 +147,22 @@ function selectLayout(name){
  if(state.dialog==='settings')for(const el of $('dialog').querySelectorAll('[data-layout]')){const selected=el.dataset.layout===name;el.classList.toggle('active',selected);el.setAttribute('aria-pressed',String(selected));const title=el.querySelector('.layout-title');if(title)title.innerHTML=layouts.find(x=>x[0]===el.dataset.layout)[1]+(selected?icon('check',14):'')}
  else $('workspaceBar').querySelector('.layout-trigger')?.focus({preventScroll:true});
 }
-function renderWorkspaceNav(){
- const onHome=state.route==='learn'&&!active().messages.length;
- const sessionPage=state.route==='history'||(state.route==='learn'&&!onHome);
- const sideButton=(label,k,attr,selected)=>`<button class="rail-item workspace-item ${selected?'selected':''}" ${attr} title="${esc(label)}" aria-label="${esc(label)}" ${selected?'aria-current="page"':''}>${icon(k,19)}<span>${esc(label)}</span></button>`;
- $('rail').innerHTML=`<div class="rail-brand"><button class="brand" data-action="home" aria-label="PageLM home">${mark(29)}<span>PageLM</span></button><button class="icon-button rail-collapse" data-action="sidebar-toggle" aria-label="Toggle navigation" title="Toggle navigation">${icon('panel',18)}</button></div>
- <div class="rail-label">Workspace</div><div class="rail-links workspace-main-links">
- ${sideButton('Home','home','data-action="home"',onHome)}
- ${sideButton('Sessions','history','data-route="history"',sessionPage)}
- ${sideButton('Sources','folder','data-route="library"',state.route==='library')}
- ${sideButton('Studio','studio','data-route="practice"',!['learn','history','library'].includes(state.route))}
- </div><div class="rail-primary workspace-new"><button class="new-chat" data-action="new" title="New chat"><span class="new-chat-icon">${icon('plus',18)}</span><span>New chat</span></button></div>
- <div class="rail-label history-label">Recent sessions <button data-route="history" aria-label="All sessions" title="All sessions">${icon('right',15)}</button></div>
- <div class="rail-history">${state.sessions.filter(x=>x.messages.length).slice(0,7).map(x=>`<button class="rail-item history-item ${state.route==='learn'&&state.active===x.id?'selected':''}" data-session="${esc(x.id)}" title="${esc(x.title)}">${icon('history',16)}<span>${esc(x.title)}</span></button>`).join('')||'<p class="rail-empty">No recent sessions</p>'}</div>
- <div class="rail-bottom"><button class="rail-item" data-action="settings" title="Settings" aria-label="Settings">${icon('settings',19)}<span>Settings</span></button><button class="rail-item nav-layout-action" data-action="layout" title="Navigation layout">${icon('panel',19)}<span>Layout</span><small>${layoutName()}</small></button></div>`;
- $('workspaceBar').innerHTML=`<div class="bar-left"><button class="icon-button workspace-toggle mobile-menu" data-action="sidebar-toggle" title="Toggle navigation" aria-label="Toggle navigation">${icon('panel',20)}</button><span class="bar-title">${esc(onHome?'Home':state.route==='learn'?active().title:state.route==='history'?'Sessions':state.route==='library'?'Sources':state.route==='practice'?'Studio':routeLabels[state.route]||'Study')}</span></div><div class="bar-right">
- <button class="layout-trigger" data-action="layout" title="Change navigation layout" aria-label="Navigation layout: ${layoutName()}">${icon('panel',16)}<span>${layoutName()}</span>${icon('down',13)}</button>
- ${state.route==='learn'&&!onHome?`<button class="bar-source ${state.contextOpen?'active':''}" data-action="context-toggle" aria-label="Show session sources" aria-expanded="${state.contextOpen}">${icon('library',19)}<span>Sources</span><small>${state.sources.length}</small></button>`:''}
- <button class="workspace-search" data-action="search" title="Search anything (Ctrl K)" aria-label="Search anything">${icon('search',18)}<span>Search anything</span><kbd>Ctrl K</kbd></button>
- ${!onHome?`<button class="icon-button workspace-new-top" data-action="new" title="New chat" aria-label="New chat">${icon('plus',19)}</button>`:''}
- </div>`;
- const mobileWorkspace=[['Home','home','data-action="home"',onHome],['Sessions','history','data-route="history"',sessionPage],['Sources','folder','data-route="library"',state.route==='library'],['Studio','studio','data-route="practice"',!['learn','history','library'].includes(state.route)]];
- $('mobileNav').innerHTML=mobileWorkspace.map(([label,k,attr,selected])=>`<button class="navitem ${selected?'active':''}" ${attr} ${selected?'aria-current="page"':''}>${icon(k)}<span>${label}</span></button>`).join('');
+// React owns the navigation markup. Keep legacy state and actions at the boundary
+// until the remaining pages can use a shared React store.
+function sessionSummaries(){
+ return state.sessions.filter(s=>s.messages.length).map(s=>({id:s.id,title:s.title,when:s.when,disabled:!!s.pending||sessionHistoryBusy(s.id)}));
 }
-function renderNav(){
- const navItems=[['library','Library','library'],['cards','Flashcards','card'],['quiz','Practice quiz','quiz'],['notes','SmartNotes','notes'],['practice','All study tools','practice']];
- const navButton=([r,l,k])=>`<button class="rail-item ${currentTab()===r?'selected':''}" data-route="${r}" aria-label="${l}" title="${l}" ${currentTab()===r?'aria-current="page"':''}>${icon(k,19)}<span>${l}</span></button>`;
- $('rail').innerHTML=`<div class="rail-brand texture-surface"><button class="brand" data-action="new" aria-label="PageLM new chat">${mark(30)}<span>PageLM</span></button><button class="icon-button rail-collapse" data-action="sidebar-toggle" aria-label="Toggle navigation" title="Toggle navigation">${icon('panel',18)}</button></div>
- <div class="rail-primary"><button class="new-chat" data-action="new" title="New chat"><span class="new-chat-icon">${icon('plus',18)}</span><span>New chat</span></button>${navButton(['learn','Chat','learn'])}<button class="rail-item" data-action="search" title="Search (Ctrl K)">${icon('search',19)}<span>Search</span><kbd>Ctrl K</kbd></button></div>
- <div class="rail-label">Study</div><div class="rail-links">${navItems.map(navButton).join('')}</div>
- <div class="rail-label history-label">Recent chats <button data-route="history" aria-label="View all chat history" title="View all chat history">${icon('right',15)}</button></div>
- <div class="rail-history">${state.sessions.filter(x=>x.messages.length).slice(0,7).map(x=>`<button class="rail-item history-item ${state.route==='learn'&&state.active===x.id?'selected':''}" data-session="${esc(x.id)}" title="${esc(x.title)}" ${state.route==='learn'&&state.active===x.id?'aria-current="true"':''}>${icon('learn',15)}<span>${esc(x.title)}</span></button>`).join('')||'<p class="rail-empty">No recent chats</p>'}</div>
- <div class="rail-bottom">${navButton(['history','History','history'])}<button class="rail-item" data-action="settings" title="Settings">${icon('settings',19)}<span>Settings</span></button><button class="rail-item nav-layout-action" data-action="layout" title="Navigation layout">${icon('panel',19)}<span>Layout</span><small>${layoutName()}</small></button></div>`;
- const mobileItems=[['learn','Chat','learn'],['library','Library','library'],['cards','Cards','card'],['quiz','Quiz','quiz'],['history','History','history']];
- $('mobileNav').innerHTML=mobileItems.map(([r,l,k])=>`<button class="navitem ${currentTab()===r?'active':''}" data-route="${r}" ${currentTab()===r?'aria-current="page"':''}>${icon(k)}<span>${l}</span></button>`).join('');
- $('workspaceBar').innerHTML=`<div class="bar-left"><button class="icon-button mobile-menu" data-action="sidebar-toggle" title="Menu" aria-label="Open navigation">${icon('panel',21)}</button><button class="icon-button desktop-expand" data-action="sidebar-toggle" title="Expand navigation" aria-label="Expand navigation">${icon('panel',20)}</button><span class="bar-title">${esc(state.route==='learn'?active().title:routeLabels[state.route]||'Study')}</span></div><div class="bar-right"><button class="layout-trigger" data-action="layout" title="Change navigation layout" aria-label="Navigation layout: ${layoutName()}">${icon('panel',17)}<span>${layoutName()}</span>${icon('down',13)}</button>${state.route==='learn'?`<button class="bar-source ${state.contextOpen?'active':''}" data-action="context-toggle" aria-label="Show session sources" aria-expanded="${state.contextOpen}">${icon('library',19)}<span>Sources</span><small>${state.sources.length}</small></button>`:''}<button class="icon-button bar-search" data-action="search" title="Search" aria-label="Search">${icon('search',19)}</button><button class="icon-button bar-new" data-action="new" title="New chat" aria-label="New chat">${icon('plus',20)}</button></div>`;
- if(prefs.layout==='workspace')renderWorkspaceNav();
- renderFloating();
+let sessionHistoryBusy=()=>false;
+let deleteHistorySession=()=>{};
+function renderNav(titleOverride){
+ const onHome=state.route==='learn'&&!active().messages.length;
+ const workspace=prefs.layout==='workspace';
+ const title=titleOverride||(workspace?(onHome?'Home':state.route==='learn'?active().title:state.route==='history'?'Sessions':state.route==='library'?'Sources':state.route==='practice'?'Studio':routeLabels[state.route]||'Study'):state.route==='learn'?active().title:routeLabels[state.route]||'Study');
+ window.__pagelmWorkspace?.navigation({
+  layout:prefs.layout,layoutName:layoutName(),route:state.route,tab:currentTab(),title,onHome,
+  active:state.active,contextOpen:state.contextOpen,sources:state.sources.length,sessions:sessionSummaries(),
+  action:name=>action(name),go:route=>go(route),openSession:sessionId=>openSession(sessionId)
+ });
  const app=$('app');app.classList.toggle('sidebar-open',state.sidebarOpen);app.classList.toggle('rail-compact',state.railCompact&&['library','workspace'].includes(prefs.layout));
  for(const [n] of layouts)app.classList.toggle('nav-'+n,prefs.layout===n);
  const scrim=document.querySelector('.sidebar-scrim');if(scrim)scrim.hidden=!state.sidebarOpen;
@@ -264,10 +235,8 @@ function learn(){
  const blank=`<div class="new-chat-start"><section class="start-content"><div class="start-heading"><div class="heading-copy"><h1>Ask a question.</h1><p class="hero-line" aria-label="Explain a concept, work through a problem, or revise your notes."><span>Explain a concept,</span> <span>work through a problem,</span> <span>or revise your notes.</span></p></div></div>${composer()}<div class="start-links"><button data-action="attach">${icon('file',18)}<span>Add a document</span></button><button data-route="cards">${icon('card',18)}<span>Flashcards</span></button><button data-route="quiz">${icon('quiz',18)}<span>Practice quiz</span></button></div><button class="sample-prompt" data-prompt="Explain ionic and covalent bonds">${icon('learn',16)} Try a sample question ${icon('right',14)}</button></section></div>`;
  return `<div class="workbench ${state.contextOpen?'':'context-hidden'} ${isEmpty?'is-empty':''}"><section class="conversation" ${state.contextOpen&&innerWidth<=1050?'inert':''}>${isEmpty?(prefs.layout==='workspace'?workspaceHome():blank):`<div class="scroll-area" id="conversationScroll"><div class="transcript">${s.messages.map(messageView).join('')}</div></div>${composer()}`}</section>${contextView()}</div>`
 }
-function historyList(filter=''){
- return state.sessions.filter(s=>s.messages.length&&s.title.toLowerCase().includes(filter.toLowerCase())).map(s=>`<button class="row" data-session="${esc(s.id)}"><span class="row-icon">${icon('learn',20)}</span><span class="grow"><h3>${esc(s.title)}</h3><p>${s.messages.filter(x=>x.who==='user').length} questions · Offline session</p></span><span class="stamp">${esc(s.when)}</span>${icon('chevron',17)}</button>`).join('')||'<p style="color:#aaa;padding:14px 0">No matching sessions.</p>';
-}
-function history(){return page(head(prefs.layout==='workspace'?'Sessions':'History','Pick up an earlier conversation.',button('New session','new','plus','primary'))+`<div class="session-stack">${searchField('historySearch','Find a session')}<div class="list" id="historyList">${historyList()}</div></div>`)}
+// Route registration is retained for existing #history links. React owns the view.
+function history(){return ''}
 function libraryList(filter=''){return state.sources.filter(s=>s.name.toLowerCase().includes(filter.toLowerCase())).map(s=>sourceRow(s,true)).join('')||'<p style="color:#aaa;padding:14px 0">No matching files.</p>'}
 function library(){return page(head(prefs.layout==='workspace'?'Sources':'Library',`${state.sources.length} study materials`,button('Add files','add-source','plus','primary'))+`<button class="drop-area texture-surface" id="libraryDrop" data-action="add-source"><span class="drop-art"><i>${icon('file',24)}</i><i>${icon('plus',23)}</i></span><div><strong>Drop study materials here</strong><span>PDFs, documents or notes</span></div></button>`+searchField('librarySearch','Search your materials')+`<div class="list" id="libraryList">${libraryList()}</div><p style="color:#8b8b8b;font-size:12px;line-height:1.6">Files are recorded by name and size in this demo; their content is not uploaded or indexed.</p>`)}
 const perfOptions=[['auto','Auto'],['full','Full'],['lite','Lite']];
@@ -291,14 +260,9 @@ function ledProgress(total,completed,label){
  const n=done.filter(Boolean).length;
  return `<div class="led-progress" role="progressbar" aria-label="${esc(label)}" aria-valuenow="${n}" aria-valuemin="0" aria-valuemax="${total}">${Array.from({length:total},(_,i)=>`<i class="${done[i]?'lit':''}" aria-hidden="true"></i>`).join('')}</div>`
 }
-function practice(){
- const reviewed=deck.map((_,i)=>Object.prototype.hasOwnProperty.call(state.ratings,i));
- const answered=bank.map((_,i)=>Object.prototype.hasOwnProperty.call(state.quiz.answers,i));
- return page(head(prefs.layout==='workspace'?'Studio':'Practice','Chemical bonding · Sample study set')+`<div class="practice-lead study-practice">
- <button class="practice-tile texture-surface" data-route="cards"><div class="practice-widget-body"><div class="tile-top">${icon('card',23)}<span>Flashcards</span></div><div class="tile-bottom"><span class="study-readout">${reviewed.filter(Boolean).length}/${deck.length}</span><p>Cards reviewed</p></div>${ledProgress(deck.length,reviewed,'Cards reviewed')}</div><span class="widget-arrow">${icon('right',23)}</span></button>
- <button class="practice-tile secondary texture-surface" data-route="quiz"><div class="practice-widget-body"><div class="tile-top">${icon('quiz',23)}<span>Practice quiz</span></div><div class="tile-bottom"><span class="study-readout">${answered.filter(Boolean).length}/${bank.length}</span><p>Questions answered</p></div>${ledProgress(bank.length,answered,'Questions answered')}</div><span class="widget-arrow">${icon('right',23)}</span></button>
- </div><div class="section-title">Study tools</div><div class="tools-list">${tools.map(([route,label,k,desc])=>`<button class="tool-link" data-route="${route}">${icon(k,24)}<span><strong>${label}</strong><small>${desc}</small></span>${icon('chevron',15)}</button>`).join('')}</div>`)
-}
+// Route registration retained for #practice; the Studio screen is React-owned.
+function practice(){return ''}
+let studioPageModel=()=>({title:prefs.layout==='workspace'?'Studio':'Practice',reviewed:deck.map((_,i)=>Object.hasOwn(state.ratings,i)),checked:bank.map((_,i)=>Object.hasOwn(state.quiz.answers,i)),tools:tools.map(([route,label,icon,description])=>({route,label,icon,description})),query:'',category:'all',setFilters:()=>{},go:route=>go(route)});
 function quiz(exam=false){
  const q=exam?state.exam:state.quiz, title=exam?'ExamLab':'Practice quiz';
  if(exam&&!q.end&&!q.finished){q.end=Date.now()+300000;save()}
@@ -335,7 +299,15 @@ function resizePrompt(){
 function render(opts={}){
  const scroll=$('conversationScroll');if(scroll)lastScroll=scroll.scrollTop;const homeTop=$('workspaceHomeScroll')?.scrollTop||0;const pageTop=renderedRoute===state.route&&!opts.resetScroll?(document.querySelector('.page-scroll')?.scrollTop||0):0;
  closeMenu();renderNav();
- $('main').innerHTML=(views[state.route]||views.learn)();renderedRoute=state.route;const pageScroll=document.querySelector('.page-scroll');if(pageScroll)pageScroll.scrollTop=pageTop;if(opts.keep&&$('workspaceHomeScroll'))$('workspaceHomeScroll').scrollTop=homeTop;
+ if(state.route==='history'&&window.__pagelmWorkspace){
+  window.__pagelmWorkspace.sessions({title:prefs.layout==='workspace'?'Sessions':'History',sessions:sessionSummaries(),newSession:()=>newSession(),openSession:id=>openSession(id),deleteSession:id=>deleteHistorySession(id)});
+ }else if(state.route==='practice'&&window.__pagelmWorkspace){
+  window.__pagelmWorkspace.studio(studioPageModel());
+ }else{
+  window.__pagelmWorkspace?.clearPage();
+  $('main').innerHTML=(views[state.route]||views.learn)();
+ }
+ renderedRoute=state.route;const pageScroll=document.querySelector('.page-scroll');if(pageScroll)pageScroll.scrollTop=pageTop;if(opts.keep&&$('workspaceHomeScroll'))$('workspaceHomeScroll').scrollTop=homeTop;
  document.documentElement.classList.toggle('focus-mode',prefs.focus);syncSurfaceTheme();
  if(state.route==='learn'){
   const p=$('prompt');
@@ -348,7 +320,6 @@ function render(opts={}){
   if(box){if(opts.bottom)box.scrollTop=box.scrollHeight;else if(opts.keep)box.scrollTop=lastScroll;else if(opts.latest){const last=box.querySelectorAll('.message.user');last[last.length-1]?.scrollIntoView?.({block:'start'})}}
   if(opts.focus)p.focus({preventScroll:true});
  }
- if(state.route==='history')$('historySearch').oninput=e=>$('historyList').innerHTML=historyList(e.target.value);
  if(state.route==='library'){$('librarySearch').oninput=e=>$('libraryList').innerHTML=libraryList(e.target.value);bindDrop($('libraryDrop'),'source')}
  if(state.route==='notes')$('notesEditor').oninput=e=>{state.notes=e.target.value;save()};
  if($('quickNotes'))$('quickNotes').oninput=e=>{state.notes=e.target.value;save()};
@@ -446,7 +417,7 @@ function readFont(file){return new Promise((resolve,reject)=>{const reader=new F
 async function importFont(file){if(!file)return;try{const saved=await loadFont(file.name,await readFont(file),true);toast(saved?'Font loaded':'Font loaded for this session')}catch{toast('Could not load this font. Try a valid TTF, OTF, WOFF or WOFF2 file.')}}
 async function restoreFont(){try{const saved=JSON.parse(localStorage.getItem(fontKey)||'null');if(saved&&typeof saved.name==='string'&&typeof saved.data==='string'&&saved.data.startsWith('url("data:'))await loadFont(saved.name,saved.data)}catch{}}
 function settingsMarkup(){return dialogHead('Appearance')+`<div class="setting-row"><span>Typeface<small id="fontStatus">${esc(fontStatus())}</small></span><span class="font-actions"><button class="action secondary" data-action="choose-font">Load OPSans</button><button class="action secondary" id="fontReset" data-action="reset-font" ${importedFont?'':'hidden'}>Reset</button></span></div><div class="settings-label">Navigation layout</div>${layoutChoices()}<div class="settings-label">Background material</div><div class="material-options">${materialOptions.map(([n,label])=>`<button class="material-option ${prefs.material===n?'active':''}" data-material="${n}" aria-pressed="${prefs.material===n}"><canvas data-preview="${n}" width="240" height="92" aria-hidden="true"></canvas><span>${label}<i></i></span></button>`).join('')}</div><div class="setting-row"><label for="intensity">Intensity</label><span id="intensityText" style="font:12px var(--mono)">${prefs.intensity}%</span></div><input class="slider" type="range" id="intensity" min="0" max="100" step="1" value="${prefs.intensity}"><div class="setting-row"><span>Material color</span><div class="swatches">${Object.entries(colors).map(([n,c])=>`<button class="swatch ${prefs.color===n?'active':''}" data-color="${n}" style="background:rgb(${c.join(',')})" title="${n}" aria-label="${n}" aria-pressed="${prefs.color===n}"></button>`).join('')}</div></div><div class="setting-row"><span>Ambient movement<small>Slow background and composer light</small></span><button class="switch" role="switch" aria-label="Ambient movement" aria-checked="${prefs.motion}" data-pref="motion"><span></span></button></div><div class="setting-row"><span>Performance<small>Lite mode trims effects on slower devices</small></span><div class="perf-options" role="group" aria-label="Performance mode">${perfOptions.map(([n,label])=>`<button type="button" class="perf-option ${perfMode()===n?'active':''}" data-performance="${n}" aria-pressed="${perfMode()===n}">${label}</button>`).join('')}</div></div><div class="setting-row"><span>Focus mode<small>Hide the session kit and background</small></span><button class="switch" role="switch" aria-label="Focus mode" aria-checked="${prefs.focus}" data-pref="focus"><span></span></button></div><div class="setting-row"><span>Workspace tour<small>A short walk through PageLM</small></span><button class="action secondary" data-action="workspace-tour">Take the tour</button></div>`}
-function previewTiles(){for(const c of $('dialog').querySelectorAll('[data-preview]'))paintMaterial(c,c.dataset.preview,0,.8,prefs.color,true)}
+function previewTiles(){for(const c of $('dialog').querySelectorAll('[data-preview]'))window.__pagelmAtmosphere?.preview(c,c.dataset.preview,prefs.color)}
 function searchResults(q=''){
  const s=q.trim().toLowerCase(),entries=[
  ...(prefs.layout==='workspace'?[{label:'Home',k:'home',desc:'Page',attr:'data-action="home"'},...nav.filter(([r])=>r!=='learn').map(([r,t,k])=>({label:({library:'Sources',history:'Sessions',practice:'Studio'})[r]||t,k,desc:'Page',attr:`data-route="${r}"`}))]:nav.map(([r,t,k])=>({label:t,k,desc:'Page',attr:`data-route="${r}"` }))),
@@ -578,90 +549,11 @@ vv?.addEventListener('resize',keyboard);document.addEventListener('focusin',keyb
 let examTimer=0;
 function syncExamTimer(){if(typeof clearInterval==='function'&&examTimer)clearInterval(examTimer);examTimer=0;if(typeof setInterval==='function'&&state.route==='exam'&&!state.exam.finished&&state.exam.end)examTimer=setInterval(updateTimer,1000)}
 // Procedurally generated materials. The grid stays in screen space while its density field shifts.
-const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
-const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let dirtyMaterial=true,lastPaint=0,materialTime=0,lastFrame=0,frameRequest=0;
-const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
-// Slow, localized spectral fields. The soft illumination is composed first;
-// the ordered texture is screen-aligned, so it never looks like a sliding image.
-function paintMaterial(canvas,kind,time,strength,color,preview=false){
- const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d');if(!ctx||!w||!h)return;
- ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
- if(strength<=0)return;
- const col=colors[color]||colors.blue;
- const t=time*.001, drift=.043*Math.sin(t*.22),shift=.052*Math.cos(t*.18);
- const x1=.98+drift,y1=.10+shift,x2=.90-drift*.65,y2=.98-shift*.7;
- const pxScale=preview?.92:1,pxOffset=preview?.13:0;
- // A low-light bloom at the edges, never a filled nav panel or page-wide wash.
- function bloom(x,y,rx,ry,amount,shade){
-  ctx.save();ctx.translate((x-pxOffset)/pxScale*w,y*h);ctx.scale(rx*w/pxScale,ry*h);
-  const g=ctx.createRadialGradient(0,0,0,0,0,1);
-  const tint=shade||col,k=amount*strength;
-  g.addColorStop(0,`rgba(${tint.join(',')},${k})`);
-  g.addColorStop(.38,`rgba(${tint.join(',')},${k*.61})`);
-  g.addColorStop(.74,`rgba(${tint.join(',')},${k*.15})`);
-  g.addColorStop(1,`rgba(${tint.join(',')},0)`);
-  ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
- }
- bloom(x1,y1,.48,.61,.13);
- bloom(x2,y2,.34,.43,.065);
- const step=preview?2:(perfLite()?8:4), buckets=Array.from({length:13},()=>[]);
- for(let y=0,yi=0;y<h;y+=step,yi++){
-  const ny=y/h, dy=(ny-y1)/.34,dy2=(ny-y2)/.28;
-  const vertical=dy*dy,vertical2=dy2*dy2;
-  for(let x=0,xi=0;x<w;x+=step,xi++){
-   const px=x/w*pxScale+pxOffset;
-   const dx=(px-x1)/.34,dx2=(px-x2)/.20;
-   const d1=Math.exp(-(dx*dx+vertical)),d2=Math.exp(-(dx2*dx2+vertical2));
-   // Slightly curved spreading illumination with multiple dimensions, not a
-   // flat circular blob. The central reading column stays pitch black.
-   const curve=ny-(.13+.58*(1-px)*(1-px)+shift*.65);
-   const ridge=Math.exp(-curve*curve/.025);
-   const density=clamp(d1*(.68+.24*ridge)+d2*.36);
-   const threshold=(bayer[(yi%4)*4+(xi%4)]+.5)/16;
-   let value=0;
-   if(kind==='dither'){
-    if(threshold<density*.72)value=density*(.31+.08*ridge);
-   }else if(kind==='glass'){
-    const stripe=Math.pow(.5+.5*Math.cos((px+ny*.37+drift)*96),7);
-    value=(ridge*(.07+.38*stripe)*d1+d2*.065);
-   }else if(kind==='grain'){
-    const hash=((xi*73+yi*137+xi*yi*13)%101)/101;
-    value=density*(.035+.19*hash);
-   }else{
-    const stripe=Math.pow(.5+.5*Math.cos((px+ny*.33+drift)*82),7);
-    value=density*(.045+ridge*stripe*.24);
-    if(threshold<density*.55)value+=density*.075;
-   }
-   const bucket=Math.min(12,Math.round(value*strength*30));if(bucket>0)buckets[bucket].push(x,y);
-  }
- }
- for(let i=1;i<13;i++)if(buckets[i].length){
-  // Color is added in the texture pass rather than overwriting the bloom.
-  ctx.fillStyle=`rgba(${col.join(',')},${i/30})`;
-  ctx.beginPath();
-  const side=kind==='dither'?step*.62:kind==='grain'?step*.76:step;
-  const inset=(step-side)*.5;
-  for(let k=0;k<buckets[i].length;k+=2)ctx.rect(buckets[i][k]+inset,buckets[i][k+1]+inset,side,side);
-  ctx.fill();
- }
+// Temporary preference boundary for the React-owned background and settings previews.
+function invalidateMaterial(){
+ window.__pagelmAtmosphere?.update({kind:prefs.material,color:prefs.color,intensity:prefs.intensity,motion:prefs.motion,focus:prefs.focus,lite:perfLite()});
 }
-function scheduleFrame(){if(frameRequest||document.hidden)return;frameRequest=requestAnimationFrame(animation)}
-function invalidateMaterial(){dirtyMaterial=true;scheduleFrame()}
-function animation(now){
- frameRequest=0;
- const dt=lastFrame?Math.min(50,now-lastFrame):0;lastFrame=now;
- const lite=perfLite(),moving=!lite&&prefs.motion&&!prefs.focus&&!reduced.matches&&!document.hidden;
- if(moving)materialTime+=dt;
- if(document.hidden)return;
- const c=$('atmosphere'),scale=lite?.55:1,w=Math.max(1,Math.round(innerWidth*scale)),h=Math.max(1,Math.round(innerHeight*scale));
- if(c.width!==w||c.height!==h){c.width=w;c.height=h;dirtyMaterial=true}
- const interval=lite?180:78;
- if(dirtyMaterial||(moving&&now-lastPaint>interval)){dirtyMaterial=false;lastPaint=now;paintMaterial(c,prefs.material,materialTime,prefs.focus?0:prefs.intensity/100,prefs.color)}
- if(moving)scheduleFrame();
-}
-reduced.addEventListener?.('change',()=>{syncSurfaceTheme();invalidateMaterial()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(typeof cancelAnimationFrame==='function')cancelAnimationFrame(frameRequest);frameRequest=0}else invalidateMaterial()});
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change',()=>{syncSurfaceTheme();invalidateMaterial()});
 // Initialize once, after all render and interaction functions have been defined.
 {const dest=locationRoute();state.route=dest.route;if(dest.route==='learn'&&dest.session)state.active=dest.session;}
 render();restoreFont();invalidateMaterial();

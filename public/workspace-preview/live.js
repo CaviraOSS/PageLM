@@ -580,7 +580,27 @@ answerText = message => {
   return lines.filter(Boolean).join('\n\n');
 };
 
-historyList = (filter = '') => state.sessions.filter(session => session.messages.length && session.title.toLowerCase().includes(filter.toLowerCase())).map(session => `<div class="library-row history-row"><button class="row" data-session="${esc(session.id)}"><span class="row-icon">${icon('learn', 20)}</span><span class="grow"><h3>${esc(session.title)}</h3><p>Learning session</p></span><span class="stamp">${esc(session.when)}</span>${icon('chevron', 17)}</button><button class="icon-button" data-delete-chat="${esc(session.id)}" aria-label="Delete ${esc(session.title)}" title="Delete session" ${session.pending || deleting_chats.has(session.id) ? 'disabled' : ''}>${icon('trash', 17)}</button></div>`).join('') || '<p style="color:#aaa;padding:14px 0">No matching sessions.</p>';
+sessionHistoryBusy = id => deleting_chats.has(id) || deleting_documents.has(id);
+deleteHistorySession = session_id => {
+    const session = state.sessions.find(item => item.id === session_id);
+    if (!session || session.pending || deleting_chats.has(session.id) || deleting_documents.has(session.id)) return;
+    if (!window.confirm(`Delete "${session.title}" and its messages, uploaded text and unsent draft?`)) return;
+    const id = session.id;
+    deleting_chats.add(id); opening++; session_revision++; render({ keep: true });
+    void fetch(`/chats/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(response => {
+      if (!response.ok) throw new Error(response.status === 409 ? 'Wait for this answer to finish before deleting the session.' : response.status === 503 ? 'Chat deletion is unavailable because of the database configuration. Contact the administrator.' : 'Could not delete the session.');
+      session_revision++;
+      state.sessions = state.sessions.filter(item => item.id !== id);
+      if (state.active === id) {
+        let blank = state.sessions.find(item => !item.messages.length);
+        if (!blank) { blank = { id: 'draft', title: 'New chat', when: 'Now', messages: [] }; state.sessions.unshift(blank); }
+        activateSession(blank.id);
+        if (state.route === 'learn') historyPush('learn');
+      }
+      drafts.delete(id);
+    }).catch(error => toast(error instanceof Error ? error.message : 'Could not delete the session.'))
+      .finally(() => { deleting_chats.delete(id); render({ keep: true }); });
+};
 
 const refresh_sessions = async () => {
   const revision = ++session_revision;
@@ -1113,61 +1133,15 @@ let quiz_items = [], quiz_topic = '', quiz_busy = false, quiz_error = '', quiz_c
 state.quiz = { index: 0, answers: {}, checked: false, finished: false, hint: false };
 tools.find(item => item[0] === 'podcast')[3] = 'Listen to a generated lesson';
 tools.find(item => item[0] === 'transcript')[3] = 'Transcribe a recording';
-const studio_groups = [
-  ['create', 'Create', 'notes report video mindmap'],
-  ['study', 'Study & review', 'companion transcript learning'],
-  ['practice', 'Practise & listen', 'exam podcast debate'],
-  ['organise', 'Plan & configure', 'planner models']
-];
 let studio_query = '', studio_category = 'all';
-const studio_tool_group = route => studio_groups.find(([, , routes]) => routes.split(' ').includes(route))?.[0] || 'organise';
-const studio_tool_matches = () => {
-  const query = studio_query.trim().toLowerCase();
-  return tools.filter(([route, label, , desc]) => (studio_category === 'all' || studio_tool_group(route) === studio_category) && (!query || `${label} ${desc} ${route}`.toLowerCase().includes(query)));
-};
-const filter_studio_tools = () => {
-  const query = studio_query.trim().toLowerCase();
-  let visible = 0;
-  for (const card of document.querySelectorAll('[data-studio-tool]')) {
-    const match = (studio_category === 'all' || card.dataset.studioGroup === studio_category) && (!query || card.dataset.studioSearch.includes(query));
-    card.hidden = !match;
-    if (match) visible++;
-  }
-  for (const section of document.querySelectorAll('[data-studio-section]')) {
-    const count = section.querySelectorAll('[data-studio-tool]:not([hidden])').length;
-    section.hidden = !count;
-    section.querySelector('[data-studio-count]').textContent = `${count} tool${count === 1 ? '' : 's'}`;
-  }
-  const count = document.getElementById('studioToolCount'), empty = document.getElementById('studioToolEmpty');
-  if (count) count.textContent = `${visible} of ${tools.length} tools`;
-  if (empty) { empty.hidden = visible > 0; empty.textContent = `No studio tools match “${studio_query.trim()}”.`; }
-};
-views.practice = () => {
-  const reviewed = deck.map((_, i) => Object.hasOwn(state.ratings, i));
-  const checked = quiz_items.map((_, i) => !!quiz_checked[i]);
-  const visible = studio_tool_matches(), visible_routes = new Set(visible.map(([route]) => route));
-  const group_markup = studio_groups.map(([id, label]) => {
-    const list = tools.filter(([route]) => studio_tool_group(route) === id);
-    const count = list.filter(([route]) => visible_routes.has(route)).length;
-    return `<section class="studio-group" data-studio-section ${count ? '' : 'hidden'}><div class="studio-group-head"><h2>${esc(label)}</h2><span data-studio-count>${count} tool${count === 1 ? '' : 's'}</span></div><div class="tools-list">${list.map(([route, label, k, desc]) => `<button class="tool-link" data-route="${route}" data-studio-tool data-studio-group="${id}" data-studio-search="${esc(`${label} ${desc} ${route}`.toLowerCase())}" ${visible_routes.has(route) ? '' : 'hidden'}><span class="studio-tool-icon" aria-hidden="true">${icon(k, 20)}</span><span><strong>${esc(label)}</strong><small>${esc(desc)}</small></span>${icon('chevron', 15)}</button>`).join('')}</div></section>`;
-  }).join('');
-  return page(head(prefs.layout === 'workspace' ? 'Studio' : 'Practice', 'Everything you need to create, practise and organise your learning') + `<div class="practice-lead study-practice"><button class="practice-tile texture-surface" data-route="cards"><div class="practice-widget-body"><div class="tile-top">${icon('card', 23)}<span>Flashcards</span></div><div class="tile-bottom"><span class="study-readout">${reviewed.filter(Boolean).length}/${deck.length}</span><p>Cards reviewed</p></div>${ledProgress(deck.length, reviewed, 'Cards reviewed')}</div><span class="widget-arrow">${icon('right', 23)}</span></button><button class="practice-tile secondary texture-surface" data-route="quiz"><div class="practice-widget-body"><div class="tile-top">${icon('quiz', 23)}<span>Practice quiz</span></div><div class="tile-bottom"><span class="study-readout">${checked.filter(Boolean).length}/${quiz_items.length}</span><p>Questions checked</p></div>${ledProgress(quiz_items.length, checked, 'Questions checked')}</div><span class="widget-arrow">${icon('right', 23)}</span></button></div><div class="studio-toolbar"><div><div class="section-title" style="margin-bottom:4px">Studio toolkit</div><p class="studio-toolbar-count" id="studioToolCount">${visible.length} of ${tools.length} tools</p></div><label class="studio-search"><span class="sr-only">Search studio tools</span>${icon('search', 18)}<input id="studioToolSearch" type="search" placeholder="Search tools…" autocomplete="off" value="${esc(studio_query)}"></label></div><div class="studio-filters" role="group" aria-label="Filter studio tools by category">${[['all', 'All tools'], ...studio_groups.map(([id, label]) => [id, label])].map(([id, label]) => `<button class="studio-filter ${studio_category === id ? 'active' : ''}" type="button" data-studio-category="${id}" aria-pressed="${studio_category === id}">${esc(label)}</button>`).join('')}</div><div id="studioGroups">${group_markup}</div><p class="studio-empty" id="studioToolEmpty" ${visible.length ? 'hidden' : ''}>No studio tools match your search.</p>`);
-};
-document.addEventListener('input', event => {
-  if (event.target?.id !== 'studioToolSearch') return;
-  studio_query = String(event.target.value || '');
-  filter_studio_tools();
-});
-document.addEventListener('click', event => {
-  const button = event.target?.closest?.('[data-studio-category]');
-  if (state.route !== 'practice' || !button?.dataset?.studioCategory) return;
-  studio_category = button.dataset.studioCategory;
-  for (const filter of document.querySelectorAll('[data-studio-category]')) {
-    const active = filter.dataset.studioCategory === studio_category;
-    filter.classList.toggle('active', active);
-    filter.setAttribute('aria-pressed', String(active));
-  }
-  filter_studio_tools();
+studioPageModel = () => ({
+  title: prefs.layout === 'workspace' ? 'Studio' : 'Practice',
+  reviewed: deck.map((_, i) => Object.hasOwn(state.ratings, i)),
+  checked: quiz_items.map((_, i) => !!quiz_checked[i]),
+  tools: tools.map(([route, label, icon, description]) => ({route, label, icon, description})),
+  query: studio_query, category: studio_category,
+  setFilters: (query, category) => { studio_query = query; studio_category = category; },
+  go: route => go(route)
 });
 views.quiz = () => {
   const q = state.quiz, item = quiz_items[q.index];
@@ -2051,27 +2025,7 @@ document.addEventListener('click', event => {
       .finally(() => { deleting_documents.delete(id); render({ keep: true }); });
     return;
   }
-  if (data.deleteChat) {
-    const session = state.sessions.find(item => item.id === data.deleteChat);
-    if (!session || session.pending || deleting_chats.has(session.id) || deleting_documents.has(session.id)) return;
-    if (!window.confirm(`Delete "${session.title}" and its messages, uploaded text and unsent draft?`)) return;
-    const id = session.id;
-    deleting_chats.add(id); opening++; session_revision++; render({ keep: true });
-    void fetch(`/chats/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(response => {
-      if (!response.ok) throw new Error(response.status === 409 ? 'Wait for this answer to finish before deleting the session.' : response.status === 503 ? 'Chat deletion is unavailable because of the database configuration. Contact the administrator.' : 'Could not delete the session.');
-      session_revision++;
-      state.sessions = state.sessions.filter(item => item.id !== id);
-      if (state.active === id) {
-        let blank = state.sessions.find(item => !item.messages.length);
-        if (!blank) { blank = { id: 'draft', title: 'New chat', when: 'Now', messages: [] }; state.sessions.unshift(blank); }
-        activateSession(blank.id);
-        if (state.route === 'learn') historyPush('learn');
-      }
-      drafts.delete(id);
-    }).catch(error => toast(error instanceof Error ? error.message : 'Could not delete the session.'))
-      .finally(() => { deleting_chats.delete(id); render({ keep: true }); });
-    return;
-  }
+  if (data.deleteChat) { deleteHistorySession(data.deleteChat); return; }
   if (data.liveTaskCheck) {
     const task = server_tasks.find(item => item.id === data.liveTaskCheck);
     if (task) void update_tasks(`/tasks/${encodeURIComponent(task.id)}`, 'PATCH', { status: task.status === 'done' ? 'todo' : 'done' });
@@ -5492,9 +5446,8 @@ async function submit_setup(connection = false) {
 const before_setup_render = render;
 render = (options = {}) => {
   if (setup_required_flag && !setup_skipped && !setup_complete) {
-    if (typeof renderNav === 'function') renderNav();
-    const barTitle = document.querySelector?.('.workspace-bar .bar-title');
-    if (barTitle) barTitle.textContent = 'Setup';
+    if (typeof renderNav === 'function') renderNav('Setup');
+    window.__pagelmWorkspace?.clearPage();
     $('main').innerHTML = setup_markup();
     return;
   }

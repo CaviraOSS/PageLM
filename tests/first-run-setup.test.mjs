@@ -200,7 +200,7 @@ test('routes, chats flag, wizard, styling and docs are wired', () => {
   for (const needle of ['/api/v1/setup', '/api/v1/setup/discover', 'liveSetupForm', 'setup-provider', 'setup-provider-grid', 'setup-provider-mark', 'setup-provider-check', 'liveSetupProviderSearch', 'setup-model-list', 'setup-field-grid', 'pixel-loader', 'inline-loading', 'data-setup-action', 'views.models']) {
     assert.ok(live.includes(needle), `live.js should include ${needle}`);
   }
-  assert.match(live, /renderNav\(\)/);
+  assert.match(live, /renderNav\('Setup'\)/);
   assert.match(css, /\.setup-layout/);
   assert.match(css, /\.setup-panel/);
   assert.match(css, /\.setup-provider/);

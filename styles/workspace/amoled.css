@@ -18,7 +18,7 @@
 }
 html, body { background: #000; }
 body { color: var(--ink); -webkit-font-smoothing: antialiased; }
-#atmosphere { @apply opacity-[.28]; }
+#atmosphere { @apply opacity-100; }
 ::selection { background: #d9e2ff; color: #0b0c12; }
 * { scrollbar-width: thin; scrollbar-color: #2b2b31 transparent; }
 ::-webkit-scrollbar { @apply w-[9px] h-[9px]; }

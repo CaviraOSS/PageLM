@@ -2,8 +2,11 @@
 
 import { useState, type CSSProperties } from 'react';
 import Script from 'next/script';
+import Atmosphere from './workspace/Atmosphere';
+import { useWorkspaceBridge } from './workspace/useWorkspaceBridge';
 
 export default function page() {
+  useWorkspaceBridge();
   const [loaded, set_loaded] = useState(false);
   const [liveLoaded, set_live_loaded] = useState(false);
   const [status, set_status] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -17,7 +20,7 @@ export default function page() {
     <link rel="stylesheet" href="/workspace-preview/areas/notes-planner.css" />
     <link rel="stylesheet" href="/workspace-preview/areas/smartnotes.css" />
     <link rel="stylesheet" href="/workspace-preview/areas/practice.css" />
-    <canvas id="atmosphere" aria-hidden="true" />
+    <Atmosphere />
     <div className="app" id="app" inert={status !== 'ready'}>
       <button className="sidebar-scrim" data-action="sidebar-close" aria-label="Close navigation" hidden />
       <aside className="library-rail" id="rail" aria-label="Navigation" />
@@ -43,7 +46,7 @@ export default function page() {
     {loaded && <Script id="workspace-live" src="/workspace-preview/live.js" strategy="afterInteractive" onReady={() => set_live_loaded(true)} onError={() => set_status('error')} />}
     {liveLoaded && <Script id="workspace-amoled" src="/workspace-preview/amoled.js" strategy="afterInteractive" onReady={() => {
       const restore = (window as typeof window & { __pagelm_restore?: () => void }).__pagelm_restore;
-      if (restore) { restore(); set_status('ready'); } else set_status('error');
+      if (restore) queueMicrotask(() => { restore(); set_status('ready'); }); else set_status('error');
     }} onError={() => set_status('error')} />}
     {status === 'ready' && <Script id="workspace-studio-ui" src="/workspace-preview/vendor/studio-ui.js" strategy="afterInteractive" />}
   </>;

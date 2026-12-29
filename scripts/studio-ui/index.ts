@@ -82,19 +82,11 @@ function mount(key: string, root: Element | null | undefined, init: () => Cleanu
 function syncHub() {
   const toolbar = document.querySelector('#main .studio-toolbar') as HTMLElement | null;
   const groups = document.getElementById('studioGroups');
-  if (!toolbar || !groups) { unmount('hub'); return; }
+  const button = toolbar?.querySelector('.studio-tour-btn[data-studio-tour]') as HTMLButtonElement | null;
+  if (!toolbar || !groups || !button) { unmount('hub'); return; }
+  // The React Studio page owns the button; Driver.js only attaches its behavior.
   mount('hub', toolbar, () => {
     let active: any = null;
-    let button = toolbar.querySelector('[data-studio-tour]') as HTMLButtonElement | null;
-    if (!button) {
-      button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'studio-tour-btn';
-      button.dataset.studioTour = '';
-      button.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2 9.8 6l4 .7-2.9 2.8.7 4L8 11.6 4.4 13.5l.7-4L2.2 6.7l4-.7Z"/></svg><span>Take a tour</span>';
-      const search = toolbar.querySelector('.studio-search');
-      if (search) search.after(button); else toolbar.appendChild(button);
-    }
     const onClick = () => {
       try { active?.destroy(); } catch {}
       try {

@@ -968,7 +968,7 @@
 
   /* ---------- motion 15: staggered real grids (studio, not home) ---------- */
   function enhance_stagger() {
-    const grids = Array.from(document.querySelectorAll('#main .tools-list, #main .practice-lead'));
+    const grids = Array.from(document.querySelectorAll('#main .tools-list:not([data-react-studio-grid]), #main .practice-lead:not([data-react-studio-grid])'));
     grids.forEach(grid => {
       if (!grid.dataset.amStagger) {
         grid.dataset.amStagger = '1';
