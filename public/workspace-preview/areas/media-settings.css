@@ -89,18 +89,6 @@
 #dialog[data-dialog="settings"] .switch[aria-checked="true"] { background: #000 !important; box-shadow: inset 0 0 0 1px var(--command-edge); }
 #dialog[data-dialog="settings"] .switch > span,
 #dialog[data-dialog="settings"] .switch[aria-checked="true"] > span { background: #ddd; }
-#dialog[data-dialog="settings"] .switch[aria-checked="true"] {
-  background: #404040 !important;
-  box-shadow: inset 0 0 0 1px #777;
-}
-@media (prefers-reduced-motion: no-preference) {
-  html:not(.motion-off) #dialog[data-dialog="settings"] .switch {
-    transition: background-color .25s var(--glide), box-shadow .25s var(--glide);
-  }
-  html:not(.motion-off) #dialog[data-dialog="settings"] .switch > span {
-    transition: transform .28s var(--glide), background-color .2s var(--glide);
-  }
-}
 
 /* Settings: providers, task models and model lists */
 #dialog[data-dialog="settings"] .settings-provider-form { padding: 0; }

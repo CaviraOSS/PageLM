@@ -3,7 +3,7 @@
 
 /* ---------- home ---------- */
 .workspace-home .workspace-hero { padding-top: max(26px, calc((100dvh - 900px) * .3)); }
-#main .workspace-hero h1 { font-size: clamp(34px, 4vw, 46px); line-height: 1.12; letter-spacing: -.035em; }
+#main .workspace-hero h1 { font-size: clamp(36px, 5vw, 60px); line-height: 1.08; letter-spacing: -.045em; }
 #main .workspace-home :is(.work-session, .work-source) { min-height: 64px; padding: 13px 15px; }
 #main .workspace-home .work-item-icon { border: 0; background: transparent; transition: background .25s, color .25s; }
 #main .workspace-home :is(.work-session, .work-source):hover .work-item-icon { background: var(--control-hover); color: #fff; }
@@ -12,41 +12,6 @@
 #main .workspace-home .home-tool-grid .work-source { padding-inline: 13px; }
 #main .home-tool-grid .work-source > svg:last-child { display: none; }
 .home-tool-grid .work-item-icon { width: 34px; height: 34px; flex: none; }
-#main .workspace-home .home-tool-grid .work-source {
-  border: 1px solid #252525 !important;
-  background: #090909 !important;
-  border-radius: 20px !important;
-}
-#main .workspace-home .home-tool-grid .work-source:hover {
-  border-color: #505050 !important;
-  background: #161616 !important;
-}
-#main .workspace-home .home-tool-grid .work-item-icon {
-  color: #e5e5e5 !important;
-  background: #1a1a1a !important;
-  border-color: transparent !important;
-  border-radius: 50% !important;
-}
-#main .workspace-home .home-tool-grid .work-source:hover .work-item-icon {
-  color: #fff !important;
-  background: #292929 !important;
-}
-#main .workspace-home :is(.work-session, .work-source) { transition: background-color .22s var(--glide), border-color .22s var(--glide); }
-#main .workspace-home .work-item-icon svg { transition: transform .3s var(--glide); }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  html:not(.motion-off) #main .workspace-home :is(.work-session, .work-source):hover .work-item-icon svg { transform: translateY(-2px) scale(1.08); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  html:not(.motion-off, .perf-lite) #main.is-entering .home-tool-grid > * { animation: home-tool-enter .42s var(--glide) var(--since, 0ms) both; }
-  html:not(.motion-off, .perf-lite) #main.is-entering .home-tool-grid > :nth-child(2) { animation-delay: calc(35ms + var(--since, 0ms)); }
-  html:not(.motion-off, .perf-lite) #main.is-entering .home-tool-grid > :nth-child(3) { animation-delay: calc(70ms + var(--since, 0ms)); }
-  html:not(.motion-off, .perf-lite) #main.is-entering .home-tool-grid > :nth-child(4) { animation-delay: calc(105ms + var(--since, 0ms)); }
-  html:not(.motion-off, .perf-lite) #main.is-entering .home-tool-grid > :nth-child(n+5) { animation-delay: calc(140ms + var(--since, 0ms)); }
-}
-@keyframes home-tool-enter {
-  from { opacity: 0; transform: translateY(10px) scale(.98); }
-  to { opacity: 1; transform: none; }
-}
 #main .workspace-home .workspace-quick { border-top: 0; }
 @media (min-width: 1051px) {
   .workspace-home .workspace-source-grid:not(:has(> :nth-child(3))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -88,8 +53,8 @@
 .workspace-bar :is(.workspace-search, .bar-source, .layout-trigger) {
   min-height: 34px;
   border: 0;
-  border-radius: 999px;
-  background: #111;
+  border-radius: 7px;
+  background: #000;
   box-shadow: none;
   color: #bbbbbb;
 }
@@ -153,7 +118,7 @@
 #globalResults .row .grow h3 { margin: 0; font-size: 13.5px; font-weight: 600; }
 #globalResults .row .grow p { margin: 2px 0 0; color: var(--rf-text-3); font-size: 12px; }
 #globalResults .row:hover { background: var(--control-hover); }
-#globalResults .row[aria-selected="true"] { background: #202020; box-shadow: none; }
+#globalResults .row[aria-selected="true"] { background: var(--selected); box-shadow: inset 2px 0 var(--state-mark); }
 #globalResults .row > svg:last-child { opacity: 0; transform: translateX(-4px); transition: opacity .2s, transform .35s var(--glide); }
 #globalResults .row:is(:hover, [aria-selected="true"]) > svg:last-child { opacity: 1; transform: none; }
 .search-none { display: grid; gap: 5px; padding: 26px 12px 30px; color: var(--rf-text-2); font-size: 13px; overflow-wrap: anywhere; }
