@@ -2108,14 +2108,8 @@ document.addEventListener('toggle', event => {
   const kind = event.target.dataset?.savedFiles;
   if (kind === 'notes' || kind === 'podcast') saved_files[kind].open = event.target.open;
 }, true);
-document.addEventListener('click', event => {
-  const button = event.target.closest('button'), retry = button?.dataset.retrySaved;
-  if (retry === 'notes' || retry === 'podcast') { void load_saved(retry); return; }
-  const more = button?.dataset.moreSaved;
-  if (more === 'notes' || more === 'podcast') { void load_saved(more, true); return; }
-  const value = button?.dataset.deleteSaved;
-  if (!value) return;
-  const [kind, id] = value.split(':'), saved = saved_files[kind];
+const delete_saved_file = (kind, id) => {
+  const saved = saved_files[kind];
   if (!saved || saved.busy || !/^[a-f0-9-]{36}$/i.test(id) || !window.confirm('Delete this saved file?')) return;
   saved.busy = true; saved.error = ''; render({ keep: true });
   void fetch(saved_path(kind, id), { method: 'DELETE' }).then(response => {
@@ -2124,6 +2118,16 @@ document.addEventListener('click', event => {
     if (kind === 'podcast' && podcast_file === saved_path(kind, id)) { podcast_file = ''; podcast_data = null; podcast_status = ''; }
     saved.busy = false; return load_saved(kind);
   }).catch(() => { saved.busy = false; saved.error = 'Could not delete the file.'; if (saved.refresh) { saved.refresh = false; void load_saved(kind); } if (state.route === kind) render({ keep: true }); });
+};
+document.addEventListener('click', event => {
+  const button = event.target.closest('button'), retry = button?.dataset.retrySaved;
+  if (retry === 'notes') { void load_saved(retry); return; }
+  const more = button?.dataset.moreSaved;
+  if (more === 'notes') { void load_saved(more, true); return; }
+  const value = button?.dataset.deleteSaved;
+  if (!value) return;
+  const [kind, id] = value.split(':');
+  if (kind === 'notes') delete_saved_file(kind, id);
 });
 let notes_mode = 'topic', notes_topic = '', notes_attachment = '', notes_theme = 'auto', notes_illustrations = true, notes_busy = false, notes_file = '', notes_error = '', notes_status = '';
 let notes_pdf_style = '', notes_styles = [], notes_styles_default = '', notes_styles_loading = false, notes_styles_loaded = false, notes_styles_error = '', notes_styles_query = '', notes_styles_category = 'all', notes_styles_all = false, notes_catalog_open = false;
@@ -2693,46 +2697,9 @@ const podcast_style_label = id => podcast_styles_ui.find(item => item[0] === id)
 const podcast_length_label = id => podcast_lengths_ui.find(item => item[0] === id)?.[1] || 'Standard';
 let podcast_topic = '', podcast_style = 'explainer', podcast_length = 'standard', podcast_data = null, podcast_file = '', podcast_busy = false, podcast_error = '', podcast_status = '', podcast_progress = 0;
 let podcast_rate = 1, podcast_transcript_query = '', podcast_library_query = '', podcast_opening = '';
+let podcast_episode_style = 'explainer', podcast_episode_length = 'standard';
 const podcast_transcript_text = () => podcast_data ? `${podcast_data.title}\n${podcast_data.summary}\n\n${podcast_data.segments.map(segment => `Speaker ${segment.spk}: ${segment.md}`).join('\n\n')}` : '';
-const podcast_words = () => podcast_data ? podcast_data.segments.reduce((sum, segment) => sum + segment.md.trim().split(/\s+/).length, 0) : 0;
-const podcast_saved_library = () => {
-  const saved = saved_files.podcast, query = podcast_library_query.trim().toLowerCase();
-  const rows = saved.rows.filter(file => {
-    if (!query) return true;
-    return `${file.title || ''} ${file.topic || ''} ${file.style || ''} ${new Date(file.created).toLocaleDateString()}`.toLowerCase().includes(query);
-  });
-  const cards = rows.map(file => {
-    const size = `${Math.max(1, Math.ceil(file.size / 1024))} KB`;
-    const actions = `<div class="podcast-library-actions">${file.title ? `<button class="action secondary" data-open-podcast="${esc(file.id)}" ${podcast_opening === file.id ? 'disabled' : ''}>${podcast_opening === file.id ? 'Opening…' : 'Open'}</button>` : ''}<a class="action secondary" href="${esc(saved_path('podcast', file.id))}" download>Download</a><button class="action secondary" data-delete-saved="podcast:${esc(file.id)}" ${saved.busy ? 'disabled' : ''}>Delete</button></div>`;
-    const copy = file.title
-      ? `<div class="podcast-library-copy"><strong>${esc(file.title)}</strong><small>${esc(file.topic || '')}${file.topic ? ' · ' : ''}${esc(podcast_style_label(file.style))} · ${esc(podcast_length_label(file.length))} · ${esc(new Date(file.created).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))} · ${esc(size)}</small></div>`
-      : `<div class="podcast-library-copy"><strong>Audio-only episode</strong><small>${esc(new Date(file.created).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))} · ${esc(size)}</small></div>`;
-    return `<div class="podcast-library-row" data-podcast-saved-item>${copy}${actions}</div>`;
-  }).join('');
-  const empty = saved.rows.length ? 'No saved podcasts match that search.' : 'No saved podcasts yet. Generate one above and it will appear here.';
-  return `<details class="podcast-library" data-saved-files="podcast" ${saved.open ? 'open' : ''}><summary>Saved podcasts (${saved.rows.length}${saved.next ? '+' : ''})</summary><div class="podcast-library-body"><label class="podcast-library-search"><span class="sr-only">Search saved podcasts</span>${icon('search', 16)}<input type="search" id="podcastLibrarySearch" placeholder="Search by title, topic or format…" value="${esc(podcast_library_query)}"></label>${saved.error ? `<p role="alert">${esc(saved.error)}</p><button class="action secondary" data-retry-saved="podcast">Try again</button>` : ''}<div class="podcast-library-list">${cards || `<p class="podcast-library-empty">${empty}</p>`}</div>${saved.next ? `<button class="action secondary" data-more-saved="podcast" ${saved.busy ? 'disabled' : ''}>Load more</button>` : ''}</div></details>`;
-};
-views.podcast = () => page(back() + head('Podcast', 'Turn any topic into a styled two-host audio lesson with a searchable transcript') + `<div class="podcast-studio"><form id="livePodcastForm" class="podcast-form"><label class="podcast-topic-field"><span>What should the hosts explore?</span><input name="topic" aria-label="Podcast topic" placeholder="e.g. How enzymes catalyse reactions" maxlength="4000" value="${esc(podcast_topic)}" required ${podcast_busy ? 'disabled' : ''}></label><div class="podcast-options"><label><span>Format</span><select name="style" ${podcast_busy ? 'disabled' : ''}>${podcast_styles_ui.map(([id, label]) => `<option value="${id}" ${id === podcast_style ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select></label><label><span>Episode length</span><select name="length" ${podcast_busy ? 'disabled' : ''}>${podcast_lengths_ui.map(([id, label, desc]) => `<option value="${id}" ${id === podcast_length ? 'selected' : ''}>${esc(label)} · ${esc(desc)}</option>`).join('')}</select></label><button class="action primary" type="submit" ${podcast_busy ? 'disabled' : ''}>${podcast_busy ? 'Generating…' : 'Generate podcast'}</button></div><small class="podcast-form-note">${esc(podcast_styles_ui.find(item => item[0] === podcast_style)?.[2] || '')}. Your script and saved episode are kept in your library.</small></form>${podcast_busy || podcast_status ? `<div class="podcast-progress ${podcast_busy ? 'active' : ''}" role="status" aria-live="polite"><p>${esc(podcast_status || (podcast_busy ? 'Preparing your script…' : 'Ready to listen.'))}</p><div class="podcast-progress-track" aria-hidden="true"><i style="width:${podcast_progress}%"></i></div></div>` : ''}${podcast_error ? `<p role="alert" class="podcast-error">${esc(podcast_error)}</p>` : ''}${podcast_data ? `<article class="podcast-episode"><div class="audio-player"><div class="audio-art texture-surface">${icon('audio', 30)}</div><div class="audio-info"><div class="podcast-meta"><span class="podcast-chip">${esc(podcast_style_label(podcast_style))}</span><span class="podcast-chip">${esc(podcast_length_label(podcast_length))}</span><span>${podcast_data.segments.length} segments · ~${Math.max(1, Math.round(podcast_words() / 150))} min read</span></div><h2>${esc(podcast_data.title)}</h2><p>${esc(podcast_data.summary)}</p>${podcast_file ? `<audio id="podcastAudio" controls preload="metadata" src="${esc(podcast_file)}">Your browser does not support audio playback.</audio><div class="podcast-player-actions"><div class="podcast-rate-group" role="group" aria-label="Playback speed">${[0.8, 1, 1.25, 1.5].map(rate => `<button type="button" class="podcast-rate ${podcast_rate === rate ? 'active' : ''}" data-podcast-rate="${rate}" aria-pressed="${podcast_rate === rate}">${rate}×</button>`).join('')}</div><a class="action secondary" href="${esc(podcast_file)}" download>${icon('download', 16)}<span>Download audio</span></a></div>` : ''}</div></div><div class="podcast-transcript-head"><div><h2>Transcript</h2><p>${podcast_data.segments.length} speaker turns · ${podcast_words()} words</p></div><div class="podcast-transcript-actions"><button class="action secondary" type="button" data-podcast-copy-transcript>${icon('notes', 16)}<span>Copy</span></button><button class="action secondary" type="button" data-podcast-download-transcript>${icon('download', 16)}<span>Download .txt</span></button></div></div><label class="podcast-transcript-search"><span class="sr-only">Search transcript</span>${icon('search', 16)}<input type="search" id="podcastTranscriptSearch" placeholder="Search this transcript…" value="${esc(podcast_transcript_query)}"></label><div class="podcast-transcript" id="podcastTranscript">${podcast_data.segments.map((segment, index) => `<div class="podcast-segment ${segment.spk === 'A' ? 'speaker-a' : 'speaker-b'}" data-podcast-segment><div class="podcast-segment-head"><span class="podcast-speaker">Speaker ${esc(segment.spk)}</span><span>${String(index + 1).padStart(2, '0')}</span></div><p>${esc(segment.md)}</p></div>`).join('')}</div><p class="podcast-transcript-empty" id="podcastTranscriptEmpty" hidden>No transcript lines match that search.</p></article>` : ''}${podcast_saved_library()}</div>`);
-const filter_podcast_transcript = () => {
-  const query = podcast_transcript_query.trim().toLowerCase();
-  let shown = 0;
-  for (const segment of document.querySelectorAll('[data-podcast-segment]')) {
-    const match = !query || segment.textContent.toLowerCase().includes(query);
-    segment.hidden = !match;
-    if (match) shown++;
-  }
-  const empty = document.getElementById('podcastTranscriptEmpty');
-  if (empty) empty.hidden = shown > 0;
-};
-const filter_podcast_library = () => {
-  const query = podcast_library_query.trim().toLowerCase();
-  let shown = 0;
-  for (const row of document.querySelectorAll('[data-podcast-saved-item]')) {
-    const match = !query || row.textContent.toLowerCase().includes(query);
-    row.hidden = !match;
-    if (match) shown++;
-  }
-};
+views.podcast = () => '';
 const download_text_file = (name, text) => {
   if (typeof Blob !== 'function' || typeof URL.createObjectURL !== 'function') { toast('Downloads are unavailable in this browser.'); return; }
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
@@ -2740,44 +2707,7 @@ const download_text_file = (name, text) => {
   link.href = url; link.download = name; link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-document.addEventListener('input', event => {
-  if (event.target.form?.id === 'livePodcastForm' && event.target.name === 'topic') podcast_topic = event.target.value;
-  if (event.target.id === 'podcastTranscriptSearch') { podcast_transcript_query = String(event.target.value || ''); filter_podcast_transcript(); }
-  if (event.target.id === 'podcastLibrarySearch') { podcast_library_query = String(event.target.value || ''); filter_podcast_library(); }
-});
-document.addEventListener('change', event => {
-  if (event.target.form?.id !== 'livePodcastForm') return;
-  if (event.target.name === 'style') { podcast_style = podcast_styles_ui.some(item => item[0] === event.target.value) ? event.target.value : 'explainer'; if (state.route === 'podcast') render({ keep: true }); }
-  if (event.target.name === 'length') { podcast_length = podcast_lengths_ui.some(item => item[0] === event.target.value) ? event.target.value : 'standard'; if (state.route === 'podcast') render({ keep: true }); }
-});
-document.addEventListener('click', event => {
-  const button = event.target?.closest?.('button');
-  if (!button) return;
-  if (button.dataset.podcastRate) {
-    const rate = Number(button.dataset.podcastRate);
-    if (!Number.isFinite(rate) || rate <= 0 || rate > 3) return;
-    podcast_rate = rate;
-    const audio = document.getElementById('podcastAudio');
-    if (audio) audio.playbackRate = rate;
-    for (const chip of document.querySelectorAll('[data-podcast-rate]')) {
-      const active = Number(chip.dataset.podcastRate) === rate;
-      chip.classList.toggle('active', active); chip.setAttribute('aria-pressed', String(active));
-    }
-    return;
-  }
-  if (button.dataset && 'podcastCopyTranscript' in button.dataset) {
-    const text = podcast_transcript_text();
-    if (!text) return;
-    if (!navigator.clipboard?.writeText) { toast('Clipboard is unavailable in this browser.'); return; }
-    void navigator.clipboard.writeText(text).then(() => toast('Transcript copied.')).catch(() => toast('Could not copy the transcript.'));
-    return;
-  }
-  if (button.dataset && 'podcastDownloadTranscript' in button.dataset) {
-    if (podcast_data) download_text_file(`${podcast_data.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'podcast'}-transcript.txt`, podcast_transcript_text());
-    return;
-  }
-  if (button.dataset.openPodcast) {
-    const id = button.dataset.openPodcast;
+const open_podcast = id => {
     if (podcast_busy || podcast_opening || !/^[a-f0-9-]{36}$/i.test(id)) return;
     podcast_opening = id; podcast_error = ''; if (state.route === 'podcast') render({ keep: true });
     void (async () => {
@@ -2788,21 +2718,25 @@ document.addEventListener('click', event => {
         const payload = await response.json(), record = payload.podcast;
         if (!record || !record.script || typeof record.script.title !== 'string' || typeof record.script.summary !== 'string' || !Array.isArray(record.script.segments) || !record.script.segments.length || record.script.segments.length > 16 || !record.script.segments.every(item => item && ['A', 'B'].includes(item.spk) && typeof item.md === 'string')) throw new Error('Could not read this saved podcast.');
         podcast_data = { title: record.script.title, summary: record.script.summary, segments: record.script.segments };
-        podcast_file = saved_path('podcast', id); podcast_topic = record.topic || ''; podcast_style = podcast_styles_ui.some(item => item[0] === record.style) ? record.style : 'explainer'; podcast_length = podcast_lengths_ui.some(item => item[0] === record.length) ? record.length : 'standard'; podcast_status = 'Playing saved episode.'; podcast_progress = 100; podcast_transcript_query = '';
+        podcast_file = saved_path('podcast', id); podcast_topic = record.topic || ''; podcast_style = podcast_styles_ui.some(item => item[0] === record.style) ? record.style : 'explainer'; podcast_length = podcast_lengths_ui.some(item => item[0] === record.length) ? record.length : 'standard'; podcast_episode_style = podcast_style; podcast_episode_length = podcast_length; podcast_status = 'Ready to listen.'; podcast_progress = 100; podcast_transcript_query = '';
       } catch (error) { podcast_error = error instanceof Error ? error.message : 'Could not open this saved podcast.'; }
       finally { podcast_opening = ''; if (state.route === 'podcast') render({ resetScroll: true }); }
     })();
-  }
-});
-document.addEventListener('submit', event => {
-  if (event.target.id !== 'livePodcastForm') return;
-  event.preventDefault();
-  const form = new FormData(event.target);
-  const topic = String(form.get('topic') || '').trim();
-  const style = podcast_styles_ui.some(item => item[0] === form.get('style')) ? form.get('style') : podcast_style;
-  const length = podcast_lengths_ui.some(item => item[0] === form.get('length')) ? form.get('length') : podcast_length;
-  if (!topic || podcast_busy) return;
-  podcast_topic = topic; podcast_style = style; podcast_length = length; podcast_busy = true; podcast_data = null; podcast_file = ''; podcast_error = ''; podcast_status = 'Preparing your script…'; podcast_progress = 0; podcast_transcript_query = ''; render({ keep: true });
+};
+const copy_podcast_transcript = () => {
+  const text = podcast_transcript_text();
+  if (!text) return;
+  if (!navigator.clipboard?.writeText) { toast('Clipboard is unavailable in this browser.'); return; }
+  void navigator.clipboard.writeText(text).then(() => toast('Transcript copied.')).catch(() => toast('Could not copy the transcript.'));
+};
+const download_podcast_transcript = () => {
+  if (podcast_data) download_text_file(`${podcast_data.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'podcast'}-transcript.txt`, podcast_transcript_text());
+};
+const generate_podcast = () => {
+  const topic = podcast_topic.trim();
+  const style = podcast_style, length = podcast_length;
+  if (!topic || podcast_busy || podcast_opening) return;
+  podcast_topic = topic; podcast_style = style; podcast_length = length; podcast_episode_style = style; podcast_episode_length = length; podcast_busy = true; podcast_data = null; podcast_file = ''; podcast_error = ''; podcast_status = 'Preparing your script…'; podcast_progress = 0; podcast_transcript_query = ''; render({ keep: true });
   void (async () => {
     try {
       await ensure_session();
@@ -2833,6 +2767,32 @@ document.addEventListener('submit', event => {
       socket.onclose = () => { podcast_busy = false; if (!received && !failed) { podcast_error = 'The connection closed before the podcast was ready.'; podcast_status = ''; } if (state.route === 'podcast') render({ keep: true }); };
     } catch (error) { podcast_busy = false; podcast_status = ''; podcast_error = error instanceof Error ? error.message : 'Could not start the podcast.'; if (state.route === 'podcast') render({ keep: true }); }
   })();
+};
+
+const podcast_model = () => ({
+  topic: podcast_topic, style: podcast_style, length: podcast_length,
+  episodeStyle: podcast_style_label(podcast_episode_style), episodeLength: podcast_length_label(podcast_episode_length),
+  styles: podcast_styles_ui, lengths: podcast_lengths_ui, episode: podcast_data, file: podcast_file,
+  busy: podcast_busy, error: podcast_error, status: podcast_status, progress: podcast_progress,
+  rate: podcast_rate, transcriptQuery: podcast_transcript_query, libraryQuery: podcast_library_query,
+  opening: podcast_opening, saved: saved_files.podcast.rows.map(file => ({
+    id: file.id, title: typeof file.title === 'string' ? file.title : '', topic: typeof file.topic === 'string' ? file.topic : '',
+    style: podcast_style_label(file.style), length: podcast_length_label(file.length), created: file.created, size: file.size,
+    path: saved_path('podcast', file.id)
+  })), savedBusy: saved_files.podcast.busy, savedError: saved_files.podcast.error, savedLoaded: saved_files.podcast.loaded, more: !!saved_files.podcast.next,
+  back: () => go('practice'), generate: generate_podcast, open: open_podcast,
+  delete: id => delete_saved_file('podcast', id),
+  load: more => { void load_saved('podcast', more); window.__pagelmWorkspace?.podcast(podcast_model()); },
+  copy: copy_podcast_transcript, downloadTranscript: download_podcast_transcript,
+  change: (field, value) => {
+    if (field === 'topic') podcast_topic = String(value);
+    if (field === 'style' && podcast_styles_ui.some(item => item[0] === value)) podcast_style = value;
+    if (field === 'length' && podcast_lengths_ui.some(item => item[0] === value)) podcast_length = value;
+    if (field === 'rate' && [0.8, 1, 1.25, 1.5].includes(value)) podcast_rate = value;
+    if (field === 'transcriptQuery') podcast_transcript_query = String(value);
+    if (field === 'libraryQuery') podcast_library_query = String(value);
+    window.__pagelmWorkspace?.podcast(podcast_model());
+  }
 });
 
 const load_current_saved = () => {
@@ -2929,6 +2889,7 @@ renderMigratedTool = route => {
   if (route === 'companion') { window.__pagelmWorkspace.companion(companion_model()); return true; }
   if (route === 'quiz') { window.__pagelmWorkspace.quiz(quiz_model()); return true; }
   if (route === 'mindmap') { window.__pagelmWorkspace.mindmap(mindmap_model()); return true; }
+  if (route === 'podcast') { window.__pagelmWorkspace.podcast(podcast_model()); return true; }
   return false;
 };
 if (state.route === 'companion' && !tasks_loaded) void load_tasks().then(() => render({ keep: true })).catch(() => { tasks_error = 'Could not load planner attachments.'; render({ keep: true }); });
@@ -5587,7 +5548,6 @@ window.__pagelmWidgets = {
   get route() { return state.route; },
   get tasks() { return server_tasks; },
   get mindmap() { return generated_map; },
-  get podcastRate() { return podcast_rate; },
   get video() { return video_data; },
   get videoIndex() { return video_index; },
   get sourceTask() { return source_task; },

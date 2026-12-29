@@ -776,6 +776,7 @@
 
   function enhance_audio() {
     document.querySelectorAll('.audio-info audio').forEach(audio => {
+      if (audio.closest('[data-react-podcast]')) return;
       audio.classList.add('am-audio-native');
       const info = audio.closest('.audio-info');
       if (!info) return;

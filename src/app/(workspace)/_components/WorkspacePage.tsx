@@ -7,6 +7,7 @@ import TranscribePage from '../workspace/transcribe/TranscribePage';
 import CompanionPage from '../workspace/study-companion/CompanionPage';
 import QuizPage from '../workspace/quiz/QuizPage';
 import MindmapPage from '../workspace/mindmap/MindmapPage';
+import PodcastPage from '../workspace/podcast/PodcastPage';
 import StudioPage from '../workspace/studio/StudioPage';
 
 // Each App Router page selects its own content. The old hash entry point can
@@ -22,5 +23,6 @@ export default function WorkspacePage({ route }: { route: WorkspaceRoute }) {
     case 'companion': return <CompanionPage model={page.model}/>;
     case 'quiz': return <QuizPage model={page.model}/>;
     case 'mindmap': return <MindmapPage model={page.model}/>;
+    case 'podcast': return <PodcastPage model={page.model}/>;
   }
 }

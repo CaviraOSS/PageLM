@@ -35,11 +35,22 @@ test('studio hub is React-owned and expanded tools remain wired in live.js', () 
   for (const needle of ['studioGroups', 'studioToolSearch', 'studioToolCount', 'data-studio-category']) assert.ok(studio.includes(needle), needle);
   assert.match(live, /studioPageModel = /);
   for (const needle of [
-    'podcast_styles_ui', 'podcast_lengths_ui', 'data-podcast-rate', 'data-podcast-copy-transcript',
-    'data-podcast-download-transcript', 'podcastTranscriptSearch', 'podcastLibrarySearch',
-    'data-open-podcast', '/podcast/${encodeURIComponent(id)}',
+    'podcast_styles_ui', 'podcast_lengths_ui', 'podcast_model', 'generate_podcast',
+    'copy_podcast_transcript', 'download_podcast_transcript', 'open_podcast', '/podcast/${encodeURIComponent(id)}',
     'mindmap_outline'
   ]) assert.ok(live.includes(needle), `live.js should include ${needle}`);
+  const podcast = read('src/app/(workspace)/workspace/podcast/PodcastPage.tsx');
+  const player = read('src/app/(workspace)/workspace/podcast/PodcastPlayer.tsx');
+  assert.match(podcast, /data-react-podcast/);
+  assert.match(podcast, /podcastTranscriptSearch/);
+  assert.match(podcast, /podcastLibrarySearch/);
+  assert.match(podcast, /model.generate\(\)/);
+  assert.match(podcast, /model.open\(file.id\)/);
+  assert.match(podcast, /model.delete\(file.id\)/);
+  assert.match(player, /WaveSurfer.create/);
+  assert.match(player, /media:audio/);
+  assert.match(player, /audio.playbackRate=rate/);
+  assert.match(live, /views.podcast = \(\) => ''/);
   const map = read('src/app/(workspace)/workspace/mindmap/MindmapPage.tsx');
   assert.match(map, /data-map-copy-outline/);
   assert.match(map, /data-map-download-outline/);
@@ -49,12 +60,10 @@ test('studio hub is React-owned and expanded tools remain wired in live.js', () 
 
 test('studio expansion styles cover responsive layouts and podcast artwork', () => {
   const css = read('public/workspace-preview/style.css');
-  for (const needle of [
-    '.studio-toolbar', '.studio-filters', '.studio-group .tools-list', '.studio-group .tool-link',
-    '.podcast-form', '.podcast-options',
-    '.podcast-segment.speaker-a', '.podcast-segment.speaker-b', '.podcast-library-row', '.map-toolbar'
-  ]) assert.ok(css.includes(needle), `style.css should include ${needle}`);
-  assert.match(css, /\.podcast-episode \.audio-art\s*>\s*svg\s*\{[^}]*display:\s*block/);
-  assert.match(css, /@media\s*\(max-width:\s*760px\)\s*\{[\s\S]*\.podcast-options\s*\{\s*grid-template-columns:\s*1fr;?\s*\}/);
+  for (const needle of ['.studio-toolbar', '.studio-filters', '.studio-group .tools-list', '.studio-group .tool-link', '.map-toolbar']) assert.ok(css.includes(needle), needle);
+  const podcastCss = read('public/workspace-preview/areas/podcast.css');
+  for (const needle of ['.pod-layout', '.pod-cover-bars', '.pod-format-grid', '.pod-library', '.pod-turn', '.pod-wave', '.pod-play']) assert.ok(podcastCss.includes(needle), needle);
+  assert.match(podcastCss, /@media\s*\(min-width:\s*1120px\)/);
+  assert.match(podcastCss, /@media\s*\(max-width:\s*600px\)/);
   assert.match(css, /@media\s*\(max-width:\s*640px\)\s*\{[\s\S]*\.mindmap \.map-center/);
 });

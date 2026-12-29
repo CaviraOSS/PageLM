@@ -49,6 +49,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
     <link rel="stylesheet" href="/workspace-preview/areas/notes-planner.css" />
     <link rel="stylesheet" href="/workspace-preview/areas/smartnotes.css" />
     <link rel="stylesheet" href="/workspace-preview/areas/practice.css" />
+    <link rel="stylesheet" href="/workspace-preview/areas/podcast.css" />
     <Atmosphere />
     <div className="app" id="app" inert={status !== 'ready'}>
       <button className="sidebar-scrim" data-action="sidebar-close" aria-label="Close navigation" hidden />

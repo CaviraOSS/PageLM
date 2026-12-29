@@ -25,7 +25,6 @@ test('studio integration source uses all nine selected components', () => {
     "from '@formkit/auto-animate'",
     "from 'driver.js'",
     "from 'tom-select'",
-    "from 'wavesurfer.js'",
     "from '@uppy/core'",
     "from '@uppy/xhr-upload'",
     "from '@markmap/parse'",
@@ -37,13 +36,15 @@ test('studio integration source uses all nine selected components', () => {
     'autoAnimate(',
     'driver({',
     'new TomSelect(',
-    'WaveSurfer.create(',
     'new Uppy(',
     'new Markmap(',
     'new Calendar(',
     'new Reveal(',
     'new VanillaMachine(tabs.machine'
   ]) assert.ok(source.includes(needle), `studio-ui source should include ${needle}`);
+  const player = read('src/app/(workspace)/workspace/podcast/PodcastPlayer.tsx');
+  assert.match(player, /import\('wavesurfer.js'\)/);
+  assert.match(player, /WaveSurfer.create\(/);
 });
 
 test('studio integration source keeps existing workspaces as fallbacks', () => {
@@ -51,7 +52,7 @@ test('studio integration source keeps existing workspaces as fallbacks', () => {
   assert.match(source, /data-studio-planner/);
   assert.match(source, /data-studio-tour/);
   assert.match(source, /data-studio-present/);
-  assert.match(source, /data-studio-wave/);
+  assert.doesNotMatch(source, /syncPodcast/); // React owns the waveform now.
   assert.match(source, /data-studio-upload-list/);
   assert.match(source, /studio-markmap/);
   assert.match(source, /localStorage|prefers-reduced-motion/);
@@ -68,7 +69,7 @@ test('built studio bundle, stylesheet and third-party notices exist', () => {
   assert.ok(statSync(js).size > 500000, 'bundle should contain the bundled components');
 
   const bundle = read('public/workspace-preview/vendor/studio-ui.js');
-  for (const marker of ['studio-planner-tabs', 'studio-tour-btn', 'studio-markmap', 'studio-upload', 'studio-wave', 'studio-reveal']) {
+  for (const marker of ['studio-planner-tabs', 'studio-tour-btn', 'studio-markmap', 'studio-upload', 'studio-reveal']) {
     assert.ok(bundle.includes(marker), `bundle should include ${marker}`);
   }
 

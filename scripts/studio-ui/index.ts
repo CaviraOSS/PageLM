@@ -1,7 +1,6 @@
 import autoAnimate from '@formkit/auto-animate';
 import { driver } from 'driver.js';
 import TomSelect from 'tom-select';
-import WaveSurfer from 'wavesurfer.js';
 import Uppy from '@uppy/core';
 import XHRUpload from '@uppy/xhr-upload';
 import { parse } from '@markmap/parse';
@@ -26,7 +25,7 @@ type Cleanup = () => void;
 type Instance = { root: Element; cleanup: Cleanup };
 
 type WidgetBridge = {
-  route: string; tasks: any[]; mindmap: any; podcastRate: number;
+  route: string; tasks: any[]; mindmap: any;
   video: any; videoIndex: number; sourceTask: string; tasksBusy: boolean;
   setupOpen: boolean; ready: Promise<unknown>; loadTasks: () => Promise<unknown>;
   render: (options: {keep: boolean}) => void; toast: (message: string) => void; go: (route: string) => void;
@@ -667,66 +666,6 @@ function syncLibrary() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Podcast: Wavesurfer.js waveform with the existing audio element     */
-/* ------------------------------------------------------------------ */
-function syncPodcast() {
-  const audio = document.getElementById('podcastAudio') as HTMLAudioElement | null;
-  const info = audio?.closest('.audio-info') as HTMLElement | null;
-  if (!audio || !info) { unmount('wavesurfer'); return; }
-  let host = info.querySelector(':scope > .studio-wave') as HTMLElement | null;
-  if (!host) {
-    host = document.createElement('div');
-    host.className = 'studio-wave';
-    host.dataset.studioWave = '';
-    host.innerHTML = '<div class="studio-wave-head"><span>Waveform</span><small data-studio-wave-status>Loading audio…</small></div><div class="studio-wave-track" data-studio-wave-track></div>';
-    const console_el = info.querySelector(':scope > .am-audio-console');
-    (console_el || audio).before(host);
-  }
-  mount('wavesurfer', host, () => {
-    const track = host!.querySelector('[data-studio-wave-track]') as HTMLElement;
-    const status = host!.querySelector('[data-studio-wave-status]') as HTMLElement;
-    const src = audio.getAttribute('src') || audio.currentSrc || '';
-    if (!src || !track) { host!.classList.add('has-error'); status.textContent = 'Waveform unavailable'; return; }
-    let wavesurfer: any = null;
-    try {
-      wavesurfer = WaveSurfer.create({
-        container: track,
-        url: src,
-        media: audio,
-        height: 62,
-        waveColor: '#3a3a42',
-        progressColor: '#e6e6ea',
-        cursorColor: '#e2e8ff',
-        cursorWidth: 2,
-        barWidth: 2,
-        barGap: 2,
-        barRadius: 2,
-        normalize: true,
-        dragToSeek: true,
-        backend: 'MediaElement',
-        hideScrollbar: true
-      });
-      const rate = Number(read(() => widgets()?.podcastRate, 1));
-      wavesurfer.on('loading', (percent: number) => { status.textContent = `Loading audio… ${Math.round(Number(percent) || 0)}%`; });
-      wavesurfer.on('ready', () => {
-        try { if (Number.isFinite(rate) && rate > 0) wavesurfer.setPlaybackRate(rate); } catch {}
-        status.textContent = 'Drag to seek';
-        host!.classList.add('is-ready');
-      });
-      wavesurfer.on('play', () => host!.classList.add('is-playing'));
-      wavesurfer.on('pause', () => host!.classList.remove('is-playing'));
-      wavesurfer.on('finish', () => host!.classList.remove('is-playing'));
-      wavesurfer.on('error', () => { status.textContent = 'Waveform unavailable'; host!.classList.add('has-error'); });
-    } catch (error) {
-      console.warn('[studio-ui] waveform failed', error);
-      host!.classList.add('has-error');
-      status.textContent = 'Waveform unavailable';
-    }
-    return () => { try { wavesurfer?.destroy(); } catch {} wavesurfer = null; };
-  });
-}
-
-/* ------------------------------------------------------------------ */
 /* Video overview: Reveal.js presentation mode                         */
 /* ------------------------------------------------------------------ */
 let reveal_overlay: HTMLElement | null = null;
@@ -915,7 +854,7 @@ function prune_mounted() {
 }
 function sync() {
   prune_mounted();
-  for (const [key, fn] of [['hub', syncHub], ['planner', syncPlanner], ['library', syncLibrary], ['markmap', syncMindmap], ['podcast', syncPodcast], ['video', syncVideo]] as [string, () => void][]) {
+  for (const [key, fn] of [['hub', syncHub], ['planner', syncPlanner], ['library', syncLibrary], ['markmap', syncMindmap], ['video', syncVideo]] as [string, () => void][]) {
     try { fn(); } catch (error) { console.warn('[studio-ui] sync failed', key, error); }
   }
   syncWorkspaceTour();

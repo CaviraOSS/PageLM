@@ -12,7 +12,9 @@ import type { CompanionModel } from '../workspace/study-companion/CompanionPage'
 import type { QuizModel } from '../workspace/quiz/QuizPage';
 import type { MindmapModel } from '../workspace/mindmap/MindmapPage';
 
-type PageModel = { route: 'history'; model: SessionsModel } | { route: 'practice'; model: StudioModel } | { route: 'transcript'; model: TranscribeModel } | { route: 'companion'; model: CompanionModel } | { route: 'quiz'; model: QuizModel } | { route: 'mindmap'; model: MindmapModel };
+import type { PodcastModel } from '../workspace/podcast/PodcastPage';
+
+type PageModel = { route: 'history'; model: SessionsModel } | { route: 'practice'; model: StudioModel } | { route: 'transcript'; model: TranscribeModel } | { route: 'companion'; model: CompanionModel } | { route: 'quiz'; model: QuizModel } | { route: 'mindmap'; model: MindmapModel } | { route: 'podcast'; model: PodcastModel };
 type Snapshot = { navigation: NavigationModel | null; page: PageModel | null };
 type WorkspaceBridge = {
   navigation: (model: NavigationModel) => void;
@@ -22,6 +24,7 @@ type WorkspaceBridge = {
   companion: (model: CompanionModel) => void;
   quiz: (model: QuizModel) => void;
   mindmap: (model: MindmapModel) => void;
+  podcast: (model: PodcastModel) => void;
   clearPage: () => void;
 };
 declare global { interface Window { __pagelmWorkspace?: WorkspaceBridge } }
@@ -62,6 +65,7 @@ export function useWorkspaceBridge() {
       companion: model => show({ route: 'companion', model }),
       quiz: model => show({ route: 'quiz', model }),
       mindmap: model => show({ route: 'mindmap', model }),
+      podcast: model => show({ route: 'podcast', model }),
       clearPage: () => { if (snapshot.page) publish({ ...snapshot, page: null }); }
     };
     window.__pagelmWorkspace = bridge;

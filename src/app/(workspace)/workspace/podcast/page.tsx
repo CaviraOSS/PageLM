@@ -1,2 +1,7 @@
-import WorkspacePage from '../../_components/WorkspacePage';
-export default function Page() { return <WorkspacePage route="podcast"/>; }
+'use client';
+import { usePageModel } from '../../_components/useWorkspaceBridge';
+import PodcastPage from './PodcastPage';
+export default function Page() {
+  const model=usePageModel('podcast');
+  return model?<PodcastPage model={model}/>:null;
+}
