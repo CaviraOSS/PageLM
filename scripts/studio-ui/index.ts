@@ -43,6 +43,7 @@ declare const ready: Promise<unknown>;
 declare const setup_required_flag: boolean;
 declare const setup_skipped: boolean;
 declare const setup_complete: boolean;
+declare const go: (route: string) => void;
 
 const reduced = () => {
   try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
@@ -149,10 +150,10 @@ function planner_events() {
         title: label,
         start: new Date(due),
         allDay: false,
-        color: task.status === 'done' ? '#23262f' : '#1a2340',
+        color: task.status === 'done' ? '#1b1c20' : '#222a45',
         contrastColor: task.status === 'done' ? '#a2a8b6' : '#e1e8ff',
-        classNames: task.status === 'done' ? ['is-done'] : [],
-        extendedProps: { detail: `Due · ${Number(task.estMins) || 0} min estimated` }
+        className: `studio-event is-due${task.status === 'done' ? ' is-done' : ''}`,
+        extendedProps: { detail: `${task.status === 'done' ? 'Finished' : 'Due'} · ${Number(task.estMins) || 0} min estimated` }
       });
     }
     const slots = Array.isArray(task.plan?.slots) ? task.plan.slots : [];
@@ -165,28 +166,33 @@ function planner_events() {
         start: new Date(start),
         end: new Date(end),
         allDay: false,
-        color: slot.done ? '#1b2623' : '#14251f',
+        color: slot.done ? '#161b1a' : '#15302a',
         contrastColor: slot.done ? '#98b2ac' : '#c8efe6',
-        classNames: slot.done ? ['is-done'] : [],
+        className: `studio-event is-study${slot.done ? ' is-done' : ''}`,
         extendedProps: { detail: slot.done ? 'Completed study slot' : 'Planned study slot' }
       });
     }
   }
   return events;
 }
-function planner_initial_date() {
-  const tasks = read(() => server_tasks, []) as any[];
-  const stamps = (Array.isArray(tasks) ? tasks : [])
-    .map(task => Date.parse(task?.dueAt))
-    .filter(Number.isFinite)
-    .sort((a, b) => a - b);
-  if (stamps.length) {
-    const now = Date.now();
-    const upcoming = stamps.find(stamp => stamp >= now - 86400000);
-    return new Date(upcoming ?? stamps[0]);
-  }
-  return new Date();
+const day_start = (value: Date | number) => { const date = new Date(value); date.setHours(0, 0, 0, 0); return date; };
+const day_key = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+function planner_initial_date(events: any[]) {
+  const today = day_start(Date.now()), starts = events.map(event => event.start as Date).sort((a, b) => a.getTime() - b.getTime());
+  return starts.find(start => start >= today) ?? today;
 }
+function planner_hours(events: any[]) {
+  let from = 7, to = 21;
+  for (const { start, end } of events) {
+    const last: Date = end ?? start;
+    if (last.toDateString() !== start.toDateString()) { from = 0; to = 24; break; }
+    from = Math.min(from, start.getHours());
+    to = Math.max(to, Math.min(24, last.getHours() + 1));
+  }
+  return { slotMinTime: `${String(from).padStart(2, '0')}:00:00`, slotMaxTime: `${String(to).padStart(2, '0')}:00:00` };
+}
+// The planner is redrawn after every change, so the open tab, calendar view and day outlive the DOM.
+const planner_view: { tab: string; calendar: string; date: Date | null; day: Date | null } = { tab: 'list', calendar: 'dayGridMonth', date: null, day: null };
 
 function init_planner_tabs(root: HTMLElement): Cleanup {
   const list = root.querySelector('[data-studio-panel="list"]') as HTMLElement | null;
@@ -199,30 +205,58 @@ function init_planner_tabs(root: HTMLElement): Cleanup {
   let calendar: any = null;
   let calendar_frame = 0;
   let fallback = false;
+  const indicator = root.querySelector('[data-studio-indicator]') as HTMLElement | null;
+  const day_root = root.querySelector('[data-studio-day]') as HTMLElement | null;
+
+  const show_day = (value: Date) => {
+    const day = day_start(value), key = day_key(day);
+    if (planner_view.day && day_key(planner_view.day) !== key) day_root?.classList.add('is-changed');
+    planner_view.day = day;
+    calendar_root?.querySelectorAll('[data-date]').forEach(cell => cell.classList.toggle('is-picked', cell.getAttribute('data-date') === key));
+    if (!day_root) return;
+    const clock = (date: Date) => date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const rows = planner_events().filter(event => day_key(event.start) === key).sort((a, b) => a.start - b.start);
+    day_root.innerHTML = `<h3>${esc(day.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }))}</h3>${rows.length ? `<ul>${rows.map(event => `<li class="${event.className}"><time>${esc(clock(event.start))}${event.end ? ` – ${esc(clock(event.end))}` : ''}</time><span><strong>${esc(event.title)}</strong><small>${esc(event.extendedProps.detail)}</small></span></li>`).join('')}</ul>` : '<p>Nothing planned for this day.</p>'}`;
+  };
 
   const ensure_calendar = () => {
     if (!calendar_root || !calendar_root.isConnected) return;
     if (calendar) { try { calendar.updateSize(); } catch {} return; }
     if (calendar_root.dataset.studioCalendarFailed === '1') return;
     try {
+      const events = planner_events();
       calendar = new Calendar(calendar_root, {
         plugins: [fcClassicTheme],
-        initialView: 'dayGridMonth',
-        initialDate: planner_initial_date(),
-        headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,listWeek' },
+        initialView: planner_view.calendar,
+        initialDate: planner_view.date ?? planner_initial_date(events),
+        ...planner_hours(events),
+        headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,listMonth' },
         height: 'auto',
         fixedWeekCount: false,
         firstDay: 1,
         nowIndicator: true,
         eventDisplay: 'block',
         dayMaxEvents: 3,
-        events: planner_events(),
+        events,
+        allDaySlot: false,
+        navLinks: true,
+        navLinkDayClick: (date: Date) => show_day(date),
+        dateClick: (info: any) => show_day(info.date),
+        eventClick: (info: any) => { if (info.event.start) show_day(info.event.start); },
+        dayCellClass: (info: any) => info.isToday ? 'studio-today' : '',
+        datesSet: (info: any) => {
+          planner_view.calendar = info.view.type;
+          calendar_root.dataset.view = info.view.type;
+          planner_view.date = info.view.calendar.getDate();
+          raf(() => { if (calendar && planner_view.day) show_day(planner_view.day); });
+        },
         eventDidMount: (info: any) => {
           const detail = info.event?.extendedProps?.detail;
           if (detail) info.el.setAttribute('title', `${info.event.title} — ${detail}`);
         }
       });
       calendar.render();
+      show_day(planner_view.day ?? planner_initial_date(events));
     } catch (error) {
       console.warn('[studio-ui] calendar failed', error);
       calendar = null;
@@ -237,6 +271,7 @@ function init_planner_tabs(root: HTMLElement): Cleanup {
 
   const select_fallback = (value: string) => {
     const active = value === 'calendar' ? 'calendar' : 'list';
+    planner_view.tab = active;
     triggers.forEach(trigger => {
       const on = trigger.dataset.studioTab === active;
       trigger.classList.toggle('is-active', on);
@@ -254,7 +289,7 @@ function init_planner_tabs(root: HTMLElement): Cleanup {
     if (fallback) return;
     fallback = true;
     triggers.forEach(trigger => trigger.addEventListener('click', () => select_fallback(trigger.dataset.studioTab || 'list')));
-    select_fallback('list');
+    select_fallback(planner_view.tab);
   };
 
   const apply = () => {
@@ -264,12 +299,16 @@ function init_planner_tabs(root: HTMLElement): Cleanup {
     if (list_el) spreadProps(list_el, api.getListProps(), id);
     triggers.forEach(trigger => spreadProps(trigger, api.getTriggerProps({ value: trigger.dataset.studioTab || '' }), id));
     panels.forEach(panel => spreadProps(panel, api.getContentProps({ value: panel.dataset.studioPanel || '' }), id));
+    if (indicator) spreadProps(indicator, api.getIndicatorProps(), id);
     const value = String(api.value || 'list');
+    if (planner_view.tab !== value) root.classList.add('is-switched');
+    planner_view.tab = value;
+    triggers.forEach(trigger => trigger.classList.toggle('is-active', trigger.dataset.studioTab === value));
     if (value === 'calendar') schedule_calendar();
   };
 
   try {
-    machine = new VanillaMachine(tabs.machine, { id, defaultValue: 'list' });
+    machine = new VanillaMachine(tabs.machine, { id, defaultValue: planner_view.tab });
     machine.subscribe(() => {
       if (fallback) return;
       try { apply(); } catch (error) { console.warn('[studio-ui] tabs update failed', error); enable_fallback(); }
@@ -307,7 +346,7 @@ function syncPlanner() {
     root = document.createElement('div');
     root.className = 'studio-planner-tabs';
     root.dataset.studioPlanner = '';
-    root.innerHTML = `<div class="studio-tablist" role="tablist" aria-label="Planner view"><button type="button" class="studio-tab is-active" role="tab" data-studio-tab="list">List</button><button type="button" class="studio-tab" role="tab" data-studio-tab="calendar">Calendar</button></div><div class="studio-tabpanel" data-studio-panel="list"></div><div class="studio-tabpanel studio-calendar-panel" data-studio-panel="calendar"><div class="studio-calendar" data-studio-calendar></div><p class="studio-calendar-note">Shows your real task deadlines and planned study slots.</p></div>`;
+    root.innerHTML = `<div class="studio-tablist" role="tablist" aria-label="Planner view"><span class="studio-tab-indicator" data-studio-indicator></span><button type="button" class="studio-tab is-active" role="tab" data-studio-tab="list">List</button><button type="button" class="studio-tab" role="tab" data-studio-tab="calendar">Calendar</button></div><div class="studio-tabpanel" data-studio-panel="list"></div><div class="studio-tabpanel studio-calendar-panel" data-studio-panel="calendar"><div class="studio-calendar" data-studio-calendar></div><div class="studio-calendar-key"><span class="is-due">Deadline</span><span class="is-study">Study time</span></div><section class="studio-day" data-studio-day aria-live="polite" aria-label="Selected day"></section></div>`;
     const list_panel = root.querySelector('[data-studio-panel="list"]');
     list.replaceWith(root);
     list_panel?.appendChild(list);
@@ -324,12 +363,13 @@ function syncMindmap() {
   if (!mindmap || !actions) { unmount('markmap'); return; }
   const map = read(() => generated_map, null);
   if (!map || !Array.isArray(map.branches) || !map.branches.length) { unmount('markmap'); return; }
+  const narrow = window.innerWidth < 900;
   let panel = document.querySelector('#main .studio-markmap') as HTMLElement | null;
   if (!panel) {
     panel = document.createElement('section');
     panel.className = 'studio-markmap';
     panel.setAttribute('aria-label', 'Interactive concept map');
-    panel.innerHTML = `<div class="studio-markmap-head"><div><strong>Interactive view</strong><small>Drag to pan · scroll to zoom · click a node to fold its branches</small></div><div class="studio-markmap-tools"><button type="button" class="action secondary" data-studio-markmap-fit>Fit map</button><button type="button" class="action secondary" data-studio-markmap-expand>Expand all</button></div></div><div class="studio-markmap-canvas"><svg data-studio-markmap-svg role="img" aria-label="Concept map for ${esc(map.topic)}"></svg></div>`;
+    panel.innerHTML = `<div class="studio-markmap-head"><div><strong>Interactive view</strong><small>${narrow ? 'Drag to pan · pinch to zoom · tap a dot to fold' : 'Drag to pan · scroll to zoom · click a dot to fold its branch'}</small></div><div class="studio-markmap-tools"><button type="button" class="action secondary" data-studio-markmap-fit>Fit map</button><button type="button" class="action secondary" data-studio-markmap-expand>Expand all</button></div></div><div class="studio-markmap-canvas"><svg data-studio-markmap-svg role="img" aria-label="Concept map for ${esc(map.topic)}"></svg></div>`;
     const detail = document.querySelector('#main .map-detail');
     (detail || mindmap).after(panel);
   }
@@ -337,14 +377,14 @@ function syncMindmap() {
     const svg = panel!.querySelector('[data-studio-markmap-svg]') as SVGSVGElement | null;
     if (!svg) return;
     const lines: string[] = [`# ${map.topic || 'Concept map'}`];
-    if (typeof map.summary === 'string' && map.summary.trim()) {
+    if (!narrow && typeof map.summary === 'string' && map.summary.trim()) {
       for (const line of map.summary.trim().split(/\r?\n/)) lines.push(`> ${line}`);
       lines.push('');
     }
     for (const branch of map.branches) {
       if (!branch || typeof branch !== 'object') continue;
       lines.push(`## ${branch.title || 'Branch'}`);
-      if (typeof branch.description === 'string' && branch.description.trim()) lines.push(`- ${branch.description.replace(/\s+/g, ' ').trim()}`);
+      if (!narrow && typeof branch.description === 'string' && branch.description.trim()) lines.push(`- ${branch.description.replace(/\s+/g, ' ').trim()}`);
       lines.push('');
     }
     let markmap: any = null;
@@ -363,6 +403,7 @@ function syncMindmap() {
         pan: true,
         highlight: true
       });
+      markmap.zoomBehavior.extent(() => { const box = svg.getBoundingClientRect(); return [[0, 0], [box.width, box.height]]; });
       markmap.setTree(tree);
     } catch (error) {
       console.warn('[studio-ui] markmap failed', error);
@@ -673,8 +714,8 @@ function syncPodcast() {
         url: src,
         media: audio,
         height: 62,
-        waveColor: '#2b3042',
-        progressColor: '#a9c2ff',
+        waveColor: '#3a3a42',
+        progressColor: '#e6e6ea',
         cursorColor: '#e2e8ff',
         cursorWidth: 2,
         barWidth: 2,
@@ -822,26 +863,28 @@ let workspace_ready = false;
 let tour_started = false;
 const TOUR_KEY = 'pagelm.workspace-tour.v1';
 
-function syncWorkspaceTour() {
-  let seen = false;
-  try { seen = localStorage.getItem(TOUR_KEY) === 'done'; } catch {}
-  const setupOpen = read(() => setup_required_flag && !setup_skipped && !setup_complete, true);
-  if (tour_started || !shouldStartTour({ ready: workspace_ready, setupOpen, seen })) return;
-  if (!document.getElementById('main')?.children.length || !document.getElementById('overlay')?.hasAttribute('hidden')) return;
-
+function startWorkspaceTour() {
   const visible = (selector: string) => [...document.querySelectorAll(selector)]
-    .find(element => element instanceof HTMLElement && element.getClientRects().length > 0) as HTMLElement | undefined;
+    .find(element => {
+      const box = element.getBoundingClientRect();
+      return box.width > 0 && box.height > 0 && box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight;
+    }) as HTMLElement | undefined;
+  const mobile = Boolean(document.getElementById('mobileNav')?.getClientRects().length);
+  const navSide = mobile ? 'top' : 'right';
+  const nav = (name: string) => visible(`#mobileNav [data-route="${name}"]`) || visible(`[data-route="${name}"]`);
+  const settings = visible('[data-route="settings"], [data-action="settings"]');
   const steps = [
-    { element: visible('#composer, #main'), popover: { title: 'Welcome to PageLM', description: 'Ask questions and learn from your own materials here.' } },
-    { element: visible('[data-route="history"]'), popover: { title: 'Your sessions', description: 'Return to previous conversations and continue learning.' } },
-    { element: visible('[data-route="library"]'), popover: { title: 'Sources', description: 'Organise study materials alongside your planner tasks.' } },
-    { element: visible('[data-route="practice"]'), popover: { title: 'Studio', description: 'Find notes, practice tools, the planner and more in Studio.' } },
-    { element: visible('[data-route="settings"], [data-action="settings"]'), popover: { title: 'Make it yours', description: 'Adjust your models and workspace preferences in Settings.' } }
-  ].filter(step => step.element);
-  if (!steps.length) return;
-  tour_started = true;
+    { element: visible('.composer') || visible('#main'), popover: { title: 'Welcome to PageLM', description: 'Ask a question, paste your notes or attach a file. Answers build into a lesson you can study from.', side: 'top', align: 'start' } },
+    { element: visible('[data-model-switcher]'), popover: { title: 'Choose a model', description: 'Switch the AI model for this chat whenever you like.', side: 'top', align: 'start' } },
+    { element: nav('history'), popover: { title: 'Sessions', description: 'Every conversation is kept here, ready to pick up again.', side: navSide, align: 'start' } },
+    { element: nav('library'), popover: { title: 'Sources', description: 'Add PDFs and notes, then turn any of them into a quiz, flashcards or notes.', side: navSide, align: 'start' } },
+    { element: nav('practice'), popover: { title: 'Studio', description: 'SmartNotes, reports, podcasts, mind maps, practice exams and your homework planner.', side: navSide, align: 'start' } },
+    { element: visible('[data-action="search"]'), popover: { title: 'Find anything', description: 'Search sessions, sources and tools from any page.', side: 'bottom', align: 'end' } },
+    { element: settings || visible('#workspaceBar button'), popover: { title: 'Make it yours', description: `${settings ? 'Connect' : 'Open Settings from this menu to connect'} providers, add instructions and change the layout. You can replay this tour from there.`, side: settings ? 'top' : 'bottom', align: 'start' } }
+  ].filter(step => step.element) as any[];
+  if (!steps.length) return false;
   try {
-    driver({
+    const tour = driver({
       steps,
       showProgress: true,
       animate: !reduced(),
@@ -856,11 +899,33 @@ function syncWorkspaceTour() {
       prevBtnText: 'Back',
       doneBtnText: 'Done',
       closeBtnLabel: 'Skip tour',
+      onPopoverRender: popover => {
+        if (tour.isLastStep()) return;
+        if (tour.isFirstStep()) popover.previousButton.remove();
+        const skip = document.createElement('button');
+        skip.type = 'button';
+        skip.className = 'driver-popover-footer-btn studio-tour-skip';
+        skip.textContent = 'Skip tour';
+        skip.addEventListener('click', () => tour.destroy());
+        popover.footerButtons.prepend(skip);
+      },
       onDestroyed: () => { try { localStorage.setItem(TOUR_KEY, 'done'); } catch {} }
-    }).drive();
+    });
+    tour.drive();
+    return true;
   } catch (error) {
     console.warn('[studio-ui] workspace tour failed', error);
+    return false;
   }
+}
+
+function syncWorkspaceTour() {
+  let seen = false;
+  try { seen = localStorage.getItem(TOUR_KEY) === 'done'; } catch {}
+  const setupOpen = read(() => setup_required_flag && !setup_skipped && !setup_complete, true);
+  if (tour_started || !shouldStartTour({ ready: workspace_ready, setupOpen, seen })) return;
+  if (!document.getElementById('main')?.children.length || !document.getElementById('overlay')?.hasAttribute('hidden')) return;
+  tour_started = startWorkspaceTour();
 }
 
 function prune_mounted() {
@@ -894,6 +959,11 @@ function start() {
   const workspace = read(() => ready, null);
   if (workspace) workspace.then(() => { workspace_ready = true; schedule(); }).catch(() => {});
 }
+document.addEventListener('click', event => {
+  if (!(event.target as Element | null)?.closest?.('[data-action="workspace-tour"]')) return;
+  go('learn');
+  raf(() => { if (!startWorkspaceTour()) notify('Could not start the tour.'); });
+});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(); });
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
 else start();

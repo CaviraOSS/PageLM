@@ -127,6 +127,9 @@ test('discovers Claude and Gemini models through their native endpoints', async 
 });
 
 test('manual models and selected model persist in config state and drive generation', async () => {
+  const from_env = models.provider_summaries({ LLM_PROVIDER: 'openai', OPENAI_API_KEY: 'x', OPENAI_MODEL: 'env-model' });
+  assert.equal(from_env.activeProvider, 'openai');
+  assert.equal(from_env.activeModel, 'env-model');
   const runtime = models.select_model('openai', 'gpt-live-b', { OPENAI_API_KEY: 'test-key' });
   assert.equal(runtime.provider, 'openai');
   assert.equal(runtime.model, 'gpt-live-b');

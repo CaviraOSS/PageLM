@@ -46,6 +46,15 @@ const color = (value: string): RGB => {
   const n = parseInt(value.slice(1), 16);
   return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 };
+const luminance = ({ red, green, blue }: RGB) => {
+  const [r, g, b] = [red, green, blue].map(value => value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: RGB, b: RGB) => {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+};
+const min_title_contrast = 3; // WCAG minimum for large text
 const normalize = (value: string) => value.replace(/\r\n?/g, '\n').replace(/\t/g, '    ');
 let opsans_supported: Promise<Set<number>> | undefined;
 const supported_codepoints = () => opsans_supported ||= (async () => {
@@ -137,7 +146,10 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       cursor += font.widthOfTextAtSize(char, size) + tracking;
     }
   };
-  const display_fill = (fill: RGB = c(palette.ink)) => style.display === 'accent' ? c(palette.accent) : style.display === 'light' ? c(palette.muted) : fill;
+  const display_fill = (fill: RGB = c(palette.ink), on: RGB = c(palette.bg), fallback: RGB = fill) => {
+    const styled = style.display === 'accent' ? c(palette.accent) : style.display === 'light' ? c(palette.muted) : fill;
+    return contrast(styled, on) < min_title_contrast ? fallback : styled;
+  };
   let page: PDFPage, top = 0;
   const toc: toc_entry[] = [];
   const visual_title = note.diagram.nodes.length >= 2 ? (note.diagram.title.trim() || 'Concept map') : 'Study path';
@@ -434,7 +446,7 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       default: page.drawRectangle({ x: x + 4, y: lineTop - 9.5, width: 4, height: 4, color: fill });
     }
   };
-  const styled_heading = (items: string[], x: number, startTop: number, size: number, maxW: number, opts: { align?: 'left' | 'center'; fill?: RGB; lineHeight?: number } = {}) => {
+  const styled_heading = (items: string[], x: number, startTop: number, size: number, maxW: number, opts: { align?: 'left' | 'center'; fill?: RGB; on?: RGB; fallback?: RGB; lineHeight?: number } = {}) => {
     let y = startTop;
     const align = opts.align ?? 'left', lineHeight = opts.lineHeight ?? size * 1.24;
     for (const raw of items) {
@@ -446,7 +458,7 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       const left = align === 'center' ? x - width / 2 : x;
       if (style.display === 'inverse') page.drawRectangle({ x: left - 4, y: y - fitSize - 3, width: width + 8, height: fitSize + 7, color: c(palette.accent) });
       else if (style.display === 'boxed') page.drawRectangle({ x: left - 4, y: y - fitSize - 3, width: width + 8, height: fitSize + 7, borderColor: c(palette.accent), borderWidth: 0.9 });
-      draw_line_text(page, line, left, y - fitSize, fitSize, style.display === 'inverse' ? rgb(1, 1, 1) : display_fill(opts.fill), 1);
+      draw_line_text(page, line, left, y - fitSize, fitSize, style.display === 'inverse' ? rgb(1, 1, 1) : display_fill(opts.fill, opts.on, opts.fallback), 1);
       y -= lineHeight;
     }
     return y;
@@ -634,7 +646,7 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       title_lines = lines(display_text(note.title), title_size, wrap_w);
     }
     let cover_top = title_top;
-    cover_top = styled_heading(title_lines, align === 'center' ? cx + cw / 2 : cx, cover_top, title_size, cw, { align, fill: c(cover_ink), lineHeight: title_size * 1.14 });
+    cover_top = styled_heading(title_lines, align === 'center' ? cx + cw / 2 : cx, cover_top, title_size, cw, { align, fill: c(cover_ink), on: c(cover_bg), fallback: c(style.display === 'accent' ? cover_accent : style.display === 'light' ? cover_muted : cover_ink), lineHeight: title_size * 1.14 });
 
     if (note.subtitle) {
       cover_top -= gap(8);
@@ -716,11 +728,12 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       page.drawRectangle({ x: MARGIN, y: top - title_lines.length * heading_size * 1.24, width: 4, height: title_lines.length * heading_size * 1.24, color: c(palette.accent) });
     }
     const title_fill = style.title === 'tabs' ? rgb(1, 1, 1) : c(style.title === 'highlight' ? palette.accent : tone === 'ink' ? palette.ink : palette.ink);
-    top = styled_heading(title_lines, MARGIN + (style.title === 'side' ? 14 : 0), top, heading_size, title_width, { align: centered ? 'center' : 'left', fill: title_fill, lineHeight: heading_size * 1.24 });
     if (centered && style.title === 'highlight') {
       const widest = Math.max(...title_lines.map(line => measure_text(display_text(line), heading_size)));
-      page.drawRectangle({ x: W / 2 - widest / 2 - 4, y: top + heading_size * 0.18, width: widest + 8, height: heading_size * 0.36, color: c(palette.accent_soft), opacity: 0.7 });
+      const title_bottom = top - title_lines.length * heading_size * 1.24;
+      page.drawRectangle({ x: W / 2 - widest / 2 - 4, y: title_bottom + heading_size * 0.18, width: widest + 8, height: heading_size * 0.36, color: c(palette.accent_soft), opacity: 0.7 });
     }
+    top = styled_heading(title_lines, centered ? W / 2 : MARGIN + (style.title === 'side' ? 14 : 0), top, heading_size, title_width, { align: centered ? 'center' : 'left', fill: title_fill, on: c(style.title === 'tabs' ? palette.accent : palette.bg), lineHeight: heading_size * 1.24 });
     top -= 3;
     if (style.title !== 'plain') {
       if (style.title === 'underline' || style.title === 'center') draw_divider(centered ? W / 2 - 32 : MARGIN, top - 3, 64, c(palette.accent), 1.6);
@@ -965,14 +978,14 @@ export const render_notes = async (note: notes, options: { theme?: string; style
       ensure(header_height + 30);
       let x = MARGIN;
       for (let index = 0; index < widths.length; index++) {
-        if (variant === 'solid' || variant === 'headerbar' || variant === 'band' || variant === 'striped' || variant === 'tabs') {
-          if (variant !== 'tabs' || index % 2 === 0) page.drawRectangle({ x, y: top - header_height, width: widths[index], height: header_height, color: c(palette.accent) });
+        const filled = variant === 'solid' || variant === 'headerbar' || variant === 'band' || variant === 'striped' || (variant === 'tabs' && index % 2 === 0);
+        if (filled) {
+          page.drawRectangle({ x, y: top - header_height, width: widths[index], height: header_height, color: c(palette.accent) });
         } else if (variant === 'grid' || variant === 'boxed') {
           page.drawRectangle({ x, y: top - header_height, width: widths[index], height: header_height, color: c(palette.accent_soft) });
         }
         let y = top - pad_y;
-        const header_text = variant === 'minimal' || variant === 'rules' || variant === 'outline' || variant === 'ledger' || variant === 'zebra' ? c(palette.accent) : rgb(1, 1, 1);
-        if (variant === 'tabs' && index % 2 === 1) { /* keeps alternating tabs lighter */ }
+        const header_text = filled ? rgb(1, 1, 1) : c(variant === 'grid' || variant === 'boxed' || variant === 'tabs' ? palette.ink : palette.accent);
         for (const line of header_cells[index]) {
           page.drawText(line, { x: x + pad_x, y: y - size, size, font, color: header_text });
           y -= leading;

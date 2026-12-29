@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PDFParse } from 'pdf-parse';
+import { PDFPage } from 'pdf-lib';
 import {
   default_notes_style, notes_style_ids, notes_style_layout_signature, notes_style_spec,
   notes_styles, notes_styles_payload, resolve_notes_style
@@ -70,4 +71,49 @@ test('styles materially change rendered PDF output while preserving note content
   assert.match(text, /Exam tip/);
   assert.match(text, /Electron transport/);
   assert.match(text, /Where does glycolysis occur/);
+});
+
+const luminance = ({ red, green, blue }) => [red, green, blue]
+  .map(value => value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+  .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+
+// Records every line of text with its position and the opaque fill behind it.
+const record_text = async render => {
+  const { drawText, drawRectangle } = PDFPage.prototype, fills = new Map(), texts = [];
+  PDFPage.prototype.drawRectangle = function (options) {
+    if (options.color && (options.opacity ?? 1) === 1) fills.set(this, [...(fills.get(this) || []), options]);
+    return drawRectangle.call(this, options);
+  };
+  PDFPage.prototype.drawText = function (text, options) {
+    const { x, y, size, font, color, opacity = 1 } = options, px = x + 1, py = y + size * 0.3;
+    const behind = (fills.get(this) || []).findLast(fill => px >= fill.x && px <= fill.x + fill.width && py >= fill.y && py <= fill.y + fill.height);
+    texts.push({ text, size, opacity, x, right: x + font.widthOfTextAtSize(text, size), page_width: this.getWidth(), ratio: contrast(color, behind?.color ?? { red: 1, green: 1, blue: 1 }) });
+    return drawText.call(this, text, options);
+  };
+  try { await render(); } finally { Object.assign(PDFPage.prototype, { drawText, drawRectangle }); }
+  return texts;
+};
+
+test('every style keeps text on the page, and titles and table headers readable', async () => {
+  const columns = base_note.sections[0].blocks.find(block => block.type === 'table').columns;
+  const off_page = [], faint = [], rendered = new Map();
+  for (const style of notes_style_ids) {
+    const texts = await record_text(() => render_notes(resolved, { theme: 'graphite', style }));
+    rendered.set(style, texts);
+    for (const { text, x, right, page_width } of texts) if (x < 0 || right > page_width) off_page.push(`${style}: ${text}`);
+    const headers = texts.filter(({ text }) => columns.includes(text));
+    assert.equal(headers.length, columns.length, `${style} draws each table header once`);
+    for (const { text, ratio } of headers) if (ratio < 4.5) faint.push(`${style}: ${text} ${ratio.toFixed(1)}:1`);
+  }
+  const faint_titles = texts => texts.filter(({ size, opacity, ratio }) => size >= 15 && opacity === 1 && ratio < 3).map(({ text }) => text).join('');
+  for (const style of notes_style_ids) {
+    const tinted = ['accent', 'light'].includes(notes_style_spec(style).display);
+    for (const theme of tinted ? ['graphite', 'ocean', 'forest', 'sunset', 'violet'] : ['graphite']) {
+      const title = faint_titles(theme === 'graphite' ? rendered.get(style) : await record_text(() => render_notes(resolved, { theme, style })));
+      if (title) faint.push(`${style} (${theme}): ${title}`);
+    }
+  }
+  assert.deepEqual(off_page, []);
+  assert.deepEqual(faint, []);
 });

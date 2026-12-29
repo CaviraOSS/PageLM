@@ -1,5 +1,6 @@
 node_modules
 *.woff2
+!public/workspace-preview/opsans-400.woff2
 sessions.json
 notes.txt
 .env

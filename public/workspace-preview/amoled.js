@@ -622,7 +622,7 @@
       const headings = lesson ? Array.from(lesson.querySelectorAll('h3')).map(node => (node.textContent || '').replace(/\s+/g, ' ').trim())
         .filter(text => text && !/^(sources consulted|important terms|key terms|test your understanding|flashcards|suggested flashcards)$/i.test(text)) : [];
       const unique = Array.from(new Set(headings)).slice(0, 3);
-      if (unique.length) {
+      if (unique.length && !last.querySelector(':scope > .am-topics')) {
         const wrap = document.createElement('div');
         wrap.className = 'am-suggestions';
         wrap.setAttribute('aria-label', 'Suggested follow-up questions');
@@ -765,14 +765,6 @@
         card.classList.add('am-flip-in');
         card.addEventListener('animationend', () => card.classList.remove('am-flip-in'), { once: true });
       }
-    }
-    const rating = shell.querySelector('.rating-set');
-    if (rating && !shell.querySelector('.am-card-keys')) {
-      const hint = document.createElement('div');
-      hint.className = 'am-card-keys';
-      hint.setAttribute('aria-hidden', 'true');
-      hint.innerHTML = '<span><kbd>Space</kbd> flip</span><span><kbd>1</kbd>–<kbd>4</kbd> rate</span><span><kbd>←</kbd><kbd>→</kbd> move</span>';
-      rating.after(hint);
     }
   }
 
@@ -1150,7 +1142,103 @@
     });
   }, { passive: true });
 
+  /* ---------- surface light: a soft highlight that follows the pointer across cards ---------- */
+  const LIT = '.work-session, .work-source, .practice-tile, .tool-link, .library-row, .notes-style-card, .setup-provider, .layout-choice, .loader-option, .material-option, .recall-card, .map-node, .option, .learning-section, .source-stat';
+  let lit = null, lit_event = null;
+  const motion_off = () => reduce_motion() || document.documentElement.classList.contains('perf-lite');
+  if (window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    document.addEventListener('pointermove', event => {
+      const waiting = lit_event;
+      lit_event = event;
+      if (waiting) return;
+      requestAnimationFrame(() => {
+        const { target, clientX, clientY } = lit_event;
+        lit_event = null;
+        const card = !motion_off() && target instanceof Element ? target.closest(LIT) : null;
+        if (lit && lit !== card) lit.classList.remove('is-lit');
+        lit = card;
+        if (!card) return;
+        const box = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${Math.round(clientX - box.left)}px`);
+        card.style.setProperty('--my', `${Math.round(clientY - box.top)}px`);
+        card.classList.add('is-lit');
+      });
+    }, { passive: true });
+  }
+
+  /* ---------- navigation: the marker travels from the old item to the new one ---------- */
+  const markers = new Map();
+  function glide_marker(id, selector, axis, pseudo) {
+    const item = document.querySelector(`#${id} ${selector}`);
+    const box = item?.getBoundingClientRect();
+    if (!box?.width) { markers.delete(id); return; }
+    const now = axis === 'Y' ? box.top : box.left, before = markers.get(id);
+    markers.set(id, now);
+    if (before === undefined || before === now || motion_off() || !item.animate) return;
+    const rest = axis === 'Y' ? 'translateY(-50%)' : 'none';
+    const from = axis === 'Y' ? `translateY(calc(-50% + ${before - now}px))` : `translateX(${before - now}px)`;
+    item.animate([{ transform: from }, { transform: rest }], { duration: 380, easing: 'cubic-bezier(.22, 1, .36, 1)', pseudoElement: pseudo });
+  }
+  if (typeof renderNav === 'function') {
+    const draw_nav = renderNav;
+    renderNav = () => {
+      draw_nav();
+      glide_marker('rail', '.rail-links .rail-item.selected', 'Y', '::after');
+      glide_marker('mobileNav', '.navitem.active', 'X', '::before');
+      glide_marker('studyDock', '.float-item.active', 'X', '::after');
+    };
+  }
+
+  /* ---------- panels spring from the control that opened them; tab markers travel ---------- */
+  let pressed_at = null;
+  document.addEventListener('click', event => {
+    const box = event.target instanceof Element && event.target.closest('button, a, [role="button"]')?.getBoundingClientRect();
+    pressed_at = box?.width ? { x: box.left + box.width / 2, y: box.top + box.height / 2, time: Date.now() } : null;
+    const tab = event.target instanceof Element && event.target.closest('.studio-filter');
+    const list = tab?.parentElement, old = list?.querySelector('.active')?.getBoundingClientRect();
+    if (!old || tab.classList.contains('active') || motion_off() || document.documentElement.classList.contains('optical-still')) return;
+    requestAnimationFrame(() => {
+      const next = document.querySelector('#main .studio-filter.active'), box = next?.getBoundingClientRect();
+      if (!box?.width || !next.animate) return;
+      next.animate([
+        { transform: `translate(${old.left - box.left}px, ${old.top - box.top}px)`, width: `${old.width}px`, height: `${old.height}px` },
+        { transform: 'none', width: `${box.width}px`, height: `${box.height}px` }
+      ], { duration: 420, easing: 'cubic-bezier(.2, 1.15, .35, 1)', pseudoElement: '::before' });
+    });
+  }, true);
+  if (typeof openDialog === 'function') {
+    const open_dialog = openDialog;
+    openDialog = (type, data) => {
+      open_dialog(type, data);
+      const dialog = document.getElementById('dialog');
+      if (!dialog?.offsetWidth) return;
+      const from = pressed_at && Date.now() - pressed_at.time < 600 ? pressed_at : null;
+      dialog.style.setProperty('--from', from ? `${Math.round(from.x - (innerWidth - dialog.offsetWidth) / 2)}px ${Math.round(from.y - (innerHeight - dialog.offsetHeight) / 2)}px` : '50% 50%');
+    };
+  }
+
+  /* ---------- figures count up when their screen opens ---------- */
+  function enhance_counts() {
+    const main = document.querySelector('#main.is-entering');
+    if (!main || motion_off()) return;
+    main.querySelectorAll('.study-readout, .source-stat strong, .activity-goal strong, .result-number').forEach(el => {
+      if (el.dataset.amCount) return;
+      el.dataset.amCount = '1';
+      const node = el.firstChild, match = node?.nodeType === 3 && node.nodeValue.match(/^(\s*)(\d{1,5})(?![\d.,])/);
+      if (!match || !+match[2]) return;
+      const full = node.nodeValue, rest = full.slice(match[0].length), total = +match[2], begun = performance.now();
+      const step = now => {
+        if (!node.isConnected) return;
+        const part = Math.min(1, (now - begun) / 700);
+        node.nodeValue = part < 1 ? match[1] + Math.round(total * (1 - (1 - part) ** 3)) + rest : full;
+        if (part < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
   function enhance() {
+    try { enhance_counts(); } catch (error) { console.warn('amoled counts', error); }
     try { enhance_settings(); } catch (error) { console.warn('amoled settings', error); }
     try { enhance_topics(); } catch (error) { console.warn('amoled topics', error); }
     try { enhance_segments(); } catch (error) { console.warn('amoled segments', error); }

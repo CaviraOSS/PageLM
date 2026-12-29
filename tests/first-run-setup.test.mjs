@@ -207,7 +207,7 @@ test('routes, chats flag, wizard, styling and docs are wired', () => {
   assert.match(css, /\.setup-provider-grid/);
   assert.match(css, /\.setup-provider-mark/);
   assert.match(css, /\.setup-provider-selected/);
-  assert.match(css, /\.setup-panel\s*\{[^}]*#09090b/);
+  assert.match(css, /\.setup-panel\s*\{[^}]*background: #000/);
   assert.doesNotMatch(css, /\.setup-panel\s*\{[^}]*#181818/);
   assert.match(css, /\.setup-model-list/);
   assert.match(css, /\.setup-field-grid/);

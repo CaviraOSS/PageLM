@@ -614,7 +614,26 @@ answerText = message => {
   return lines.filter(Boolean).join('\n\n');
 };
 
-historyList = (filter = '') => state.sessions.filter(session => session.messages.length && session.title.toLowerCase().includes(filter.toLowerCase())).map(session => `<div class="library-row history-row"><button class="row" data-session="${esc(session.id)}"><span class="row-icon">${icon('learn', 20)}</span><span class="grow"><h3>${esc(session.title)}</h3><p>Learning session</p></span><span class="stamp">${esc(session.when)}</span>${icon('chevron', 17)}</button><button class="icon-button" data-delete-chat="${esc(session.id)}" aria-label="Delete ${esc(session.title)}" title="Delete session" ${session.pending || deleting_chats.has(session.id) ? 'disabled' : ''}>${icon('trash', 17)}</button></div>`).join('') || '<p style="color:#aaa;padding:14px 0">No matching sessions.</p>';
+let sessions_status = 'loading';
+const session_empty = filter => {
+  const box = (name, title, text, extra = '') => `<div class="source-empty"><span class="source-empty-mark">${icon(name, 26)}</span><strong>${title}</strong><p>${text}</p>${extra}</div>`;
+  if (filter.trim()) return box('search', 'No matching sessions', 'Try another word from the session title.');
+  if (sessions_status === 'loading') return `<div role="status"><span class="sr-only">Loading sessions…</span>${'<div class="session-skeleton" aria-hidden="true"><i></i><span><b></b><b></b></span></div>'.repeat(3)}</div>`;
+  if (sessions_status === 'error') return box('learn', 'Could not load your sessions', 'Check that PageLM is still running, then try again.', '<button class="action secondary" type="button" data-sessions-retry>Try again</button>');
+  return box('learn', 'No sessions yet', 'Ask a question and the conversation is kept here.', '<button class="action secondary" type="button" data-action="new">Start a session</button>');
+};
+const retry_sessions = async () => {
+  sessions_status = 'loading';
+  if (state.route === 'history') render({ keep: true });
+  try { await refresh_sessions(); sessions_status = 'ready'; }
+  catch { sessions_status = 'error'; }
+  if (state.route === 'history') render({ keep: true });
+};
+document.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (button?.dataset && Object.hasOwn(button.dataset, 'sessionsRetry')) void retry_sessions();
+});
+historyList = (filter = '') => state.sessions.filter(session => session.messages.length && session.title.toLowerCase().includes(filter.toLowerCase())).map(session => `<div class="library-row history-row"><button class="row" data-session="${esc(session.id)}"><span class="row-icon">${icon('learn', 20)}</span><span class="grow"><h3>${esc(session.title)}</h3><p>Learning session</p></span><span class="stamp">${esc(session.when)}</span>${icon('chevron', 17)}</button><button class="icon-button" data-delete-chat="${esc(session.id)}" aria-label="Delete ${esc(session.title)}" title="Delete session" ${session.pending || deleting_chats.has(session.id) ? 'disabled' : ''}>${icon('trash', 17)}</button></div>`).join('') || session_empty(filter);
 
 const refresh_sessions = async () => {
   const revision = ++session_revision;
@@ -870,10 +889,14 @@ send = async () => {
 };
 
 const ready = refresh_sessions().then(() => {
+  sessions_status = 'ready';
   render({ keep: true });
   const destination = locationRoute();
   if (destination.route === 'learn' && destination.session) void openSession(destination.session);
-}).catch(error => { toast(error.message); throw error; });
+}).catch(error => {
+  if (sessions_status === 'loading') { sessions_status = 'error'; if (state.route === 'history') render({ keep: true }); }
+  toast(error.message); throw error;
+});
 void ready.catch(() => {});
 let session_retry = null;
 const ensure_session = () => ready.catch(() => {
@@ -984,6 +1007,15 @@ go = (route, options = {}) => {
   if (route === 'cards' && !cards_loaded) void load_cards();
 };
 
+// Empty, loading and moved states shared by quiz, flashcards, mind map and learning
+const practice_empty = (mark, title, copy, extra = '') => `<div class="practice-empty">${icon(mark, 22)}<div><strong>${esc(title)}</strong><p>${esc(copy)}</p></div>${extra}</div>`;
+const practice_loading = (label, rows = 3) => `<div class="practice-loading"><p role="status">${esc(label)}</p>${'<i aria-hidden="true"></i>'.repeat(rows)}</div>`;
+const practice_seen = {};
+const practice_moved = (key, value) => {
+  const moved = key in practice_seen && practice_seen[key] !== value;
+  practice_seen[key] = value;
+  return moved ? 'is-next' : '';
+};
 const card_due_label = card => {
   if (!card || typeof card.due !== 'number') return 'New card · not scheduled yet';
   if (card.due <= Date.now()) return 'Due for review now';
@@ -1035,14 +1067,23 @@ const card_csv = () => {
   return ['Question,Answer,Tag', ...card_rows.map(card => [quote(card.question), quote(card.answer), quote(card.tag)].join(','))].join('\n');
 };
 cards = () => {
-  const card = card_rows[state.card], reviewed = Object.keys(state.ratings).length;
+  const card = card_rows[state.card];
   const due = card_rows.filter(item => typeof item.due !== 'number' || item.due <= Date.now()).length;
   const generator = `<form id="liveCardGenerateForm" class="inline-form card-generator"><input name="topic" aria-label="Flashcard topic" placeholder="Topic or question to turn into flashcards" maxlength="4000" value="${esc(card_topic)}" required ${card_generating ? 'disabled' : ''}><button class="action primary" type="submit" ${card_generating ? 'disabled' : ''}>${card_generating ? 'Generating…' : 'Generate 10+ cards'}</button></form>${card_generation_error ? `<p role="alert">${esc(card_generation_error)}</p>` : card_notice ? `<p class="study-notice" role="status">${esc(card_notice)}</p>` : ''}`;
-  const review = cards_loading ? '<p role="status">Loading flashcards…</p>' : card ? `${ledProgress(deck.length, deck.map((_, i) => Object.hasOwn(state.ratings, i)), 'Cards reviewed')}<div class="quiz-counters"><span>${reviewed} / ${deck.length} reviewed</span><span>${due} due today</span><span>Card ${state.card + 1} · ${esc(card.tag)}</span></div><button class="recall-card texture-surface ${state.revealed ? 'revealed' : ''}" data-action="flip" aria-label="${state.revealed ? 'Show question' : 'Reveal answer'}"><span class="recall-top"><span class="card-index">${String(state.card + 1).padStart(2, '0')} / ${String(deck.length).padStart(2, '0')} · ${state.revealed ? 'ANSWER' : 'QUESTION'}</span></span><strong>${esc(state.revealed ? card.answer : card.question)}</strong><small>${state.revealed ? 'Tap to see question' : 'Tap to reveal answer'}</small></button><div class="rating-set">${['Again', 'Hard', 'Good', 'Easy'].map(label => `<button data-rate="${label}" ${state.revealed ? '' : 'disabled'}>${label}</button>`).join('')}</div><div class="recall-schedule"><span>${esc(card_due_label(card))}</span>${Number.isFinite(card.reps) && card.reps > 0 ? `<span>Reviewed ${esc(card.reps)} time${card.reps === 1 ? '' : 's'}</span>` : ''}</div><div class="bottom-actions">${button('Previous', 'card-prev', 'left', 'secondary')}${button('Delete card', 'delete-live-card', 'trash', 'secondary')}${button('Next', 'card-next', 'right', 'primary')}</div>` : '<p>No flashcards yet. Generate a deck from a topic above, or add one below.</p>';
-  const tools = `<details class="card-tools"><summary>Import or export deck</summary><form id="liveCardImportForm" class="live-card-form"><label>Paste cards (CSV, TSV or JSON)<textarea class="editor" name="cards" maxlength="200000" placeholder="Question, Answer, Tag&#10;Why is the sky blue?, Rayleigh scattering, Physics">${esc(card_import_draft)}</textarea></label><div class="bottom-actions"><button class="action secondary" type="submit" ${cards_loading ? 'disabled' : ''}>Import cards</button><button class="action secondary" type="button" data-card-export disabled="${card_rows.length ? 'false' : 'true'}">Export CSV</button></div><small>Each row needs a question and answer; tag defaults to Imported. Up to 500 cards per import.</small></form></details>`;
-  return page(back() + `<div class="practice-shell">${head('Flashcards', 'Active recall')}${generator}${card_error ? `<p role="alert">${esc(card_error)}</p>${button('Try again', 'reload-live-cards', '', 'secondary')}` : ''}${review}<div class="section-title">Add a card</div><form id="liveCardForm" class="live-card-form"><label>Question<textarea class="editor" name="question" maxlength="10000" required>${esc(card_draft.question)}</textarea></label><label>Answer<textarea class="editor" name="answer" maxlength="10000" required>${esc(card_draft.answer)}</textarea></label><label>Tag<input name="tag" maxlength="200" value="${esc(card_draft.tag)}" required></label><button class="action primary" type="submit" ${cards_loading ? 'disabled' : ''}>Save card</button></form>${tools}</div>`);
+  const done = deck.length > 0 && deck.every((_, i) => Object.hasOwn(state.ratings, i));
+  const tally = ['Again', 'Hard', 'Good', 'Easy'].map(label => [label, deck.filter((_, i) => state.ratings[i] === label).length]);
+  const progress = `<div class="quiz-counters"><span>${deck.filter((_, i) => Object.hasOwn(state.ratings, i)).length} of ${deck.length} reviewed</span><span>${due} due today</span></div>${ledProgress(deck.length, deck.map((_, i) => Object.hasOwn(state.ratings, i)), 'Cards reviewed')}`;
+  const summary = `<section class="deck-done"><div><h2>Deck reviewed</h2><p>${due ? `${due} card${due === 1 ? ' is' : 's are'} still due today.` : 'Nothing else is due today.'}</p></div><dl class="deck-tally">${tally.map(([label, count]) => `<div data-tone="${label}"><dt>${label}</dt><dd>${count}</dd></div>`).join('')}</dl><button class="action primary" type="button" data-deck-again>${icon('card', 17)}<span>Go through again</span></button></section>`;
+  const review = cards_loading ? practice_loading('Loading flashcards…', 1) : done ? progress + summary : card ? `${progress}<button class="recall-card texture-surface ${state.revealed ? 'revealed' : ''} ${practice_moved('card', state.card)}" data-action="flip" aria-label="${state.revealed ? 'Show question' : 'Reveal answer'}"><span class="recall-top"><span class="card-index">${state.revealed ? 'Answer' : 'Question'}</span><span class="card-place">${esc(card.tag)} · ${state.card + 1} of ${deck.length}</span></span><strong>${esc(state.revealed ? card.answer : card.question)}</strong><small>${state.revealed ? 'How well did you know it?' : 'Think of the answer, then turn the card'}</small></button><div class="recall-controls">${state.revealed ? `<div class="rating-set" role="group" aria-label="Rate your recall">${['Again', 'Hard', 'Good', 'Easy'].map((label, i) => `<button data-rate="${label}"><span>${label}</span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join('')}</div>` : `<button class="action primary recall-reveal" type="button" data-card-show><span>Show answer</span><kbd aria-hidden="true">Space</kbd></button>`}</div><div class="recall-schedule"><span>${esc(card_due_label(card))}</span>${Number.isFinite(card.reps) && card.reps > 0 ? `<span>Reviewed ${esc(card.reps)} time${card.reps === 1 ? '' : 's'}</span>` : ''}</div><div class="bottom-actions">${button('Previous', 'card-prev', 'left', 'secondary')}${button('Delete card', 'delete-live-card', 'trash', 'secondary')}${button('Next', 'card-next', 'right', 'primary')}</div>` : card_error ? '' : practice_empty('card', 'No flashcards yet', 'Generate a deck from a topic above, or write your first card below.');
+  const tools = `<details class="card-tools"><summary>Import or export deck</summary><form id="liveCardImportForm" class="live-card-form"><label>Paste cards (CSV, TSV or JSON)<textarea class="editor" name="cards" maxlength="200000" placeholder="Question, Answer, Tag&#10;Why is the sky blue?, Rayleigh scattering, Physics">${esc(card_import_draft)}</textarea></label><div class="bottom-actions"><button class="action secondary" type="submit" ${cards_loading ? 'disabled' : ''}>Import cards</button><button class="action secondary" type="button" data-card-export ${card_rows.length ? '' : 'disabled'}>Export CSV</button></div><small>Each row needs a question and answer; tag defaults to Imported. Up to 500 cards per import.</small></form></details>`;
+  return page(back() + `<div class="practice-shell practice-cards">${head('Flashcards', 'Active recall')}${generator}${card_error ? `<p role="alert">${esc(card_error)}</p>${button('Try again', 'reload-live-cards', '', 'secondary')}` : ''}${review}<div class="section-title">Add a card</div><form id="liveCardForm" class="live-card-form"><label>Question<textarea class="editor" name="question" maxlength="10000" required>${esc(card_draft.question)}</textarea></label><label>Answer<textarea class="editor" name="answer" maxlength="10000" required>${esc(card_draft.answer)}</textarea></label><label>Tag<input name="tag" maxlength="200" value="${esc(card_draft.tag)}" required></label><button class="action primary" type="submit" ${cards_loading ? 'disabled' : ''}>Save card</button></form>${tools}</div>`);
 };
 views.cards = cards;
+document.addEventListener('click', event => {
+  if (state.route !== 'cards') return;
+  if (event.target.closest?.('[data-card-show]')) { document.querySelector('#main .recall-card')?.click(); return; }
+  if (event.target.closest?.('[data-deck-again]')) { state.ratings = {}; state.card = 0; state.revealed = false; save(); render(); }
+});
 const original_context = contextBody;
 contextBody = () => {
   if (state.contextTab === 'review' && !deck.length) return `<h3>Active recall</h3><p class="hint">Add flashcards to start reviewing.</p>${routeButton('Open flashcards', 'cards', 'card', 'secondary')}${routeButton('Practice quiz', 'quiz', 'quiz', 'secondary')}`;
@@ -1183,11 +1224,19 @@ views.quiz = () => {
   const q = state.quiz, item = quiz_items[q.index];
   const form = `<form id="liveQuizForm" class="inline-form card-generator"><input name="topic" aria-label="Quiz topic" placeholder="What would you like to practise?" maxlength="4000" value="${esc(quiz_topic)}" required ${quiz_busy ? 'disabled' : ''}><button class="action primary" type="submit" ${quiz_busy ? 'disabled' : ''}>${quiz_busy ? 'Generating…' : 'Generate quiz'}</button></form>`;
   const problem = quiz_error ? `<p role="alert">${esc(quiz_error)}</p>` : '';
-  if (!item) return page(back() + `<div class="practice-shell">${head('Practice quiz', 'Check your understanding')}${form}${problem}${quiz_busy ? '<p class="study-notice" role="status">Creating questions…</p>' : '<p>Choose a topic to generate a quiz.</p>'}</div>`);
-  const score = quiz_items.filter((item, i) => q.answers[i] === item.correct - 1 && quiz_checked[i]).length;
-  if (q.finished) return page(back() + `<div class="practice-shell">${head('Session complete', quiz_topic)}${form}${problem}<div class="result-panel texture-surface"><div><div class="result-number">${score}<span style="font-size:.5em;color:#aaa">/${quiz_items.length}</span></div><p>Correct answers</p></div></div><div class="list">${quiz_items.map((item, i) => `<div class="row">${icon(q.answers[i] === item.correct - 1 && quiz_checked[i] ? 'check' : 'close')}<span class="grow"><h3>${esc(item.question)}</h3><p>${esc(item.explanation)}</p></span></div>`).join('')}</div></div>`);
-  return page(back() + `<div class="practice-shell">${head('Practice quiz', quiz_topic)}${form}${problem}${ledProgress(quiz_items.length, quiz_items.map((_, i) => !!quiz_checked[i]), 'Questions checked')}<div class="quiz-counters"><span>Question ${q.index + 1} / ${quiz_items.length}</span><span>${Object.keys(quiz_checked).length} checked</span></div><div class="quiz-prompt texture-surface"><h2 class="quiz-question">${esc(item.question)}</h2></div><div class="option-list">${item.options.map((option, i) => `<button class="option ${q.answers[q.index] === i ? 'selected' : ''} ${q.checked ? (i === item.correct - 1 ? 'correct' : q.answers[q.index] === i ? 'wrong' : '') : ''}" data-pick="${i}" aria-pressed="${q.answers[q.index] === i}" ${q.checked ? 'disabled' : ''}><span class="letter">${String.fromCharCode(65 + i)}</span>${esc(option)}</button>`).join('')}</div>${q.checked ? `<div class="feedback" role="status"><b>${q.answers[q.index] === item.correct - 1 ? 'Correct!' : 'Not quite.'}</b>${esc(item.explanation)}</div>` : q.hint ? `<div class="feedback" role="status">${esc(item.hint)}</div>` : ''}<div class="bottom-actions">${button('Previous', 'quiz-prev', 'left', 'secondary', q.index === 0 ? 'disabled' : '')}${button('Hint', 'quiz-hint', 'info', 'secondary', q.checked ? 'disabled' : '')}${q.checked ? button(q.index === quiz_items.length - 1 ? 'See results' : 'Next question', 'quiz-next', 'right', 'primary') : button('Check answer', 'quiz-check', 'check', 'primary', q.answers[q.index] === undefined ? 'disabled' : '')}</div></div>`);
+  if (!item) return page(back() + `<div class="practice-shell practice-quiz">${head('Practice quiz', 'Check your understanding')}${form}${problem}${quiz_busy ? practice_loading('Creating questions…', 5) : practice_empty('quiz', 'No quiz yet', 'Name a topic above. You get multiple-choice questions with a hint and an explanation for each.')}</div>`);
+  const right = i => !!quiz_checked[i] && q.answers[i] === quiz_items[i].correct - 1;
+  const score = quiz_items.filter((_, i) => right(i)).length, pct = Math.round(score / quiz_items.length * 100);
+  if (q.finished) return page(back() + `<div class="practice-shell practice-quiz">${head('Session complete', quiz_topic)}${form}${problem}<div class="result-panel ${practice_moved('quiz', 'done')}"><div class="result-ring" style="--score:${pct}" role="img" aria-label="${pct}% correct"><span aria-hidden="true">${pct}%</span></div><div class="result-copy"><div class="result-number">${score}<span>/${quiz_items.length}</span></div><p>Correct answers</p></div><button class="action secondary" type="button" data-quiz-again>${icon('quiz', 17)}<span>Try again</span></button></div><h2 class="section-title">Review your answers</h2><div class="list quiz-review">${quiz_items.map((item, i) => `<div class="row ${right(i) ? 'is-right' : 'is-wrong'}"><span class="quiz-mark">${icon(right(i) ? 'check' : 'close', 15)}</span><span class="grow"><h3>${esc(item.question)}</h3><p class="quiz-answer">${right(i) ? '' : `You chose: ${esc(quiz_checked[i] ? item.options[q.answers[i]] : 'No answer')}<br>`}Answer: ${esc(item.options[item.correct - 1])}</p><p>${esc(item.explanation)}</p></span></div>`).join('')}</div></div>`);
+  const moved = practice_moved('quiz', q.index), correct = right(q.index);
+  return page(back() + `<div class="practice-shell practice-quiz">${head('Practice quiz', quiz_topic)}${form}${problem}<div class="quiz-counters"><span>Question ${q.index + 1} of ${quiz_items.length}</span><span>${Object.keys(quiz_checked).length} checked</span></div>${ledProgress(quiz_items.length, quiz_items.map((_, i) => !!quiz_checked[i]), 'Questions checked')}<div class="quiz-prompt texture-surface ${moved}"><h2 class="quiz-question">${esc(item.question)}</h2></div><div class="option-list ${moved}">${item.options.map((option, i) => { const mark = !q.checked ? '' : i === item.correct - 1 ? 'correct' : q.answers[q.index] === i ? 'wrong' : ''; return `<button class="option ${q.answers[q.index] === i ? 'selected' : ''} ${mark}" data-pick="${i}" aria-pressed="${q.answers[q.index] === i}" ${q.checked ? 'disabled' : ''}><span class="letter">${mark ? icon(mark === 'correct' ? 'check' : 'close', 15) : String.fromCharCode(65 + i)}</span>${esc(option)}${mark ? `<span class="sr-only">${mark === 'correct' ? 'Correct answer' : 'Your answer, incorrect'}</span>` : ''}</button>`; }).join('')}</div>${q.checked ? `<div class="feedback ${correct ? 'is-right' : 'is-wrong'}" role="status"><b>${correct ? 'Correct' : 'Not quite'}</b>${esc(item.explanation)}</div>` : q.hint ? `<div class="feedback" role="status"><b>Hint</b>${esc(item.hint)}</div>` : ''}<div class="bottom-actions">${button('Previous', 'quiz-prev', 'left', 'secondary', q.index === 0 ? 'disabled' : '')}${q.checked ? '' : button(q.hint ? 'Hide hint' : 'Hint', 'quiz-hint', 'info', 'secondary')}${q.checked ? button(q.index === quiz_items.length - 1 ? 'See results' : 'Next question', 'quiz-next', 'right', 'primary') : button('Check answer', 'quiz-check', 'check', 'primary', q.answers[q.index] === undefined ? 'disabled' : '')}</div></div>`);
 };
+document.addEventListener('click', event => {
+  if (state.route !== 'quiz' || !event.target.closest?.('[data-quiz-again]')) return;
+  state.quiz = { index: 0, answers: {}, checked: false, finished: false, hint: false };
+  quiz_checked = {}; studio_quiz_recorded = '';
+  render({ resetScroll: true });
+});
 const original_quiz_action = quizAction;
 quizAction = name => {
   if (state.route !== 'quiz') return original_quiz_action(name);
@@ -1352,10 +1401,32 @@ go = (route, options = {}) => {
   }
 };
 
+const planner_clock = date => date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const planner_day = date => {
+  const now = new Date(), days = Math.round((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  if (days === -1) return 'Yesterday';
+  return date.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
+};
+const planner_length = minutes => {
+  const total = Number(minutes) || 0, hours = Math.floor(total / 60), rest = total % 60;
+  return [hours ? `${hours} h` : '', rest || !hours ? `${rest} min` : ''].filter(Boolean).join(' ');
+};
+const planner_slot = (task, slot) => {
+  const start = new Date(slot.start), end = new Date(slot.end);
+  return `<span class="live-slot ${slot.done ? 'is-done' : ''}"><label><input type="checkbox" data-live-slot-task="${esc(task.id)}" data-live-slot="${esc(slot.id)}" ${slot.done ? 'checked' : ''} ${tasks_busy ? 'disabled' : ''}><span><b>${esc(planner_day(start))}</b> ${esc(planner_clock(start))} – ${esc(planner_clock(end))}</span></label><button class="live-slot-skip" data-live-slot-skip="${esc(slot.id)}" data-live-task="${esc(task.id)}" ${tasks_busy || slot.done ? 'disabled' : ''}>Skip and reschedule</button></span>`;
+};
+const planner_row = task => {
+  const due = new Date(task.dueAt), done = task.status === 'done', late = !done && due.getTime() < Date.now(), slots = Array.isArray(task.plan?.slots) ? task.plan.slots : [];
+  const tool = (key, name, title, glyph, off = false) => `<button class="icon-button" data-live-task-${key}="${esc(task.id)}" aria-label="${name} ${esc(task.title)}" title="${title}" ${tasks_busy || off ? 'disabled' : ''}>${icon(glyph, 16)}</button>`;
+  return `<div class="task live-task ${done ? 'done' : ''}"><button class="check" role="checkbox" aria-checked="${done}" aria-label="${esc(task.title)}" data-live-task-check="${esc(task.id)}" ${tasks_busy ? 'disabled' : ''}>${icon('check', 15)}</button><span class="task-text"><span class="live-task-title">${esc(task.title)}</span><small class="live-task-meta"><span class="live-task-due ${late ? 'is-late' : ''}">${late ? 'Overdue' : 'Due'} · ${esc(planner_day(due))}, ${esc(planner_clock(due))}</span><span>${esc(planner_length(task.estMins))}</span></small>${slots.length ? `<span class="live-slots">${slots.map(slot => planner_slot(task, slot)).join('')}</span>` : ''}${task.plan?.unscheduledMins ? `<small class="live-task-meta">${esc(planner_length(task.plan.unscheduledMins))} still to schedule</small>` : ''}</span><span class="live-task-tools">${tool('materials', 'Create study materials for', 'Create study materials', 'notes')}${tool('study', 'Study', 'Study session', 'play')}${tool('edit', 'Edit', 'Edit task', 'edit')}${tool('plan', 'Plan', 'Plan task', 'clock', done)}${tool('delete', 'Remove', 'Remove assignment', 'trash')}</span></div>`;
+};
 views.planner = () => {
   const complete = server_tasks.filter(task => task.status === 'done').length;
-  const rows = server_tasks.map(task => `<div class="task live-task ${task.status === 'done' ? 'done' : ''}"><button class="check" role="checkbox" aria-checked="${task.status === 'done'}" aria-label="${esc(task.title)}" data-live-task-check="${esc(task.id)}" ${tasks_busy ? 'disabled' : ''}>${icon('check', 15)}</button><span class="task-text">${esc(task.title)}<small class="live-task-meta">Due ${esc(new Date(task.dueAt).toLocaleString())} · ${esc(task.estMins)} min</small>${Array.isArray(task.plan?.slots) ? task.plan.slots.map(slot => `<span class="live-slot"><label><input type="checkbox" data-live-slot-task="${esc(task.id)}" data-live-slot="${esc(slot.id)}" ${slot.done ? 'checked' : ''} ${tasks_busy ? 'disabled' : ''}> ${esc(new Date(slot.start).toLocaleString())} – ${esc(new Date(slot.end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</label> <button class="live-slot-skip" data-live-slot-skip="${esc(slot.id)}" data-live-task="${esc(task.id)}" ${tasks_busy || slot.done ? 'disabled' : ''}>Skip and reschedule</button></span>`).join('') : ''}${task.plan?.unscheduledMins ? `<small class="live-task-meta">${esc(task.plan.unscheduledMins)} min not scheduled</small>` : ''}</span><button class="icon-button" data-live-task-materials="${esc(task.id)}" aria-label="Create study materials for ${esc(task.title)}" title="Create study materials" ${tasks_busy ? 'disabled' : ''}>${icon('notes', 16)}</button><button class="icon-button" data-live-task-study="${esc(task.id)}" aria-label="Study ${esc(task.title)}" title="Study session" ${tasks_busy ? 'disabled' : ''}>${icon('play', 16)}</button><button class="icon-button" data-live-task-edit="${esc(task.id)}" aria-label="Edit ${esc(task.title)}" title="Edit task" ${tasks_busy ? 'disabled' : ''}>${icon('edit', 16)}</button><button class="icon-button" data-live-task-plan="${esc(task.id)}" aria-label="Plan ${esc(task.title)}" title="Plan task" ${tasks_busy || task.status === 'done' ? 'disabled' : ''}>${icon('clock', 16)}</button><button class="icon-button" data-live-task-delete="${esc(task.id)}" aria-label="Remove ${esc(task.title)}" title="Remove assignment" ${tasks_busy ? 'disabled' : ''}>${icon('trash', 16)}</button></div>`).join('');
-  return page(back() + head('Homework planner', `${complete} of ${server_tasks.length} completed`, button('Plan the week', 'live-weekly', 'clock', 'secondary', tasks_busy || !server_tasks.length ? 'disabled' : '')) + `${tasks_error ? `<p role="alert">${esc(tasks_error)}</p>` : ''}<form id="taskForm" class="live-task-form"><label>Assignment<input id="taskText" name="title" maxlength="500" value="${esc(task_draft.title)}" required></label><label>Due date<input name="due" type="datetime-local" value="${esc(task_draft.due)}" required></label><label>Estimated minutes<input name="minutes" type="number" min="1" max="100000" value="${esc(task_draft.minutes)}" required></label><button class="action primary" type="submit" ${tasks_busy ? 'disabled' : ''}>${icon('plus', 18)} Add</button></form><div class="list">${tasks_busy && !tasks_loaded ? '<p role="status">Loading tasks…</p>' : rows || '<p>No tasks yet. Add one to begin.</p>'}</div>`);
+  const loading = `<div class="planner-loading" role="status"><span class="sr-only">Loading tasks…</span>${'<i aria-hidden="true"></i>'.repeat(3)}</div>`;
+  const empty = '<div class="planner-empty"><h2>Nothing due yet</h2><p>Add an assignment with its due date, then let PageLM plan study time around it.</p></div>';
+  return page(back() + head('Homework planner', server_tasks.length ? `${complete} of ${server_tasks.length} completed` : 'Deadlines and study time in one place', button('Plan the week', 'live-weekly', 'clock', 'secondary', tasks_busy || !server_tasks.length ? 'disabled' : '')) + `${tasks_error ? `<p role="alert">${esc(tasks_error)}</p>` : ''}<form id="taskForm" class="live-task-form"><label>Assignment<input id="taskText" name="title" maxlength="500" value="${esc(task_draft.title)}" placeholder="e.g. Biology lab write-up" required></label><label>Due date<input name="due" type="datetime-local" value="${esc(task_draft.due)}" required></label><label>Minutes needed<input name="minutes" type="number" min="1" max="100000" value="${esc(task_draft.minutes)}" required></label><button class="action primary" type="submit" ${tasks_busy ? 'disabled' : ''}>${icon('plus', 18)} Add</button></form><div class="list">${tasks_busy && !tasks_loaded ? loading : server_tasks.map(planner_row).join('') || (tasks_error ? '' : empty)}</div>`);
 };
 const before_planner_render = render;
 render = (options = {}) => {
@@ -2111,7 +2182,7 @@ const saved_files = {
 const saved_path = (kind, id) => kind === 'notes' ? `/storage/smartnotes/${id}.pdf` : `/podcast/download/${id}/podcast.mp3`;
 const saved_view = kind => {
   const saved = saved_files[kind], label = kind === 'notes' ? 'PDFs' : 'podcasts';
-  return `<details data-saved-files="${kind}" ${saved.open ? 'open' : ''}><summary>Saved ${label} (${saved.rows.length}${saved.next ? '+' : ''})</summary>${saved.error ? `<p role="alert">${esc(saved.error)}</p><button class="action secondary" data-retry-saved="${kind}">Try again</button>` : ''}${saved.rows.map(file => `<div class="row"><a class="grow" href="${saved_path(kind, file.id)}" download>${esc(new Date(file.created).toLocaleString())} · ${esc(Math.max(1, Math.ceil(file.size / 1024)))} KB</a><button class="action secondary" data-delete-saved="${kind}:${file.id}" ${saved.busy ? 'disabled' : ''}>Delete</button></div>`).join('') || '<p>No saved files.</p>'}${saved.next ? `<button class="action secondary" data-more-saved="${kind}" ${saved.busy ? 'disabled' : ''}>Load more</button>` : ''}</details>`;
+  return `<details data-saved-files="${kind}" ${saved.open ? 'open' : ''}><summary>Saved ${label} (${saved.rows.length}${saved.next ? '+' : ''})</summary>${saved.error ? `<p role="alert">${esc(saved.error)}</p><button class="action secondary" data-retry-saved="${kind}">Try again</button>` : ''}${saved.rows.map(file => `<div class="row"><a class="grow" href="${saved_path(kind, file.id)}" download>${esc(new Date(file.created).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))} · ${esc(Math.max(1, Math.ceil(file.size / 1024)))} KB</a><button class="action secondary" data-delete-saved="${kind}:${file.id}" ${saved.busy ? 'disabled' : ''}>Delete</button></div>`).join('') || '<p>No saved files.</p>'}${saved.next ? `<button class="action secondary" data-more-saved="${kind}" ${saved.busy ? 'disabled' : ''}>Load more</button>` : ''}</details>`;
 };
 const load_saved = async (kind, more = false) => {
   const saved = saved_files[kind];
@@ -2162,7 +2233,7 @@ document.addEventListener('click', event => {
   }).catch(() => { saved.busy = false; saved.error = 'Could not delete the file.'; if (saved.refresh) { saved.refresh = false; void load_saved(kind); } if (state.route === kind) render({ keep: true }); });
 });
 let notes_mode = 'topic', notes_topic = '', notes_attachment = '', notes_theme = 'auto', notes_illustrations = true, notes_busy = false, notes_file = '', notes_error = '', notes_status = '';
-let notes_pdf_style = '', notes_styles = [], notes_styles_default = '', notes_styles_loading = false, notes_styles_loaded = false, notes_styles_error = '', notes_styles_query = '', notes_styles_category = 'all';
+let notes_pdf_style = '', notes_styles = [], notes_styles_default = '', notes_styles_loading = false, notes_styles_loaded = false, notes_styles_error = '', notes_styles_query = '', notes_styles_category = 'all', notes_styles_all = false;
 const notes_style_id = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,79}$/i.test(value);
 const notes_style_text = (value, limit) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, limit) : '';
 const notes_style_search_text = item => `${item.name} ${item.category} ${item.description} ${item.id}`.toLowerCase();
@@ -2176,14 +2247,24 @@ const notes_style_count_text = shown => {
   const total = notes_styles.length;
   return shown === total ? `${total} style${total === 1 ? '' : 's'}` : `${shown} of ${total} styles shown`;
 };
+const notes_style_picture = (id, part) => notes_style_id(id) ? `<span class="notes-style-page is-${part}"><img src="/workspace-preview/style-previews/${encodeURIComponent(id)}.webp" width="720" height="466" alt="" loading="lazy" decoding="async" data-notes-style-image></span>` : '';
+document.addEventListener('error', event => { if (event.target?.dataset?.notesStyleImage !== undefined) event.target.closest('.notes-style-page')?.classList.add('is-missing'); }, true);
 const notes_style_preview_markup = () => {
   const selected = notes_styles.find(item => item.id === notes_pdf_style);
   if (!selected) return `<span class="notes-style-preview-mark" aria-hidden="true">${icon('notes', 18)}</span><div class="notes-style-preview-copy"><div class="notes-style-preview-top"><strong>Standard PageLM layout</strong></div><p>Pick a component style to preview its category and description here.</p></div>`;
-  return `<span class="notes-style-preview-mark" aria-hidden="true">${icon('notes', 18)}</span><div class="notes-style-preview-copy"><div class="notes-style-preview-top"><strong>${esc(selected.name)}</strong><span class="notes-style-badge">${esc(selected.category)}</span></div><p>${esc(selected.description)}</p></div>`;
+  return `<span class="notes-style-preview-mark" aria-hidden="true">${icon('notes', 18)}</span><div class="notes-style-preview-copy"><div class="notes-style-preview-top"><strong>${esc(selected.name)}</strong><span class="notes-style-badge">${esc(selected.category)}</span></div><p>${esc(selected.description)}</p><small>A sample cover and page in the Graphite palette. Your PDF uses the palette you pick above.</small></div><div class="notes-style-pages" aria-hidden="true">${notes_style_picture(selected.id, 'cover')}${notes_style_picture(selected.id, 'inside')}</div>`;
 };
 const update_notes_style_preview = () => {
   const preview = document.getElementById('notesStylePreview');
-  if (preview) preview.innerHTML = notes_style_preview_markup();
+  if (preview) { preview.innerHTML = notes_style_preview_markup(); preview.classList.add('is-changed'); }
+};
+const notes_style_short = () => !notes_styles_all && !notes_styles_query.trim() && notes_styles_category === 'all';
+const notes_style_more_text = () => notes_styles_all ? 'Show fewer styles' : `Show all ${notes_styles.length} styles`;
+const sync_notes_style_length = () => {
+  const filtered = Boolean(notes_styles_query.trim()) || notes_styles_category !== 'all';
+  document.getElementById('notesStyleList')?.classList.toggle('is-short', notes_style_short());
+  const more = document.getElementById('notesStyleMore');
+  if (more) { more.hidden = filtered; more.textContent = notes_style_more_text(); more.setAttribute('aria-expanded', String(notes_styles_all)); }
 };
 const filter_notes_styles = () => {
   const list = document.getElementById('notesStyleList');
@@ -2203,6 +2284,7 @@ const filter_notes_styles = () => {
   if (count) count.textContent = notes_style_count_text(shown);
   const empty = document.getElementById('notesStyleEmpty');
   if (empty) empty.hidden = shown > 0;
+  sync_notes_style_length();
 };
 const reset_notes_style_filters = () => {
   notes_styles_query = ''; notes_styles_category = 'all';
@@ -2262,31 +2344,29 @@ const notes_styles_view = () => {
   if (notes_styles_category !== 'all' && !categories.some(([name]) => name === notes_styles_category)) notes_styles_category = 'all';
   const active = notes_styles_category, query = notes_styles_query.trim().toLowerCase();
   let shown = 0;
-  const groups = categories.map(([category]) => {
+  const lead = notes_styles.find(item => item.id === notes_styles_default)?.category;
+  const groups = [...categories].sort(([a], [b]) => Number(b === lead) - Number(a === lead)).map(([category]) => {
     const items = notes_styles.filter(item => item.category === category);
     let visible = false;
     const options = items.map(item => {
       const search = notes_style_search_text(item), match = notes_style_matches(category, search, query, active);
       if (match) { shown++; visible = true; }
-      return `<label class="notes-style-option" data-notes-style-category="${esc(category)}" data-notes-style-search="${esc(search)}" ${match ? '' : 'hidden'}><input type="radio" name="pdf_style" value="${esc(item.id)}" ${item.id === notes_pdf_style ? 'checked' : ''}><span class="notes-style-card"><span class="notes-style-card-top"><b>${esc(item.name)}</b><span class="notes-style-check" aria-hidden="true">${icon('check', 12)}</span></span><span class="notes-style-cat">${esc(category)}</span><span class="notes-style-desc">${esc(item.description)}</span></span></label>`;
+      return `<label class="notes-style-option" data-notes-style-category="${esc(category)}" data-notes-style-search="${esc(search)}" ${match ? '' : 'hidden'}><input type="radio" name="pdf_style" value="${esc(item.id)}" ${item.id === notes_pdf_style ? 'checked' : ''}><span class="notes-style-card"><span class="notes-style-thumb" aria-hidden="true">${notes_style_picture(item.id, 'cover')}${notes_style_picture(item.id, 'inside')}</span><span class="notes-style-card-top"><b>${esc(item.name)}</b><span class="notes-style-check" aria-hidden="true">${icon('check', 12)}</span></span><span class="notes-style-cat sr-only">${esc(category)}</span><span class="notes-style-desc">${esc(item.description)}</span></span></label>`;
     }).join('');
     return `<section class="notes-style-group" ${visible ? '' : 'hidden'}><h2 class="notes-style-group-title">${esc(category)}</h2><div class="notes-style-grid">${options}</div></section>`;
   }).join('');
   return `<fieldset class="notes-style-picker" ${notes_busy ? 'disabled' : ''}>
     <legend class="notes-style-legend">PDF component style</legend>
     <div class="notes-style-shell">
-      <div class="notes-style-head">
-        <p>Pick the layout system for headings, callouts, tables, worked examples and diagrams.</p>
-        <span class="notes-style-total">${notes_styles.length} styles · ${categories.length} families</span>
-      </div>
+      <div class="notes-style-preview" id="notesStylePreview" aria-label="Selected style preview">${notes_style_preview_markup()}</div>
       <div class="notes-style-controls">
         <label class="notes-style-control notes-style-search"><span>Search styles</span><span class="notes-style-field">${icon('search', 15)}<input type="search" name="notes_style_search" value="${esc(notes_styles_query)}" maxlength="80" placeholder="Try “table”, “editorial” or “dark”" autocomplete="off" spellcheck="false"></span></label>
         <label class="notes-style-control notes-style-category"><span>Category</span><select name="notes_style_category"><option value="all" ${active === 'all' ? 'selected' : ''}>All categories (${notes_styles.length})</option>${categories.map(([name, count]) => `<option value="${esc(name)}" ${active === name ? 'selected' : ''}>${esc(name)} (${count})</option>`).join('')}</select></label>
       </div>
-      <div class="notes-style-meta"><span id="notesStyleCount" aria-live="polite">${esc(notes_style_count_text(shown))}</span></div>
-      <div class="notes-style-list" id="notesStyleList">${groups}</div>
+      <div class="notes-style-meta"><span id="notesStyleCount" aria-live="polite">${esc(notes_style_count_text(shown))}</span><span class="notes-style-total">${notes_styles.length} styles · ${categories.length} families</span></div>
+      <div class="notes-style-list ${notes_style_short() ? 'is-short' : ''}" id="notesStyleList">${groups}</div>
+      <button type="button" class="action secondary notes-style-more" id="notesStyleMore" data-notes-style-more aria-controls="notesStyleList" aria-expanded="${notes_styles_all}" ${query || active !== 'all' ? 'hidden' : ''}>${notes_style_more_text()}</button>
       <p class="notes-style-empty" id="notesStyleEmpty" ${shown ? 'hidden' : ''}>No styles match these filters. <button type="button" class="notes-style-clear" data-notes-style-reset>Clear filters</button></p>
-      <div class="notes-style-preview" id="notesStylePreview" aria-label="Selected style preview">${notes_style_preview_markup()}</div>
     </div>
   </fieldset>`;
 };
@@ -2298,12 +2378,17 @@ go = (route, options = {}) => {
     void load_tasks().catch(() => { tasks_error = 'Could not load planner attachments.'; }).finally(() => { tasks_busy = false; if (['notes', 'planner', 'library', 'companion'].includes(state.route)) render({ keep: true }); });
   }
 };
+const notes_result = () => {
+  if (notes_error) return `<p role="alert">${esc(notes_error)}</p>`;
+  if (notes_file) return `<div class="notes-result is-ready"><p role="status">${esc(notes_status || 'Your notes are ready.')}</p><a class="action primary" href="${esc(notes_file)}" download>${icon('download', 17)}<span>Download PDF</span></a></div>`;
+  return notes_status ? `<div class="notes-result ${notes_busy ? 'is-busy' : ''}"><p role="status">${esc(notes_status)}</p></div>` : '';
+};
 views.notes = () => {
   ensure_notes_styles();
   const source = notes_mode === 'topic' ? `<label>Topic<input name="topic" maxlength="4000" value="${esc(notes_topic)}" placeholder="e.g. the water cycle" ${notes_busy ? 'disabled' : ''}></label>` : notes_mode === 'attachment' ? `<label>Planner attachment<select name="attachment" ${notes_busy ? 'disabled' : ''}><option value="">Choose a file</option>${state.sources.map(source => { const path = `/tasks/${source.task_id}/files/${source.id}`; return `<option value="${esc(path)}" ${notes_attachment === path ? 'selected' : ''}>${esc(source.task)} · ${esc(source.name)}</option>`; }).join('')}</select></label>${!state.sources.length ? `<p>${esc(tasks_error || 'Add a source to a planner task first.')}</p>` : ''}` : '<p>Generate from the notes in the editor below.</p>';
-  const style = `<label>Style<select name="theme" ${notes_busy ? 'disabled' : ''}>${[['auto', 'Auto'], ['ocean', 'Ocean'], ['forest', 'Forest'], ['sunset', 'Sunset'], ['violet', 'Violet'], ['graphite', 'Graphite']].map(([value, label]) => `<option value="${value}" ${notes_theme === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`;
+  const style = `<label>Palette<select name="theme" ${notes_busy ? 'disabled' : ''}>${[['auto', 'Auto'], ['ocean', 'Ocean'], ['forest', 'Forest'], ['sunset', 'Sunset'], ['violet', 'Violet'], ['graphite', 'Graphite']].map(([value, label]) => `<option value="${value}" ${notes_theme === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`;
   const art = `<label class="check"><input type="checkbox" name="illustrations" ${notes_illustrations ? 'checked' : ''} ${notes_busy ? 'disabled' : ''}> Generate a cover illustration</label>`;
-  return page(back() + head('SmartNotes', 'Turn a topic or study material into a rich, illustrated revision guide', button('Export text', 'export-notes', 'download', 'secondary')) + `<form id="liveNotesForm" class="live-card-form"><label>Start with<select name="mode" ${notes_busy ? 'disabled' : ''}><option value="topic" ${notes_mode === 'topic' ? 'selected' : ''}>A topic</option><option value="notes" ${notes_mode === 'notes' ? 'selected' : ''}>My notes</option><option value="attachment" ${notes_mode === 'attachment' ? 'selected' : ''}>A planner attachment</option></select></label>${source}<div class="live-form-row">${style}${art}</div>${notes_styles_view()}<button class="action primary" type="submit" ${notes_busy ? 'disabled' : ''}>${notes_busy ? 'Generating…' : 'Generate PDF'}</button><small>The PDF font supports Latin, Greek, Cyrillic and many symbols; other scripts may not be supported.</small></form>${notes_status ? `<p role="status">${esc(notes_status)}</p>` : ''}${notes_error ? `<p role="alert">${esc(notes_error)}</p>` : ''}${notes_file ? `<a class="action secondary" href="${esc(notes_file)}" download>Download PDF</a>` : ''}${saved_view('notes')}<div class="section-title">Notes editor</div><textarea id="notesEditor" class="editor" aria-label="Edit your notes" maxlength="50000" placeholder="Write or paste your notes…">${esc(state.notes)}</textarea>`);
+  return page(back() + head('SmartNotes', 'Turn a topic or study material into a rich, illustrated revision guide', button('Export text', 'export-notes', 'download', 'secondary')) + `<form id="liveNotesForm" class="live-card-form"><label>Start with<select name="mode" ${notes_busy ? 'disabled' : ''}><option value="topic" ${notes_mode === 'topic' ? 'selected' : ''}>A topic</option><option value="notes" ${notes_mode === 'notes' ? 'selected' : ''}>My notes</option><option value="attachment" ${notes_mode === 'attachment' ? 'selected' : ''}>A planner attachment</option></select></label>${source}<div class="live-form-row">${style}${art}</div>${notes_styles_view()}<button class="action primary" type="submit" ${notes_busy ? 'disabled' : ''}>${notes_busy ? 'Generating…' : 'Generate PDF'}</button><small>The PDF font supports Latin, Greek, Cyrillic and many symbols; other scripts may not be supported.</small></form>${notes_result()}${saved_view('notes')}<div class="section-title">Notes editor</div><textarea id="notesEditor" class="editor" aria-label="Edit your notes" maxlength="50000" placeholder="Write or paste your notes…">${esc(state.notes)}</textarea>`);
 };
 
 document.addEventListener('change', event => {
@@ -2341,6 +2426,11 @@ document.addEventListener('click', event => {
   const target = event.target;
   if (typeof target?.closest !== 'function') return;
   if (target.closest('[data-notes-style-reset]')) { reset_notes_style_filters(); return; }
+  if (target.closest('[data-notes-style-more]')) {
+    notes_styles_all = !notes_styles_all; sync_notes_style_length();
+    if (!notes_styles_all) document.getElementById('notesStyleList')?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
   if (target.closest('[data-notes-style-retry]') && !notes_styles_loading) void load_notes_styles(true);
 });
 document.addEventListener('submit', event => {
@@ -2451,8 +2541,9 @@ views.mindmap = () => {
   const current = generated_map?.branches[state.map];
   const total = generated_map?.branches.length || 0;
   const actions = generated_map ? `<div class="map-actions"><button class="action secondary" type="button" data-map-copy-outline>${icon('notes', 16)}<span>Copy outline</span></button><button class="action secondary" type="button" data-map-download-outline>${icon('download', 16)}<span>Download outline</span></button></div>` : '';
-  const nav = generated_map ? `<div class="map-toolbar"><span class="map-progress">Branch ${Math.min(total, Math.max(1, state.map + 1))} of ${total}</span><div class="studio-actions"><button class="action secondary" type="button" data-map="${Math.max(0, state.map - 1)}" ${state.map <= 0 ? 'disabled' : ''}>Previous</button><button class="action secondary" type="button" data-map="${Math.min(total - 1, state.map + 1)}" ${state.map >= total - 1 ? 'disabled' : ''}>Next</button></div></div>` : '';
-  return page(back() + head('Mind map', 'Turn a topic into connected concepts and a reviewable outline', actions) + `<form id="liveMapForm" class="inline-form"><input name="topic" aria-label="Mind map topic" placeholder="What would you like to map?" maxlength="4000" value="${esc(map_topic)}" required ${map_busy ? 'disabled' : ''}><button class="action primary" type="submit" ${map_busy ? 'disabled' : ''}>${map_busy ? 'Generating…' : 'Generate map'}</button></form>${map_busy ? '<p role="status">Mapping concepts…</p>' : ''}${map_error ? `<p role="alert">${esc(map_error)}</p>` : ''}${generated_map ? nav + `<div class="mindmap"><div class="map-center texture-surface"><span>${esc(generated_map.topic)}</span><small>${esc(generated_map.summary)}</small></div>${total ? generated_map.branches.map((branch, i) => `<button class="map-node ${i === state.map ? 'selected' : ''}" data-map="${i}" aria-pressed="${i === state.map}">${icon('map', 25)}<strong>${esc(branch.title)}</strong><small>${esc(branch.description)}</small></button>`).join('') : ''}</div><div class="notice map-detail">${icon('info', 20)}<p><strong>${esc(current?.title || generated_map.topic)}</strong><br>${esc(current?.description || generated_map.summary)}</p></div>` : '<p>Choose a topic to generate a mind map.</p>'}`);
+  const nav = `<div class="studio-actions"><button class="action secondary" type="button" data-map="${Math.max(0, state.map - 1)}" ${state.map <= 0 ? 'disabled' : ''}>Previous</button><button class="action secondary" type="button" data-map="${Math.min(total - 1, state.map + 1)}" ${state.map >= total - 1 ? 'disabled' : ''}>Next</button></div>`;
+  const wide = total - (total <= 3 ? 0 : [0, 4, 2][total % 3]);
+  return page(back() + head('Mind map', 'Turn a topic into connected concepts and a reviewable outline', actions) + `<form id="liveMapForm" class="inline-form"><input name="topic" aria-label="Mind map topic" placeholder="What would you like to map?" maxlength="4000" value="${esc(map_topic)}" required ${map_busy ? 'disabled' : ''}><button class="action primary" type="submit" ${map_busy ? 'disabled' : ''}>${map_busy ? 'Generating…' : 'Generate map'}</button></form>${map_error ? `<p role="alert">${esc(map_error)}</p>` : ''}${map_busy ? practice_loading('Mapping concepts…', 4) : generated_map ? `<div class="mindmap"><div class="map-center texture-surface"><span>${esc(generated_map.topic)}</span><small>${esc(generated_map.summary)}</small></div>${generated_map.branches.map((branch, i) => `<button class="map-node ${i === state.map ? 'selected' : ''} ${i >= wide ? 'wide' : ''}" data-map="${i}" aria-pressed="${i === state.map}"><strong>${esc(branch.title)}</strong><small>${esc(branch.description)}</small></button>`).join('')}</div><div class="map-detail ${practice_moved('map', state.map)}"><div class="map-detail-copy" aria-live="polite"><span class="map-progress">Branch ${Math.min(total, Math.max(1, state.map + 1))} of ${total}</span><strong>${esc(current?.title || generated_map.topic)}</strong><p>${esc(current?.description || generated_map.summary)}</p></div>${nav}</div>` : practice_empty('map', 'No map yet', 'Name a topic above to see its main ideas and how they connect.')}`);
 };
 document.addEventListener('click', event => {
   const button = event.target?.closest?.('button');
@@ -2515,8 +2606,8 @@ const podcast_saved_library = () => {
     const size = `${Math.max(1, Math.ceil(file.size / 1024))} KB`;
     const actions = `<div class="podcast-library-actions">${file.title ? `<button class="action secondary" data-open-podcast="${esc(file.id)}" ${podcast_opening === file.id ? 'disabled' : ''}>${podcast_opening === file.id ? 'Opening…' : 'Open'}</button>` : ''}<a class="action secondary" href="${esc(saved_path('podcast', file.id))}" download>Download</a><button class="action secondary" data-delete-saved="podcast:${esc(file.id)}" ${saved.busy ? 'disabled' : ''}>Delete</button></div>`;
     const copy = file.title
-      ? `<div class="podcast-library-copy"><strong>${esc(file.title)}</strong><small>${esc(file.topic || '')}${file.topic ? ' · ' : ''}${esc(podcast_style_label(file.style))} · ${esc(podcast_length_label(file.length))} · ${esc(new Date(file.created).toLocaleString())} · ${esc(size)}</small></div>`
-      : `<div class="podcast-library-copy"><strong>Audio-only episode</strong><small>${esc(new Date(file.created).toLocaleString())} · ${esc(size)}</small></div>`;
+      ? `<div class="podcast-library-copy"><strong>${esc(file.title)}</strong><small>${esc(file.topic || '')}${file.topic ? ' · ' : ''}${esc(podcast_style_label(file.style))} · ${esc(podcast_length_label(file.length))} · ${esc(new Date(file.created).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))} · ${esc(size)}</small></div>`
+      : `<div class="podcast-library-copy"><strong>Audio-only episode</strong><small>${esc(new Date(file.created).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))} · ${esc(size)}</small></div>`;
     return `<div class="podcast-library-row" data-podcast-saved-item>${copy}${actions}</div>`;
   }).join('');
   const empty = saved.rows.length ? 'No saved podcasts match that search.' : 'No saved podcasts yet. Generate one above and it will appear here.';
@@ -2740,10 +2831,10 @@ const before_exam_go = go;
 go = (route, options = {}) => { before_exam_go(route, options); if (route === 'exam' && !exam_loaded) void load_exam_definitions(); };
 views.exam = () => {
   const q = state.exam, questions = exam_data?.sections.flatMap(part => part.items.map(item => ({ ...item, section: part.title }))) || [], current = questions[q.index];
-  const form = `<form id="liveExamForm" class="inline-form"><label>Choose an exam <select name="exam" ${exam_busy || (!!exam_data && !q.finished) ? 'disabled' : ''}><option value="">Choose an exam</option>${exam_definitions.map(item => `<option value="${esc(item.id)}" ${item.id === exam_selected ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}</select></label><button class="action primary" type="submit" ${!exam_selected || exam_busy || (!!exam_data && !q.finished) ? 'disabled' : ''}>${exam_busy ? 'Generating…' : exam_data ? 'Generate another' : 'Generate exam'}</button></form>`;
+  const form = `<form id="liveExamForm" class="inline-form exam-form"><label>Choose an exam <select name="exam" ${exam_busy || (!!exam_data && !q.finished) ? 'disabled' : ''}><option value="">Choose an exam</option>${exam_definitions.map(item => `<option value="${esc(item.id)}" ${item.id === exam_selected ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}</select></label><button class="action primary" type="submit" ${!exam_selected || exam_busy || (!!exam_data && !q.finished) ? 'disabled' : ''}>${exam_busy ? 'Generating…' : exam_data ? 'Generate another' : 'Generate exam'}</button></form>`;
   if (!current) return page(back() + `<div class="practice-shell">${head('ExamLab', 'Practice under a timer and review your answers. Your attempt lasts while this page stays open.')}${form}${exam_error ? `<p role="alert">${esc(exam_error)}</p>` : ''}${exam_loading ? '<p role="status">Loading exams…</p>' : !exam_definitions.length ? '<p>No exam definitions are available.</p>' : ''}${exam_busy ? '<p role="status">Creating your exam…</p>' : ''}</div>`);
   const answered = Object.keys(q.answers).length, score = questions.filter((item, i) => q.answers[i] === item.correct - 1).length;
-  if (q.finished) return page(back() + `<div class="practice-shell">${head('Session complete', exam_data.name)}${form}${exam_error ? `<p role="alert">${esc(exam_error)}</p>` : ''}<div class="result-panel texture-surface"><div><div class="result-number">${score}<span style="font-size:.5em;color:#aaa">/${questions.length}</span></div><p>${answered} answered</p></div></div><div class="list">${questions.map((item, i) => `<div class="row">${icon(q.answers[i] === item.correct - 1 ? 'check' : 'close')}<span class="grow"><h3>${esc(item.question)}</h3><p>Your answer: ${esc(q.answers[i] === undefined ? 'Unanswered' : item.options[q.answers[i]])}<br>Correct: ${esc(item.options[item.correct - 1])}<br>${esc(item.explanation)}</p></span></div>`).join('')}</div></div>`);
+  if (q.finished) return page(back() + `<div class="practice-shell">${head('Session complete', exam_data.name)}${form}${exam_error ? `<p role="alert">${esc(exam_error)}</p>` : ''}<div class="result-panel texture-surface"><div><div class="result-number">${score}<span style="font-size:.5em;color:#aaa">/${questions.length}</span></div><p>${answered} answered</p></div></div><h2 class="section-title">Review your answers</h2><div class="list quiz-review">${questions.map((item, i) => `<div class="row ${q.answers[i] === item.correct - 1 ? 'is-right' : 'is-wrong'}"><span class="quiz-mark">${icon(q.answers[i] === item.correct - 1 ? 'check' : 'close', 15)}</span><span class="grow"><h3>${esc(item.question)}</h3><p>Your answer: ${esc(q.answers[i] === undefined ? 'Unanswered' : item.options[q.answers[i]])}<br>Correct: ${esc(item.options[item.correct - 1])}<br>${esc(item.explanation)}</p></span></div>`).join('')}</div></div>`);
   const seconds = q.end ? Math.max(0, Math.ceil((q.end - Date.now()) / 1000)) : 0;
   return page(back() + `<div class="practice-shell">${head('ExamLab', `${exam_data.name} · ${current.section}`, q.end ? `<span class="timer" id="examTimer" aria-label="Time remaining">${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}</span>` : '<span>No time limit</span>')}${ledProgress(questions.length, questions.map((_, i) => Object.hasOwn(q.answers, i)), 'Questions answered')}<div class="quiz-counters"><span>Question ${q.index + 1} / ${questions.length}</span><span>${answered} answered</span></div><div class="quiz-prompt texture-surface"><h2 class="quiz-question">${esc(current.question)}</h2></div><div class="option-list">${current.options.map((option, i) => `<button class="option ${q.answers[q.index] === i ? 'selected' : ''}" data-pick="${i}" aria-pressed="${q.answers[q.index] === i}"><span class="letter">${String.fromCharCode(65 + i)}</span>${esc(option)}</button>`).join('')}</div><div class="bottom-actions">${button('Previous', 'quiz-prev', 'left', 'secondary', q.index === 0 ? 'disabled' : '')}${button(q.marked[q.index] ? 'Unmark' : 'Mark for review', 'exam-mark', '', 'secondary')}${button('Clear', 'live-exam-clear', '', 'secondary')}${button(q.index === questions.length - 1 ? 'Submit exam' : 'Next', 'quiz-next', 'right', 'primary')}</div><div class="section-title">Question navigator</div><div class="live-exam-nav">${questions.map((_, i) => `<button class="action ${i === q.index ? 'primary' : 'secondary'}" data-jump-q="${i}" aria-label="Question ${i + 1}${q.marked[i] ? ', marked' : ''}">${i + 1}${q.marked[i] ? '·' : ''}</button>`).join('')}</div>${button('Submit exam', 'live-exam-submit', 'check', 'secondary')}</div>`);
 };
@@ -2983,7 +3074,8 @@ const reminder_message = document.createElement('p');
 reminder_message.setAttribute('role', 'status');
 const reminder_dismiss = document.createElement('button');
 reminder_dismiss.type = 'button'; reminder_dismiss.textContent = 'Dismiss';
-reminder_notice.append(reminder_message, reminder_dismiss); document.body.append(reminder_notice);
+reminder_notice.append(reminder_message, reminder_dismiss);
+if ($('main')?.before) $('main').before(reminder_notice); else document.body.append(reminder_notice);
 const show_reminder = () => {
   reminder_notice.hidden = !reminder_queue.length && !reminder_skipped;
   reminder_message.textContent = reminder_queue[0] || (reminder_skipped ? `${reminder_skipped} additional reminders could not be displayed.` : '');
@@ -3112,6 +3204,7 @@ const report_markdown = (meta, data) => {
   return lines.join('\n');
 };
 const report_sheet = () => {
+  if (report_busy && !report_data) return `<div class="report-sheet report-pending" aria-hidden="true">${'<i></i>'.repeat(9)}</div>`;
   if (!report_data) return `<div class="report-empty"><h2>Your next study document</h2><p>Choose a topic and a format. The report uses your learning profile and LongMemory when personalisation is on.</p></div>`;
   const data = report_data;
   return `<article class="report-sheet" id="reportSheet">
@@ -3123,7 +3216,7 @@ const report_sheet = () => {
 };
 const report_saved_view = () => {
   const rows = report_saved.map(item => `<div class="studio-saved-row ${report_meta?.id === item.id ? 'selected' : ''}"><span class="studio-saved-copy"><strong>${esc(item.title)}</strong><small>${esc(report_kind_label(item.kind))} · ${esc(item.topic)} · ${esc(studio_date(item.created))}</small></span><span class="studio-saved-actions"><button class="action secondary" data-studio="report-open" data-id="${esc(item.id)}" ${report_loading_id || report_deleting_id ? 'disabled' : ''}>${report_loading_id === item.id ? 'Opening…' : 'Open'}</button><button class="action secondary danger" data-studio="report-delete" data-id="${esc(item.id)}" ${report_deleting_id ? 'disabled' : ''}>Delete</button></span></div>`).join('');
-  return `<section class="studio-saved"><div class="studio-saved-head"><h2>Saved reports</h2>${report_saved_loading ? '<span>Loading…</span>' : ''}</div>${report_saved_error ? `<p role="alert">${esc(report_saved_error)}</p><button class="action secondary" data-studio="report-refresh">Try again</button>` : ''}${rows || (!report_saved_loading ? '<p class="learning-empty">Reports you generate are saved to your account and appear here.</p>' : '')}</section>`;
+  return `<section class="studio-saved"><div class="studio-saved-head"><h2>Saved reports</h2>${report_saved_loading ? '<span>Loading…</span>' : ''}</div>${report_saved_error ? `<p role="alert">${esc(report_saved_error)}</p><button class="action secondary" data-studio="report-refresh">Try again</button>` : ''}${rows || (!report_saved_loading && !report_saved_error ? '<p class="learning-empty">Reports you generate are saved to your account and appear here.</p>' : '')}</section>`;
 };
 views.report = () => {
   const actions = report_data ? `<div class="studio-actions"><button class="action secondary" data-studio="report-export">${icon('download', 17)}<span>Export Markdown</span></button><button class="action secondary" data-studio="report-print">${icon('file', 17)}<span>Print</span></button></div>` : '';
@@ -3214,7 +3307,7 @@ const video_saved_view = () => {
 views.video = () => {
   const actions = video_data ? `<div class="studio-actions"><button class="action secondary" data-studio="video-export">${icon('download', 17)}<span>Export script</span></button></div>` : '';
   const form = `<form id="studioVideoForm" class="live-card-form studio-form"><label>Topic<input name="topic" maxlength="4000" value="${esc(video_topic)}" placeholder="e.g. Chemical bonding" required ${video_busy ? 'disabled' : ''}></label><label>Style<select name="style" ${video_busy ? 'disabled' : ''}>${video_styles.map(([value, label]) => `<option value="${value}" ${video_style === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label><button class="action primary" type="submit" ${video_busy ? 'disabled' : ''}>${video_busy ? 'Storyboarding…' : 'Generate overview'}</button><small>Narration uses your browser's speech synthesis and stays on this device.</small></form>`;
-  return page(back() + head('Video overview', 'Turn a topic into a narrated slide deck', actions) + `<div class="video-studio">${form}${video_busy ? '<p role="status">Writing slides and narration…</p>' : ''}${video_error ? `<p role="alert">${esc(video_error)}</p>` : ''}${video_stage()}${video_saved_view()}</div>`);
+  return page(back() + head('Video overview', 'Turn a topic into a narrated slide deck', actions) + `<div class="video-studio">${form}${video_busy ? `<div class="video-busy" role="status">${pixel_loader_markup()}<span>Writing slides and narration…</span></div>` : ''}${video_error ? `<p role="alert">${esc(video_error)}</p>` : ''}${video_busy && !video_data ? '' : video_stage()}${video_saved_view()}</div>`);
 };
 const load_studio_videos = async (silent = false) => {
   if (video_saved_loading) return;
@@ -3266,6 +3359,7 @@ const focus_clock = () => {
   const remaining = Math.max(0, Math.ceil((Number(focus_session.endsAt) - Date.now()) / 1000));
   return `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`;
 };
+const focus_percent = () => focus_session ? Math.max(0, Math.min(100, (Date.now() - Number(focus_session.startedAt)) / (Number(focus_session.endsAt) - Number(focus_session.startedAt)) * 100)) : 0;
 const save_focus = () => {
   try {
     if (focus_session) localStorage.setItem('pagelm-access-focus', JSON.stringify(focus_session));
@@ -3284,15 +3378,21 @@ const finish_focus = completed => {
 const start_focus = (minutes = 25) => {
   const now = Date.now();
   focus_session = { startedAt: now, endsAt: now + minutes * 60000, minutes };
-  save_focus(); stop_focus_interval();
+  save_focus(); run_focus();
+  if (state.route === 'learning') render({ keep: true });
+};
+const run_focus = () => {
+  stop_focus_interval();
   focus_interval = setInterval(() => {
     if (!focus_session) return;
     const clock = document.getElementById('focusClock');
     if (clock) clock.textContent = focus_clock();
+    const track = document.getElementById('focusTrack');
+    if (track) track.style.width = `${focus_percent()}%`;
     if (Date.now() >= Number(focus_session.endsAt)) finish_focus(true);
   }, 1000);
-  if (state.route === 'learning') render({ keep: true });
 };
+if (focus_session) run_focus();
 let learning_profile = null, learning_draft = studio_preferences(null), learning_loading = false, learning_saving = false, learning_clearing = false, learning_error = '';
 const learning_levels = [['', 'No preference'], ['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced'], ['exam-prep', 'Exam prep']];
 const learning_formats = [['', 'No preference'], ['visual', 'Visual explanations'], ['examples', 'Worked examples'], ['reading', 'Reading and notes'], ['practice', 'Practice questions']];
@@ -3315,32 +3415,36 @@ const learning_event_row = event => {
 };
 views.learning = () => {
   const profile = learning_profile;
-  if (!profile) return page(back() + head('Learning profile', 'Personalised study powered by LongMemory') + (learning_loading ? '<p role="status">Loading your learning profile…</p>' : '') + (learning_error ? `<p role="alert">${esc(learning_error)}</p><button class="action secondary" data-studio="learning-refresh">Try again</button>` : ''));
+  if (!profile) return page(back() + head('Learning profile', 'Personalised study powered by LongMemory') + (learning_loading ? practice_loading('Loading your learning profile…', 3) : '') + (learning_error ? `<p role="alert">${esc(learning_error)}</p><button class="action secondary" data-studio="learning-refresh">Try again</button>` : ''));
   const d = learning_draft, mastery = profile.mastery, weak = profile.weakTopics, recommendations = profile.recommendations, events = profile.events;
   const form = `<form id="studioLearningForm" class="live-card-form learning-form"><label>Learning goal<textarea class="editor" name="goal" maxlength="600" placeholder="What are you working towards?" ${learning_saving ? 'disabled' : ''}>${esc(d.goal)}</textarea></label><div class="live-form-row"><label>Level<select name="level" ${learning_saving ? 'disabled' : ''}>${learning_levels.map(([value, label]) => `<option value="${value}" ${d.level === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label><label>Preferred format<select name="format" ${learning_saving ? 'disabled' : ''}>${learning_formats.map(([value, label]) => `<option value="${value}" ${d.format === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div><div class="live-form-row"><label>Preferred style<input name="style" maxlength="300" value="${esc(d.style)}" placeholder="e.g. worked examples, short steps" ${learning_saving ? 'disabled' : ''}></label><label>Daily goal<input name="daily_goal" type="number" min="1" max="500" value="${esc(d.daily_goal)}" ${learning_saving ? 'disabled' : ''}></label></div><label class="check"><input type="checkbox" name="personalize" ${d.personalize ? 'checked' : ''} ${learning_saving ? 'disabled' : ''}> Personalise answers with this profile</label><button class="action primary" type="submit" ${learning_saving ? 'disabled' : ''}>${learning_saving ? 'Saving…' : 'Save preferences'}</button><small>Turning personalisation off keeps your profile but stops reports, videos and chat from reading it.</small></form>`;
   const mastery_rows = mastery.length ? mastery.map(item => {
     const pct = Math.round(Math.max(0, Math.min(1, Number(item.accuracy) || 0)) * 100);
     return `<div class="mastery-row"><div class="mastery-top"><strong>${esc(item.topic)}</strong><span>${pct}% · ${esc(item.correct)}/${esc(item.total)}</span></div><div class="mastery-track" role="progressbar" aria-label="${esc(item.topic)} mastery" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div></div>`;
-  }).join('') : '<p class="learning-empty">Take a quiz, review flashcards or finish an exam to build your mastery map.</p>';
-  const weak_html = weak.length ? weak.map(item => `<span class="weak-chip">${esc(item.topic)} <b>${Math.round((Number(item.accuracy) || 0) * 100)}%</b></span>`).join('') : '<p class="learning-empty">No weak topics recorded yet.</p>';
-  const recommendation_html = recommendations.length ? `<ol class="learning-recommendations">${recommendations.map(item => `<li>${esc(item)}</li>`).join('')}</ol>` : '<p class="learning-empty">Add a goal or complete a few activities to get recommendations.</p>';
-  const event_html = events.length ? events.slice(0, 12).map(learning_event_row).join('') : '<p class="learning-empty">Your quizzes, flashcards, reports and videos will appear here.</p>';
+  }).join('') : '';
+  const weak_html = weak.length ? weak.map(item => `<span class="weak-chip">${esc(item.topic)} <b>${Math.round((Number(item.accuracy) || 0) * 100)}%</b></span>`).join('') : '';
+  const recommendation_html = recommendations.length ? `<ol class="learning-recommendations">${recommendations.map(item => `<li>${esc(item)}</li>`).join('')}</ol>` : '';
+  const event_html = events.length ? events.slice(0, 12).map(learning_event_row).join('') : '';
   const activity = profile.activity;
   const max_activity = Math.max(1, activity.goal, ...activity.days.map(day => day.count));
   const goal_pct = Math.min(100, Math.round((activity.today / Math.max(1, activity.goal)) * 100));
-  const activity_bars = activity.days.map(day => `<span class="activity-day ${day.count > 0 ? 'active' : ''}" title="${esc(day.date)}: ${esc(day.count)} point${day.count === 1 ? '' : 's'}"><i style="height:${Math.max(6, Math.round((day.count / max_activity) * 100))}%"></i><small>${esc(day.date.slice(8))}</small></span>`).join('');
-  const activity_section = `<section class="learning-section learning-activity"><div class="learning-section-head"><h2>Daily momentum</h2><span>${esc(activity.streak)} day streak · best ${esc(activity.best_streak)}</span></div><div class="activity-goal"><strong>${esc(activity.today)} / ${esc(activity.goal)}</strong><span>${activity.today >= activity.goal ? 'Daily goal reached' : 'Study points today'}</span></div><div class="mastery-track" role="progressbar" aria-label="Daily goal" aria-valuenow="${goal_pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${goal_pct}%"></i></div><div class="activity-days" aria-label="Study activity over the last 14 days">${activity_bars}</div></section>`;
-  const focus_section = `<section class="learning-section learning-focus"><div class="learning-section-head"><h2>Focus timer</h2><span>25-minute deep work</span></div>${focus_session ? `<div class="focus-running"><strong id="focusClock">${esc(focus_clock())}</strong><span>Focus block in progress · ${esc(focus_session.minutes)} min</span></div><button class="action secondary" data-studio="focus-stop">Stop &amp; log time</button>` : `<p class="learning-empty">Start a focus block. Completed minutes are logged to your profile and LongMemory.</p><button class="action secondary" data-studio="focus-start">Start 25-min focus</button>`}</section>`;
+  const idle = !activity.today && !activity.days.some(day => day.count > 0);
+  const activity_bars = activity.days.map((day, i) => `<span class="activity-day ${day.count > 0 ? 'active' : ''} ${i === activity.days.length - 1 ? 'is-today' : ''}" title="${esc(day.date)}: ${esc(day.count)} point${day.count === 1 ? '' : 's'}"><i style="height:${day.count > 0 ? Math.max(8, Math.round((day.count / max_activity) * 100)) : 0}%"></i><small>${esc(day.date.slice(8))}</small></span>`).join('');
+  const activity_section = `<section class="learning-section learning-activity"><div class="learning-section-head"><h2>Daily momentum</h2><span>${activity.streak ? `${esc(activity.streak)} day streak · best ${esc(activity.best_streak)}` : activity.best_streak ? `Best streak ${esc(activity.best_streak)} days` : ''}</span></div><div class="activity-goal"><strong>${esc(activity.today)} / ${esc(activity.goal)}</strong><span>${activity.today >= activity.goal ? 'Daily goal reached' : 'Study points today'}</span></div><div class="mastery-track" role="progressbar" aria-label="Daily goal" aria-valuenow="${goal_pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${goal_pct}%"></i></div>${idle ? '<p class="learning-empty">Finish a quiz, a card review or a focus block and your first day shows up here.</p>' : `<div class="activity-days" aria-label="Study activity over the last 14 days">${activity_bars}</div>`}</section>`;
+  const focus_section = `<section class="learning-section learning-focus ${focus_session ? 'is-running' : ''}"><div class="learning-section-head"><h2>Focus timer</h2><span>${focus_session ? `${esc(focus_session.minutes)} min block` : ''}</span></div><strong class="focus-clock" id="focusClock">${esc(focus_clock())}</strong>${focus_session ? `<div class="mastery-track" aria-hidden="true"><i id="focusTrack" style="width:${focus_percent()}%"></i></div><button class="action secondary" data-studio="focus-stop">Stop &amp; log time</button>` : `<p class="learning-empty">Finished minutes are saved to your profile.</p><button class="action secondary" data-studio="focus-start">Start 25-min focus</button>`}</section>`;
   const has_profile = events.length || d.goal || d.style || d.level || d.format;
   return page(back() + head('Learning profile', 'Personalised study powered by LongMemory', `<div class="studio-actions"><button class="action secondary" data-studio="learning-refresh" ${learning_loading ? 'disabled' : ''}>${learning_loading ? 'Refreshing…' : 'Refresh'}</button></div>`) + (learning_error ? `<p role="alert">${esc(learning_error)}</p>` : '') + `<div class="learning-grid">
-    <section class="learning-panel"><h2>How you learn</h2>${form}</section>
     <div class="learning-insights">
       ${activity_section}
-      <section class="learning-section"><div class="learning-section-head"><h2>Mastery</h2><span>${mastery.length} topic${mastery.length === 1 ? '' : 's'}</span></div>${mastery_rows}</section>
+      ${mastery.length || weak.length || recommendations.length || events.length ? '' : `<section class="learning-section learning-start"><h2>Nothing recorded yet</h2><p class="learning-empty">Practise once and this page fills in your mastery, the topics that need work and what to study next.</p><div class="studio-actions"><button class="action primary" data-route="quiz">${icon('quiz', 17)}<span>Take a quiz</span></button><button class="action secondary" data-route="cards">${icon('card', 17)}<span>Review flashcards</span></button></div></section>`}
+      ${mastery.length ? `<section class="learning-section"><div class="learning-section-head"><h2>Mastery</h2><span>${mastery.length} topic${mastery.length === 1 ? '' : 's'}</span></div>${mastery_rows}</section>` : ''}
+      ${weak.length ? `<section class="learning-section"><div class="learning-section-head"><h2>Needs attention</h2></div><div class="weak-list">${weak_html}</div></section>` : ''}
+      ${recommendations.length ? `<section class="learning-section"><div class="learning-section-head"><h2>Recommended next</h2></div>${recommendation_html}</section>` : ''}
+      ${events.length ? `<section class="learning-section"><div class="learning-section-head"><h2>Recent activity</h2></div><div class="learning-events">${event_html}</div></section>` : ''}
+    </div>
+    <div class="learning-side">
       ${focus_section}
-      <section class="learning-section"><div class="learning-section-head"><h2>Needs attention</h2></div><div class="weak-list">${weak_html}</div></section>
-      <section class="learning-section"><div class="learning-section-head"><h2>Recommended next</h2></div>${recommendation_html}</section>
-      <section class="learning-section"><div class="learning-section-head"><h2>Recent activity</h2>${learning_loading ? '<span>Refreshing…</span>' : ''}</div><div class="learning-events">${event_html}</div></section>
+      <section class="learning-panel"><h2>How you learn</h2>${form}</section>
       ${has_profile ? `<button class="action secondary danger learning-clear" data-studio="learning-clear" ${learning_clearing ? 'disabled' : ''}>${learning_clearing ? 'Clearing…' : 'Clear learning profile'}</button>` : ''}
     </div>
   </div>`);
@@ -3569,6 +3673,7 @@ document.addEventListener('click', event => {
     if (!review) return;
     card.reps = review.reps; card.ease = review.ease; card.interval_days = review.interval_days;
     card.due = review.due; card.last_rated = review.last_rated; card.last_rating = review.rating;
+    if (document.querySelector('#main .deck-done')) render({ keep: true });
   }).catch(() => {});
 }, true);
 document.addEventListener('click', event => {
@@ -3979,6 +4084,13 @@ function settings_tabs_markup() {
     return `<button type="button" role="tab" id="${tab_id}" aria-selected="${settings_tab === id}" aria-controls="${panel}" class="${settings_tab === id ? 'active' : ''}" data-settings-tab="${id}">${label}</button>`;
   }).join('')}</div>`;
 }
+let settings_tab_changed_at = -Infinity;
+// Redraws inside the first 320ms resume the same entrance; later ones stay still.
+function settings_panel_enter() {
+  const panel = $('dialog')?.querySelector?.('[role="tabpanel"]'), since = performance.now() - settings_tab_changed_at;
+  if (!panel?.animate || since > 320 || chat_loader_still() || document.documentElement.matches('.optical-still, .perf-lite')) return;
+  panel.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' }).currentTime = since;
+}
 function decorate_appearance_dialog() {
   const panel = $('dialog');
   panel.setAttribute('aria-label', 'Settings');
@@ -4009,6 +4121,7 @@ function decorate_appearance_dialog() {
     }
   }
   mount_chat_loaders(panel);
+  settings_panel_enter();
 }
 function chat_loader_settings_markup() {
   return `<div class="chat-loader-settings"><div class="settings-label">Chat loader</div><p class="chat-loader-hint">Animation shown while PageLM searches your sources and writes.</p><div class="loader-options" role="group" aria-label="Chat loader">${chat_loaders.map(item => `<button type="button" class="loader-option${prefs.loader === item.id ? ' active' : ''}" data-loader-choice="${item.id}" aria-pressed="${prefs.loader === item.id}"><span class="loader-option-stage">${chat_loader_markup(item.id, 'generating', { preview: true })}</span><span class="loader-option-meta"><b>${esc(item.name)}</b><i>${item.id}</i></span></button>`).join('')}</div></div>`;
@@ -4339,6 +4452,7 @@ function draw_settings_providers_dialog() {
   panel.setAttribute('data-dialog', 'settings');
   panel.setAttribute('data-settings-tab', 'providers');
   panel.innerHTML = dialogHead('Settings') + settings_tabs_markup() + settings_providers_markup();
+  settings_panel_enter();
 }
 function open_settings_dialog(tab = 'appearance', provider = '', already_drawn = false) {
   settings_tab = ['appearance', 'providers', 'instructions', 'usage', 'cost'].includes(tab) ? tab : 'appearance';
@@ -4500,6 +4614,7 @@ function draw_settings_tool_panel(tab, body) {
   panel.setAttribute('data-dialog', 'settings');
   panel.setAttribute('data-settings-tab', tab);
   panel.innerHTML = dialogHead('Settings') + settings_tabs_markup() + `<div class="settings-tool-panel" id="${panel_id}" role="tabpanel" aria-labelledby="${tab_id}">${body}</div>`;
+  settings_panel_enter();
 }
 function settings_loading_panel(title, copy) {
   return `<div class="settings-panel-loading" role="status">${pixel_loader_markup()}<div><strong>${esc(title)}</strong><p>${esc(copy)}</p></div></div>`;
@@ -4792,7 +4907,7 @@ if (document.addEventListener) {
       return;
     }
     const tab = closest_data('.settings-tabs [data-settings-tab]', 'settingsTab');
-    if (tab) { open_settings_dialog(tab.dataset.settingsTab || 'appearance'); return; }
+    if (tab) { settings_tab_changed_at = performance.now(); open_settings_dialog(tab.dataset.settingsTab || 'appearance'); return; }
     const loader_choice = closest_data('[data-loader-choice]', 'loaderChoice');
     if (loader_choice) { set_chat_loader(loader_choice.dataset.loaderChoice || ''); return; }
     const taskChange = closest_data('[data-task-change]', 'taskChange');
@@ -5005,7 +5120,7 @@ function setup_form_fields(connection = false) {
   const visibleProviders = setup_providers_list.filter(provider => !filter || `${provider.label} ${provider.id}`.toLowerCase().includes(filter));
   const providerCards = visibleProviders.map((provider, index) => {
     const active = provider.id === setup_provider_id;
-    const status = provider.configured ? 'Configured' : provider.keyRequired ? 'Requires an API key' : 'Local server';
+    const status = provider.configured ? 'Configured' : provider.keyRequired ? 'Needs a key' : 'Local server';
     return `<button type="button" role="radio" aria-checked="${active}" tabindex="${active ? '0' : '-1'}" style="--card:${index}" class="setup-provider ${active ? 'active' : ''}" data-setup-provider="${esc(provider.id)}" data-label="${esc(`${provider.label} ${provider.id}`.toLowerCase())}">
       ${setup_provider_mark(provider)}
       <span class="setup-provider-copy"><strong>${esc(provider.label || provider.id)}</strong><small class="${provider.configured ? 'ready' : ''}">${esc(status)}</small></span>

@@ -58,18 +58,18 @@ export const planner_notices = (db: DatabaseSync) => {
       const start = new Date(clock); start.setHours(0, 0, 0, 0);
       const end = new Date(start); end.setDate(end.getDate() + 1);
       const after = new Date(end); after.setDate(after.getDate() + 1);
-      let event: object;
+      let event: object | undefined;
       if (kind === 'daily.digest') {
         const tasks = due.all(owner, start.toISOString(), end.toISOString());
         const count = Number(sessions.get(owner, start.toISOString(), end.toISOString())?.n || 0);
-        event = { type: kind, date: day, due: tasks, sessions: count, message: `Good morning! You have ${tasks.length} tasks due today and ${count} sessions planned.` };
+        if (tasks.length) event = { type: kind, date: day, due: tasks, sessions: count, message: `Good morning! You have ${tasks.length} task${tasks.length === 1 ? '' : 's'} due today and ${count} session${count === 1 ? '' : 's'} planned.` };
       } else if (kind === 'evening.review') {
         const stats = planner_stats(db, owner), tasks = tomorrow.all(owner, end.toISOString(), after.toISOString());
         const total = Number(tomorrow_count.get(owner, end.toISOString(), after.toISOString())?.n || 0);
         event = { type: kind, date: day, stats, tomorrowTasks: tasks, message: `Today's recap: ${stats.completedTasks} tasks completed. Tomorrow you have ${total} tasks planned.` };
       } else event = { type: kind, text: 'Time for a break! Consider taking 5–10 minutes to rest your eyes and stretch.', at: clock.toISOString() };
       prune.run(now - 3600000);
-      insert.run(owner, now, JSON.stringify(event));
+      if (event) insert.run(owner, now, JSON.stringify(event));
       save.run(owner, kind, day, now);
       db.exec('commit');
     } catch (err) { db.exec('rollback'); throw err; }

@@ -84,6 +84,18 @@ export const validate_provider_config = (provider: string, env: env = process.en
   return { id, settings: resolved.settings };
 };
 
+const default_model = (id: string, env: env) => {
+  try { return provider_settings(id, env).settings.name || null; } catch { return null; }
+};
+
+/** The saved choice, or the provider set in the environment, which is what `generate` uses. */
+const active_selection = (env: env): { provider: string | null; model: string | null } => {
+  const saved = runtime_state();
+  if (saved.provider && saved.model && provider_has(saved.provider)) return { provider: normalize_provider(saved.provider), model: saved.model };
+  const id = normalize_provider(env.LLM_PROVIDER || '');
+  return id && provider_has(id) ? { provider: id, model: default_model(id, env) } : { provider: null, model: null };
+};
+
 export const list_models = async (provider: string, env: env = process.env, abort?: AbortSignal) => {
   const id = normalize_provider(provider);
   if (!provider_has(id)) throw new ModelError('unsupported model provider');
@@ -110,11 +122,12 @@ export const list_models = async (provider: string, env: env = process.env, abor
   for (const model of config.global) add_entry(list, seen, { id: model, source: 'configured' });
   for (const model of config.providers[id] || []) add_entry(list, seen, { id: model, source: 'configured' });
   if (settings.name) add_entry(list, seen, { id: settings.name, source: 'configured' });
-  const activeProvider = state.provider === id;
+  const active = active_selection(env);
+  const activeProvider = active.provider === id;
   return {
     provider: id,
     models: list,
-    activeModel: activeProvider ? state.model : null,
+    activeModel: activeProvider ? active.model : null,
     activeProvider,
     remoteError
   };
@@ -123,11 +136,10 @@ export const list_models = async (provider: string, env: env = process.env, abor
 const has_value = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
 
 export const provider_summaries = (env: env = process.env) => {
-  const state = runtime_state();
-  const active_provider = state.provider && provider_has(state.provider) ? normalize_provider(state.provider) : null;
+  const { provider: active_provider, model: active_model } = active_selection(env);
   return {
     activeProvider: active_provider,
-    activeModel: active_provider ? state.model : null,
+    activeModel: active_model,
     providers: provider_ids().map(id => {
       const connection = provider_connection_envs(id)!;
       return {
@@ -135,7 +147,7 @@ export const provider_summaries = (env: env = process.env) => {
         label: provider_label(id),
         ...provider_branding(id),
         selected: active_provider === id,
-        defaultModel: (() => { try { return provider_settings(id, env).settings.name || null; } catch { return null; } })(),
+        defaultModel: default_model(id, env),
         keyRequired: connection.required,
         configured: connection.required ? connection.keys.some(key => has_value(env[key])) : true
       };

@@ -1,0 +1,102 @@
+/* Home, top bar, search and the Workspace, Library, Dock and Islands layouts.
+   Loaded after refine.css; uses its tokens. Sidebar colours are left alone. */
+
+/* ---------- home ---------- */
+.workspace-home .workspace-hero { padding-top: max(26px, calc((100dvh - 900px) * .3)); }
+#main .workspace-home :is(.work-session, .work-source) { min-height: 64px; padding: 13px 15px; }
+#main .workspace-home .work-item-icon { border: 0; background: transparent; transition: background .25s, color .25s; }
+#main .workspace-home :is(.work-session, .work-source):hover .work-item-icon { background: #ffffff14; color: #fff; }
+#main .workspace-home .work-item-copy small { color: var(--rf-text-3); font-size: 12px; }
+.home-tool-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+#main .workspace-home .home-tool-grid .work-source { padding-inline: 13px; }
+#main .home-tool-grid .work-source > svg:last-child { display: none; }
+.home-tool-grid .work-item-icon { width: 34px; height: 34px; flex: none; }
+#main .workspace-home .workspace-quick { border-top: 0; }
+@media (min-width: 1051px) {
+  .workspace-home .workspace-source-grid:not(:has(> :nth-child(3))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 741px) {
+  .workspace-home > .composer-zone { padding-inline: 46px; }
+  .workspace-home > .composer-zone > * { max-width: 984px; margin-inline: auto; }
+}
+.home-waiting { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.home-waiting i { height: 64px; border-radius: 18px; background: var(--pane); box-shadow: var(--glass-edge); }
+#main .home-failed { border: 1px solid transparent; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 64px; padding: 13px 15px 13px 18px; border-radius: 18px; background: var(--pane); box-shadow: var(--glass-edge); }
+.home-failed p { margin: 0; color: #d6d6da; font-size: 13.5px; }
+@keyframes home-wait { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.optical-still, .perf-lite) .home-waiting i { animation: home-wait 1.5s ease-in-out infinite; }
+  html:not(.optical-still, .perf-lite) .home-waiting i:nth-child(2) { animation-delay: .15s; }
+  html:not(.optical-still, .perf-lite) .home-waiting i:nth-child(3) { animation-delay: .3s; }
+}
+
+/* ---------- start screen in Library, Dock and Islands ---------- */
+#main .start-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding: 0; overflow: visible; border: 0; background: transparent; }
+#main .start-links button {
+  flex: 0 0 auto; min-height: 38px; padding: 8px 13px; border: 1px solid var(--am-button-border) !important; border-radius: 12px;
+  background: var(--am-button-fill); color: var(--am-button-text); box-shadow: 0 1px 2px #0000000d, inset 0 -1px #ffffff0f; font-size: 12px; font-weight: 600;
+}
+#main .start-links button:hover { background: var(--am-button-hover); color: #fff; }
+#main .start-links button svg { width: 16px; height: 16px; color: #9daff5; }
+#main .sample-prompt { color: var(--rf-text-2); }
+#main .sample-prompt:hover { color: #fff; }
+#main .sample-prompt svg:last-child { transition: transform .35s var(--glide); }
+#main .sample-prompt:hover svg:last-child { transform: translateX(4px); }
+
+/* ---------- top bar ---------- */
+@media (min-width: 741px) {
+  .app.nav-library .workspace-bar .mobile-menu,
+  .app.nav-library:not(.rail-compact) .workspace-bar .desktop-expand { display: none; }
+}
+
+/* ---------- dock and islands ---------- */
+.app :is(.dock-inner, .island-group) .float-item { transition: background .25s, color .2s; }
+.app :is(.dock-inner, .island-group) .float-item.active { background: var(--sheen); color: #fff; }
+
+/* ---------- layout picker ---------- */
+#dialog .layout-preview { border: 0; border-radius: 10px; background: #000; }
+#dialog .layout-preview :is(i, b, em, u) { border: 0; background: transparent; box-shadow: inset 0 0 0 1px #ffffff30; }
+#dialog .layout-preview-workspace em, #dialog .layout-preview-library b, #dialog .layout-preview-dock b { background: #ffffff57; }
+#dialog .layout-choice.active .layout-preview :is(i, b, em, u) { box-shadow: inset 0 0 0 1px #ffffff5c; }
+#dialog .layout-choice.active .layout-preview :is(.layout-preview-workspace em, .layout-preview-library b, .layout-preview-dock b) { background: #ffffff8c; }
+#dialog .layout-choice .layout-title { padding-inline: 3px; }
+#dialog .layout-choice small { padding-inline: 3px; color: var(--rf-text-2); }
+
+/* ---------- search: the field is the top of the panel, results follow by kind ---------- */
+#overlay:has(#dialog[data-dialog="search"]) { align-items: flex-start; }
+#overlay #dialog[data-dialog="search"] { margin: min(12dvh, 110px) auto auto; }
+#dialog[data-dialog="search"] .search-field { transition: background .2s; }
+#dialog[data-dialog="search"] .search-field:focus-within { outline: 0; background: var(--black), var(--rim-bright) border-box; }
+#dialog[data-dialog="search"] .search-field:focus-within > svg { color: #fff; }
+#globalResults .search-group { padding: 12px 10px 5px; color: var(--rf-text-3); font-size: 12px; font-weight: 500; }
+#globalResults .search-group:first-child { padding-top: 4px; }
+#globalResults .row { min-height: 48px; }
+#globalResults .row-icon { border: 0; background: transparent; color: #d7d7dc; }
+#globalResults .row .grow h3 { margin: 0; font-size: 13.5px; font-weight: 600; }
+#globalResults .row .grow p { margin: 2px 0 0; color: var(--rf-text-3); font-size: 12px; }
+#globalResults .row:hover { background: #ffffff0a; }
+#globalResults .row[aria-selected="true"] { background: var(--sheen); }
+#globalResults .row > svg:last-child { opacity: 0; transform: translateX(-4px); transition: opacity .2s, transform .35s var(--glide); }
+#globalResults .row:is(:hover, [aria-selected="true"]) > svg:last-child { opacity: 1; transform: none; }
+.search-none { display: grid; gap: 5px; padding: 26px 12px 30px; color: var(--rf-text-2); font-size: 13px; overflow-wrap: anywhere; }
+.search-none strong { color: #f1f1ef; font-size: 14.5px; font-weight: 600; }
+@media (hover: none) { #dialog[data-dialog="search"] .am-cmd-foot { display: none; } }
+
+/* ---------- narrow screens ---------- */
+@media (max-width: 1050px) { .home-tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 740px) {
+  .app.nav-workspace :is(.workspace-session-grid, .workspace-source-grid) { gap: 8px; overflow: visible; border: 0; border-radius: 0; background: transparent; }
+  #main .workspace-home :is(.work-session, .work-source) { min-height: 60px; padding: 11px 13px; }
+  .home-tool-grid { gap: 8px; }
+  #main .workspace-home .home-tool-grid .work-source { min-height: 58px; padding-inline: 11px; gap: 9px; }
+  #main .home-tool-grid .work-item-copy small { display: none; }
+  .home-waiting { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .home-waiting i { height: 60px; }
+  .app.nav-workspace .workspace-section-head { margin-bottom: 6px; }
+  .app:not(.nav-workspace) .layout-trigger svg:first-child, .app:not(.nav-workspace) .bar-source span { display: none; }
+  .app:is(.nav-dock, .nav-islands) .bar-new { display: grid; }
+  #main .start-links { flex-wrap: nowrap; gap: 6px; }
+  #main .start-links button { flex: 1 1 auto; min-width: 0; min-height: 44px; padding-inline: 6px; gap: 5px; font-size: 11.5px; }
+  #overlay #dialog[data-dialog="search"] { margin-top: 10px; }
+  #globalResults { max-height: calc(100dvh - 190px); }
+}
