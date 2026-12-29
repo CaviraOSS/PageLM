@@ -86,9 +86,7 @@ const defaultSessions=[
 const defaultSources=[{id:'chem',name:'Chemical bonding.pdf',size:'Sample · PDF'},{id:'motion-src',name:'Motion formulas.docx',size:'Sample · Document'},{id:'org-src',name:'Organic chemistry.md',size:'Sample · Markdown'}];
 const copy=v=>JSON.parse(JSON.stringify(v));
 function stored(key,fallback){try{const v=JSON.parse(localStorage.getItem('pagelm-access-'+key)||'null');return v??copy(fallback)}catch{return copy(fallback)}}
-let prefs={layout:'workspace',material:'dither',intensity:80,color:'blue',motion:true,focus:false,...stored('prefs',{})};
-// Material one is always the initial selection. Other preferences persist.
-prefs.material='dither';
+let prefs={layout:'workspace',motion:true,focus:false,...stored('prefs',{})};
 if(!prefs.workspaceLayoutSeen){prefs.layout='workspace';prefs.workspaceLayoutSeen=true}
 if(!['workspace','library','dock','islands'].includes(prefs.layout))prefs.layout='workspace';
 if(!['auto','full','lite'].includes(prefs.performance))prefs.performance='auto';
@@ -137,7 +135,7 @@ const searchField=(target,placeholder)=>`<label class="search-field">${icon('sea
 function setupOpen(){try{return setup_required_flag&&!setup_skipped&&!setup_complete}catch{return false}}
 function currentTab(){return setupOpen()?'':['learn','library','history','practice','cards','quiz','notes'].includes(state.route)?state.route:'practice'}
 const routeLabels={learn:'Chat',library:'Library',practice:'All study tools',history:'History',cards:'Flashcards',quiz:'Practice quiz',notes:'SmartNotes',report:'Report',video:'Video overview',learning:'Learning profile',exam:'ExamLab',planner:'Homework planner',podcast:'Podcast',mindmap:'Mind map',debate:'Debate',companion:'Study companion',transcript:'Voice transcribe',models:'AI models'};
-const layouts=[['workspace','Workspace','Floating sidebar, recent study and bottom composer'],['library','Library','Full sidebar and recent chats'],['dock','Dock','Bottom app navigation'],['islands','Islands','Separate floating navigation groups']];
+const layouts=[['workspace','Workspace','Sidebar, recent study and bottom composer'],['library','Library','Full sidebar and recent chats'],['dock','Dock','Bottom app navigation'],['islands','Islands','Separate floating navigation groups']];
 const layoutName=()=>layouts.find(x=>x[0]===prefs.layout)?.[1]||'Workspace';
 const isDrawer=()=>innerWidth<=740||!['library','workspace'].includes(prefs.layout);
 const navDestinations=[['learn','Chat','learn'],['library','Library','library'],['cards','Cards','card'],['quiz','Quiz','quiz'],['notes','Notes','notes'],['practice','Tools','practice'],['history','History','history']];
@@ -283,7 +281,7 @@ function homeSections(){
  const shown=fresh?homeTools:recent.length===2?homeTools.slice(0,4):homeTools.slice(1,5);
  const toolPart=recent.length<3?section('home-tools','Study tools',link('practice','All tools'),`<div class="home-tool-grid">${shown.map(([route,label,k,desc])=>card('work-source',`data-route="${route}"`,k,label,desc)).join('')}</div>`)
   :`<div class="workspace-quick"><button data-action="attach">${icon('plus',17)} Add files</button><button data-route="cards">${icon('card',17)} <span>Flashcards</span></button><button data-route="quiz" aria-label="Practice quiz">${icon('quiz',17)} <span class="quick-wide">Practice quiz</span><span class="quick-compact">Quiz</span></button><button data-prompt="Explain ionic and covalent bonds" aria-label="Try a sample question">${icon('learn',17)} <span class="quick-wide">Try a sample question</span><span class="quick-compact">Example</span></button></div>`;
- return `<header class="workspace-hero"><div class="workspace-hero-copy"><h1>${['What','would','you','like'].map((word,i)=>`<span class="hero-word" style="--i:${i}">${word}</span>`).join(' ')}<br class="workspace-hero-break"> ${['to','learn','today?'].map((word,i)=>`<span class="hero-word" style="--i:${i+4}">${word}</span>`).join(' ')}</h1><p class="hero-line" aria-label="Ask a question, explore a topic, or bring your own study material."><span>Ask a question,</span> <span>explore a topic,</span> <span>or bring your own study material.</span></p><p class="mobile-hero-sub">Ask a question or learn from your notes.</p></div></header>
+ return `<header class="workspace-hero"><div class="workspace-hero-copy"><h1>What would you like<br class="workspace-hero-break"> to learn today?</h1><p class="hero-line" aria-label="Ask a question, explore a topic, or bring your own study material."><span>Ask a question,</span> <span>explore a topic,</span> <span>or bring your own study material.</span></p><p class="mobile-hero-sub">Ask a question or learn from your notes.</p></div></header>
  ${sessionPart}
  ${sourcePart}
  ${toolPart}`;
@@ -319,10 +317,7 @@ function perfLite(){return perfMode()==='lite'}
 function syncSurfaceTheme(){
  const root=document.documentElement;
  root.classList.toggle('perf-lite',perfLite());
- root.classList.toggle('optical-still',!prefs.motion);
- const rgb=(colors[prefs.color]||colors.blue).join(',');
- root.style?.setProperty('--optical-rgb',rgb);
- root.style?.setProperty('--optical-intensity',String(Math.max(0,Math.min(1,prefs.intensity/100))));
+ root.classList.toggle('motion-off',!prefs.motion);
 }
 function ledProgress(total,completed,label){
  const done=Array.isArray(completed)?completed:Array.from({length:total},(_,i)=>i<completed);
@@ -400,7 +395,6 @@ function render(opts={}){
  if(state.route==='companion')$('companionText').oninput=e=>state.companion=e.target.value;
  if(state.route==='planner')$('taskForm').onsubmit=e=>{e.preventDefault();const val=$('taskText').value.trim();if(val){state.tasks.push({text:val,done:false});save();render();$('taskText').focus()}};
  syncExamTimer();if(state.route==='exam')updateTimer();
- invalidateMaterial();
 }
 function go(route,opts={}){
  if(!views[route])route='learn';
@@ -469,8 +463,6 @@ function openMenu(trigger){
  menuNode.style.setProperty('--from',`${Math.round(b.left+b.width/2-parseFloat(menuNode.style.left))}px ${top>=8?'100%':'0'}`);
  menuNode.querySelector('[aria-selected=true]')?.focus();
 }
-const materialOptions=[['dither','Ordered dither'],['glass','Refracted glass'],['grain','Grain & light'],['hybrid','Hybrid']];
-const colors={blue:[87,131,255],silver:[185,187,199],amber:[235,157,72],violet:[158,113,240]};
 function dialogHead(title){return `<div class="dialog-head"><h2>${esc(title)}</h2>${ib('close-dialog','close','Close dialog')}</div>`}
 // Optional locally supplied OPSans/One Sans font; never uploaded to a server.
 const fontKey='pagelm-opsans-font-v1';
@@ -490,8 +482,7 @@ function resetFont(){if(importedFont)document.fonts.delete(importedFont);importe
 function readFont(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve('url('+JSON.stringify(reader.result)+')');reader.onerror=reject;reader.readAsDataURL(file)})}
 async function importFont(file){if(!file)return;try{const saved=await loadFont(file.name,await readFont(file),true);toast(saved?'Font loaded':'Font loaded for this session')}catch{toast('Could not load this font. Try a valid TTF, OTF, WOFF or WOFF2 file.')}}
 async function restoreFont(){try{const saved=JSON.parse(localStorage.getItem(fontKey)||'null');if(saved&&typeof saved.name==='string'&&typeof saved.data==='string'&&saved.data.startsWith('url("data:'))await loadFont(saved.name,saved.data)}catch{}}
-function settingsMarkup(){return dialogHead('Appearance')+`<div class="setting-row"><span>Typeface<small id="fontStatus">${esc(fontStatus())}</small></span><span class="font-actions"><button class="action secondary" data-action="choose-font">Load OPSans</button><button class="action secondary" id="fontReset" data-action="reset-font" ${importedFont?'':'hidden'}>Reset</button></span></div><div class="settings-label">Navigation layout</div>${layoutChoices()}<div class="settings-label">Background material</div><div class="material-options">${materialOptions.map(([n,label])=>`<button class="material-option ${prefs.material===n?'active':''}" data-material="${n}" aria-pressed="${prefs.material===n}"><canvas data-preview="${n}" width="240" height="92" aria-hidden="true"></canvas><span>${label}<i></i></span></button>`).join('')}</div><div class="setting-row"><label for="intensity">Intensity</label><span id="intensityText" style="font:12px var(--mono)">${prefs.intensity}%</span></div><input class="slider" type="range" id="intensity" min="0" max="100" step="1" value="${prefs.intensity}"><div class="setting-row"><span>Material color</span><div class="swatches">${Object.entries(colors).map(([n,c])=>`<button class="swatch ${prefs.color===n?'active':''}" data-color="${n}" style="background:rgb(${c.join(',')})" title="${n}" aria-label="${n}" aria-pressed="${prefs.color===n}"></button>`).join('')}</div></div><div class="setting-row"><span>Ambient movement<small>Slow background and composer light</small></span><button class="switch" role="switch" aria-label="Ambient movement" aria-checked="${prefs.motion}" data-pref="motion"><span></span></button></div><div class="setting-row"><span>Performance<small>Lite mode trims effects on slower devices</small></span><div class="perf-options" role="group" aria-label="Performance mode">${perfOptions.map(([n,label])=>`<button type="button" class="perf-option ${perfMode()===n?'active':''}" data-performance="${n}" aria-pressed="${perfMode()===n}">${label}</button>`).join('')}</div></div><div class="setting-row"><span>Focus mode<small>Hide the session kit and background</small></span><button class="switch" role="switch" aria-label="Focus mode" aria-checked="${prefs.focus}" data-pref="focus"><span></span></button></div><div class="setting-row"><span>Workspace tour<small>A short walk through PageLM</small></span><button class="action secondary" data-action="workspace-tour">Take the tour</button></div>`}
-function previewTiles(){for(const c of $('dialog').querySelectorAll('[data-preview]'))paintMaterial(c,c.dataset.preview,0,.8,prefs.color,true)}
+function settingsMarkup(){return dialogHead('Appearance')+`<div class="setting-row"><span>Typeface<small id="fontStatus">${esc(fontStatus())}</small></span><span class="font-actions"><button class="action secondary" data-action="choose-font">Load OPSans</button><button class="action secondary" id="fontReset" data-action="reset-font" ${importedFont?'':'hidden'}>Reset</button></span></div><div class="settings-label">Navigation layout</div>${layoutChoices()}<div class="setting-row"><span>Interface motion<small>Animate changes in navigation and controls</small></span><button class="switch" role="switch" aria-label="Interface motion" aria-checked="${prefs.motion}" data-pref="motion"><span></span></button></div><div class="setting-row"><span>Performance<small>Lite mode trims effects on slower devices</small></span><div class="perf-options" role="group" aria-label="Performance mode">${perfOptions.map(([n,label])=>`<button type="button" class="perf-option ${perfMode()===n?'active':''}" data-performance="${n}" aria-pressed="${perfMode()===n}">${label}</button>`).join('')}</div></div><div class="setting-row"><span>Focus mode<small>Hide the session kit</small></span><button class="switch" role="switch" aria-label="Focus mode" aria-checked="${prefs.focus}" data-pref="focus"><span></span></button></div><div class="setting-row"><span>Workspace tour<small>A short walk through PageLM</small></span><button class="action secondary" data-action="workspace-tour">Take the tour</button></div>`}
 function searchResults(q=''){
  const s=q.trim().toLowerCase(),workspace=prefs.layout==='workspace';
  const names=workspace?{library:'Sources',history:'Sessions',practice:'Studio'}:routeLabels;
@@ -513,7 +504,7 @@ function openDialog(type,data){
  state.dialog=type;$('overlay').hidden=false;$('app').inert=true;
  const panel=$('dialog');panel.setAttribute('data-dialog',type);
  if(type==='layout'){panel.setAttribute('aria-label','Navigation layout');panel.innerHTML=dialogHead('Navigation layout')+layoutChoices()}
- else if(type==='settings'){panel.setAttribute('aria-label','Appearance');panel.innerHTML=settingsMarkup();$('intensity').oninput=e=>{prefs.intensity=+e.target.value;$('intensityText').textContent=prefs.intensity+'%';invalidateMaterial();syncSurfaceTheme();save()};previewTiles()}
+ else if(type==='settings'){panel.setAttribute('aria-label','Appearance');panel.innerHTML=settingsMarkup()}
  else if(type==='search'){panel.setAttribute('aria-label','Search');panel.innerHTML=dialogHead('Search')+searchField('globalSearch','Search sessions, materials, tools')+`<div id="globalResults">${searchResults()}</div>`;$('globalSearch').oninput=e=>$('globalResults').innerHTML=searchResults(e.target.value);$('globalSearch').onkeydown=e=>{if(e.key==='Enter'){$('globalResults').querySelector('button')?.click();e.preventDefault()}};$('globalSearch').focus();return}
  else if(type==='source'){panel.setAttribute('aria-label','Source details');panel.innerHTML=dialogHead(data.name)+`<div class="source"><span class="file-icon">${esc(data.name.split('.').pop().toUpperCase().slice(0,5))}</span><span class="file-text"><b>${esc(data.name)}</b><small>${esc(data.size)}</small></span></div><p style="color:#aaa;line-height:1.6">Source content is not indexed in the offline prototype.</p><button class="action primary" data-ask-source="${esc(data.id)}">${icon('learn',18)} Ask about this source</button>`}
  panel.querySelector('button')?.focus({preventScroll:true});
@@ -556,7 +547,7 @@ function action(name){
   case'attach':chooseFiles('attach');return;
   case'add-source':chooseFiles('source');return;
   case'save-notes':save();toast('Notes saved');return;
-  
+
   case'restore-notes':state.notes=notesText;save();render();return;
   case'export-notes':exportFile('pagelm-notes.txt',state.notes);return;
   case'export-transcript':exportFile('pagelm-transcript.txt',chapters.join('\n\n'));return;
@@ -596,10 +587,8 @@ document.addEventListener('click',e=>{
  if(d.map!==undefined){state.map=+d.map;render();return}
  if(d.chapter!==undefined){startAudio(+d.chapter);return}
  if(d.layout){selectLayout(d.layout);return}
- if(d.material){prefs.material=d.material;invalidateMaterial();save();for(const el of $('dialog').querySelectorAll('[data-material]')){const selected=el.dataset.material===prefs.material;el.classList.toggle('active',selected);el.setAttribute('aria-pressed',String(selected))}return}
- if(d.color){prefs.color=d.color;invalidateMaterial();syncSurfaceTheme();save();for(const el of $('dialog').querySelectorAll('[data-color]')){const selected=el.dataset.color===prefs.color;el.classList.toggle('active',selected);el.setAttribute('aria-pressed',String(selected))}previewTiles();return}
- if(d.performance){const m=d.performance;if(['auto','full','lite'].includes(m))prefs.performance=m;syncSurfaceTheme();invalidateMaterial();save();for(const el of $('dialog').querySelectorAll('[data-performance]')){const selected=el.dataset.performance===perfMode();el.classList.toggle('active',selected);el.setAttribute('aria-pressed',String(selected))}return}
- if(d.pref){prefs[d.pref]=!prefs[d.pref];syncSurfaceTheme();b.setAttribute('aria-checked',String(prefs[d.pref]));if(d.pref==='focus'){state.contextOpen=false;render({keep:true})}invalidateMaterial();save();return}
+ if(d.performance){const m=d.performance;if(['auto','full','lite'].includes(m))prefs.performance=m;syncSurfaceTheme();save();for(const el of $('dialog').querySelectorAll('[data-performance]')){const selected=el.dataset.performance===perfMode();el.classList.toggle('active',selected);el.setAttribute('aria-pressed',String(selected))}return}
+ if(d.pref){prefs[d.pref]=!prefs[d.pref];syncSurfaceTheme();b.setAttribute('aria-checked',String(prefs[d.pref]));if(d.pref==='focus'){state.contextOpen=false;render({keep:true})}save();return}
  if(d.action)action(d.action);
 });
 document.addEventListener('pointerdown',e=>{if(menuNode&&!menuNode.contains(e.target)&&!menuTrigger?.contains(e.target))closeMenu()});
@@ -615,7 +604,7 @@ $('fontInput').onchange=e=>{const file=e.target.files?.[0];e.target.value='';imp
 window.addEventListener('popstate',restoreLocation);
 window.addEventListener('hashchange',()=>{const dest=locationRoute();if(state.route!==dest.route||(dest.session&&state.active!==dest.session))restoreLocation()});
 let lastWidth=innerWidth,wasNarrow=innerWidth<=740,wasOverlay=innerWidth<=1050;
-window.addEventListener('resize',()=>{const narrow=innerWidth<=740,overlay=innerWidth<=1050;if(innerWidth!==lastWidth){lastWidth=innerWidth;if(narrow!==wasNarrow){wasNarrow=narrow;state.sidebarOpen=false}if(overlay!==wasOverlay){wasOverlay=overlay;if(state.route==='learn')render({keep:true})}renderNav();resizePrompt()}invalidateMaterial()});
+window.addEventListener('resize',()=>{const narrow=innerWidth<=740,overlay=innerWidth<=1050;if(innerWidth!==lastWidth){lastWidth=innerWidth;if(narrow!==wasNarrow){wasNarrow=narrow;state.sidebarOpen=false}if(overlay!==wasOverlay){wasOverlay=overlay;if(state.route==='learn')render({keep:true})}renderNav();resizePrompt()}});
 const vv=window.visualViewport;
 let keyboardWidth=innerWidth, restingHeight=innerHeight;
 function keyboard(){if(!vv)return;const app=$('app'),editing=/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'');
@@ -627,91 +616,8 @@ function keyboard(){if(!vv)return;const app=$('app'),editing=/INPUT|TEXTAREA/.te
 vv?.addEventListener('resize',keyboard);document.addEventListener('focusin',keyboard);document.addEventListener('focusout',()=>requestAnimationFrame(keyboard));
 let examTimer=0;
 function syncExamTimer(){if(typeof clearInterval==='function'&&examTimer)clearInterval(examTimer);examTimer=0;if(typeof setInterval==='function'&&state.route==='exam'&&!state.exam.finished&&state.exam.end)examTimer=setInterval(updateTimer,1000)}
-// Procedurally generated materials. The grid stays in screen space while its density field shifts.
-const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let dirtyMaterial=true,lastPaint=0,materialTime=0,lastFrame=0,frameRequest=0;
-const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
-// Slow, localized spectral fields. The soft illumination is composed first;
-// the ordered texture is screen-aligned, so it never looks like a sliding image.
-function paintMaterial(canvas,kind,time,strength,color,preview=false){
- const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d');if(!ctx||!w||!h)return;
- ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
- if(strength<=0)return;
- const col=colors[color]||colors.blue;
- const t=time*.001, drift=.043*Math.sin(t*.22),shift=.052*Math.cos(t*.18);
- const x1=.98+drift,y1=.10+shift,x2=.90-drift*.65,y2=.98-shift*.7;
- const pxScale=preview?.92:1,pxOffset=preview?.13:0;
- // A low-light bloom at the edges, never a filled nav panel or page-wide wash.
- function bloom(x,y,rx,ry,amount,shade){
-  ctx.save();ctx.translate((x-pxOffset)/pxScale*w,y*h);ctx.scale(rx*w/pxScale,ry*h);
-  const g=ctx.createRadialGradient(0,0,0,0,0,1);
-  const tint=shade||col,k=amount*strength;
-  g.addColorStop(0,`rgba(${tint.join(',')},${k})`);
-  g.addColorStop(.38,`rgba(${tint.join(',')},${k*.61})`);
-  g.addColorStop(.74,`rgba(${tint.join(',')},${k*.15})`);
-  g.addColorStop(1,`rgba(${tint.join(',')},0)`);
-  ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
- }
- bloom(x1,y1,.48,.61,.13);
- bloom(x2,y2,.34,.43,.065);
- const step=preview?2:(perfLite()?8:4), buckets=Array.from({length:13},()=>[]);
- for(let y=0,yi=0;y<h;y+=step,yi++){
-  const ny=y/h, dy=(ny-y1)/.34,dy2=(ny-y2)/.28;
-  const vertical=dy*dy,vertical2=dy2*dy2;
-  for(let x=0,xi=0;x<w;x+=step,xi++){
-   const px=x/w*pxScale+pxOffset;
-   const dx=(px-x1)/.34,dx2=(px-x2)/.20;
-   const d1=Math.exp(-(dx*dx+vertical)),d2=Math.exp(-(dx2*dx2+vertical2));
-   // Slightly curved spreading illumination with multiple dimensions, not a
-   // flat circular blob. The central reading column stays pitch black.
-   const curve=ny-(.13+.58*(1-px)*(1-px)+shift*.65);
-   const ridge=Math.exp(-curve*curve/.025);
-   const density=clamp(d1*(.68+.24*ridge)+d2*.36);
-   const threshold=(bayer[(yi%4)*4+(xi%4)]+.5)/16;
-   let value=0;
-   if(kind==='dither'){
-    if(threshold<density*.72)value=density*(.31+.08*ridge);
-   }else if(kind==='glass'){
-    const stripe=Math.pow(.5+.5*Math.cos((px+ny*.37+drift)*96),7);
-    value=(ridge*(.07+.38*stripe)*d1+d2*.065);
-   }else if(kind==='grain'){
-    const hash=((xi*73+yi*137+xi*yi*13)%101)/101;
-    value=density*(.035+.19*hash);
-   }else{
-    const stripe=Math.pow(.5+.5*Math.cos((px+ny*.33+drift)*82),7);
-    value=density*(.045+ridge*stripe*.24);
-    if(threshold<density*.55)value+=density*.075;
-   }
-   const bucket=Math.min(12,Math.round(value*strength*30));if(bucket>0)buckets[bucket].push(x,y);
-  }
- }
- for(let i=1;i<13;i++)if(buckets[i].length){
-  // Color is added in the texture pass rather than overwriting the bloom.
-  ctx.fillStyle=`rgba(${col.join(',')},${i/30})`;
-  ctx.beginPath();
-  const side=kind==='dither'?step*.62:kind==='grain'?step*.76:step;
-  const inset=(step-side)*.5;
-  for(let k=0;k<buckets[i].length;k+=2)ctx.rect(buckets[i][k]+inset,buckets[i][k+1]+inset,side,side);
-  ctx.fill();
- }
-}
-function scheduleFrame(){if(frameRequest||document.hidden)return;frameRequest=requestAnimationFrame(animation)}
-function invalidateMaterial(){dirtyMaterial=true;scheduleFrame()}
-function animation(now){
- frameRequest=0;
- const dt=lastFrame?Math.min(50,now-lastFrame):0;lastFrame=now;
- const lite=perfLite(),moving=!lite&&prefs.motion&&!prefs.focus&&!reduced.matches&&!document.hidden;
- if(moving)materialTime+=dt;
- if(document.hidden)return;
- const c=$('atmosphere'),scale=lite?.55:1,w=Math.max(1,Math.round(innerWidth*scale)),h=Math.max(1,Math.round(innerHeight*scale));
- if(c.width!==w||c.height!==h){c.width=w;c.height=h;dirtyMaterial=true}
- const interval=lite?180:78;
- if(dirtyMaterial||(moving&&now-lastPaint>interval)){dirtyMaterial=false;lastPaint=now;paintMaterial(c,prefs.material,materialTime,prefs.focus?0:prefs.intensity/100,prefs.color)}
- if(moving)scheduleFrame();
-}
-reduced.addEventListener?.('change',()=>{syncSurfaceTheme();invalidateMaterial()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(typeof cancelAnimationFrame==='function')cancelAnimationFrame(frameRequest);frameRequest=0}else invalidateMaterial()});
+reduced.addEventListener?.('change',syncSurfaceTheme);
 // Initialize once, after all render and interaction functions have been defined.
 {const dest=locationRoute();state.route=dest.route;if(dest.route==='learn'&&dest.session)state.active=dest.session;}
-render();restoreFont();invalidateMaterial();
+render();restoreFont();

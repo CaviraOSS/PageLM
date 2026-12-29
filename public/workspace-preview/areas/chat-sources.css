@@ -1,8 +1,9 @@
-/* Chat, Sessions and Sources. Loads after refine.css and uses its glass tokens and motion. */
+/* Chat, Sessions and Sources. Loads after refine.css and uses its shared controls. */
 
 /* ---------- composer ---------- */
-#app .composer-controls .control:is(.active, [aria-pressed="true"]) {
-  background: linear-gradient(160deg, #ffffff2e, #ffffff14) !important; border-color: transparent !important; color: #fff !important;
+#app .composer-controls .control:is(.active, [aria-pressed="true"], [aria-expanded="true"]) {
+  background: var(--selected) !important; border-color: transparent !important; color: #fff !important;
+  box-shadow: inset 0 -2px var(--state-mark) !important;
 }
 #app .composer-controls .model-switch { min-width: 0; }
 @media (max-width: 480px) {
@@ -24,28 +25,28 @@
 }
 
 /* ---------- messages ---------- */
-#main .message.assistant:not(.status-message):not([role="alert"]) { border: 1px solid transparent; border-radius: 18px; background: var(--pane); box-shadow: var(--glass-edge); }
-#main .message.user .user-text { border: 1px solid transparent; background: var(--pane); box-shadow: inset 0 1px 0 #ffffff12; }
-#main .message.assistant.status-message { border: 1px solid transparent; border-radius: 18px; background: var(--pane); box-shadow: var(--glass-edge); color: #d6d6da; }
+#main .message.assistant:not(.status-message):not([role="alert"]) { border: 1px solid transparent; border-radius: 18px; background: var(--pane); box-shadow: none; }
+#main .message.user .user-text { border: 1px solid transparent; background: var(--pane); box-shadow: none; }
+#main .message.assistant.status-message { border: 1px solid transparent; border-radius: 18px; background: var(--pane); box-shadow: none; color: #d6d6da; }
 #main .message.status-message.am-reasoning-card [class*="cl-"] { color: #d6d6da; }
 #main .message.status-message .cl-reason-kicker { color: var(--rf-text-2); letter-spacing: 0; text-transform: none; font-size: 12px; font-weight: 500; }
 #main .stream-state { padding: 0; border: 0; background: transparent; color: var(--rf-text-2); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 #main .stream-cursor { background: #e6e6e9; }
-#main .message.assistant[role="alert"] { border: 1px solid transparent; border-radius: 18px; padding: 16px 18px; background: linear-gradient(160deg, #a8484838, #a8484810) padding-box, var(--pane); box-shadow: var(--glass-edge); color: #f3d3d5; font-size: 14px; line-height: 1.55; }
+#main .message.assistant[role="alert"] { border: 1px solid transparent; border-radius: 18px; padding: 16px 18px; background: #2a151e; box-shadow: none; color: #f3d3d5; font-size: 14px; line-height: 1.55; }
 
 /* ---------- answer ---------- */
 #main .lesson .notice { border: 0; border-radius: 14px; padding: 14px 16px; background: transparent; }
 #main .lesson .notice::before { display: none; }
-#main .lesson .notice.notice-caution { background: linear-gradient(160deg, #d3a26824, #d3a2680d); }
+#main .lesson .notice.notice-caution { background: #2b2113; }
 #main .lesson .notice p { color: #dededf; font-size: 15px; font-style: normal; }
 #main .lesson .notice strong { margin-bottom: 4px; color: #f6f6f4; font-size: 13px; }
 #main .lesson .notice.notice-caution strong { color: #f5d8b5; }
 #main .lesson li::marker { color: var(--rf-text-3); }
-#main .lesson :is(.lesson-table, .lesson-figure, .interactive-embed) { border: 1px solid transparent; border-radius: 16px; background: var(--pane); box-shadow: var(--glass-edge); }
+#main .lesson :is(.lesson-table, .lesson-figure, .interactive-embed) { border: 1px solid transparent; border-radius: 16px; background: var(--pane); box-shadow: none; }
 #main .lesson .interactive-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #main .lesson .interactive-head small { color: var(--rf-text-3); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 #main .lesson details { margin: 8px 0; border: 0; border-radius: 14px; background: transparent; transition: background-color .2s; }
-#main .lesson details:hover, #main .lesson details[open] { background-color: #ffffff08; }
+#main .lesson details:hover, #main .lesson details[open] { background-color: var(--control-hover); }
 #main .lesson details summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 13px 0; border: 0; margin: 0; }
 #main .lesson details summary::after { content: ""; flex: none; width: 16px; height: 16px; margin-top: 2px; background: var(--rf-chevron) center / 16px no-repeat; transition: transform .25s var(--glide); }
 #main .lesson details[open] summary::after { transform: rotate(180deg); }
@@ -63,7 +64,7 @@
 #main .lesson-source-domain { color: var(--rf-text-2); font: 500 12px var(--font); }
 #main .lesson-source-snippet { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: #c3c3c8; }
 #main .lesson-source-url { display: none; }
-#main .am-cite-pop { border: 0; background: rgba(0,0,0,.96); box-shadow: inset 0 1px 0 #ffffff12, 0 24px 60px #000; }
+#main .am-cite-pop { border: 0; background: #000; box-shadow: none; }
 #main .am-cite-pop small { color: var(--rf-text-2); font: 11px var(--font); }
 
 /* Topics jump to a section and offer a follow-up, so the plain suggestion chips would only repeat them. */
@@ -74,11 +75,11 @@
 #main .am-topics-count { min-width: 0; height: auto; padding: 0; background: transparent; color: var(--rf-text-3); font-size: 12px; font-weight: 500; }
 #main .am-topics-list { flex-wrap: wrap; overflow: visible; }
 #main .am-topic-card { max-width: 100%; height: 36px; border: 0; border-radius: 12px; background: transparent; }
-#main .am-topic-card:hover { background: linear-gradient(160deg, #ffffff2b, #ffffff14); }
+#main .am-topic-card:hover { background: var(--selected); }
 #main .am-topic-main { padding: 0 4px 0 12px; color: #ececee; }
 #main .am-topic-main strong { max-width: 230px; font-size: 12.5px; font-weight: 500; }
 #main .am-topic-plus { width: 34px; height: 36px; min-width: 34px; color: var(--rf-text-2); }
-#main .am-topic-plus:hover { background: #ffffff1a; color: #fff; }
+#main .am-topic-plus:hover { background: var(--control-hover); color: #fff; }
 #main .lesson .am-topic-flash { animation-name: cs-flash; border-radius: 8px; }
 @keyframes cs-flash { 18% { background: transparent; } }
 @media (max-width: 700px) {
@@ -87,10 +88,10 @@
 }
 
 /* ---------- session materials panel ---------- */
-#main .context { border: 1px solid transparent; background: var(--pane); box-shadow: var(--glass-edge); }
+#main .context { border: 1px solid transparent; background: var(--pane); box-shadow: none; }
 #main .context-body :is(h3, .context-section-title) { color: var(--rf-text-2); font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 #main .context-body :is(.source, .context-tools button) { border: 0; border-radius: 12px; background: transparent; padding-inline: 10px; transition: background-color .2s; }
-#main .context-body :is(.source, .context-tools button):hover { background: #ffffff0f; }
+#main .context-body :is(.source, .context-tools button):hover { background: var(--control-hover); }
 #main .context-memo { border: 0; background: var(--rf-field); font-size: 13.5px; }
 
 /* ---------- Sessions ---------- */
@@ -102,8 +103,8 @@
 #main .history-row .row .stamp { color: var(--rf-text-2); font: 12px var(--font); }
 #main .history-row .row > svg { transition: transform .35s var(--glide), color .2s; }
 #main .history-row:hover .row > svg { transform: translateX(4px); color: #fff; }
-#main .session-skeleton { display: flex; align-items: center; gap: 14px; height: 78px; margin-bottom: 8px; padding: 0 14px; border-radius: 18px; background: var(--pane); box-shadow: var(--glass-edge); }
-#main .session-skeleton :is(i, b) { display: block; border-radius: 8px; background: #ffffff12; }
+#main .session-skeleton { display: flex; align-items: center; gap: 14px; height: 78px; margin-bottom: 8px; padding: 0 14px; border-radius: 18px; background: var(--pane); box-shadow: none; }
+#main .session-skeleton :is(i, b) { display: block; border-radius: 8px; background: var(--loading-mark); }
 #main .session-skeleton i { width: 42px; height: 42px; }
 #main .session-skeleton b { width: 180px; height: 11px; }
 #main .session-skeleton b + b { width: 100px; margin-top: 9px; }
@@ -114,8 +115,8 @@
 #main .sources-shell .source-intake.glass-panel { padding: 18px; }
 #main .sources-shell .source-intake-head > svg { display: none; }
 #main .sources-shell .source-intake .glass-drop { display: flex; align-items: center; gap: 16px; min-height: 92px; padding: 18px; border: 0 !important; border-radius: 14px; background: transparent !important; transition: background-color .2s; }
-#main .sources-shell .source-intake .glass-drop:hover { background-color: #ffffff0a !important; }
-#main .sources-shell .source-intake .glass-drop.dragging { background: linear-gradient(160deg, #ffffff38, #fff0) !important; }
+#main .sources-shell .source-intake .glass-drop:hover { background-color: var(--control-hover) !important; }
+#main .sources-shell .source-intake .glass-drop.dragging { background: var(--selected) !important; }
 #main .sources-shell .source-intake .glass-drop span { color: var(--rf-text-2); font-size: 12.5px; }
 #main .source-bulk-bar .source-bulk-delete { display: inline-flex; align-items: center; gap: 6px; }
 #main .source-bulk-count, #main .source-summary { color: var(--rf-text-2); font-size: 12.5px; }
@@ -124,10 +125,9 @@
   padding: 8px 12px 8px 10px;
   background: var(--pane) !important;
 }
-:is(#app #main .sources-shell .library-row.source-card, #app #main .sources-shell .library-row.source-card:hover)[style*="--mx"]:not(:is(.selected, .active, .correct, .wrong, [aria-checked="true"], [aria-pressed="true"], input:checked + *)) { background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0), rgb(255 255 255 / calc(var(--lit) * .04)), transparent 70%) padding-box, var(--black), radial-gradient(260px circle at var(--mx, 50%) var(--my, 0), rgb(255 255 255 / calc(var(--lit) * .34)), transparent 75%) border-box, var(--rim) border-box !important; }
 #app #main .sources-shell .library-row.source-card.selected {
-  background: var(--pane-on) !important;
-  box-shadow: inset 0 1px 0 #ffffff1c, 0 22px 44px -30px #000 !important;
+  background: var(--selected) !important;
+  box-shadow: none;
 }
 #main .sources-shell .source-select-wrap:hover { background: transparent; }
 #main .sources-shell .source-card .source .file-icon { border: 0; background: transparent; }
@@ -139,7 +139,7 @@
 :is(#main, #dialog) :is(.source-sep, .source-meta > span + span::before) { color: var(--rf-text-3); }
 #main .source-group + .source-group { margin-top: 20px; }
 #main .source-group-head strong { font-size: 14px; }
-#main .source-empty { padding: 44px 22px; border: 1px solid transparent; border-radius: 18px; background: var(--pane) !important; box-shadow: var(--glass-edge) !important; }
+#main .source-empty { padding: 44px 22px; border: 1px solid transparent; border-radius: 18px; background: var(--pane) !important; box-shadow: none !important; }
 #main .source-empty-mark { border: 0; background: transparent !important; box-shadow: none; }
 #main .source-empty strong { font-size: 15px; }
 #main .source-empty p { color: var(--rf-text-2); font-size: 13px; }
@@ -158,7 +158,7 @@
 #dialog .source-reader-tools a.action { text-decoration: none; }
 #dialog .source-preview-text { border: 0; border-radius: 14px; background: var(--rf-field); }
 #dialog .source-reader-state { border: 0; border-radius: 14px; background: transparent; }
-#dialog .source-reader-error { background: linear-gradient(160deg, #a8484838, #a8484810); }
+#dialog .source-reader-error { background: #2a151e; }
 @media (max-width: 480px) {
   #dialog .source-reader-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   #dialog .source-reader-actions .action { width: 100%; margin: 0; padding-inline: 6px; justify-content: center; }
@@ -168,14 +168,14 @@
 /* ---------- motion ---------- */
 @keyframes cs-breathe { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.optical-still, .perf-lite) #main.is-entering :is(#historyList, #libraryList) > .library-row { animation: gl-rise .45s var(--glide) calc(140ms + var(--since, 0ms)) both; }
-  html:not(.optical-still, .perf-lite) #main.is-entering :is(#historyList, #libraryList) > .library-row:nth-child(2) { animation-delay: calc(185ms + var(--since, 0ms)); }
-  html:not(.optical-still, .perf-lite) #main.is-entering :is(#historyList, #libraryList) > .library-row:nth-child(3) { animation-delay: calc(230ms + var(--since, 0ms)); }
-  html:not(.optical-still, .perf-lite) #main.is-entering :is(#historyList, #libraryList) > .library-row:nth-child(n+4) { animation-delay: calc(275ms + var(--since, 0ms)); }
-  html:not(.optical-still, .perf-lite) #main .lesson details[open] > :not(summary) { animation: gl-rise .3s var(--glide) both; }
-  html:not(.optical-still, .perf-lite) #main .source-empty-mark { animation: gl-rise .45s var(--glide) both; }
-  html:not(.optical-still, .perf-lite) #main .session-skeleton :is(i, b) { animation: cs-breathe 1.4s ease-in-out infinite; }
-  html:not(.optical-still, .perf-lite) #dialog .source-reader > .source-preview-text { animation: gl-rise .35s var(--glide) both; }
+  html:not(.motion-off, .perf-lite) #main.is-entering :is(#historyList, #libraryList) > .library-row { animation: gl-rise .45s var(--glide) calc(140ms + var(--since, 0ms)) both; }
+  html:not(.motion-off, .perf-lite) #main.is-entering :is(#historyList, #libraryList) > .library-row:nth-child(2) { animation-delay: calc(185ms + var(--since, 0ms)); }
+  html:not(.motion-off, .perf-lite) #main.is-entering :is(#historyList, #libraryList) > .library-row:nth-child(3) { animation-delay: calc(230ms + var(--since, 0ms)); }
+  html:not(.motion-off, .perf-lite) #main.is-entering :is(#historyList, #libraryList) > .library-row:nth-child(n+4) { animation-delay: calc(275ms + var(--since, 0ms)); }
+  html:not(.motion-off, .perf-lite) #main .lesson details[open] > :not(summary) { animation: gl-rise .3s var(--glide) both; }
+  html:not(.motion-off, .perf-lite) #main .source-empty-mark { animation: gl-rise .45s var(--glide) both; }
+  html:not(.motion-off, .perf-lite) #main .session-skeleton :is(i, b) { animation: cs-breathe 1.4s ease-in-out infinite; }
+  html:not(.motion-off, .perf-lite) #dialog .source-reader > .source-preview-text { animation: gl-rise .35s var(--glide) both; }
 }
 @media (prefers-reduced-motion: reduce) {
   #main .lesson details summary::after, #main :is(.history-row .row, .source-card .source) > svg { transition: none; }

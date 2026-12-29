@@ -4085,11 +4085,11 @@ function settings_tabs_markup() {
   }).join('')}</div>`;
 }
 let settings_tab_changed_at = -Infinity;
-// Redraws inside the first 320ms resume the same entrance; later ones stay still.
+// Redraws during the entrance resume it; later ones stay still.
 function settings_panel_enter() {
   const panel = $('dialog')?.querySelector?.('[role="tabpanel"]'), since = performance.now() - settings_tab_changed_at;
-  if (!panel?.animate || since > 320 || chat_loader_still() || document.documentElement.matches('.optical-still, .perf-lite')) return;
-  panel.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' }).currentTime = since;
+  if (!panel?.animate || since > 160 || chat_loader_still() || document.documentElement.matches('.motion-off, .perf-lite')) return;
+  panel.animate([{ transform: 'translateY(4px)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' }).currentTime = since;
 }
 function decorate_appearance_dialog() {
   const panel = $('dialog');
@@ -4111,14 +4111,7 @@ function decorate_appearance_dialog() {
   }
   const panelBody = panel.querySelector('#settingsAppearancePanel');
   if (panelBody && !panelBody.querySelector('.chat-loader-settings')) {
-    const anchor = Array.from(panelBody.querySelectorAll('.settings-label')).find(label => label.textContent.trim() === 'Background material');
-    const holder = document.createElement('div');
-    holder.innerHTML = chat_loader_settings_markup();
-    const section = holder.firstElementChild;
-    if (section) {
-      if (anchor) anchor.before(section);
-      else panelBody.append(section);
-    }
+    panelBody.insertAdjacentHTML('beforeend', chat_loader_settings_markup());
   }
   mount_chat_loaders(panel);
   settings_panel_enter();
@@ -4445,13 +4438,18 @@ function settings_providers_markup() {
     ${settings_provider_models_markup()}
   </div>`;
 }
+function repaint_settings(panel, body) {
+  const tab_has_focus = panel.querySelector('.settings-tabs [role="tab"]:focus');
+  panel.innerHTML = dialogHead('Settings') + settings_tabs_markup() + body;
+  if (tab_has_focus) panel.querySelector('.settings-tabs [aria-selected="true"]')?.focus({ preventScroll: true });
+}
 function draw_settings_providers_dialog() {
   if (!settings_providers_open()) return;
   const panel = $('dialog');
   panel.setAttribute('aria-label', 'Settings');
   panel.setAttribute('data-dialog', 'settings');
   panel.setAttribute('data-settings-tab', 'providers');
-  panel.innerHTML = dialogHead('Settings') + settings_tabs_markup() + settings_providers_markup();
+  repaint_settings(panel, settings_providers_markup());
   settings_panel_enter();
 }
 function open_settings_dialog(tab = 'appearance', provider = '', already_drawn = false) {
@@ -4613,7 +4611,7 @@ function draw_settings_tool_panel(tab, body) {
   panel.setAttribute('aria-label', 'Settings');
   panel.setAttribute('data-dialog', 'settings');
   panel.setAttribute('data-settings-tab', tab);
-  panel.innerHTML = dialogHead('Settings') + settings_tabs_markup() + `<div class="settings-tool-panel" id="${panel_id}" role="tabpanel" aria-labelledby="${tab_id}">${body}</div>`;
+  repaint_settings(panel, `<div class="settings-tool-panel" id="${panel_id}" role="tabpanel" aria-labelledby="${tab_id}">${body}</div>`);
   settings_panel_enter();
 }
 function settings_loading_panel(title, copy) {
@@ -4907,7 +4905,13 @@ if (document.addEventListener) {
       return;
     }
     const tab = closest_data('.settings-tabs [data-settings-tab]', 'settingsTab');
-    if (tab) { settings_tab_changed_at = performance.now(); open_settings_dialog(tab.dataset.settingsTab || 'appearance'); return; }
+    if (tab) {
+      if (tab.dataset.settingsTab !== settings_tab) {
+        settings_tab_changed_at = performance.now();
+        open_settings_dialog(tab.dataset.settingsTab || 'appearance');
+      }
+      return;
+    }
     const loader_choice = closest_data('[data-loader-choice]', 'loaderChoice');
     if (loader_choice) { set_chat_loader(loader_choice.dataset.loaderChoice || ''); return; }
     const taskChange = closest_data('[data-task-change]', 'taskChange');
