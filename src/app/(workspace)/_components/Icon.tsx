@@ -186,6 +186,49 @@ const glyphs: Record<string, ReactNode> = {
       <path d="m4 16 12-12 4 4L8 20H4Zm9-9 4 4" />
     </>
   ),
+  bookmark: (
+    <>
+      <path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4.5L5 20V5a1 1 0 0 1 1-1Z" />
+    </>
+  ),
+  bookmarkFill: (
+    <>
+      <path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4.5L5 20V5a1 1 0 0 1 1-1Z" fill="currentColor" />
+    </>
+  ),
+  volume: (
+    <>
+      <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />
+    </>
+  ),
+  mute: (
+    <>
+      <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+      <path d="m16 9 5 6m0-6-5 6" />
+    </>
+  ),
+  chapters: (
+    <>
+      <path d="M4 6h16M4 12h11M4 18h14" />
+      <circle cx="19" cy="12" r="1.5" fill="currentColor" />
+    </>
+  ),
+  focus: (
+    <>
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+    </>
+  ),
+  skipPrev: (
+    <>
+      <path d="M6 5v14M18 6l-9 6 9 6V6Z" />
+    </>
+  ),
+  skipNext: (
+    <>
+      <path d="M18 5v14M6 6l9 6-9 6V6Z" />
+    </>
+  ),
 };
 
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {

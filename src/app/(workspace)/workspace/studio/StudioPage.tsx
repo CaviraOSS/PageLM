@@ -24,7 +24,7 @@ const studioGroups = [
 const accents: Record<string, string> = {
   notes: '#c5b3ef', report: '#e6be8a', video: '#e6a1a3', mindmap: '#9daeea',
   companion: '#e3c58b', transcript: '#8bc9df', learning: '#c8a7d8',
-  exam: '#e3ad87', podcast: '#8fd7ae', debate: '#e6a3bc',
+  exam: '#e3ad87', podcast: '#7ca0ff', debate: '#e6a3bc',
   planner: '#9bb8e5', models: '#c1c1c8', cards: '#c2b0ea', quiz: '#99d1ba',
 };
 
@@ -58,21 +58,21 @@ function PracticeTile({ model, route, icon, label, status, completed }: {
   return (
     <button
       type="button"
-      className="studio-hub-practice [&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[flex-direction:column] [&:where(*,#tw-sheet-studio)]:[align-items:stretch] [&:where(*,#tw-sheet-studio)]:[text-align:left] [&:where(*,#tw-sheet-studio)]:[min-width:0] [&:where(*,#tw-sheet-studio)]:[gap:16px] [&:where(*,#tw-sheet-studio)]:[padding:18px]! [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#262626]! [&:where(*,#tw-sheet-studio)]:[border-radius:16px]! [&:where(*,#tw-sheet-studio)]:[background:linear-gradient(155deg,#151515,#0b0b0b)]! [&:where(*,#tw-sheet-studio):hover]:[border-color:#454545]! [&:where(*,#tw-sheet-studio):focus-visible]:[outline:2px_solid_#bcbcbc] [&:where(*,#tw-sheet-studio):focus-visible]:[outline-offset:3px]"
+      className="studio-hub-practice [&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[flex-direction:column] [&:where(*,#tw-sheet-studio)]:[align-items:stretch] [&:where(*,#tw-sheet-studio)]:[text-align:left] [&:where(*,#tw-sheet-studio)]:[min-width:0] [&:where(*,#tw-sheet-studio)]:[gap:15px] [&:where(*,#tw-sheet-studio)]:[padding:18px]! [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#1b1d24]! [&:where(*,#tw-sheet-studio)]:[border-radius:16px]! [&:where(*,#tw-sheet-studio)]:[background:#060608]! [&:where(*,#tw-sheet-studio)]:[cursor:pointer] [&:where(*,#tw-sheet-studio)]:[transition:background_.15s_ease,border-color_.15s_ease] [&:where(*,#tw-sheet-studio):hover]:[background:#0b0e16]! [&:where(*,#tw-sheet-studio):hover]:[border-color:#344163]! [&:where(*,#tw-sheet-studio):focus-visible]:[outline:2px_solid_var(--focus-ring)] [&:where(*,#tw-sheet-studio):focus-visible]:[outline-offset:2px]"
       data-route={route}
       onClick={event => navigate(event, model, route)}
     >
-      <div className="[&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[align-items:center] [&:where(*,#tw-sheet-studio)]:[gap:11px]">
+      <div className="[&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[align-items:center] [&:where(*,#tw-sheet-studio)]:[gap:11px] [&:where(*,#tw-sheet-studio)]:[color:#7f8596]">
         <ToolIcon route={route} icon={icon} />
-        <strong className="[&:where(*,#tw-sheet-studio)]:[flex:1] [&:where(*,#tw-sheet-studio)]:[font-size:15px] [&:where(*,#tw-sheet-studio)]:[font-weight:600] [&:where(*,#tw-sheet-studio)]:[color:#f1f1ef]">{label}</strong>
+        <strong className="[&:where(*,#tw-sheet-studio)]:[flex:1] [&:where(*,#tw-sheet-studio)]:[font-size:15px] [&:where(*,#tw-sheet-studio)]:[font-weight:600] [&:where(*,#tw-sheet-studio)]:[color:#f1f2f5]">{label}</strong>
         <Icon name="right" size={17} />
       </div>
       <div className="[&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[align-items:baseline] [&:where(*,#tw-sheet-studio)]:[gap:9px] [&:where(*,#tw-sheet-studio)]:[flex-wrap:wrap]">
-        <span className="[&:where(*,#tw-sheet-studio)]:[font-size:29px] [&:where(*,#tw-sheet-studio)]:[font-weight:600] [&:where(*,#tw-sheet-studio)]:[letter-spacing:-.04em] [&:where(*,#tw-sheet-studio)]:[color:#f1f1ef]">{count}<span className="[&:where(*,#tw-sheet-studio)]:[font-size:17px] [&:where(*,#tw-sheet-studio)]:[color:#858585]">/{completed.length}</span></span>
-        <span className="[&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[color:#a2a2a2]">{status}</span>
+        <span className="[&:where(*,#tw-sheet-studio)]:[font-size:29px] [&:where(*,#tw-sheet-studio)]:[font-weight:600] [&:where(*,#tw-sheet-studio)]:[letter-spacing:-.04em] [&:where(*,#tw-sheet-studio)]:[font-variant-numeric:tabular-nums] [&:where(*,#tw-sheet-studio)]:[color:#f2f3f6]">{count}<span className="[&:where(*,#tw-sheet-studio)]:[font-size:17px] [&:where(*,#tw-sheet-studio)]:[color:#7a7f8e]">/{completed.length}</span></span>
+        <span className="[&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[color:#999da8]">{status}</span>
       </div>
       <div role="progressbar" aria-label={status} aria-valuenow={count} aria-valuemin={0} aria-valuemax={completed.length || 1}
-        className="[&:where(*,#tw-sheet-studio)]:[height:4px] [&:where(*,#tw-sheet-studio)]:[border-radius:8px] [&:where(*,#tw-sheet-studio)]:[background:#292929] [&:where(*,#tw-sheet-studio)]:[overflow:hidden]">
+        className="[&:where(*,#tw-sheet-studio)]:[height:4px] [&:where(*,#tw-sheet-studio)]:[border-radius:8px] [&:where(*,#tw-sheet-studio)]:[background:#161820] [&:where(*,#tw-sheet-studio)]:[overflow:hidden]">
         <div style={{ width: (completed.length ? count / completed.length * 100 : 0) + '%', background: accents[route] }}
           className="[&:where(*,#tw-sheet-studio)]:[height:100%] [&:where(*,#tw-sheet-studio)]:[border-radius:inherit]" />
       </div>
@@ -90,31 +90,31 @@ export default function StudioPage({ model }: { model: StudioModel }) {
   );
   return (
     <div className="page-scroll [&:where(*,#tw-sheet-style)]:[height:100%] [&:where(*,#tw-sheet-style)]:[overflow:auto] [&:where(*,#tw-sheet-style)]:[overscroll-behavior:contain]">
-      <div data-react-studio="" className="[&:where(*,#tw-sheet-studio)]:[max-width:1120px] [&:where(*,#tw-sheet-studio)]:[margin:auto] [&:where(*,#tw-sheet-studio)]:[padding:clamp(18px,4vw,42px)_clamp(16px,4vw,38px)_72px] [&:where(*,#tw-sheet-studio)]:[box-sizing:border-box]">
-        <header className="[&:where(*,#tw-sheet-studio)]:[margin-bottom:25px]">
-          <h1 className="[&:where(*,#tw-sheet-studio)]:[font-size:clamp(27px,3vw,36px)] [&:where(*,#tw-sheet-studio)]:[font-weight:650] [&:where(*,#tw-sheet-studio)]:[letter-spacing:-.04em] [&:where(*,#tw-sheet-studio)]:[color:#f2f2f0] [&:where(*,#tw-sheet-studio)]:[margin:0_0_5px]">{model.title}</h1>
-          <p className="[&:where(*,#tw-sheet-studio)]:[color:#a0a0a0] [&:where(*,#tw-sheet-studio)]:[font-size:14px] [&:where(*,#tw-sheet-studio)]:[margin:0]">Create, practise and organise your learning.</p>
+      <div data-react-studio="" className="[&:where(*,#tw-sheet-studio)]:[max-width:1040px] [&:where(*,#tw-sheet-studio)]:[margin:auto] [&:where(*,#tw-sheet-studio)]:[padding:clamp(20px,3.6vw,38px)_clamp(16px,3.6vw,34px)_72px] [&:where(*,#tw-sheet-studio)]:[box-sizing:border-box]">
+        <header className="[&:where(*,#tw-sheet-studio)]:[margin-bottom:24px] [&:where(*,#tw-sheet-studio)]:[padding-bottom:18px] [&:where(*,#tw-sheet-studio)]:[border-bottom:1px_solid_#ffffff14]">
+          <h1 className="[&:where(*,#tw-sheet-studio)]:[font-size:clamp(30px,3.3vw,42px)] [&:where(*,#tw-sheet-studio)]:[font-weight:700] [&:where(*,#tw-sheet-studio)]:[line-height:1.08] [&:where(*,#tw-sheet-studio)]:[letter-spacing:-.045em] [&:where(*,#tw-sheet-studio)]:[color:#f4f4f6] [&:where(*,#tw-sheet-studio)]:[margin:0_0_7px]">{model.title}</h1>
+          <p className="[&:where(*,#tw-sheet-studio)]:[color:#999da8] [&:where(*,#tw-sheet-studio)]:[font-size:13.5px] [&:where(*,#tw-sheet-studio)]:[margin:0]">Create, practise and organise your learning.</p>
         </header>
-        <div data-studio-practice="" className="[&:where(*,#tw-sheet-studio)]:[display:grid] [&:where(*,#tw-sheet-studio)]:[grid-template-columns:repeat(2,minmax(0,1fr))] [&:where(*,#tw-sheet-studio)]:[gap:12px] [&:where(*,#tw-sheet-studio)]:[margin-bottom:30px] [@media(max-width:540px)]:[&:where(*,#tw-sheet-studio)]:[grid-template-columns:1fr]">
+        <div data-studio-practice="" className="[&:where(*,#tw-sheet-studio)]:[display:grid] [&:where(*,#tw-sheet-studio)]:[grid-template-columns:repeat(2,minmax(0,1fr))] [&:where(*,#tw-sheet-studio)]:[gap:12px] [&:where(*,#tw-sheet-studio)]:[margin-bottom:28px] [@media(max-width:540px)]:[&:where(*,#tw-sheet-studio)]:[grid-template-columns:1fr]">
           <PracticeTile model={model} route="cards" icon="card" label="Flashcards" status="Cards reviewed" completed={model.reviewed} />
           <PracticeTile model={model} route="quiz" icon="quiz" label="Practice quiz" status="Questions checked" completed={model.checked} />
         </div>
 
         <div className="studio-toolbar [&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[flex-wrap:wrap] [&:where(*,#tw-sheet-studio)]:[align-items:center] [&:where(*,#tw-sheet-studio)]:[gap:10px] [&:where(*,#tw-sheet-studio)]:[margin-bottom:14px]">
-          <h2 className="[&:where(*,#tw-sheet-studio)]:[flex:1] [&:where(*,#tw-sheet-studio)]:[font-size:18px] [&:where(*,#tw-sheet-studio)]:[font-weight:600] [&:where(*,#tw-sheet-studio)]:[color:#ededed] [&:where(*,#tw-sheet-studio)]:[margin:0]">Studio toolkit</h2>
-          <button type="button" data-studio-tour="" className="studio-tour-btn [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#292929]! [&:where(*,#tw-sheet-studio)]:[border-radius:9px]! [&:where(*,#tw-sheet-studio)]:[padding:8px_12px]! [&:where(*,#tw-sheet-studio)]:[background:#101010]! [&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[color:#c6c6c6] [&:where(*,#tw-sheet-studio):hover]:[background:#1a1a1a]!">Take a tour</button>
-          <label data-studio-search="" className="[&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[align-items:center] [&:where(*,#tw-sheet-studio)]:[gap:9px] [&:where(*,#tw-sheet-studio)]:[width:100%] [&:where(*,#tw-sheet-studio)]:[padding:0_12px] [&:where(*,#tw-sheet-studio)]:[min-height:44px] [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#2a2a2a] [&:where(*,#tw-sheet-studio)]:[border-radius:11px] [&:where(*,#tw-sheet-studio)]:[background:#0b0b0b] [&:where(*,#tw-sheet-studio)]:[color:#8f8f8f] [&:where(*,#tw-sheet-studio):focus-within]:[border-color:#707070] [&:where(*,#tw-sheet-studio)_input]:[flex:1] [&:where(*,#tw-sheet-studio)_input]:[min-width:0] [&:where(*,#tw-sheet-studio)_input]:[background:transparent]! [&:where(*,#tw-sheet-studio)_input]:[border:0]! [&:where(*,#tw-sheet-studio)_input]:[box-shadow:none]! [&:where(*,#tw-sheet-studio)_input]:[outline:none]! [&:where(*,#tw-sheet-studio)_input]:[padding:10px_0]! [&:where(*,#tw-sheet-studio)_input]:[margin:0]! [&:where(*,#tw-sheet-studio)_input]:[color:#ededed] [&:where(*,#tw-sheet-studio)_input]:[font-size:14px]">
-            <Icon name="search" size={19} />
+          <h2 className="[&:where(*,#tw-sheet-studio)]:[flex:1] [&:where(*,#tw-sheet-studio)]:[font-size:17px] [&:where(*,#tw-sheet-studio)]:[font-weight:650] [&:where(*,#tw-sheet-studio)]:[letter-spacing:-.02em] [&:where(*,#tw-sheet-studio)]:[color:#eef0f4] [&:where(*,#tw-sheet-studio)]:[margin:0]">Studio toolkit</h2>
+          <button type="button" data-studio-tour="" className="studio-tour-btn [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#1e212b]! [&:where(*,#tw-sheet-studio)]:[border-radius:10px]! [&:where(*,#tw-sheet-studio)]:[padding:8px_13px]! [&:where(*,#tw-sheet-studio)]:[background:#060608]! [&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[font-weight:500] [&:where(*,#tw-sheet-studio)]:[color:#cfd3de] [&:where(*,#tw-sheet-studio)]:[cursor:pointer] [&:where(*,#tw-sheet-studio)]:[transition:background_.15s_ease,border-color_.15s_ease,color_.15s_ease] [&:where(*,#tw-sheet-studio):hover]:[background:#0f1422]! [&:where(*,#tw-sheet-studio):hover]:[border-color:#3a486e]! [&:where(*,#tw-sheet-studio):hover]:[color:#f2f5ff]! [&:where(*,#tw-sheet-studio):focus-visible]:[outline:2px_solid_var(--focus-ring)] [&:where(*,#tw-sheet-studio):focus-visible]:[outline-offset:2px]">Take a tour</button>
+          <label data-studio-search="" className="[&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[align-items:center] [&:where(*,#tw-sheet-studio)]:[gap:9px] [&:where(*,#tw-sheet-studio)]:[width:100%] [&:where(*,#tw-sheet-studio)]:[padding:0_13px] [&:where(*,#tw-sheet-studio)]:[min-height:44px] [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#1c1f28] [&:where(*,#tw-sheet-studio)]:[border-radius:12px] [&:where(*,#tw-sheet-studio)]:[background:#040406] [&:where(*,#tw-sheet-studio)]:[color:#838896] [&:where(*,#tw-sheet-studio)]:[transition:border-color_.15s_ease,box-shadow_.15s_ease] [&:where(*,#tw-sheet-studio):focus-within]:[border-color:var(--focus-ring)] [&:where(*,#tw-sheet-studio):focus-within]:[box-shadow:0_0_0_1px_#5f70ad33] [&:where(*,#tw-sheet-studio)_input]:[flex:1] [&:where(*,#tw-sheet-studio)_input]:[min-width:0] [&:where(*,#tw-sheet-studio)_input]:[background:transparent]! [&:where(*,#tw-sheet-studio)_input]:[border:0]! [&:where(*,#tw-sheet-studio)_input]:[box-shadow:none]! [&:where(*,#tw-sheet-studio)_input]:[outline:none]! [&:where(*,#tw-sheet-studio)_input]:[padding:10px_0]! [&:where(*,#tw-sheet-studio)_input]:[margin:0]! [&:where(*,#tw-sheet-studio)_input]:[color:#f0f1f5] [&:where(*,#tw-sheet-studio)_input]:[font-size:14px]">
+            <Icon name="search" size={18} />
             <input id="studioToolSearch" type="search" placeholder="Search tools…" aria-label="Search tools" autoComplete="off" value={query}
               onChange={event => { const next = event.target.value; setQuery(next); model.setFilters(next, category); }} />
-            <span id="studioToolCount" className="[&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[white-space:nowrap]">{visible.length} of {model.tools.length} tools</span>
+            <span id="studioToolCount" className="[&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[font-variant-numeric:tabular-nums] [&:where(*,#tw-sheet-studio)]:[color:#7f8493] [&:where(*,#tw-sheet-studio)]:[white-space:nowrap]">{visible.length} of {model.tools.length} tools</span>
           </label>
         </div>
 
         <div className="studio-filters [&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[flex-wrap:wrap] [&:where(*,#tw-sheet-studio)]:[gap:7px] [&:where(*,#tw-sheet-studio)]:[margin-bottom:26px]" role="group" aria-label="Filter studio tools by category">
           {[{ id: 'all', label: 'All tools' }, ...studioGroups].map(group => (
             <button key={group.id} type="button" data-studio-category={group.id} aria-pressed={category === group.id}
-              className="[&:where(*,#tw-sheet-studio)]:[padding:8px_13px]! [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#242424]! [&:where(*,#tw-sheet-studio)]:[border-radius:9px]! [&:where(*,#tw-sheet-studio)]:[background:#0a0a0a]! [&:where(*,#tw-sheet-studio)]:[color:#aaa]! [&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio):hover]:[background:#161616]! [&:where(*,#tw-sheet-studio)[aria-pressed=true]]:[background:#e8e8e5]! [&:where(*,#tw-sheet-studio)[aria-pressed=true]]:[border-color:#e8e8e5]! [&:where(*,#tw-sheet-studio)[aria-pressed=true]]:[color:#151515]!"
+              className="[&:where(*,#tw-sheet-studio)]:[padding:8px_13px]! [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#1c1f28]! [&:where(*,#tw-sheet-studio)]:[border-radius:10px]! [&:where(*,#tw-sheet-studio)]:[background:#050507]! [&:where(*,#tw-sheet-studio)]:[color:#9ba0ad]! [&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[font-weight:500] [&:where(*,#tw-sheet-studio)]:[cursor:pointer] [&:where(*,#tw-sheet-studio)]:[transition:background_.15s_ease,border-color_.15s_ease,color_.15s_ease] [&:where(*,#tw-sheet-studio):hover]:[background:#0c101b]! [&:where(*,#tw-sheet-studio):hover]:[border-color:#2e3854]! [&:where(*,#tw-sheet-studio):hover]:[color:#dfe5f4]! [&:where(*,#tw-sheet-studio)[aria-pressed=true]]:[background:#10172b]! [&:where(*,#tw-sheet-studio)[aria-pressed=true]]:[border-color:#4b619c]! [&:where(*,#tw-sheet-studio)[aria-pressed=true]]:[color:#eef3ff]! [&:where(*,#tw-sheet-studio):focus-visible]:[outline:2px_solid_var(--focus-ring)] [&:where(*,#tw-sheet-studio):focus-visible]:[outline-offset:2px]"
               onClick={event => { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation(); setCategory(group.id); model.setFilters(query, group.id); }}>
               {group.label}
             </button>
@@ -126,19 +126,19 @@ export default function StudioPage({ model }: { model: StudioModel }) {
             const list = visible.filter(tool => toolGroup(tool.route) === group.id);
             if (!list.length) return null;
             return (
-              <section key={group.id} data-studio-section="" className="[&:where(*,#tw-sheet-studio)]:[margin-bottom:25px]">
-                <h2 className="[&:where(*,#tw-sheet-studio)]:[font-size:14px] [&:where(*,#tw-sheet-studio)]:[font-weight:600] [&:where(*,#tw-sheet-studio)]:[color:#d2d2d2] [&:where(*,#tw-sheet-studio)]:[margin:0_0_10px]">{group.label}</h2>
+              <section key={group.id} data-studio-section="" className="[&:where(*,#tw-sheet-studio)]:[margin-bottom:24px]">
+                <h2 className="[&:where(*,#tw-sheet-studio)]:[font-size:13.5px] [&:where(*,#tw-sheet-studio)]:[font-weight:600] [&:where(*,#tw-sheet-studio)]:[letter-spacing:-.01em] [&:where(*,#tw-sheet-studio)]:[color:#c9cdd8] [&:where(*,#tw-sheet-studio)]:[margin:0_0_10px]">{group.label}</h2>
                 <div className="studio-hub-grid [&:where(*,#tw-sheet-studio)]:[display:grid] [&:where(*,#tw-sheet-studio)]:[grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))] [&:where(*,#tw-sheet-studio)]:[gap:10px]">
                   {list.map(tool => (
                     <button key={tool.route} type="button" data-route={tool.route} data-studio-tool="" data-studio-group={group.id}
-                      className="studio-hub-card [&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[align-items:center] [&:where(*,#tw-sheet-studio)]:[gap:12px] [&:where(*,#tw-sheet-studio)]:[width:100%] [&:where(*,#tw-sheet-studio)]:[min-width:0] [&:where(*,#tw-sheet-studio)]:[min-height:82px] [&:where(*,#tw-sheet-studio)]:[text-align:left] [&:where(*,#tw-sheet-studio)]:[padding:14px]! [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#252525]! [&:where(*,#tw-sheet-studio)]:[border-radius:14px]! [&:where(*,#tw-sheet-studio)]:[background:#0c0c0c]! [&:where(*,#tw-sheet-studio)]:[transition:background_.15s_ease,border-color_.15s_ease] [&:where(*,#tw-sheet-studio):hover]:[background:#171717]! [&:where(*,#tw-sheet-studio):hover]:[border-color:#414141]! [&:where(*,#tw-sheet-studio):focus-visible]:[outline:2px_solid_#bcbcbc] [&:where(*,#tw-sheet-studio):focus-visible]:[outline-offset:3px]"
+                      className="studio-hub-card [&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[align-items:center] [&:where(*,#tw-sheet-studio)]:[gap:12px] [&:where(*,#tw-sheet-studio)]:[width:100%] [&:where(*,#tw-sheet-studio)]:[min-width:0] [&:where(*,#tw-sheet-studio)]:[min-height:80px] [&:where(*,#tw-sheet-studio)]:[text-align:left] [&:where(*,#tw-sheet-studio)]:[padding:14px]! [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#1b1d24]! [&:where(*,#tw-sheet-studio)]:[border-radius:14px]! [&:where(*,#tw-sheet-studio)]:[background:#060608]! [&:where(*,#tw-sheet-studio)]:[cursor:pointer] [&:where(*,#tw-sheet-studio)]:[transition:background_.15s_ease,border-color_.15s_ease] [&:where(*,#tw-sheet-studio):hover]:[background:#0b0e16]! [&:where(*,#tw-sheet-studio):hover]:[border-color:#344163]! [&:where(*,#tw-sheet-studio):focus-visible]:[outline:2px_solid_var(--focus-ring)] [&:where(*,#tw-sheet-studio):focus-visible]:[outline-offset:2px]"
                       onClick={event => navigate(event, model, tool.route)}>
                       <ToolIcon route={tool.route} icon={tool.icon} />
-                      <span className="[&:where(*,#tw-sheet-studio)]:[flex:1] [&:where(*,#tw-sheet-studio)]:[min-width:0] [&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[flex-direction:column] [&:where(*,#tw-sheet-studio)]:[gap:4px]">
-                        <strong className="[&:where(*,#tw-sheet-studio)]:[font-size:14px] [&:where(*,#tw-sheet-studio)]:[font-weight:600] [&:where(*,#tw-sheet-studio)]:[color:#ededed]">{tool.label}</strong>
-                        <small className="[&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[line-height:1.4] [&:where(*,#tw-sheet-studio)]:[color:#a0a0a0]">{tool.description}</small>
+                      <span className="[&:where(*,#tw-sheet-studio)]:[flex:1] [&:where(*,#tw-sheet-studio)]:[min-width:0] [&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[flex-direction:column] [&:where(*,#tw-sheet-studio)]:[gap:3px]">
+                        <strong className="[&:where(*,#tw-sheet-studio)]:[font-size:14px] [&:where(*,#tw-sheet-studio)]:[font-weight:600] [&:where(*,#tw-sheet-studio)]:[color:#eef0f4]">{tool.label}</strong>
+                        <small className="[&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[line-height:1.4] [&:where(*,#tw-sheet-studio)]:[color:#9599a6]">{tool.description}</small>
                       </span>
-                      <span className="[&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[flex:none] [&:where(*,#tw-sheet-studio)]:[color:#858585]"><Icon name="chevron" size={16} /></span>
+                      <span className="[&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[flex:none] [&:where(*,#tw-sheet-studio)]:[color:#6d7280]"><Icon name="chevron" size={16} /></span>
                     </button>
                   ))}
                 </div>
@@ -147,7 +147,7 @@ export default function StudioPage({ model }: { model: StudioModel }) {
           })}
         </div>
 
-        {!visible.length && <p id="studioToolEmpty" role="status" className="[&:where(*,#tw-sheet-studio)]:[padding:22px] [&:where(*,#tw-sheet-studio)]:[border:1px_dashed_#343434] [&:where(*,#tw-sheet-studio)]:[border-radius:12px] [&:where(*,#tw-sheet-studio)]:[color:#aaa]">No studio tools match {term ? '“' + query.trim() + '”.' : 'your search.'}</p>}
+        {!visible.length && <p id="studioToolEmpty" role="status" className="[&:where(*,#tw-sheet-studio)]:[padding:22px] [&:where(*,#tw-sheet-studio)]:[border:1px_dashed_#262b3b] [&:where(*,#tw-sheet-studio)]:[border-radius:14px] [&:where(*,#tw-sheet-studio)]:[background:#060608] [&:where(*,#tw-sheet-studio)]:[color:#9ea3b0]">No studio tools match {term ? '“' + query.trim() + '”.' : 'your search.'}</p>}
       </div>
     </div>
   );

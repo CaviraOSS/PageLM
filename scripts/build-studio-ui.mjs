@@ -14,6 +14,7 @@ const widget_style = resolve('scripts/studio-ui/style.css');
 const tailwind_input = async id => {
   const motion = await readFile(join(source, 'motion', `${id}.css`), 'utf8');
   return [
+    '@layer vendor, theme, utilities;',
     '@import "tailwindcss/theme.css" layer(theme);',
     '@import "tailwindcss/utilities.css" layer(utilities);',
     theme,
@@ -136,6 +137,10 @@ await Promise.all([
     plugins: [{
       name: 'tailwind-workspace-widgets',
       setup(context) {
+        context.onLoad({ filter: /[\\/]node_modules[\\/].*\.css$/ }, async ({ path }) => {
+          const raw = (await readFile(path, 'utf8')).replace(/^\s*@charset\s+[^;]+;/i, '');
+          return { contents: '@layer vendor {\n' + raw + '\n}\n', loader: 'css', resolveDir: dirname(path) };
+        });
         context.onLoad({ filter: /[\\/]studio-ui[\\/]style\.css$/ }, ({ path }) => path === widget_style ? ({ contents: widget_css, loader: 'css', resolveDir: dirname(path) }) : null);
       }
     }]

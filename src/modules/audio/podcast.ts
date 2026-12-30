@@ -48,9 +48,11 @@ export const list_podcasts = (token: string, cursor: { at: number; id: string } 
 export const podcast_record = (token: string, id: string) => {
   const row = db().prepare('select id, topic, title, summary, style, format_length as length, script, created from podcast_meta where owner = ? and id = ?').get(owner_key(token), id);
   if (!row) return null;
-  let segments: unknown = null;
-  try { segments = JSON.parse(String(row.script)); } catch { segments = null; }
-  const payload = { title: String(row.title), summary: String(row.summary), segments }; 
+  let saved: unknown = null;
+  try { saved = JSON.parse(String(row.script)); } catch { saved = null; }
+  const record = saved && typeof saved === 'object' && 'segments' in saved ? saved : { segments: saved };
+  const starts = 'starts' in record && Array.isArray(record.starts) ? record.starts : undefined;
+  const payload = { title: String(row.title), summary: String(row.summary), segments: record.segments, starts };
   return { id: String(row.id), topic: String(row.topic), title: payload.title, summary: payload.summary, style: String(row.style), length: String(row.length), created: Number(row.created), script: payload };
 };
 export const delete_podcast = (token: string, id: string) => {
@@ -65,7 +67,7 @@ export const podcast_audio = (token: string, id: string) => {
   return row?.audio instanceof Uint8Array ? row.audio : null;
 };
 
-export const synthesize = async (segments: segment[], key: string, request: typeof fetch = fetch, progress?: (index: number) => void, provider: 'openai' | 'openrouter' | 'eleven' | 'google' | 'voxcpm' | 'edge' = 'openai', google?: (text: string, voice: string) => Promise<Uint8Array>, edge?: (text: string, voice: string) => AsyncIterable<Uint8Array>) => {
+export const synthesize = async (segments: segment[], key: string, request: typeof fetch = fetch, progress?: (index: number) => void, provider: 'openai' | 'openrouter' | 'eleven' | 'google' | 'voxcpm' | 'edge' = 'openai', google?: (text: string, voice: string) => Promise<Uint8Array>, edge?: (text: string, voice: string) => AsyncIterable<Uint8Array>, turnStart?: (seconds: number) => void) => {
   const chunks: Buffer[] = [];
   let total = 0;
   const client = provider === 'google' && !google ? new (await import('@google-cloud/text-to-speech')).v1beta1.TextToSpeechClient() : null;
@@ -73,6 +75,7 @@ export const synthesize = async (segments: segment[], key: string, request: type
   for (const [index, original] of segments.entries()) {
     const segment = { ...original, md: clean_podcast_turn(original.md, podcast_tag_dialect(provider)) };
     if (!segment.md) throw new Error('invalid speech text');
+    turnStart?.(total / 48000);
     if (provider === 'edge') {
       const voice = segment.spk === 'A' ? process.env.TTS_VOICE_EDGE || 'en-US-AvaNeural' : process.env.TTS_VOICE_ALT_EDGE || 'en-US-AndrewNeural';
       if (!/^[a-zA-Z0-9-]{3,100}$/.test(voice)) throw new Error('invalid voice');
@@ -178,16 +181,17 @@ export const start_podcast = (token: string, topic: string, options: { style?: p
     const data = script.parse({ ...parsed, segments: parsed.segments.map(turn => ({ ...turn, md: clean_podcast_turn(turn.md, currentDialect === dialect ? dialect : 'plain') })) });
     queue.emit(id, { type: 'script', data });
     const progress = (index: number) => queue.emit(id, { type: 'audio_progress', i: index, len: data.segments.length });
-    const audio = provider === 'speechsdk' ? await sdk_audio(data.segments) : provider === 'gradium' ? await gradium_audio(data.segments, progress) : await synthesize(data.segments, key || '', fetch, progress, provider);
+    const starts: number[] = [];
+    const audio = provider === 'speechsdk' ? await sdk_audio(data.segments) : provider === 'gradium' ? await gradium_audio(data.segments, progress) : await synthesize(data.segments, key || '', fetch, progress, provider, undefined, undefined, seconds => starts.push(seconds));
+    const timing = starts.length === data.segments.length ? starts : undefined;
     if (provider === 'speechsdk') progress(data.segments.length - 1);
     if (!save_file(db(), 'podcasts', owner_key(token), id, audio)) throw new Error('storage full');
     try {
-      db().prepare('insert or replace into podcast_meta (id, owner, topic, title, summary, style, format_length, script, created) values (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, owner_key(token), topic, data.title, data.summary, style, length, JSON.stringify(data.segments), Date.now());
+      db().prepare('insert or replace into podcast_meta (id, owner, topic, title, summary, style, format_length, script, created) values (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, owner_key(token), topic, data.title, data.summary, style, length, JSON.stringify({ segments: data.segments, starts: timing }), Date.now());
     } catch (err) { console.error('podcast metadata save failed', err); }
     const file = `/podcast/download/${id}/podcast.mp3`;
-    queue.emit(id, { type: 'audio', file, filename: 'podcast.mp3' });
+    queue.emit(id, { type: 'audio', file, filename: 'podcast.mp3', starts: timing });
     queue.emit(id, { type: 'done' });
   })().catch(err => queue.emit(id, { type: 'error', error: err instanceof Error && err.message === 'storage full' ? err.message : 'podcast generation failed' })).finally(() => queue.finish(id)).catch(err => console.error('job persistence failed', err));
   return id;
 };
-
