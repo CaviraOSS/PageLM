@@ -509,6 +509,7 @@ export type PlannerTask = {
   tags?: string[];
   files?: { id: string; filename: string; originalName: string; mimeType: string; size: number; uploadedAt: number }[];
   steps?: string[];
+  plan?: { slots: PlannerSlot[]; unplannedMins?: number };
 };
 
 export type PlannerSlot = { id: string; taskId: string; start: number; end: number; kind: "focus" | "review" | "buffer"; done?: boolean }
@@ -553,7 +554,7 @@ export async function plannerList(params?: { status?: string; dueBefore?: number
 }
 
 export async function plannerPlan(id: string, cram?: boolean) {
-  return req<{ ok: boolean; task: PlannerTask & { plan?: { slots: PlannerSlot[] } } }>(`${env.backend}/tasks/${encodeURIComponent(id)}/plan`, {
+  return req<{ ok: boolean; task: PlannerTask }>(`${env.backend}/tasks/${encodeURIComponent(id)}/plan`, {
     method: "POST",
     headers: jsonHeaders({}),
     body: JSON.stringify({ cram: !!cram })
@@ -561,7 +562,7 @@ export async function plannerPlan(id: string, cram?: boolean) {
 }
 
 export async function plannerWeekly(cram?: boolean) {
-  return req<{ ok: boolean; plan: WeeklyPlan }>(`${env.backend}/planner/weekly`, {
+  return req<{ ok: boolean; tasks: PlannerTask[]; plan: WeeklyPlan }>(`${env.backend}/planner/weekly`, {
     method: "POST",
     headers: jsonHeaders({}),
     body: JSON.stringify({ cram: !!cram })

@@ -137,11 +137,18 @@ export default function Planner() {
         }
     }, [])
 
+    const loadWeekly = async () => {
+        const wp = await plannerWeekly(false)
+        setPlan(wp.plan)
+        const planned = Object.fromEntries(wp.tasks.map(t => [t.id, t.plan]))
+        setTasks(t => t.map(x => planned[x.id] ? { ...x, plan: planned[x.id] } : x))
+        return wp
+    }
+
     const reload = async () => {
         const res = await plannerList()
         setTasks(res.tasks)
-        const wp = await plannerWeekly(false)
-        setPlan(wp.plan)
+        await loadWeekly()
     }
 
     useEffect(() => { reload() }, [])
@@ -192,10 +199,11 @@ export default function Planner() {
             const result = await plannerPlan(id, false)
             console.log('Plan result:', result)
             const { task } = result
-            setTasks(t => t.map(x => x.id === id ? task as any : x))
-            const wp = await plannerWeekly(false)
-            setPlan(wp.plan)
-            addNotification("success", "Task planned successfully")
+            setTasks(t => t.map(x => x.id === id ? task : x))
+            const wp = await loadWeekly()
+            const unplanned = (wp.tasks.find(x => x.id === id) || task).plan?.unplannedMins
+            if (unplanned) addNotification("info", `Task planned, but ${unplanned} of ${task.estMins} mins don't fit before it is due`)
+            else addNotification("success", "Task planned successfully")
         } catch (error) {
             console.error('Plan task error:', error)
             addNotification("error", "Failed to plan task: " + (error as any)?.message)
@@ -334,6 +342,9 @@ export default function Planner() {
                                             Due {fmtTime(t.dueAt)} · {t.estMins} mins · P{t.priority}
                                             {t.files && t.files.length > 0 && ` · ${t.files.length} file(s)`}
                                         </div>
+                                        {t.status !== "done" && !!t.plan?.unplannedMins && (
+                                            <div className="text-yellow-200 text-xs">{t.plan.unplannedMins} mins don't fit before it is due</div>
+                                        )}
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <select value={t.status} onChange={e => mark(t.id, e.target.value as any)} className="bg-stone-900 border border-zinc-800 text-stone-200 text-xs rounded px-2 py-1">

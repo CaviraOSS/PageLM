@@ -1,5 +1,5 @@
 import { PlanPolicy, Slot, Task, WeeklyPlan } from "./types"
-import { makeSlots, calculateUrgencyScore } from "./ai"
+import { makeSlots, unplannedMins } from "./ai"
 
 const DAY_MS = 24 * 3600 * 1000
 
@@ -14,7 +14,8 @@ export function planTask(task: Task, policy: PlanPolicy): Task {
     const plan = {
         slots: taskSlots,
         policy,
-        lastPlannedAt: new Date().toISOString()
+        lastPlannedAt: new Date().toISOString(),
+        unplannedMins: unplannedMins(task, taskSlots)
     }
 
     return { ...task, plan }
@@ -28,7 +29,8 @@ export function planTasks(tasks: Task[], policy: PlanPolicy): Task[] {
         const plan = {
             slots: taskSlots,
             policy,
-            lastPlannedAt: new Date().toISOString()
+            lastPlannedAt: new Date().toISOString(),
+            unplannedMins: unplannedMins(task, taskSlots)
         }
         return { ...task, plan }
     })
