@@ -26,6 +26,7 @@ import * as fluence from './fluence'
 import * as straitly from './straitly'
 import * as aigrow from './aigrow'
 import * as infistar from './infistar'
+import * as trustedrouter from './trustedrouter'
 import * as flatkey from './flatkey'
 import * as rapidmlx from './rapidmlx'
 import { config } from '../../../config/env'
@@ -62,6 +63,7 @@ function pick(p: string) {
     case 'straitly': return straitly
     case 'aigrow': return aigrow
     case 'infistar': return infistar
+    case 'trustedrouter': return trustedrouter
     case 'flatkey': return flatkey
     case 'rapidmlx':
     case 'rapid-mlx':
