@@ -28,6 +28,7 @@ import * as aigrow from './aigrow'
 import * as infistar from './infistar'
 import * as trustedrouter from './trustedrouter'
 import * as rapidmlx from './rapidmlx'
+import * as traceengine from './traceengine'
 import { config } from '../../../config/env'
 import type { EmbeddingsLike, LLM } from './types'
 
@@ -66,6 +67,9 @@ function pick(p: string) {
     case 'rapidmlx':
     case 'rapid-mlx':
       return rapidmlx
+    case 'traceengine':
+    case 'trace-engine':
+      return traceengine
     case 'apiroute':
     case 'api_route':
     case 'api-route':

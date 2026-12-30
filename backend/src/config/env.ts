@@ -117,6 +117,9 @@ export const config = {
   rapidmlx: process.env.RAPID_MLX_API_KEY || '',
   rapidmlx_model: process.env.RAPID_MLX_MODEL || 'default',
   rapidmlx_base: process.env.RAPID_MLX_BASE_URL || 'http://localhost:8000/v1',
+  traceengine: process.env.TRACE_ENGINE_API_KEY || '',
+  traceengine_model: process.env.TRACE_ENGINE_MODEL || 'default',
+  traceengine_base: process.env.TRACE_ENGINE_BASE_URL || 'http://127.0.0.1:47631/v1',
   ollama: {
     model: process.env.OLLAMA_MODEL || 'llama4',
     embedModel: process.env.OLLAMA_EMBED_MODEL || '',

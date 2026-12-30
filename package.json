@@ -4,6 +4,7 @@
     "dev": "nodemon",
     "build": "tsc -p backend/tsconfig.json",
     "start": "node backend/dist/src/core/index.js",
+    "connect:trace": "tsx backend/src/scripts/connect-trace.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },
