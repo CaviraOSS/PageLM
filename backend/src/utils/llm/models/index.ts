@@ -27,6 +27,7 @@ import * as straitly from './straitly'
 import * as aigrow from './aigrow'
 import * as infistar from './infistar'
 import * as trustedrouter from './trustedrouter'
+import * as atmorouter from './atmorouter'
 import * as rapidmlx from './rapidmlx'
 import { config } from '../../../config/env'
 import type { EmbeddingsLike, LLM } from './types'
@@ -63,6 +64,7 @@ function pick(p: string) {
     case 'aigrow': return aigrow
     case 'infistar': return infistar
     case 'trustedrouter': return trustedrouter
+    case 'atmorouter': return atmorouter
     case 'rapidmlx':
     case 'rapid-mlx':
       return rapidmlx
