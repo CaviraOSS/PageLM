@@ -85,7 +85,7 @@ The platform provides a modern interface for students, educators, and researcher
 
 ### Supported AI Models
 
-- Google Gemini • OpenAI GPT • Anthropic Claude • xAI Grok • [MiniMax](https://www.minimax.io/) • [API Route](https://www.api-route.com) • Ollama (local) • OpenRouter • [Requesty](https://requesty.ai) • [Cheaper Inference](https://cheaperinference.com) • [Atlas Cloud](https://atlascloud.ai?utm_source=github&utm_medium=link&utm_campaign=pagelm) • [Opper](https://opper.ai) • [Runcrate](https://www.runcrate.ai) • [MartLLM](https://martllm.com) • [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) • [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) (self-hosted gateway) • [Lunomi](https://lunomi.io/docs) • [LLMTR](https://llmtr.com) • [bf16.ai](https://bf16.ai) • [Hopscotch](https://hopscotchlabs.ai) • [Fluence Inference](https://inference.fluence.cloud) • [Straitly](https://straitly.ai/docs/quickstart) • [AIGROW](https://aigrow.gg/ai-api) • [Infistar](https://infistar.cc) • [TrustedRouter](https://trustedrouter.com/docs?utm_source=pagelm)
+- Google Gemini • OpenAI GPT • Anthropic Claude • xAI Grok • [MiniMax](https://www.minimax.io/) • [API Route](https://www.api-route.com) • Ollama (local) • OpenRouter • [Requesty](https://requesty.ai) • [Cheaper Inference](https://cheaperinference.com) • [Atlas Cloud](https://atlascloud.ai?utm_source=github&utm_medium=link&utm_campaign=pagelm) • [Opper](https://opper.ai) • [Runcrate](https://www.runcrate.ai) • [MartLLM](https://martllm.com) • [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) • [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) (self-hosted gateway) • [Lunomi](https://lunomi.io/docs) • [LLMTR](https://llmtr.com) • [bf16.ai](https://bf16.ai) • [Hopscotch](https://hopscotchlabs.ai) • [Fluence Inference](https://inference.fluence.cloud) • [Straitly](https://straitly.ai/docs/quickstart) • [AIGROW](https://aigrow.gg/ai-api) • [Infistar](https://infistar.cc) • [TrustedRouter](https://trustedrouter.com/docs?utm_source=pagelm) • [Xindu](https://xindu.xyz)
 
 ### Embedding Providers
 
@@ -189,6 +189,10 @@ All configuration is handled via environment variables:
 - **File Upload Limits** – Customize size/format limits
 
 See `.env.example` for all options.
+
+For OpenAI embeddings, set `OPENAI_EMBED_API_KEY` only if you need a separate key. To reuse `OPENAI_API_KEY`, leave it blank and remove any `sk-xxxx` placeholder copied from an older example.
+
+To use Xindu, [get an API key](https://xindu.xyz) and set `LLM_PROVIDER=xindu` and `XINDU_API_KEY`. The default model, `gpt-6.3-astra`, uses the Responses API. Other `XINDU_MODEL` values use Chat Completions. Choose a model available to your key. Set `EMB_PROVIDER` independently for document embeddings. The default is `openai` with the `OPENAI_EMBED_*` settings. To keep embeddings local, choose `ollama` and point `OLLAMA_BASE_URL` at your local server.
 
 For ModelBest VoxCPM podcasts, set `TTS_PROVIDER=voxcpm`, `VOXCPM_API_KEY`, and optionally `VOXCPM_MODEL` and `VOXCPM_BASE_URL`. The default model is `VoxCPM2`. This integration uses VoxCPM's default voice; reference-audio cloning is not included yet.
 
