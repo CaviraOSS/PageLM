@@ -32,7 +32,8 @@ const counts = (text: string) => {
 };
 const connect = (url: string, key: string) => new WebSocket(url, { headers: { 'x-api-key': key }, maxPayload: 8 * 1024 * 1024, handshakeTimeout: 30000 });
 
-export const gradium_pcm = async (segments: segment[], progress?: (index: number) => void, env: env = process.env, socket_factory = connect) => {
+export type gradium_word = { text: string; start: number; end: number; speaker: number };
+export const gradium_pcm = async (segments: segment[], progress?: (index: number) => void, env: env = process.env, socket_factory = connect, onWords?: (words: gradium_word[]) => void) => {
   const key = env.GRADIUM_API_KEY?.trim(), host = (env.GRADIUM_HOST || 'api.gradium.ai').trim();
   const voices = [env.GRADIUM_VOICE_A?.trim(), env.GRADIUM_VOICE_B?.trim()];
   if (!key || voices.some(voice => !voice)) throw new Error('missing gradium credentials or voices');
@@ -55,14 +56,17 @@ export const gradium_pcm = async (segments: segment[], progress?: (index: number
   const report = (index: number) => { if (index > reported) { reported = index; progress?.(index); } };
   const session = () => new Promise<Buffer>((resolve, reject) => {
     signal.throwIfAborted();
-    const socket = socket_factory(`wss://${host}/api/speech/tts`, key), chunks: Buffer[] = [], heard = [0, 0];
+    const socket = socket_factory(`wss://${host}/api/speech/tts`, key), chunks: Buffer[] = [], heard = [0, 0], timeline: gradium_word[] = [];
     let size = 0, done = false, sent = false, current = 0;
     const finish = (err?: Error) => {
       if (done) return;
       done = true; signal.removeEventListener('abort', abort); socket.terminate();
       if (err) reject(err);
       else if (!size || size % 2) reject(new Error('invalid audio'));
-      else resolve(Buffer.concat(chunks));
+      else {
+        if (timeline.length) onWords?.(timeline);
+        resolve(Buffer.concat(chunks));
+      }
     };
     const abort = () => finish(new Error('speech timed out'));
     signal.addEventListener('abort', abort, { once: true });
@@ -91,7 +95,10 @@ export const gradium_pcm = async (segments: segment[], progress?: (index: number
           chunks.push(chunk);
         } else if (data.type === 'text' && sent && 'text' in data && typeof data.text === 'string') {
           const speaker = 'stream_id' in data ? Number(data.stream_id ?? 0) : 0;
+          const start = 'start_s' in data && typeof data.start_s === 'number' && Number.isFinite(data.start_s) ? data.start_s : undefined;
+          const end = 'stop_s' in data && typeof data.stop_s === 'number' && Number.isFinite(data.stop_s) ? data.stop_s : undefined;
           if (Number.isInteger(speaker) && speaker >= 0 && speaker < 2) heard[speaker] += words(data.text);
+          if (Number.isInteger(speaker) && speaker >= 0 && speaker < 2 && start !== undefined && end !== undefined && end > start && data.text.trim()) timeline.push({ text: data.text.trim(), start, end, speaker });
           while (current < turns.length - 1 && heard[turns[current + 1].speaker] > before[current + 1][turns[current + 1].speaker]) current++;
           report(turns[current].index);
         } else if (data.type === 'end_of_stream' && sent) finish();
@@ -111,7 +118,7 @@ export const gradium_pcm = async (segments: segment[], progress?: (index: number
   }
 };
 
-export const gradium_audio = async (segments: segment[], progress?: (index: number) => void) => {
-  const pcm = await gradium_pcm(segments, progress);
+export const gradium_audio = async (segments: segment[], progress?: (index: number) => void, onWords?: (words: gradium_word[]) => void) => {
+  const pcm = await gradium_pcm(segments, progress, process.env, connect, onWords);
   return transcode(pcm, ['-f', 's16le', '-ar', '48000', '-ac', '1', '-i', 'pipe:0', '-f', 'mp3', 'pipe:1'], 16 * 1024 * 1024);
 };

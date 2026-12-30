@@ -2725,8 +2725,25 @@ const open_podcast = id => {
         const payload = await response.json(), record = payload.podcast;
         if (!record || !record.script || typeof record.script.title !== 'string' || typeof record.script.summary !== 'string' || !Array.isArray(record.script.segments) || !record.script.segments.length || record.script.segments.length > 16 || !record.script.segments.every(item => item && ['A', 'B'].includes(item.spk) && typeof item.md === 'string')) throw new Error('Could not read this saved podcast.');
         const starts = Array.isArray(record.script.starts) && record.script.starts.every(value => typeof value === 'number' && Number.isFinite(value)) ? record.script.starts : undefined;
-        podcast_data = { title: record.script.title, summary: record.script.summary, segments: record.script.segments, starts };
+        const wordTimings = Array.isArray(record.script.wordTimings) && record.script.wordTimings.length === record.script.segments.length && record.script.wordTimings.every(list => Array.isArray(list) && list.every(word => word && typeof word.text === 'string' && typeof word.start === 'number' && Number.isFinite(word.start) && typeof word.end === 'number' && Number.isFinite(word.end))) ? record.script.wordTimings : undefined;
+        podcast_data = { title: record.script.title, summary: record.script.summary, segments: record.script.segments, starts, wordTimings };
         podcast_file = saved_path('podcast', id); podcast_topic = record.topic || ''; podcast_style = podcast_styles_ui.some(item => item[0] === record.style) ? record.style : 'explainer'; podcast_length = podcast_lengths_ui.some(item => item[0] === record.length) ? record.length : 'standard'; podcast_episode_style = podcast_style; podcast_episode_length = podcast_length; podcast_status = 'Ready to listen.'; podcast_progress = 100; podcast_transcript_query = '';
+        if (!wordTimings) {
+          const timing_file = podcast_file;
+          void (async () => {
+            try {
+              const response = await fetch(`/podcast/${encodeURIComponent(id)}/timings`, { method: 'POST', cache: 'no-store' });
+              if (!response.ok) return;
+              const data = await response.json();
+              if (!podcast_data || timing_file !== podcast_file || state.route !== 'podcast') return;
+              const words = data.wordTimings;
+              if (!Array.isArray(words) || words.length !== podcast_data.segments.length || !words.every(list => Array.isArray(list) && list.length && list.every(word => word && typeof word.text === 'string' && typeof word.start === 'number' && Number.isFinite(word.start) && typeof word.end === 'number' && Number.isFinite(word.end)))) return;
+              const nextStarts = Array.isArray(data.starts) && data.starts.every(value => typeof value === 'number' && Number.isFinite(value)) ? data.starts : podcast_data.starts;
+              podcast_data = { ...podcast_data, starts: nextStarts, wordTimings: words };
+              render({ keep: true });
+            } catch {}
+          })();
+        }
       } catch (error) { podcast_error = error instanceof Error ? error.message : 'Could not open this saved podcast.'; }
       finally { podcast_opening = ''; if (state.route === 'podcast') render({ resetScroll: true }); }
     })();
@@ -2764,9 +2781,10 @@ const generate_podcast = () => {
           }
           if (value.type === 'audio_progress' && Number.isInteger(value.i) && Number.isInteger(value.len) && value.len > 0) { podcast_progress = Math.max(0, Math.min(100, Math.round((value.i + 1) / value.len * 100))); podcast_status = `Recording part ${value.i + 1} of ${value.len}…`; }
           if (value.type === 'audio') {
-            if (value.file !== `/podcast/download/${job.pid}/podcast.mp3`) throw new Error('invalid audio');
+            if (value.file !== `/podcast/download/${job.pid}/podcast.mp3` && !/^\/podcast\/demo\/[a-z0-9-]{1,80}$/.test(value.file || '')) throw new Error('invalid audio');
             received = true; podcast_file = value.file; podcast_progress = 100; podcast_status = 'Ready to listen.';
             if (podcast_data && Array.isArray(value.starts) && value.starts.every(item => typeof item === 'number' && Number.isFinite(item))) podcast_data = { ...podcast_data, starts: value.starts };
+            if (podcast_data && Array.isArray(value.wordTimings) && value.wordTimings.length === podcast_data.segments.length && value.wordTimings.every(list => Array.isArray(list) && list.every(word => word && typeof word.text === 'string' && typeof word.start === 'number' && Number.isFinite(word.start) && typeof word.end === 'number' && Number.isFinite(word.end)))) podcast_data = { ...podcast_data, wordTimings: value.wordTimings };
             void load_saved('podcast');
           }
           if (value.type === 'error') { failed = true; podcast_error = value.error === 'storage full' ? 'Generated-file storage is full. Delete saved files or contact the administrator.' : 'Could not generate the podcast. Check your model and speech settings.'; podcast_status = ''; podcast_progress = 0; }
@@ -2900,6 +2918,7 @@ renderMigratedTool = route => {
   if (route === 'quiz') { window.__pagelmWorkspace.quiz(quiz_model()); return true; }
   if (route === 'mindmap') { window.__pagelmWorkspace.mindmap(mindmap_model()); return true; }
   if (route === 'podcast') { window.__pagelmWorkspace.podcast(podcast_model()); return true; }
+  if (route === 'exam') { window.__pagelmWorkspace.exam({ back: () => go('practice'), openModels: () => go('models'), openSources: () => go('library') }); return true; }
   return false;
 };
 if (state.route === 'companion' && !tasks_loaded) void load_tasks().then(() => render({ keep: true })).catch(() => { tasks_error = 'Could not load planner attachments.'; render({ keep: true }); });

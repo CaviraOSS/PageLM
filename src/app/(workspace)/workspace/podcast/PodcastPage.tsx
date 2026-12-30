@@ -16,6 +16,9 @@ import PodcastPlayer, {
   type PlaybackSnapshot,
 } from './PodcastPlayer';
 import { podcastDesign } from './podcast-design';
+import { podcastRedesignCss } from './podcast-redesign-css';
+import AmllLyrics from './AmllLyrics';
+import SyncedTurnText from './SyncedTurnText';
 import {
   activeTurn,
   episodeTimeline,
@@ -35,6 +38,7 @@ type Episode = {
   summary: string;
   segments: { spk: 'A' | 'B'; md: string }[];
   starts?: number[];
+  wordTimings?: { text: string; start: number; end: number }[][];
 };
 
 type SavedEpisode = {
@@ -134,15 +138,57 @@ function downloadMarkdown(filename: string, content: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function renderCueText(md: string) {
-  return md.split(/(\[[a-z][a-z ]*\])/g).map((part, index) =>
-    /^\[[a-z][a-z ]*\]$/.test(part) ? (
-      <span className="pod-cue" key={index}>
-        {part.slice(1, -1)}
-      </span>
-    ) : (
-      part
-    ),
+
+const styleTints: Record<string, string> = {
+  explainer: '#7ca0ff',
+  'deep-dive': '#9fb1e8',
+  'quick-review': '#aab8d9',
+  'exam-prep': '#b9a8dd',
+  story: '#c2a3c7',
+  debate: '#8fb2c4',
+};
+
+const sculpturePaths = Array.from({ length: 70 }, (_, i) => {
+  const t = (i / 70) * Math.PI * 2;
+  let d = '';
+  for (let j = 0; j <= 100; j++) {
+    const a = (j / 100) * Math.PI * 2;
+    const r = 51 + 19 * Math.cos(a * 3 + t);
+    const x = 110 + Math.cos(a) * (r + 14 * Math.sin(t));
+    const y = 88 + Math.sin(a) * r * 0.76 + 14 * Math.cos(t) + 8 * Math.sin(a * 2 + t);
+    d += (j ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2);
+  }
+  return d + 'Z';
+});
+
+function PodcastSculpture() {
+  return (
+    <svg className="pod-sculpture" viewBox="0 0 220 176" aria-hidden="true">
+      <defs>
+        <radialGradient id="pod-sculpture-glow">
+          <stop stopColor="#4b6bff" stopOpacity=".42" />
+          <stop offset="1" stopColor="#000" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="pod-sculpture-metal">
+          <stop stopColor="#1b2b5c" />
+          <stop offset=".3" stopColor="#c7d4ff" />
+          <stop offset=".6" stopColor="#5a79d6" />
+          <stop offset=".8" stopColor="#eef3ff" />
+          <stop offset="1" stopColor="#152144" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="110" cy="88" rx="110" ry="88" fill="url(#pod-sculpture-glow)" />
+      {sculpturePaths.map((d, index) => (
+        <path
+          key={index}
+          d={d}
+          stroke="url(#pod-sculpture-metal)"
+          strokeWidth=".65"
+          fill="none"
+          opacity=".55"
+        />
+      ))}
+    </svg>
   );
 }
 
@@ -169,74 +215,91 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
     return () => controller.abort();
   }, []);
 
+  const activeStyle = model.styles.find(([id]) => id === model.style);
+
   return (
-    <form
-      id="livePodcastForm"
-      className="pod-create"
-      onSubmit={event => {
-        event.preventDefault();
-        stop(event);
-        model.generate();
-      }}
-    >
-      <div className="pod-creator-title">
-        <span className="podcast-mark">
-          <Icon name="audio" size={23} />
-        </span>
+    <div className="pod-creator-view">
+      <div className="pod-hero">
         <div>
-          <h2>Create an episode</h2>
-          <p className="pod-creator-sub">Generate a synced two-host podcast with keypoints and study notes.</p>
+          <h2>Learn by listening.</h2>
+          <p>
+            Turn your notes, chapters and questions
+            <br />
+            into conversations.
+          </p>
         </div>
+        <PodcastSculpture />
       </div>
 
-      <label className="pod-topic">
-        <span>Topic</span>
-        <textarea
-          name="topic"
-          aria-label="Podcast topic"
-          placeholder="What would you like to listen to?"
-          maxLength={4000}
-          rows={2}
-          required
-          value={model.topic}
-          disabled={disabled}
-          onChange={event => {
-            stop(event);
-            model.change('topic', event.target.value);
-          }}
-        />
-      </label>
-
-      <fieldset className="pod-fieldset">
-        <legend>Format</legend>
-        <div className="pod-format-grid" role="group" aria-label="Podcast format">
-          {model.styles.map(([id, label, description]) => (
-            <button
-              className={'pod-format' + (model.style === id ? ' selected' : '')}
-              key={id}
-              type="button"
-              disabled={disabled}
-              aria-pressed={model.style === id}
-              title={description}
-              onClick={event => {
-                stop(event);
-                model.change('style', id);
-              }}
-            >
-              <Icon name={formatIcons[id] || 'audio'} size={17} />
-              <span className="pod-format-copy">
-                <strong>{label}</strong>
-                <small>{description}</small>
-              </span>
-              {model.style === id && <Icon name="check" size={15} />}
-            </button>
-          ))}
+      <form
+        id="livePodcastForm"
+        className="pod-create pod-composer"
+        onSubmit={event => {
+          event.preventDefault();
+          stop(event);
+          model.generate();
+        }}
+      >
+        <label className="pod-topic">
+          <textarea
+            name="topic"
+            aria-label="Podcast topic"
+            placeholder="What do you want to understand today?"
+            maxLength={4000}
+            rows={2}
+            required
+            value={model.topic}
+            disabled={disabled}
+            onChange={event => {
+              stop(event);
+              model.change('topic', event.target.value);
+            }}
+          />
+        </label>
+        <div className="pod-composer-foot">
+          <span>Two hosts · synced transcript</span>
+          <small>
+            {speech
+              ? speech.label + (speech.expressiveTags ? ' · expressive voice' : '')
+              : 'PageLM · Podcast studio'}
+          </small>
         </div>
-      </fieldset>
+      </form>
 
-      <fieldset className="pod-fieldset">
-        <legend>Episode length</legend>
-        <div className="pod-length-grid" role="group" aria-label="Episode length">
+      <h3 className="pod-learn-title">How would you like to learn?</h3>
+      <div className="pod-format-grid pod-style-row" role="group" aria-label="Podcast format">
+        {model.styles.map(([id, label, description]) => (
+          <button
+            className={'pod-format pod-style' + (model.style === id ? ' selected' : '')}
+            key={id}
+            type="button"
+            disabled={disabled}
+            aria-pressed={model.style === id}
+            title={description}
+            onClick={event => {
+              stop(event);
+              model.change('style', id);
+            }}
+          >
+            <span
+              className="pod-style-tile"
+              style={{ '--tile-tint': styleTints[id] || '#7ca0ff' } as CSSProperties}
+            >
+              <Icon name={formatIcons[id] || 'audio'} size={27} />
+            </span>
+            <span>{label}</span>
+            <span className="pod-style-dot" aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+      <p className="pod-style-description">{activeStyle?.[2] || ''}</p>
+
+      <div className="pod-line pod-length-row">
+        <div>
+          <strong>Listening time</strong>
+          <p>Choose how detailed it should be.</p>
+        </div>
+        <div className="pod-length-grid pod-seg" role="group" aria-label="Episode length">
           {model.lengths.map(([id, label, description]) => (
             <button
               className={'pod-length' + (model.length === id ? ' selected' : '')}
@@ -244,6 +307,7 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
               type="button"
               disabled={disabled}
               aria-pressed={model.length === id}
+              title={description}
               onClick={event => {
                 stop(event);
                 model.change('length', id);
@@ -254,31 +318,30 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
             </button>
           ))}
         </div>
-      </fieldset>
+      </div>
 
-      {speech && (
-        <div className="pod-voice-info">
-          <Icon name="mic" size={16} />
-          <strong>{speech.label}</strong>
-          <span>
-            · {speech.expressiveTags ? 'Expressive audio tags enabled' : 'Natural dialogue'}
-          </span>
+      <div className="pod-line pod-generate-row">
+        <div>
+          <span className="pod-transcript-included">▤ &nbsp; Live transcript included</span>
+          <p>
+            {speech
+              ? speech.label + ' · ' + (speech.expressiveTags ? 'Expressive audio tags enabled' : 'Natural dialogue')
+              : 'Two speakers · Synced transcript'}
+          </p>
         </div>
-      )}
-
-      <div className="pod-create-footer">
-        <span>Two hosts · Synced lyrics · Keypoints</span>
         <button
           className="pod-generate"
-          type="submit"
+          type="button"
           disabled={disabled || !model.topic.trim()}
+          onClick={event => {
+            stop(event);
+            model.generate();
+          }}
         >
-          <Icon name="audio" size={17} />
-          {model.busy ? 'Generating…' : 'Generate podcast'}
-          <Icon name="right" size={16} />
+          {model.busy ? 'Generating…' : 'Create podcast'}
         </button>
       </div>
-    </form>
+    </div>
   );
 }
 
@@ -436,7 +499,7 @@ function StudyStage({
             onClick={() => setTab('lyrics')}
           >
             <Icon name="audio" size={15} />
-            <span>Live lyrics</span>
+            <span>Lyrics</span>
             <small>{episode.segments.length}</small>
           </button>
           <button
@@ -588,6 +651,15 @@ function StudyStage({
           </div>
 
           <div className="pod-lyrics-shell">
+            <AmllLyrics
+              segments={episode.segments}
+              starts={starts}
+              duration={duration}
+              wordTimings={episode.wordTimings}
+              currentTime={currentTime}
+              playing={playing}
+              onSeekTime={onSeekTime}
+            />
             <div
               ref={listRef}
               className="pod-transcript-list"
@@ -616,7 +688,6 @@ function StudyStage({
                   : isPast
                     ? 1
                     : 0;
-                const stamp = starts[index];
                 const isPinned = pinnedTurns.has(index);
 
                 return (
@@ -649,31 +720,28 @@ function StudyStage({
                     tabIndex={visible ? 0 : -1}
                     aria-current={isActive ? 'true' : undefined}
                   >
-                    <div className="pod-turn-rail" aria-hidden="true">
-                      <i />
-                    </div>
-                    <span className="pod-speaker-avatar">{segment.spk}</span>
-                    <div className="pod-turn-body">
-                      <div className="pod-turn-head">
-                        <h3>Speaker {segment.spk}</h3>
-                        {stamp !== undefined && (
-                          <span className="pod-turn-time">{formatTime(stamp)}</span>
-                        )}
-                        <button
-                          type="button"
-                          className={'pod-turn-pin' + (isPinned ? ' is-pinned' : '')}
-                          aria-label={isPinned ? 'Unpin turn' : 'Pin turn'}
-                          title={isPinned ? 'Remove pin' : 'Pin this moment'}
-                          onClick={event => {
-                            event.stopPropagation();
-                            onTogglePinTurn(index);
-                          }}
-                        >
-                          <Icon name={isPinned ? 'bookmarkFill' : 'bookmark'} size={14} />
-                        </button>
-                      </div>
-                      <p>{renderCueText(segment.md)}</p>
-                    </div>
+                    <span className="pod-turn-speaker">Speaker {segment.spk}</span>
+                    <SyncedTurnText
+                  md={segment.md}
+                  start={starts[index] ?? 0}
+                  end={starts[index + 1] ?? duration}
+                  timings={episode.wordTimings?.[index]}
+                  active={isActive}
+                  currentTime={isActive ? currentTime : 0}
+                  onSeekTime={onSeekTime}
+                />
+                    <button
+                      type="button"
+                      className={'pod-turn-pin' + (isPinned ? ' is-pinned' : '')}
+                      aria-label={isPinned ? 'Unpin turn' : 'Pin turn'}
+                      title={isPinned ? 'Remove pin' : 'Pin this moment'}
+                      onClick={event => {
+                        event.stopPropagation();
+                        onTogglePinTurn(index);
+                      }}
+                    >
+                      <Icon name={isPinned ? 'bookmarkFill' : 'bookmark'} size={14} />
+                    </button>
                   </article>
                 );
               })}
@@ -834,6 +902,42 @@ function StudyStage({
   );
 }
 
+function PodcastArtwork({ title, index }: { title: string; index: number }) {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  const first = words.slice(0, 2).join(' ') || 'Untitled';
+  const rest = words.slice(2, 5).join(' ');
+  return (
+    <div className={'pod-art' + (index % 2 ? ' purple' : '')}>
+      <small>{index % 2 ? 'EXPLAINER' : 'STUDIO'}</small>
+      <svg viewBox="0 0 180 140" aria-hidden="true">
+        {Array.from({ length: 24 }, (_, ring) => (
+          <ellipse
+            key={ring}
+            cx="110"
+            cy="70"
+            rx={15 + ring * 2.5}
+            ry={8 + ring * 1.9}
+            transform={'rotate(' + ring * 8 + ' 110 70)'}
+            fill="none"
+            stroke="#c5cfbc"
+            strokeWidth=".6"
+          />
+        ))}
+      </svg>
+      <strong>
+        {first}
+        {rest && (
+          <>
+            <br />
+            {rest}
+          </>
+        )}
+      </strong>
+      <span className="pod-art-play" aria-hidden="true">▶</span>
+    </div>
+  );
+}
+
 function Library({ model }: { model: PodcastModel }) {
   const query = model.libraryQuery.trim().toLowerCase();
   const rows = model.saved.filter(
@@ -852,101 +956,75 @@ function Library({ model }: { model: PodcastModel }) {
   );
 
   return (
-    <aside className="pod-library" aria-label="Saved podcasts">
-      <div className="pod-section-head">
-        <div>
-          <h2>Your library</h2>
-          <p>
-            {model.saved.length}
-            {model.more ? '+' : ''} saved {model.saved.length === 1 ? 'episode' : 'episodes'}
-          </p>
+    <aside className="pod-library pod-continue" aria-label="Saved podcasts">
+      <div className="pod-continue-head">
+        <h3>Continue listening</h3>
+        <div className="pod-continue-tools">
+          <label className="pod-archive-search">
+            <Icon name="search" size={14} />
+            <input
+              id="podcastLibrarySearch"
+              type="search"
+              placeholder="Search episodes"
+              aria-label="Search saved podcasts"
+              value={model.libraryQuery}
+              onChange={event => {
+                stop(event);
+                model.change('libraryQuery', event.target.value);
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            className="pod-icon-action"
+            aria-label="Refresh library"
+            title="Refresh library"
+            disabled={model.savedBusy}
+            onClick={() => model.load(false)}
+          >
+            <Icon name="history" size={16} />
+          </button>
         </div>
-        <button
-          type="button"
-          className="pod-icon-action"
-          aria-label="Refresh library"
-          title="Refresh library"
-          disabled={model.savedBusy}
-          onClick={() => model.load(false)}
-        >
-          <Icon name="history" size={17} />
-        </button>
       </div>
-
-      <label className="pod-search">
-        <Icon name="search" size={16} />
-        <input
-          id="podcastLibrarySearch"
-          type="search"
-          placeholder="Search episodes"
-          aria-label="Search saved podcasts"
-          value={model.libraryQuery}
-          onChange={event => {
-            stop(event);
-            model.change('libraryQuery', event.target.value);
-          }}
-        />
-      </label>
 
       {model.savedError && (
         <div role="alert" className="pod-error">
           {model.savedError}{' '}
-          <button
-            type="button"
-            className="pod-text-action"
-            onClick={() => model.load(false)}
-          >
+          <button type="button" className="pod-text-action" onClick={() => model.load(false)}>
             Retry
           </button>
         </div>
       )}
 
       <div className="pod-library-list">
-        {rows.map(file => (
+        {rows.map((file, index) => (
           <article
             key={file.id}
-            className={
-              'pod-library-item' + (file.path === model.file ? ' current' : '')
-            }
+            className={'pod-library-item' + (file.path === model.file ? ' current' : '')}
           >
-            <div className="pod-library-title">
-              <PodcastCover small playing={false} />
-              {file.title ? (
-                <button
-                  type="button"
-                  className="pod-episode-link"
-                  disabled={model.busy || !!model.opening || model.savedBusy}
-                  onClick={() => model.open(file.id)}
-                >
-                  <strong>{file.title}</strong>
-                  <span>
-                    {file.path === model.file
-                      ? 'Now open'
-                      : model.opening === file.id
-                        ? 'Opening…'
-                        : file.style + ' · ' + file.length}
-                  </span>
-                </button>
-              ) : (
-                <div className="pod-episode-link">
-                  <strong>Audio-only episode</strong>
-                  <span>Saved audio</span>
-                </div>
-              )}
+            <button
+              type="button"
+              className="pod-episode-card-main"
+              disabled={model.busy || !!model.opening || model.savedBusy}
+              aria-label={'Open ' + (file.title || 'episode')}
+              onClick={() => model.open(file.id)}
+            >
+              <PodcastArtwork title={file.title || 'Audio-only episode'} index={index} />
+            </button>
+            <h4>{file.title || 'Audio-only episode'}</h4>
+            <div className="pod-library-progress">
+              <i className={file.path === model.file ? 'is-current' : ''} />
             </div>
-
-            <div className="pod-library-foot">
+            <div className="pod-library-meta">
               <span>
-                {new Date(file.created).toLocaleDateString(undefined, {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                })}{' '}
-                · {Math.max(1, Math.ceil(file.size / 1024))} KB
+                {file.path === model.file
+                  ? 'Continue episode'
+                  : model.opening === file.id
+                    ? 'Opening…'
+                    : file.style + ' · ' + file.length}
               </span>
-              <div>
+              <div className="pod-library-meta-actions">
                 <a
-                  className="pod-icon-action"
                   href={file.path}
                   download
                   aria-label={'Download ' + (file.title || 'episode')}
@@ -956,7 +1034,7 @@ function Library({ model }: { model: PodcastModel }) {
                 </a>
                 <button
                   type="button"
-                  className="pod-icon-action pod-delete"
+                  className="pod-delete"
                   disabled={model.savedBusy || model.busy || !!model.opening}
                   aria-label={'Delete ' + (file.title || 'episode')}
                   title="Delete"
@@ -1180,8 +1258,9 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
   const isCurrentPinned = bookmarks.some(item => item.turn === activeIndex);
 
   return (
-    <div className="page-scroll [&:where(*,#tw-sheet-style)]:[height:100%] [&:where(*,#tw-sheet-style)]:[overflow:auto] [&:where(*,#tw-sheet-style)]:[scrollbar-width:thin] [&:where(*,#tw-sheet-style)]:[scrollbar-color:#393939_transparent] [&:where(*,#tw-sheet-style)]:[overscroll-behavior:contain] [@media_print]:[&:where(*,#tw-sheet-style)]:[overflow:visible]! [@media_print]:[&:where(*,#tw-sheet-style)]:[height:auto]! [@media_print]:[&:where(*,#tw-sheet-style)]:[max-height:none]! [@media_print]:[&:where(*,#tw-sheet-style)]:[position:static]! [@media_print]:[&:where(*,#tw-sheet-style)]:[background:transparent]! [@media_print]:[&:where(*,#tw-sheet-style)]:[padding:0px]! [@media_print]:[&:where(*,#tw-sheet-style)]:[border:0]! [@media_print]:[&:where(*,#tw-sheet-style)]:[box-shadow:none]! [&:where(*,#tw-sheet-style)]:[max-width:100%] [&:where(*,#tw-sheet-style)]:[min-width:0px] [&:where(*,#tw-sheet-style)]:[background:transparent]">
-      <div className={'page pod-page ' + podcastDesign} data-react-podcast="">
+    <div className="page-scroll [&:where(*,#tw-sheet-style)]:[height:100%] [&:where(*,#tw-sheet-style)]:[overflow:auto] [&:where(*,#tw-sheet-style)]:[scrollbar-width:thin] [&:where(*,#tw-sheet-style)]:[scrollbar-color:#393939_transparent] [&:where(*,#tw-sheet-style)]:[overscroll-behavior:contain] [@media_print]:[&:where(*,#tw-sheet-style)]:[overflow:visible]! [@media_print]:[&:where(*,#tw-sheet-style)]:[height:auto]! [@media_print]:[&:where(*,#tw-sheet-style)]:[max-height:none]! [@media_print]:[&:where(*,#tw-sheet-style)]:[position:static]! [@media_print]:[&:where(*,#tw-sheet-style)]:[background:transparent]! [@media_print]:[&:where(*,#tw-sheet-style)]:[padding:0px]! [@media_print]:[&:where(*,#tw-sheet-style)]:[border:0]! [@media_print]:[&:where(*,#tw-sheet-style)]:[box-shadow:none]! [&:where(*,#tw-sheet-style)]:[max-width:100%] [&:where(*,#tw-sheet-style)]:[min-width:0px] [&:where(*,#tw-sheet-style)]:[background:#000]" style={{ background: "#000" }}>
+      <div className={'page pod-page podcast-redesign ' + podcastDesign} data-react-podcast="">
+        <style>{podcastRedesignCss}</style>
         <button
           type="button"
           className="backlink [&:where(*,#tw-sheet-style)]:[display:flex] [&:where(*,#tw-sheet-style)]:[align-items:center] [&:where(*,#tw-sheet-style)]:[gap:7px] [&:where(*,#tw-sheet-style)]:[color:#a7a7a7] [&:where(*,#tw-sheet-style)]:[margin-bottom:17px] [&:where(*,#tw-sheet-style)]:[min-height:35px] [&:where(*,#tw-sheet-style)]:[font-size:13px] [&:where(*,#tw-sheet-amoled)]:[margin-bottom:16px] [&:where(*,#tw-sheet-amoled)]:[display:inline-flex] [&:where(*,#tw-sheet-amoled)]:[align-items:center] [&:where(*,#tw-sheet-amoled)]:[gap:6px] [&:where(*,#tw-sheet-amoled)]:[padding:0px] [&:where(*,#tw-sheet-amoled)]:[color:#8d8d94] [&:where(*,#tw-sheet-amoled)]:[background:transparent] [&:where(*,#tw-sheet-amoled)]:[border:0] [&:where(*,#tw-sheet-amoled)]:[cursor:pointer] [&:where(*,#tw-sheet-amoled)]:[font-size:12px] [&:where(*,#tw-sheet-amoled)]:[font-weight:600] [&:where(*,#tw-sheet-amoled):hover]:[color:#fff] [&:where(*,#tw-sheet-amoled)]:[-webkit-tap-highlight-color:transparent] [&:where(*,#tw-sheet-amoled)]:[position:relative] [&:where(*,#tw-sheet-amoled)]:[overflow:hidden]"
@@ -1195,8 +1274,9 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
         </button>
 
         <header className="pod-header">
-          <div>
-            <h1>Podcast</h1>
+          <div className="pod-titleblock">
+            <span className="pod-window-dots" aria-hidden="true"><i /><i /><i /></span>
+            <h1>Podcasts</h1>
             <p>Turn a topic into a two-host conversation with live lyrics and keypoints.</p>
           </div>
           <div className="pod-header-actions">
@@ -1204,8 +1284,8 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
               <button
                 type="button"
                 className={'pod-lib-toggle' + (libraryOpen ? ' is-open' : '')}
-                aria-expanded={libraryOpen}
-                onClick={() => setLibraryOpen(value => !value)}
+                aria-expanded={showCreator}
+                onClick={() => { setCreatorOpen(true); setLibraryOpen(true); }}
               >
                 <Icon name="panel" size={16} />
                 <span>Library</span>
@@ -1235,6 +1315,8 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
                 {model.error}
               </p>
             )}
+            {model.episode && !showCreator && (
+              <div className="pod-deck">
             <PodcastPlayer
               model={model}
               starts={timeline.starts}
@@ -1280,8 +1362,10 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
                 onPinCurrent={pinCurrentMoment}
               />
             )}
+              </div>
+            )}
+            {showCreator && <Library model={model} />}
           </div>
-          <Library model={model} />
         </div>
       </div>
     </div>

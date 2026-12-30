@@ -176,14 +176,18 @@ function AudioControls({
       .then(({ default: WaveSurfer }) => {
         if (cancelled) return;
         try {
+          const accent =
+            getComputedStyle(document.documentElement)
+              .getPropertyValue('--podcast-accent')
+              .trim() || '#5b8cff';
           const wave = WaveSurfer.create({
             container,
             media: audio,
             url: file,
-            height: 54,
-            waveColor: '#212b42',
-            progressColor: '#5783ff',
-            cursorColor: '#dbe7ff',
+            height: 45,
+            waveColor: '#2a2a2a',
+            progressColor: accent,
+            cursorColor: '#e6eeff',
             cursorWidth: 2,
             barWidth: 2,
             barGap: 3,
@@ -218,6 +222,26 @@ function AudioControls({
   useEffect(() => {
     if(audioRef.current)audioRef.current.playbackRate=rate;
   }, [file, rate]);
+
+  // Track playback at a steady frame cadence so word highlighting and the
+  // seek progress move continuously instead of in timeupdate-sized steps.
+  useEffect(() => {
+    if (!playing) return;
+    const audio = audioRef.current;
+    if (!audio) return;
+    let raf = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      if (now - last >= 33) {
+        last = now;
+        const time = audio.currentTime;
+        setCurrent(prev => (Math.abs(prev - time) > 0.005 ? time : prev));
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [playing]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -259,6 +283,14 @@ function AudioControls({
 
     const audio = audioRef.current;
     const graph = audio ? attachAnalyser(audio) : null;
+    const barLevels = Array.from(coverBars?.children ?? []).map(item => {
+      const raw = parseFloat((item as HTMLElement).style.getPropertyValue('--bar-height'));
+      return Number.isFinite(raw) ? raw : 30;
+    });
+    const eqLevels = Array.from(eq?.children ?? []).map(item => {
+      const raw = parseFloat((item as HTMLElement).style.getPropertyValue('--eq-h'));
+      return Number.isFinite(raw) ? raw : 30;
+    });
     let raf = 0;
 
     const tick = (now: number) => {
@@ -303,10 +335,11 @@ function AudioControls({
         const mid = (items.length - 1) / 2;
         for (let i = 0; i < items.length; i++) {
           const dist = Math.abs(i - mid) / Math.max(1, mid);
-          const level = Math.round(18 + bandEnergy(dist, i) * 82);
+          const target = Math.max(16, Math.min(100, 18 + bandEnergy(dist, i) * 82));
+          barLevels[i] += (target - barLevels[i]) * 0.22;
           (items[i] as HTMLElement).style.setProperty(
             '--bar-height',
-            Math.max(16, Math.min(100, level)) + '%',
+            barLevels[i].toFixed(2) + '%',
           );
         }
       }
@@ -316,10 +349,11 @@ function AudioControls({
         const mid = (items.length - 1) / 2;
         for (let i = 0; i < items.length; i++) {
           const dist = Math.abs(i - mid) / Math.max(1, mid);
-          const level = Math.round(18 + bandEnergy(dist, i * 0.8) * 82);
+          const target = Math.max(16, Math.min(100, 18 + bandEnergy(dist, i * 0.8) * 82));
+          eqLevels[i] += (target - eqLevels[i]) * 0.22;
           (items[i] as HTMLElement).style.setProperty(
             '--eq-h',
-            Math.max(16, Math.min(100, level)) + '%',
+            eqLevels[i].toFixed(2) + '%',
           );
         }
       }

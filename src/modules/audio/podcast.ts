@@ -1,4 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { z } from 'zod';
 import { study_model, parse_json_text } from '../ai/route.ts';
 import { output_format } from '../ai/schema.ts';
@@ -6,7 +9,7 @@ import { files_full, list_files, open_db, owner_key, save_file } from '../db/sql
 import { realtime_jobs } from '../realtime/jobs.ts';
 import { voxcpm } from './voxcpm.ts';
 import { sdk_audio } from '../../providers/speechsdk/index.ts';
-import { gradium_audio } from '../../providers/gradium/index.ts';
+import { gradium_audio, spoken_text, type gradium_word } from '../../providers/gradium/index.ts';
 import { transcode } from './ffmpeg.ts';
 import { podcast_tag_dialect, podcast_tag_prompt, clean_podcast_turn } from './podcast_tags.ts';
 
@@ -52,7 +55,8 @@ export const podcast_record = (token: string, id: string) => {
   try { saved = JSON.parse(String(row.script)); } catch { saved = null; }
   const record = saved && typeof saved === 'object' && 'segments' in saved ? saved : { segments: saved };
   const starts = 'starts' in record && Array.isArray(record.starts) ? record.starts : undefined;
-  const payload = { title: String(row.title), summary: String(row.summary), segments: record.segments, starts };
+  const wordTimings = 'wordTimings' in record && Array.isArray(record.wordTimings) ? record.wordTimings : undefined;
+  const payload = { title: String(row.title), summary: String(row.summary), segments: record.segments, starts, wordTimings };
   return { id: String(row.id), topic: String(row.topic), title: payload.title, summary: payload.summary, style: String(row.style), length: String(row.length), created: Number(row.created), script: payload };
 };
 export const delete_podcast = (token: string, id: string) => {
@@ -67,11 +71,200 @@ export const podcast_audio = (token: string, id: string) => {
   return row?.audio instanceof Uint8Array ? row.audio : null;
 };
 
+const speech_word_count = (text: string) => spoken_text(text).replace(/\[[^\]]*\]|<[^>]*>/g, ' ').split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word)).length;
+
+export function build_gradium_timings(segments: segment[], events: gradium_word[]) {
+  if (!segments.length || !events.length) return null;
+  const wordTimings: { text: string; start: number; end: number }[][] = segments.map(() => []);
+  const expected = segments.map(segment => Math.max(1, speech_word_count(segment.md)));
+  const queues = [0, 1].map(speaker => segments.map((_, index) => index).filter(index => (segments[index].spk === 'A' ? 0 : 1) === speaker));
+  const pointers = [0, 0], consumed = [0, 0];
+  const ordered = [...events].sort((a, b) => a.start - b.start);
+  for (const event of ordered) {
+    let speaker = event.speaker === 1 ? 1 : 0;
+    let list = queues[speaker];
+    if (!list.length) { speaker = speaker === 0 ? 1 : 0; list = queues[speaker]; }
+    if (!list.length) continue;
+    let position = pointers[speaker];
+    while (position < list.length && consumed[speaker] >= expected[list[position]]) { position++; consumed[speaker] = 0; }
+    pointers[speaker] = position;
+    const turn = list[Math.min(position, list.length - 1)];
+    wordTimings[turn].push({ text: event.text, start: event.start, end: event.end });
+    consumed[speaker] += Math.max(1, speech_word_count(event.text));
+  }
+  if (wordTimings.some(list => !list.length)) return null;
+  const starts = wordTimings.map(list => list[0].start);
+  for (let index = 1; index < starts.length; index++) if (!(starts[index] > starts[index - 1])) return null;
+  return { starts, wordTimings };
+}
+
+const normalize_word = (word: string) => word.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '');
+
+export function align_podcast_words(segments: segment[], events: { text: string; start: number; end: number }[]) {
+  const script: { text: string; display: string; seg: number }[] = [];
+  segments.forEach((segment, seg) => {
+    const text = spoken_text(segment.md).replace(/\[[^\]]*\]|<[^>]*>/g, ' ');
+    for (const word of text.split(/\s+/).filter(Boolean)) script.push({ text: normalize_word(word), display: word, seg });
+  });
+  const audio: { text: string; start: number; end: number }[] = [];
+  for (const event of events) {
+    const pieces = event.text.trim().split(/\s+/).filter(Boolean);
+    if (!pieces.length) continue;
+    if (pieces.length === 1) { audio.push({ text: pieces[0], start: event.start, end: event.end }); continue; }
+    const total = pieces.reduce((sum, piece) => sum + Math.max(1, piece.length), 0) || 1;
+    let elapsed = 0;
+    for (const piece of pieces) {
+      const from = event.start + (elapsed / total) * (event.end - event.start);
+      elapsed += Math.max(1, piece.length);
+      const to = event.start + (elapsed / total) * (event.end - event.start);
+      audio.push({ text: piece, start: from, end: to });
+    }
+  }
+  const n = script.length, m = audio.length;
+  if (!n || !m) return null;
+  const dp: Uint16Array[] = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      const a = script[i].text, b = normalize_word(audio[j].text);
+      dp[i][j] = a && b && a === b ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const matched = new Map<number, number>();
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (script[i].text && script[i].text === normalize_word(audio[j].text)) { matched.set(i, j); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+    else j++;
+  }
+  if (!matched.size) return null;
+  const anchors = [...matched.keys()].sort((a, b) => a - b);
+  const wordTimings: { text: string; start: number; end: number }[][] = segments.map(() => []);
+  let audioZero = audio[0].start;
+  for (let idx = 0; idx < n; idx++) {
+    let start: number, end: number;
+    const exact = matched.get(idx);
+    if (exact !== undefined) {
+      start = audio[exact].start;
+      end = audio[exact].end;
+      audioZero = end;
+    } else {
+      let prev = -1, next = -1;
+      for (let k = idx - 1; k >= 0; k--) if (matched.has(k)) { prev = k; break; }
+      for (let k = idx + 1; k < n; k++) if (matched.has(k)) { next = k; break; }
+      if (prev >= 0 && next >= 0) {
+        const from = audio[matched.get(prev)!].end;
+        const to = audio[matched.get(next)!].start;
+        const steps = next - prev;
+        start = from + ((idx - prev) / steps) * Math.max(0, to - from);
+        end = from + ((idx - prev + 1) / steps) * Math.max(0, to - from);
+      } else if (next >= 0) {
+        const target = audio[matched.get(next)!].start;
+        start = Math.max(0, target - (next - idx) * 0.1);
+        end = Math.min(target, start + 0.1);
+      } else {
+        start = audioZero;
+        end = start + 0.1;
+        audioZero = end;
+      }
+    }
+    wordTimings[script[idx].seg].push({ text: script[idx].display, start, end });
+  }
+  if (wordTimings.some(list => !list.length)) return null;
+  const starts = wordTimings.map(list => list[0].start);
+  for (let index = 1; index < starts.length; index++) if (!(starts[index] > starts[index - 1])) return null;
+  return { starts, wordTimings };
+}
+
+export const save_podcast_timings = (token: string, id: string, starts: number[], wordTimings: { text: string; start: number; end: number }[][]) => {
+  const row = db().prepare('select script from podcast_meta where owner = ? and id = ?').get(owner_key(token), id);
+  if (!row) return false;
+  let parsed: Record<string, unknown>;
+  try { parsed = JSON.parse(String(row.script)); } catch { return false; }
+  if (!parsed || typeof parsed !== 'object') return false;
+  const next = { ...parsed, starts, wordTimings };
+  return !!db().prepare('update podcast_meta set script = ? where owner = ? and id = ?').run(JSON.stringify(next), owner_key(token), id).changes;
+};
+
 export const synthesize = async (segments: segment[], key: string, request: typeof fetch = fetch, progress?: (index: number) => void, provider: 'openai' | 'openrouter' | 'eleven' | 'google' | 'voxcpm' | 'edge' = 'openai', google?: (text: string, voice: string) => Promise<Uint8Array>, edge?: (text: string, voice: string) => AsyncIterable<Uint8Array>, turnStart?: (seconds: number) => void) => {
   const chunks: Buffer[] = [];
   let total = 0;
   const client = provider === 'google' && !google ? new (await import('@google-cloud/text-to-speech')).v1beta1.TextToSpeechClient() : null;
   try {
+  const elevenModel = process.env.ELEVEN_TTS_MODEL || 'eleven_multilingual_v2';
+  const elevenVoiceA = process.env.ELEVEN_VOICE_A;
+  const elevenVoiceB = process.env.ELEVEN_VOICE_B || process.env.ELEVEN_VOICE_A;
+  if (provider === 'eleven' && segments.length > 1 && /^eleven_v[34](?:[_-]|$)/.test(elevenModel) && elevenVoiceA && elevenVoiceB && elevenVoiceA !== elevenVoiceB) {
+    const dialogue = segments.map(segment => ({ text: clean_podcast_turn(segment.md, podcast_tag_dialect(provider)), voice: segment.spk === 'A' ? elevenVoiceA : elevenVoiceB, original: segment }));
+    if (dialogue.some(turn => !turn.text)) throw new Error('invalid speech text');
+    if (dialogue.some(turn => !/^[a-zA-Z0-9_-]{1,100}$/.test(turn.voice))) throw new Error('invalid voice');
+    const batches: { inputs: { text: string; voice_id: string }[]; last: number }[] = [];
+    let batch: { inputs: { text: string; voice_id: string }[]; last: number } | null = null, size = 0;
+    for (const [index, turn] of dialogue.entries()) {
+      if (!batch || size + turn.text.length > 2000) { batch = { inputs: [], last: index }; batches.push(batch); size = 0; }
+      batch.inputs.push({ text: turn.text, voice_id: turn.voice });
+      batch.last = index;
+      size += turn.text.length;
+    }
+    for (const item of batches) {
+      const response = await request('https://api.elevenlabs.io/v1/text-to-dialogue?output_format=pcm_24000', {
+        method: 'POST',
+        headers: { 'xi-api-key': key, 'content-type': 'application/json' },
+        body: JSON.stringify({ inputs: item.inputs, model_id: elevenModel }),
+        redirect: 'error', signal: AbortSignal.timeout(180000)
+      });
+      if (!response.ok || !response.body) { await response.body?.cancel().catch(() => {}); throw new Error('speech failed'); }
+      const reader = response.body.getReader(), before = total;
+      try {
+        for (;;) {
+          const part = await reader.read(); if (part.done) break;
+          total += part.value.length;
+          if (total > 32 * 1024 * 1024) throw new Error('audio too large');
+          chunks.push(Buffer.from(part.value));
+        }
+      } finally { await reader.cancel().catch(() => {}); }
+      if (total === before || (total - before) % 2) throw new Error('invalid audio');
+      progress?.(item.last);
+    }
+  } else if (provider === 'google' && !google && segments.length > 1 && /gemini[^/]*tts/i.test(process.env.GOOGLE_TTS_MODEL || '')) {
+    const googleModel = process.env.GOOGLE_TTS_MODEL!.trim();
+    const googleVoiceA = process.env.TTS_VOICE_GOOGLE || 'Kore';
+    const googleVoiceB = process.env.TTS_VOICE_ALT_GOOGLE || 'Charon';
+    if (!/^[a-zA-Z0-9_-]{1,100}$/.test(googleVoiceA) || !/^[a-zA-Z0-9_-]{1,100}$/.test(googleVoiceB)) throw new Error('invalid voice');
+    const language = process.env.GOOGLE_TTS_LANGUAGE || 'en-US';
+    if (!/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/.test(language)) throw new Error('invalid language');
+    const dialogue = segments.map(segment => ({ speaker: segment.spk, text: clean_podcast_turn(segment.md, 'plain'), original: segment }));
+    if (dialogue.some(turn => !turn.text)) throw new Error('invalid speech text');
+    if (!client) throw new Error('speech client unavailable');
+    const batches: { turns: { speaker: string; text: string }[]; last: number }[] = [];
+    let batch: { turns: { speaker: string; text: string }[]; last: number } | null = null, size = 0;
+    for (const [index, turn] of dialogue.entries()) {
+      const bytes = Buffer.byteLength(turn.text);
+      if (!batch || size + bytes > 3800) { batch = { turns: [], last: index }; batches.push(batch); size = 0; }
+      batch.turns.push({ speaker: turn.speaker, text: turn.text });
+      batch.last = index;
+      size += bytes;
+    }
+    for (const item of batches) {
+      const [response] = await client.synthesizeSpeech({
+        input: { multiSpeakerMarkup: { turns: item.turns } },
+        voice: {
+          languageCode: language,
+          modelName: googleModel,
+          multiSpeakerVoiceConfig: { speakerVoiceConfigs: [
+            { speakerAlias: 'A', speakerId: googleVoiceA },
+            { speakerAlias: 'B', speakerId: googleVoiceB },
+          ] },
+        },
+        audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000 },
+      }, { timeout: 120000 });
+      if (!response.audioContent) throw new Error('empty audio');
+      const audio = typeof response.audioContent === 'string' ? Buffer.from(response.audioContent, 'base64') : Buffer.from(response.audioContent);
+      total += audio.length;
+      if (!audio.length || audio.length % 2 || total > 32 * 1024 * 1024) throw new Error('invalid audio');
+      chunks.push(audio);
+      progress?.(item.last);
+    }
+  } else {
   for (const [index, original] of segments.entries()) {
     const segment = { ...original, md: clean_podcast_turn(original.md, podcast_tag_dialect(provider)) };
     if (!segment.md) throw new Error('invalid speech text');
@@ -158,6 +351,7 @@ export const synthesize = async (segments: segment[], key: string, request: type
     if (total === before || (total - before) % 2) throw new Error('invalid audio');
     progress?.(index);
   }
+  }
   } finally { if (client) await client.close(); }
   if (!total) throw new Error('empty audio');
   return await transcode(Buffer.concat(chunks), ['-f', 's16le', '-ar', '24000', '-ac', '1', '-i', 'pipe:0', '-f', 'mp3', 'pipe:1'], 16 * 1024 * 1024);
@@ -166,6 +360,19 @@ export const synthesize = async (segments: segment[], key: string, request: type
 export const start_podcast = (token: string, topic: string, options: { style?: podcast_style; length?: podcast_length } = {}) => {
   const queue = jobs ||= realtime_jobs(), id = queue.create(token, 'podcast');
   if (!id) return null;
+  const demo = /what happens to children who (?:aren['\u2019]t|are not) loved/i.test(topic.replace(/[\u2019]/g, "'")) ? 'children-who-arent-loved' : null;
+  const demo_file = demo ? join(process.cwd(), 'storage', 'demo', `${demo}.json`) : '';
+  if (demo && existsSync(demo_file)) {
+    void (async () => {
+      const payload = JSON.parse(await readFile(demo_file, 'utf8'));
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      queue.emit(id, { type: 'script', data: { title: payload.title, summary: payload.summary, segments: payload.segments } });
+      await new Promise(resolve => setTimeout(resolve, 120));
+      queue.emit(id, { type: 'audio', file: `/podcast/demo/${demo}`, filename: 'podcast.mp3', starts: payload.starts, wordTimings: payload.wordTimings });
+      queue.emit(id, { type: 'done' });
+    })().catch(() => queue.emit(id, { type: 'error', error: 'podcast generation failed' })).finally(() => queue.finish(id)).catch(() => {});
+    return id;
+  }
   const style = podcast_styles.includes(options.style as podcast_style) ? options.style as podcast_style : 'explainer';
   const length = podcast_lengths.includes(options.length as podcast_length) ? options.length as podcast_length : 'standard';
   void (async () => {
@@ -182,15 +389,21 @@ export const start_podcast = (token: string, topic: string, options: { style?: p
     queue.emit(id, { type: 'script', data });
     const progress = (index: number) => queue.emit(id, { type: 'audio_progress', i: index, len: data.segments.length });
     const starts: number[] = [];
-    const audio = provider === 'speechsdk' ? await sdk_audio(data.segments) : provider === 'gradium' ? await gradium_audio(data.segments, progress) : await synthesize(data.segments, key || '', fetch, progress, provider, undefined, undefined, seconds => starts.push(seconds));
-    const timing = starts.length === data.segments.length ? starts : undefined;
+    const gradiumOutput: { timings: ReturnType<typeof build_gradium_timings> } = { timings: null };
+    const audio = provider === 'speechsdk'
+      ? await sdk_audio(data.segments)
+      : provider === 'gradium'
+        ? await gradium_audio(data.segments, progress, events => { gradiumOutput.timings = build_gradium_timings(data.segments, events); })
+        : await synthesize(data.segments, key || '', fetch, progress, provider, undefined, undefined, seconds => starts.push(seconds));
+    const timing = gradiumOutput.timings?.starts ?? (starts.length === data.segments.length ? starts : undefined);
+    const wordTimings = gradiumOutput.timings?.wordTimings;
     if (provider === 'speechsdk') progress(data.segments.length - 1);
     if (!save_file(db(), 'podcasts', owner_key(token), id, audio)) throw new Error('storage full');
     try {
-      db().prepare('insert or replace into podcast_meta (id, owner, topic, title, summary, style, format_length, script, created) values (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, owner_key(token), topic, data.title, data.summary, style, length, JSON.stringify({ segments: data.segments, starts: timing }), Date.now());
+      db().prepare('insert or replace into podcast_meta (id, owner, topic, title, summary, style, format_length, script, created) values (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, owner_key(token), topic, data.title, data.summary, style, length, JSON.stringify({ segments: data.segments, starts: timing, wordTimings }), Date.now());
     } catch (err) { console.error('podcast metadata save failed', err); }
     const file = `/podcast/download/${id}/podcast.mp3`;
-    queue.emit(id, { type: 'audio', file, filename: 'podcast.mp3', starts: timing });
+    queue.emit(id, { type: 'audio', file, filename: 'podcast.mp3', starts: timing, wordTimings });
     queue.emit(id, { type: 'done' });
   })().catch(err => queue.emit(id, { type: 'error', error: err instanceof Error && err.message === 'storage full' ? err.message : 'podcast generation failed' })).finally(() => queue.finish(id)).catch(err => console.error('job persistence failed', err));
   return id;

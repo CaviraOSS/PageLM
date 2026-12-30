@@ -1,9 +1,10 @@
 import { transcode } from '../../modules/audio/ffmpeg.ts';
 
 type Env = Record<string,string|undefined>;
+export type gradium_stt_word = { text: string; start: number; end: number };
 // Gradium returns newline-delimited word events, not a single JSON object.
 // A terminal event is mandatory so an interrupted stream cannot look complete.
-export async function gradium_transcribe(data:Buffer, signal:AbortSignal, env:Env=process.env, request=fetch, convert=transcode) {
+export async function gradium_transcribe(data:Buffer, signal:AbortSignal, env:Env=process.env, request=fetch, convert=transcode, onWord?: (word: gradium_stt_word) => void) {
   const key=env.GRADIUM_API_KEY?.trim(),host=(env.GRADIUM_HOST||'api.gradium.ai').trim();
   if(!key)throw new Error('missing credentials');
   if(!/^[a-z0-9.-]+(?::[0-9]{1,5})?$/i.test(host))throw new Error('invalid gradium host');
@@ -22,6 +23,9 @@ export async function gradium_transcribe(data:Buffer, signal:AbortSignal, env:En
     if(event?.type==='text'&&typeof event.text==='string'){
       textSize+=event.text.length+1;if(textSize>1000000)throw new Error('transcription too long');
       words.push(event.text);
+      const start = typeof event.start_s === 'number' && Number.isFinite(event.start_s) ? event.start_s : undefined;
+      const end = typeof event.stop_s === 'number' && Number.isFinite(event.stop_s) ? event.stop_s : undefined;
+      if (start !== undefined && end !== undefined && end > start) onWord?.({ text: event.text, start, end });
     }
   };
   try {

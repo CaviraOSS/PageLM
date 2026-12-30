@@ -10,6 +10,7 @@ import type { CompanionModel } from '../workspace/study-companion/CompanionPage'
 import type { QuizModel } from '../workspace/quiz/QuizPage';
 import type { MindmapModel } from '../workspace/mindmap/MindmapPage';
 import type { PodcastModel } from '../workspace/podcast/PodcastPage';
+import type { ExamModel } from '../workspace/exam/types';
 
 type PageModel =
   | { route: 'history'; model: SessionsModel }
@@ -18,7 +19,8 @@ type PageModel =
   | { route: 'companion'; model: CompanionModel }
   | { route: 'quiz'; model: QuizModel }
   | { route: 'mindmap'; model: MindmapModel }
-  | { route: 'podcast'; model: PodcastModel };
+  | { route: 'podcast'; model: PodcastModel }
+  | { route: 'exam'; model: ExamModel };
 
 type Snapshot = {
   navigation: NavigationModel | null;
@@ -34,6 +36,7 @@ type WorkspaceBridge = {
   quiz: (model: QuizModel) => void;
   mindmap: (model: MindmapModel) => void;
   podcast: (model: PodcastModel) => void;
+  exam: (model: ExamModel) => void;
   clearPage: () => void;
 };
 
@@ -109,6 +112,7 @@ export function useWorkspaceBridge() {
       quiz: model => show({ route: 'quiz', model }),
       mindmap: model => show({ route: 'mindmap', model }),
       podcast: model => show({ route: 'podcast', model }),
+      exam: model => show({ route: 'exam', model }),
       clearPage: () => {
         if (snapshot.page) publish({ ...snapshot, page: null });
       },

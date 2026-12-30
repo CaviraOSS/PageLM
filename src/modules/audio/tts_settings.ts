@@ -77,7 +77,9 @@ const providers: tts_provider[] = [
     id: 'google', label: 'Google Cloud', description: 'Google Cloud Text-to-Speech with application default credentials.',
     fields: [
       { key: 'TTS_VOICE_GOOGLE', label: 'Voice A', placeholder: 'en-US-Neural2-F' },
-      { key: 'TTS_VOICE_ALT_GOOGLE', label: 'Voice B', placeholder: 'en-US-Neural2-D' }
+      { key: 'TTS_VOICE_ALT_GOOGLE', label: 'Voice B', placeholder: 'en-US-Neural2-D' },
+      { key: 'GOOGLE_TTS_MODEL', label: 'Podcast model', placeholder: 'Optional · gemini-2.5-flash-tts for single-request multi-speaker' },
+      { key: 'GOOGLE_TTS_LANGUAGE', label: 'Language', placeholder: 'en-US' }
     ],
     needs: []
   },
@@ -126,6 +128,10 @@ const validate = (provider: tts_provider, values: Record<string, string>) => {
     for (const key of ['GRADIUM_VOICE_A', 'GRADIUM_VOICE_B']) {
       if (next[key] && !/^[a-zA-Z0-9_-]{1,100}$/.test(next[key])) throw new TtsSettingsError('invalid gradium voice');
     }
+  }
+  if (provider.id === 'google') {
+    if (next.GOOGLE_TTS_MODEL && !/^[a-zA-Z0-9_.-]{1,100}$/.test(next.GOOGLE_TTS_MODEL)) throw new TtsSettingsError('invalid google speech model');
+    if (next.GOOGLE_TTS_LANGUAGE && !/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/.test(next.GOOGLE_TTS_LANGUAGE)) throw new TtsSettingsError('invalid google language');
   }
   if (provider.id === 'edge' || provider.id === 'google') {
     for (const key of provider.fields.map(field => field.key)) {

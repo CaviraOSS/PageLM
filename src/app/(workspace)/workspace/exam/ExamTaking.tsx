@@ -1,0 +1,371 @@
+'use client';
+
+import type { SyntheticEvent } from 'react';
+import { Icon } from '../../_components/Icon';
+import { STYLES as C } from './styles';
+import type { AnswerValue, Exam, ExamQuestion, QuestionType } from './types';
+
+const TYPE_LABEL: Record<QuestionType, string> = {
+  mcq: 'Multiple choice',
+  short: 'Short answer',
+  free: 'Free response'
+};
+
+const stop = (event: SyntheticEvent) => {
+  event.stopPropagation();
+  event.nativeEvent.stopImmediatePropagation();
+};
+
+export function formatClock(totalSeconds: number) {
+  const safe = Math.max(0, Math.ceil(totalSeconds));
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+export function answeredQuestion(answer: AnswerValue | undefined) {
+  return typeof answer === 'number' || (typeof answer === 'string' && answer.trim().length > 0);
+}
+
+export function ExamGrading({ auto }: { auto: boolean }) {
+  return (
+    <div className={C.wrap}>
+      <div className={C.card}>
+        <div className={C.spinner} role="status" aria-live="polite">
+          <span className={C.eyebrow}>{auto ? 'Time is up' : 'Submitting'}</span>
+          <div className={C.heading}>Grading your answers…</div>
+          <p className={C.sub}>
+            Multiple-choice answers are scored instantly. Short and free-response answers are checked
+            against the rubric.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function ExamTaking({
+  exam,
+  answers,
+  flagged,
+  index,
+  remainingSec,
+  submitting,
+  error,
+  confirmSubmit,
+  onIndex,
+  onAnswer,
+  onClear,
+  onFlag,
+  onNext,
+  onPrev,
+  onRequestSubmit,
+  onCancelSubmit,
+  onSubmit
+}: {
+  exam: Exam;
+  answers: Record<number, AnswerValue>;
+  flagged: Record<number, boolean>;
+  index: number;
+  remainingSec: number;
+  submitting: boolean;
+  error: string;
+  confirmSubmit: boolean;
+  onIndex: (index: number) => void;
+  onAnswer: (id: number, value: AnswerValue) => void;
+  onClear: (id: number) => void;
+  onFlag: (id: number) => void;
+  onNext: () => void;
+  onPrev: () => void;
+  onRequestSubmit: () => void;
+  onCancelSubmit: () => void;
+  onSubmit: () => void;
+}) {
+  const total = exam.questions.length;
+  const totalPoints = exam.questions.reduce((sum, item) => sum + item.points, 0);
+  const safeIndex = Math.min(Math.max(index, 0), total - 1);
+  const question = exam.questions[safeIndex];
+  const answeredCount = exam.questions.filter(item => answeredQuestion(answers[item.id])).length;
+  const flaggedCount = exam.questions.filter(item => flagged[item.id]).length;
+  const progress = total ? Math.round((answeredCount / total) * 100) : 0;
+  const timed = exam.timeLimitSec > 0;
+  const warning = timed && remainingSec <= 60;
+  const isLast = safeIndex === total - 1;
+  const current = answers[question.id];
+  const unanswered = total - answeredCount;
+
+  return (
+    <div className={C.wrap}>
+      <div className={C.hud}>
+        <div className={C.hudTop}>
+          <div>
+            <p className={C.eyebrow}>Exam in progress</p>
+            <h2 className={C.hudTitle}>{exam.title}</h2>
+            <p className={C.sub}>
+              {total} question{total === 1 ? '' : 's'} · {totalPoints} pt{totalPoints === 1 ? '' : 's'} ·{' '}
+              {exam.difficulty === 'adaptive' ? 'Adaptive difficulty' : `${exam.difficulty[0].toUpperCase()}${exam.difficulty.slice(1)} difficulty`}
+            </p>
+          </div>
+          <div className={C.row}>
+            <span className={`${C.timer} ${warning ? C.timerWarn : ''}`} role="timer" aria-label={timed ? `Time remaining ${formatClock(remainingSec)}` : 'No time limit'}>
+              <Icon name="clock" size={16} />
+              {timed ? formatClock(remainingSec) : 'Untimed'}
+            </span>
+            <button
+              type="button"
+              className={`${C.btn} ${C.btnSmall}`}
+              onClick={event => {
+                stop(event);
+                onRequestSubmit();
+              }}
+              disabled={submitting}
+            >
+              Submit
+            </button>
+          </div>
+        </div>
+        <div className={C.progress} role="progressbar" aria-label="Questions answered" aria-valuemin={0} aria-valuemax={total} aria-valuenow={answeredCount}>
+          <span className={C.progressFill} style={{ width: `${progress}%` }} />
+        </div>
+        <div className={C.flexBetween}>
+          <span className={C.muted}>
+            {answeredCount} of {total} answered{flaggedCount ? ` · ${flaggedCount} flagged` : ''}
+          </span>
+          <div className={C.navGrid} role="group" aria-label="Jump to question">
+            {exam.questions.map((item, itemIndex) => {
+              const done = answeredQuestion(answers[item.id]);
+              const isCurrent = itemIndex === safeIndex;
+              const isFlagged = !!flagged[item.id];
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`${C.navBtn} ${isCurrent ? C.navBtnCurrent : done ? C.navBtnAnswered : ''}`}
+                  aria-label={`Question ${itemIndex + 1}${done ? ', answered' : ''}${isFlagged ? ', flagged' : ''}`}
+                  aria-current={isCurrent ? 'step' : undefined}
+                  onClick={event => {
+                    stop(event);
+                    onIndex(itemIndex);
+                  }}
+                >
+                  {itemIndex + 1}
+                  {isFlagged && <span className={C.navDot} aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {error && (
+        <div className={C.errorBanner} role="alert">
+          <Icon name="info" size={17} />
+          <span>{error}</span>
+        </div>
+      )}
+
+      <div className={C.questionCard}>
+        <div className={C.questionTop}>
+          <div className={C.row}>
+            <span className={C.pill}>Question {safeIndex + 1} of {total}</span>
+            <span className={`${C.pill} ${C.pillType}`}>{TYPE_LABEL[question.type]}</span>
+            <span className={C.pill}>{question.points} pt{question.points === 1 ? '' : 's'}</span>
+          </div>
+          <button
+            type="button"
+            className={`${C.chip} ${flagged[question.id] ? C.chipActive : ''}`}
+            aria-pressed={!!flagged[question.id]}
+            onClick={event => {
+              stop(event);
+              onFlag(question.id);
+            }}
+          >
+            <Icon name={flagged[question.id] ? 'bookmarkFill' : 'bookmark'} size={14} />
+            <span>{flagged[question.id] ? 'Flagged' : 'Flag for review'}</span>
+          </button>
+        </div>
+
+        <h3 className={C.questionText}>{question.question}</h3>
+
+        {question.type === 'mcq' ? (
+          <div className={C.options} role="radiogroup" aria-label="Answer options">
+            {question.options.map((option, optionIndex) => {
+              const selected = current === optionIndex;
+              return (
+                <button
+                  key={optionIndex}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  className={`${C.option} ${selected ? C.optionSelected : ''}`}
+                  onClick={event => {
+                    stop(event);
+                    onAnswer(question.id, optionIndex);
+                  }}
+                >
+                  <span className={`${C.letter} ${selected ? C.letterSelected : ''}`}>{String.fromCharCode(65 + optionIndex)}</span>
+                  <span className="[&:where(*,#tw-sheet-practice)]:[flex:1] [&:where(*,#tw-sheet-practice)]:[min-width:0px] [&:where(*,#tw-sheet-practice)]:[overflow-wrap:anywhere]">{option}</span>
+                  {selected && <Icon name="check" size={16} />}
+                </button>
+              );
+            })}
+          </div>
+        ) : question.type === 'short' ? (
+          <div className={C.field}>
+            <label className={C.label} htmlFor={`exam-answer-${question.id}`}>Your answer</label>
+            <input
+              id={`exam-answer-${question.id}`}
+              name={`exam-answer-${question.id}`}
+              type="text"
+              className={C.input}
+              value={typeof current === 'string' ? current : ''}
+              maxLength={2000}
+              placeholder="Type a concise answer…"
+              autoComplete="off"
+              onChange={event => {
+                event.stopPropagation();
+                event.nativeEvent.stopImmediatePropagation();
+                onAnswer(question.id, event.target.value);
+              }}
+            />
+            <span className={C.muted}>Aim for one or two clear sentences covering the key idea.</span>
+          </div>
+        ) : (
+          <div className={C.field}>
+            <label className={C.label} htmlFor={`exam-answer-${question.id}`}>Your answer</label>
+            <textarea
+              id={`exam-answer-${question.id}`}
+              name={`exam-answer-${question.id}`}
+              className={C.textarea}
+              value={typeof current === 'string' ? current : ''}
+              maxLength={4000}
+              rows={5}
+              placeholder="Write your explanation…"
+              onChange={event => {
+                event.stopPropagation();
+                event.nativeEvent.stopImmediatePropagation();
+                onAnswer(question.id, event.target.value);
+              }}
+            />
+            <span className={C.muted}>
+              {typeof current === 'string' && current.trim() ? `${current.trim().split(/\s+/).length} words` : 'Explain your reasoning clearly; partial credit is possible.'}
+            </span>
+          </div>
+        )}
+
+        <div className={C.divider} />
+
+        <div className={C.actionsRow}>
+          <div className={C.actionsGroup}>
+            <button
+              type="button"
+              className={`${C.btn} ${safeIndex === 0 ? C.btnDisabled : ''}`}
+              disabled={safeIndex === 0}
+              onClick={event => {
+                stop(event);
+                onPrev();
+              }}
+            >
+              <Icon name="left" size={15} />
+              Previous
+            </button>
+            {answeredQuestion(current) && (
+              <button
+                type="button"
+                className={`${C.btn} ${C.btnGhost} ${C.btnSmall}`}
+                onClick={event => {
+                  stop(event);
+                  onClear(question.id);
+                }}
+              >
+                Clear answer
+              </button>
+            )}
+          </div>
+          <div className={C.actionsGroup}>
+            {!isLast ? (
+              <button
+                type="button"
+                className={`${C.btn} ${C.btnPrimary}`}
+                onClick={event => {
+                  stop(event);
+                  onNext();
+                }}
+              >
+                Next
+                <Icon name="right" size={15} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={`${C.btn} ${C.btnPrimary}`}
+                onClick={event => {
+                  stop(event);
+                  onRequestSubmit();
+                }}
+                disabled={submitting}
+              >
+                Review &amp; submit
+                <Icon name="check" size={15} />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {confirmSubmit && (
+        <div
+          className={C.modalBackdrop}
+          role="presentation"
+          onClick={event => {
+            stop(event);
+            if (!submitting) onCancelSubmit();
+          }}
+        >
+          <div
+            className={C.modalCard}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="exam-submit-title"
+            onClick={event => stop(event)}
+          >
+            <p className={C.eyebrow}>Submit exam</p>
+            <h2 id="exam-submit-title" className={C.heading}>Grade this attempt?</h2>
+            <p className={C.sub}>
+              You answered {answeredCount} of {total} question{total === 1 ? '' : 's'}.
+              {unanswered > 0 ? ` ${unanswered} will be marked unanswered.` : ' Every question has an answer.'}
+              {flaggedCount > 0 ? ` ${flaggedCount} flagged for review.` : ''}
+            </p>
+            <p className={C.sub}>
+              Your score and answer review are saved to ExamLab history.
+            </p>
+            <div className={`${C.actionsRow} [&:where(*,#tw-sheet-practice)]:[margin-top:16px]`}>
+              <button
+                type="button"
+                className={C.btn}
+                onClick={event => {
+                  stop(event);
+                  if (!submitting) onCancelSubmit();
+                }}
+                disabled={submitting}
+              >
+                Keep working
+              </button>
+              <button
+                type="button"
+                className={`${C.btn} ${C.btnPrimary}`}
+                onClick={event => {
+                  stop(event);
+                  onSubmit();
+                }}
+                disabled={submitting}
+              >
+                {submitting ? 'Grading…' : 'Submit & grade'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
