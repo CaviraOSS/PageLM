@@ -286,6 +286,7 @@ export function makeSlots(tasks: Task[], policy: PlanPolicy): Slot[] {
 
     const slots: Slot[] = []
     const now = new Date()
+    policy = sanitizePolicy(policy)
 
     for (const task of sortedTasks) {
         if (task.status === 'done') continue
@@ -295,6 +296,20 @@ export function makeSlots(tasks: Task[], policy: PlanPolicy): Slot[] {
     }
 
     return slots.sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())
+}
+
+// قيم السياسة تأتي من الطلب مباشرة: غير الموجبة/غير المنتهية ترجع للافتراضي
+function positiveOr(value: number | undefined, fallback: number): number {
+    return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback
+}
+
+function sanitizePolicy(policy: PlanPolicy): PlanPolicy {
+    return {
+        ...policy,
+        pomodoroMins: positiveOr(policy.pomodoroMins, 25),
+        breakMins: Number.isFinite(policy.breakMins) && policy.breakMins >= 0 ? policy.breakMins : 5,
+        maxDailyMins: positiveOr(policy.maxDailyMins, DEFAULT_MAX_DAILY_MINS)
+    }
 }
 
 function generateTaskSlots(task: Task, policy: PlanPolicy, startTime: Date, existingSlots: Slot[]): Slot[] {
@@ -320,19 +335,28 @@ function generateTaskSlots(task: Task, policy: PlanPolicy, startTime: Date, exis
     let missingMins = unplannedMins(task, slots)
 
     // If the task doesn't fit, start as many days earlier as the missing time needs
+    // كل محاولة ترجع يوماً على الأقل (max 1) فتنتهي الحلقة حتماً، ولا نستبدل أفضل نتيجة بنتيجة أسوأ
     while (missingMins > 0 && currentTime > now) {
         const earlier = new Date(currentTime)
-        earlier.setDate(earlier.getDate() - Math.ceil(missingMins / (policy.maxDailyMins || DEFAULT_MAX_DAILY_MINS)))
+        earlier.setDate(earlier.getDate() - Math.max(1, Math.ceil(missingMins / policy.maxDailyMins!)))
         currentTime = new Date(Math.max(now.getTime(), earlier.getTime()))
 
-        slots = placeSessions(task, policy, currentTime, scheduleDeadline, existingSlots)
-        missingMins = unplannedMins(task, slots)
+        const retry = placeSessions(task, policy, currentTime, scheduleDeadline, existingSlots)
+        const retryMissing = unplannedMins(task, retry)
+        if (retryMissing < missingMins) {
+            slots = retry
+            missingMins = retryMissing
+        }
     }
 
     // Use the buffer only when there is no other time left
     if (missingMins > 0) {
-        slots = placeSessions(task, policy, now, dueDate, existingSlots)
-        missingMins = unplannedMins(task, slots)
+        const last = placeSessions(task, policy, now, dueDate, existingSlots)
+        const lastMissing = unplannedMins(task, last)
+        if (lastMissing < missingMins) {
+            slots = last
+            missingMins = lastMissing
+        }
     }
 
     if (missingMins > 0) {
@@ -392,7 +416,11 @@ function findNextAvailableSlot(
         searchTime.setHours(preferredStart, 0, 0, 0)
     }
 
-    for (let day = 0; day < 14; day++) {
+    // البحث يمتد حتى الموعد النهائي (لا أقل من 14 يوماً) كي لا تضيع أيام متأخرة عند الرجوع للخلف
+    const daysToDeadline = Math.ceil((deadline.getTime() - searchTime.getTime()) / (24 * 60 * 60 * 1000)) + 1
+    const searchDays = Math.min(366, Math.max(14, daysToDeadline))
+
+    for (let day = 0; day < searchDays; day++) {
         const dayStart = new Date(searchTime)
         dayStart.setHours(preferredStart, 0, 0, 0)
 
