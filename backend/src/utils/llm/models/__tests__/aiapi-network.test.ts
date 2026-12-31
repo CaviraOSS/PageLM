@@ -50,7 +50,7 @@ describe('AI API (aiapi.network) provider', () => {
     vi.stubEnv('OPENAI_API_KEY', 'openai-env-key')
     expect(() => makeLLM({ openai: 'fixture', aiapi: ' ' })).toThrow('AI_API_KEY')
     expect(() => makeLLM({ openai: 'fixture' })).toThrow('AI_API_KEY')
-    expect(() => makeEmbeddings({ openai: 'fixture', aiapi_embed_model: 'text-embedding-3-small' })).toThrow('AI_API_KEY')
+    expect(() => makeEmbeddings({ openai: 'fixture', aiapi_embed_model: 'text-embedding-3-large' })).toThrow('AI_API_KEY')
     expect(ChatOpenAI).not.toHaveBeenCalled()
     expect(OpenAIEmbeddings).not.toHaveBeenCalled()
   })
@@ -106,11 +106,11 @@ describe('AI API (aiapi.network) provider', () => {
   })
 
   it('should embed through AI API when AI_API_EMBED_MODEL is set', () => {
-    ;(config as any).aiapi_embed_model = 'text-embedding-3-small'
+    ;(config as any).aiapi_embed_model = 'text-embedding-3-large'
     makeModels()
 
     expect(OpenAIEmbeddings).toHaveBeenCalledWith({
-      model: 'text-embedding-3-small',
+      model: 'text-embedding-3-large',
       apiKey: 'test-key',
       configuration: connection,
     })

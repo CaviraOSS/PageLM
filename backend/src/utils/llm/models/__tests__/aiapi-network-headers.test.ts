@@ -30,7 +30,7 @@ describe('AI API (aiapi.network) request headers', () => {
   })
 
   it('carry only the AI API key, not OpenAI account settings from the environment', async () => {
-    const cfg = { aiapi: 'aiapi-key', aiapi_embed_model: 'text-embedding-3-small' }
+    const cfg = { aiapi: 'aiapi-key', aiapi_embed_model: 'text-embedding-3-large' }
     await makeLLM(cfg).invoke([{ role: 'user', content: 'hi' }] as any)
     await makeEmbeddings(cfg).embedQuery('hi')
 
