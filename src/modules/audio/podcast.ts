@@ -1,7 +1,4 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { z } from 'zod';
 import { study_model, parse_json_text } from '../ai/route.ts';
 import { output_format } from '../ai/schema.ts';
@@ -360,19 +357,6 @@ export const synthesize = async (segments: segment[], key: string, request: type
 export const start_podcast = (token: string, topic: string, options: { style?: podcast_style; length?: podcast_length } = {}) => {
   const queue = jobs ||= realtime_jobs(), id = queue.create(token, 'podcast');
   if (!id) return null;
-  const demo = /what happens to children who (?:aren['\u2019]t|are not) loved/i.test(topic.replace(/[\u2019]/g, "'")) ? 'children-who-arent-loved' : null;
-  const demo_file = demo ? join(process.cwd(), 'storage', 'demo', `${demo}.json`) : '';
-  if (demo && existsSync(demo_file)) {
-    void (async () => {
-      const payload = JSON.parse(await readFile(demo_file, 'utf8'));
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      queue.emit(id, { type: 'script', data: { title: payload.title, summary: payload.summary, segments: payload.segments } });
-      await new Promise(resolve => setTimeout(resolve, 120));
-      queue.emit(id, { type: 'audio', file: `/podcast/demo/${demo}`, filename: 'podcast.mp3', starts: payload.starts, wordTimings: payload.wordTimings });
-      queue.emit(id, { type: 'done' });
-    })().catch(() => queue.emit(id, { type: 'error', error: 'podcast generation failed' })).finally(() => queue.finish(id)).catch(() => {});
-    return id;
-  }
   const style = podcast_styles.includes(options.style as podcast_style) ? options.style as podcast_style : 'explainer';
   const length = podcast_lengths.includes(options.length as podcast_length) ? options.length as podcast_length : 'standard';
   void (async () => {

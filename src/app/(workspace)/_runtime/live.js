@@ -2781,7 +2781,7 @@ const generate_podcast = () => {
           }
           if (value.type === 'audio_progress' && Number.isInteger(value.i) && Number.isInteger(value.len) && value.len > 0) { podcast_progress = Math.max(0, Math.min(100, Math.round((value.i + 1) / value.len * 100))); podcast_status = `Recording part ${value.i + 1} of ${value.len}…`; }
           if (value.type === 'audio') {
-            if (value.file !== `/podcast/download/${job.pid}/podcast.mp3` && !/^\/podcast\/demo\/[a-z0-9-]{1,80}$/.test(value.file || '')) throw new Error('invalid audio');
+            if (value.file !== `/podcast/download/${job.pid}/podcast.mp3`) throw new Error('invalid audio');
             received = true; podcast_file = value.file; podcast_progress = 100; podcast_status = 'Ready to listen.';
             if (podcast_data && Array.isArray(value.starts) && value.starts.every(item => typeof item === 'number' && Number.isFinite(item))) podcast_data = { ...podcast_data, starts: value.starts };
             if (podcast_data && Array.isArray(value.wordTimings) && value.wordTimings.length === podcast_data.segments.length && value.wordTimings.every(list => Array.isArray(list) && list.every(word => word && typeof word.text === 'string' && typeof word.start === 'number' && Number.isFinite(word.start) && typeof word.end === 'number' && Number.isFinite(word.end)))) podcast_data = { ...podcast_data, wordTimings: value.wordTimings };
