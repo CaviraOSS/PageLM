@@ -8,6 +8,7 @@ import { provider_summaries } from '../llm/models.ts';
 import { ProviderError } from '../llm/response.ts';
 import { TaskRoutingError } from '../llm/task-router.ts';
 import { open_db, owner_key } from '../db/sqlite.ts';
+import { load_exam_presets, public_summary, record_id, type marking, type preset_catalog, type preset_record, type preset_summary } from './exam-presets.ts';
 
 export type question_type = 'mcq' | 'short' | 'free';
 export type difficulty = 'easy' | 'medium' | 'hard' | 'adaptive';
@@ -25,17 +26,29 @@ export type exam_question = {
   hint: string;
   explanation: string;
   points: number;
+  sourceId?: string;
+  sectionId?: string;
 };
+
+export type exam_section = { id: string; title: string; durationSec: number | null; marking: marking | null; questionIds: number[] };
+export type section_state = { startedAt: number | null; answers: Record<string, number | string> };
 
 export type exam_record = {
   id: string;
   title: string;
   topic: string;
-  difficulty: difficulty;
+  difficulty: difficulty | null;
   timeLimitSec: number;
   types: question_type[];
   createdAt: number;
   questions: exam_question[];
+  preset?: preset_summary;
+  syllabus?: string[] | null;
+  durationSec?: number | null;
+  marking?: marking | null;
+  sections?: exam_section[];
+  startedAt?: number | null;
+  sectionsState?: Record<string, section_state>;
 };
 
 export type public_question = {
@@ -45,17 +58,26 @@ export type public_question = {
   question: string;
   options: string[];
   points: number;
+  sectionId?: string;
 };
+
+export type section_public = { id: string; title: string; durationSec: number | null; marking: marking | null; questionIds: number[]; startedAt: number | null; deadline: number | null; locked: boolean };
 
 export type public_exam = {
   id: string;
   title: string;
   topic: string;
-  difficulty: difficulty;
+  difficulty: difficulty | null;
   timeLimitSec: number;
   types: question_type[];
   createdAt: number;
   questions: public_question[];
+  preset?: preset_summary;
+  syllabus?: string[] | null;
+  durationSec?: number | null;
+  marking?: marking | null;
+  startedAt?: number | null;
+  sections?: section_public[];
 };
 
 export type graded_item = {
@@ -77,6 +99,8 @@ export type graded_item = {
   explanation: string;
   hint: string;
   gradedBy: 'objective' | 'ai' | 'rubric' | 'none';
+  sourceId?: string;
+  sectionId?: string;
 };
 
 export type attempt_result = {
@@ -84,7 +108,7 @@ export type attempt_result = {
   examId: string;
   title: string;
   topic: string;
-  difficulty: difficulty;
+  difficulty: difficulty | null;
   timeLimitSec: number;
   createdAt: number;
   submittedAt: number;
@@ -135,7 +159,13 @@ export const examlab_input = z.object({
   path: ['topic']
 });
 
-export const submission_input = z.object({
+export const preset_start_input = z.object({
+  presetId: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/),
+  notebookId: z.uuid().optional(),
+  sourceIds: z.array(z.uuid()).min(1).max(8).optional()
+}).strict();
+
+const submission_input = z.object({
   answers: z.record(z.string().regex(/^\d{1,3}$/), z.union([z.number().int().min(0).max(3), z.string().max(6000)])),
   durationSec: z.number().int().min(0).max(86400).optional().default(0),
   autoSubmitted: z.boolean().optional().default(false)
@@ -201,6 +231,7 @@ const db = (): DatabaseSync => {
     );
     create index if not exists attempts_owner on attempts(owner, submitted desc);
   `);
+  if (!store.prepare(`pragma table_info(exams)`).all().some(column => String(column.name) === 'adjunct')) store.exec('alter table exams add column adjunct text');
   return store;
 };
 
@@ -292,6 +323,11 @@ const normalize_exam = (raw: z.infer<typeof generated_exam>, types: question_typ
   return { title, questions };
 };
 
+const adjunct = (record: exam_record) => JSON.stringify({
+  preset: record.preset ?? null, syllabus: record.syllabus ?? null, durationSec: record.durationSec ?? null, marking: record.marking ?? null,
+  sections: record.sections ?? null, startedAt: record.startedAt ?? null, sectionsState: record.sectionsState ?? null
+});
+
 const save_exam = (token: string, record: exam_record) => {
   const store = db();
   try {
@@ -300,9 +336,9 @@ const save_exam = (token: string, record: exam_record) => {
     try {
       const count = Number(store.prepare('select count(*) as n from exams where owner = ?').get(owner)?.n || 0);
       if (count >= 200) { store.exec('rollback'); throw new ExamLabError('exam limit reached', 429); }
-      store.prepare('insert into exams (id, owner, title, topic, difficulty, time_limit_sec, types, questions, created) values (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
-        record.id, owner, record.title, record.topic, record.difficulty, record.timeLimitSec,
-        JSON.stringify(record.types), JSON.stringify(record.questions), record.createdAt
+      store.prepare('insert into exams (id, owner, title, topic, difficulty, time_limit_sec, types, questions, created, adjunct) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+        record.id, owner, record.title, record.topic, record.difficulty ?? '', record.timeLimitSec,
+        JSON.stringify(record.types), JSON.stringify(record.questions), record.createdAt, adjunct(record)
       );
       store.exec('commit');
     } catch (err) { if (store.isTransaction) store.exec('rollback'); throw err; }
@@ -313,38 +349,68 @@ const load_exam_record = (token: string, id: string): exam_record | null => {
   if (!z.uuid().safeParse(id).success) return null;
   const store = db();
   try {
-    const row = store.prepare('select id, title, topic, difficulty, time_limit_sec, types, questions, created from exams where id = ? and owner = ?').get(id, owner_key(token));
+    const row = store.prepare('select id, title, topic, difficulty, time_limit_sec, types, questions, created, adjunct from exams where id = ? and owner = ?').get(id, owner_key(token));
     if (!row) return null;
+    const extra = row.adjunct ? JSON.parse(String(row.adjunct)) as Partial<Pick<exam_record, 'preset' | 'syllabus' | 'durationSec' | 'marking' | 'sections' | 'startedAt' | 'sectionsState'>> : {};
     return {
       id: String(row.id),
       title: String(row.title),
       topic: String(row.topic),
-      difficulty: String(row.difficulty) as difficulty,
+      difficulty: row.difficulty ? String(row.difficulty) as difficulty : null,
       timeLimitSec: Number(row.time_limit_sec),
       types: JSON.parse(String(row.types)) as question_type[],
       createdAt: Number(row.created),
-      questions: JSON.parse(String(row.questions)) as exam_question[]
+      questions: JSON.parse(String(row.questions)) as exam_question[],
+      ...extra
     };
   } finally { store.close(); }
 };
 
-export const public_exam = (record: exam_record): public_exam => ({
-  id: record.id,
-  title: record.title,
-  topic: record.topic,
-  difficulty: record.difficulty,
-  timeLimitSec: record.timeLimitSec,
-  types: record.types,
-  createdAt: record.createdAt,
-  questions: record.questions.map(question => ({
-    id: question.id, type: question.type, concept: question.concept, question: question.question,
-    options: question.options, points: question.points
-  }))
+const overall_deadline = (record: exam_record) => record.durationSec && record.startedAt ? record.startedAt + record.durationSec * 1000 : null;
+const section_deadline = (record: exam_record, section: exam_section, startedAt: number | null) => {
+  if (startedAt === null) return null;
+  const own = section.durationSec ? startedAt + section.durationSec * 1000 : null;
+  return [overall_deadline(record), own].filter((value): value is number => value !== null).sort((a, b) => a - b)[0] ?? null;
+};
+const section_locked = (record: exam_record, deadline: number | null, now: number) => {
+  const overall = overall_deadline(record);
+  return (deadline !== null && now > deadline) || (overall !== null && now > overall);
+};
+
+export const public_sections = (record: exam_record, now = Date.now()): section_public[] | undefined => record.sections?.map(section => {
+  const state = record.sectionsState?.[section.id];
+  const startedAt = state?.startedAt ?? null;
+  const deadline = section_deadline(record, section, startedAt);
+  return {
+    id: section.id, title: section.title, durationSec: section.durationSec, marking: section.marking, questionIds: section.questionIds,
+    startedAt, deadline, locked: section_locked(record, deadline, now)
+  };
 });
 
-export const get_exam = (token: string, id: string) => {
+export const public_exam = (record: exam_record, now = Date.now()): public_exam => {
+  const base: public_exam = {
+    id: record.id,
+    title: record.title,
+    topic: record.topic,
+    difficulty: record.difficulty,
+    timeLimitSec: record.timeLimitSec,
+    types: record.types,
+    createdAt: record.createdAt,
+    questions: record.questions.map(question => ({
+      id: question.id, type: question.type, concept: question.concept, question: question.question,
+      options: question.options, points: question.points, ...(question.sectionId ? { sectionId: question.sectionId } : {})
+    }))
+  };
+  if (!record.preset) return base;
+  return {
+    ...base, preset: record.preset, syllabus: record.syllabus ?? null, durationSec: record.durationSec ?? null,
+    marking: record.marking ?? null, startedAt: record.startedAt ?? null, sections: public_sections(record, now)
+  };
+};
+
+export const get_exam = (token: string, id: string, now = Date.now()) => {
   const record = load_exam_record(token, id);
-  return record ? public_exam(record) : null;
+  return record ? public_exam(record, now) : null;
 };
 
 const read_source_document = (token: string, source: { chatId: string; documentId: string }) => {
@@ -414,6 +480,141 @@ export const generate_exam = async (
   };
   save_exam(token, record);
   return public_exam(record);
+};
+
+const default_points = (type: question_type) => type === 'mcq' ? 1 : type === 'short' ? 2 : 3;
+const points_for = (scheme: marking | null, type: question_type) => scheme ? scheme.correct : default_points(type);
+const types_of = (questions: exam_question[]) => question_types.filter(type => questions.some(question => question.type === type));
+const topic_of = (values: string[]) => [...new Set(values.map(value => value.trim()).filter(Boolean))].slice(0, 6).join(', ').slice(0, 160);
+
+export const start_preset_exam = async (
+  token: string,
+  raw_input: unknown,
+  options: { ask?: routed_ask; now?: number; catalog?: preset_catalog } = {}
+): Promise<public_exam> => {
+  const parsed = preset_start_input.safeParse(raw_input);
+  if (!parsed.success) throw new ExamLabError('invalid_preset_request', 400);
+  const catalog = options.catalog ?? await load_exam_presets({ log: false });
+  const entry = catalog.presets.find(item => record_id(item.record) === parsed.data.presetId);
+  if (!entry) throw new ExamLabError('preset_not_found', 404, 'This preset is no longer available.');
+  const now = options.now ?? Date.now();
+  const record = entry.record.kind === 'bank'
+    ? bank_record(entry.record, public_summary(entry), now)
+    : await generative_record(token, entry.record, public_summary(entry), options);
+  save_exam(token, record);
+  return public_exam(record, now);
+};
+
+const bank_record = (bank: Extract<preset_record, { kind: 'bank' }>, summary: preset_summary, now: number): exam_record => {
+  const questions = bank.questions.map((question, index) => ({
+    id: index + 1, type: 'mcq' as const, sourceId: question.id, concept: question.topic.slice(0, 160) || 'General', question: question.prompt,
+    options: [...question.options], correctIndex: question.answer, answer: question.options[question.answer], rubric: [],
+    hint: question.hint, explanation: question.explanation, points: 1
+  }));
+  return {
+    id: randomUUID(), title: bank.exam.name, topic: topic_of(summary.topics) || bank.exam.category, difficulty: null, timeLimitSec: 0,
+    types: ['mcq'], createdAt: now, questions, preset: summary, syllabus: null, durationSec: null, marking: null
+  };
+};
+
+type generative_group = { type: question_type; count: number; prompt: string; topic?: string; guidance?: string };
+const generate_section = async (ask: routed_ask, title: string, level: difficulty | null, scheme: marking | null, groups: generative_group[]) => {
+  const questions: exam_question[] = [];
+  for (const group of groups) {
+    const prompt = `${group.prompt.trim()}\n\n${build_prompt(group.topic || title, '', group.count, level ?? 'medium', [group.type], group.guidance || '')}`;
+    const parse = (raw: string) => normalize_exam(generated_exam.parse(parse_json_text(raw)), [group.type], group.count);
+    const validate = (raw: string) => { try { parse(raw); return true; } catch { return false; } };
+    let normalized: { title: string; questions: exam_question[] };
+    try { normalized = parse(await ask(prompt, '', process.env, [], generated_format, undefined, validate)); }
+    catch (err) { throw map_generation_error(err); }
+    for (const question of normalized.questions) questions.push({ ...question, points: points_for(scheme, question.type) });
+  }
+  return questions;
+};
+
+const generative_record = async (
+  token: string,
+  record: Exclude<preset_record, { kind: 'bank' }>,
+  summary: preset_summary,
+  options: { ask?: routed_ask; now?: number }
+): Promise<exam_record> => {
+  if (!options.ask && !provider_state().available) {
+    throw new ExamLabError('no_provider', 400, 'No AI provider is configured. Add an API key or local model in Settings → AI models, then try again.');
+  }
+  const now = options.now ?? Date.now();
+  const ask = options.ask || study_model;
+  const base = { id: randomUUID(), title: summary.title, difficulty: null as difficulty | null, createdAt: now, preset: summary, syllabus: null, durationSec: null, marking: null };
+  if (record.kind === 'legacy') {
+    const sections: exam_section[] = [], questions: exam_question[] = [];
+    for (const section of record.spec.sections) {
+      const generated = await generate_section(ask, section.title, null, null, [{
+        type: section.gen.type, count: section.gen.count, prompt: section.gen.prompt, topic: section.gen.topic,
+        guidance: [section.gen.difficulty ? `Difficulty: ${section.gen.difficulty}` : '', section.gen.style ? `Style: ${section.gen.style}` : ''].filter(Boolean).join(' ')
+      }]);
+      const ids = generated.map((question, index) => questions.length + index + 1);
+      generated.forEach((question, index) => questions.push({ ...question, id: ids[index], sectionId: section.id }));
+      sections.push({ id: section.id, title: section.title, durationSec: section.durationSec, marking: null, questionIds: ids });
+    }
+    return { ...base, topic: topic_of(summary.topics) || record.spec.name, timeLimitSec: 0, types: types_of(questions), questions, sections };
+  }
+  const spec = record.spec;
+  const questions: exam_question[] = [];
+  const sections: exam_section[] = spec.sections.map(section => ({ id: section.id, title: section.title, durationSec: section.durationSec, marking: section.marking, questionIds: [] }));
+  for (const section of spec.sections) {
+    const generated = await generate_section(ask, section.title, section.difficulty ?? spec.difficulty, section.marking ?? spec.marking,
+      section.groups.map(group => ({ type: group.type, count: group.count, prompt: group.prompt, topic: group.topics?.join(', ') })));
+    const ids = generated.map((question, index) => questions.length + index + 1);
+    sections.find(item => item.id === section.id)!.questionIds.push(...ids);
+    generated.forEach((question, index) => questions.push({ ...question, id: ids[index], sectionId: section.id }));
+  }
+  return {
+    ...base, topic: topic_of(spec.syllabus ?? []) || spec.category, difficulty: spec.difficulty, timeLimitSec: spec.durationSec ?? 0,
+    types: types_of(questions), questions, syllabus: spec.syllabus, durationSec: spec.durationSec, marking: spec.marking, sections
+  };
+};
+
+const update_adjunct = (token: string, record: exam_record) => {
+  const store = db();
+  try { store.prepare('update exams set adjunct = ? where id = ? and owner = ?').run(adjunct(record), record.id, owner_key(token)); }
+  finally { store.close(); }
+};
+
+export const start_section = (token: string, exam_id: string, section_id: string, now = Date.now()): section_public => {
+  const record = load_exam_record(token, exam_id);
+  if (!record) throw new ExamLabError('exam not found', 404);
+  const section = record.sections?.find(item => item.id === section_id);
+  if (!section) throw new ExamLabError('section not found', 404);
+  if (section_locked(record, null, now)) throw new ExamLabError('exam_closed', 409, 'The overall time for this exam has expired.');
+  if (!record.sectionsState?.[section_id]?.startedAt) {
+    record.sectionsState = { ...record.sectionsState, [section_id]: { startedAt: now, answers: record.sectionsState?.[section_id]?.answers ?? {} } };
+    record.startedAt = record.startedAt ?? now;
+    update_adjunct(token, record);
+  }
+  return public_sections(record, now)!.find(item => item.id === section_id)!;
+};
+
+const section_answers_input = z.object({ answers: submission_input.shape.answers }).strict();
+
+export const save_section_answers = (token: string, exam_id: string, section_id: string, raw: unknown, now = Date.now()): section_public => {
+  const record = load_exam_record(token, exam_id);
+  if (!record) throw new ExamLabError('exam not found', 404);
+  const section = record.sections?.find(item => item.id === section_id);
+  if (!section) throw new ExamLabError('section not found', 404);
+  const parsed = section_answers_input.safeParse(raw);
+  if (!parsed.success) throw new ExamLabError('invalid submission', 400);
+  const state = record.sectionsState?.[section_id];
+  if (!state?.startedAt) throw new ExamLabError('section_not_started', 409, 'Start this section before saving answers.');
+  if (section_locked(record, section_deadline(record, section, state.startedAt), now)) throw new ExamLabError('section_locked', 409, 'This section is closed. Answers already saved were kept.');
+  const allowed_ids = new Set(section.questionIds.map(String));
+  if (!Object.keys(parsed.data.answers).every(key => allowed_ids.has(key))) throw new ExamLabError('invalid submission', 400);
+  record.sectionsState = { ...record.sectionsState, [section_id]: { ...state, answers: { ...state.answers, ...parsed.data.answers } } };
+  update_adjunct(token, record);
+  return public_sections(record, now)!.find(item => item.id === section_id)!;
+};
+
+const score_marks = (scheme: marking | null, points: number, fraction: number, answered: boolean) => {
+  if (!scheme) return fraction >= 1 ? points : round1(fraction * points);
+  return fraction >= 1 ? scheme.correct : fraction > 0 ? round1(fraction * scheme.correct) : answered ? scheme.incorrect : scheme.blank;
 };
 
 const STOPWORDS = new Set('the and for are was were that this with from have has had not but its they their which when what how why into than then also can could would should more most some such only about over under between because while where who whom these those been being does did doing will just very each other through after before above below there here your you our out'.split(' '));
@@ -496,11 +697,23 @@ export const submit_exam = async (
   if (!parsed.success) throw new ExamLabError('invalid submission', 400);
   const record = load_exam_record(token, exam_id);
   if (!record) throw new ExamLabError('exam not found', 404);
-  const answers = parsed.data.answers;
+  const now = options.now ?? Date.now();
+  const sections = record.sections ?? [];
+  const locked = new Set((public_sections(record, now) || []).filter(section => section.locked).map(section => section.id));
+  const merged: Record<string, number | string> = { ...parsed.data.answers };
+  for (const section of sections) {
+    const saved = record.sectionsState?.[section.id]?.answers ?? {};
+    if (!locked.has(section.id)) { for (const [key, value] of Object.entries(saved)) if (!(key in merged)) merged[key] = value; continue; }
+    for (const key of section.questionIds.map(String)) { if (key in saved) merged[key] = saved[key]; else delete merged[key]; }
+  }
+  const auto_submitted = parsed.data.autoSubmitted || (!!sections.length && locked.size === sections.length);
+  const answers = merged as Record<string, number | string>;
+  const scheme_for = (question: exam_question) => (question.sectionId ? sections.find(section => section.id === question.sectionId)?.marking : null) ?? record.marking ?? null;
   const graded = new Map<number, graded_item>();
   const pending_open: { question: exam_question; answer: string }[] = [];
   for (const question of record.questions) {
     const given = answers[String(question.id)];
+    const source = { ...(question.sourceId ? { sourceId: question.sourceId } : {}), ...(question.sectionId ? { sectionId: question.sectionId } : {}) };
     if (question.type === 'mcq') {
       let picked = typeof given === 'number' && Number.isInteger(given) ? given : -1;
       if (typeof given === 'string') {
@@ -513,9 +726,9 @@ export const submit_exam = async (
       graded.set(question.id, {
         id: question.id, type: question.type, concept: question.concept, question: question.question,
         options: question.options, correctIndex: question.correctIndex, correctAnswer: question.answer, rubric: [],
-        userAnswer: valid ? picked : null, earned: correct ? question.points : 0, points: question.points,
+        userAnswer: valid ? picked : null, earned: score_marks(scheme_for(question), question.points, correct ? 1 : 0, valid), points: question.points,
         verdict: !valid ? 'unanswered' : correct ? 'correct' : 'incorrect', feedback: '', matched: [], missing: [],
-        explanation: question.explanation, hint: question.hint, gradedBy: 'objective'
+        explanation: question.explanation, hint: question.hint, gradedBy: 'objective', ...source
       });
     } else {
       const answer = typeof given === 'string' ? given.trim() : typeof given === 'number' ? String(given) : '';
@@ -523,8 +736,8 @@ export const submit_exam = async (
       else graded.set(question.id, {
         id: question.id, type: question.type, concept: question.concept, question: question.question,
         options: [], correctIndex: -1, correctAnswer: question.answer, rubric: question.rubric,
-        userAnswer: null, earned: 0, points: question.points, verdict: 'unanswered', feedback: 'No answer submitted.',
-        matched: [], missing: question.rubric, explanation: question.explanation, hint: question.hint, gradedBy: 'none'
+        userAnswer: null, earned: score_marks(scheme_for(question), question.points, 0, false), points: question.points, verdict: 'unanswered', feedback: 'No answer submitted.',
+        matched: [], missing: question.rubric, explanation: question.explanation, hint: question.hint, gradedBy: 'none', ...source
       });
     }
   }
@@ -541,26 +754,30 @@ export const submit_exam = async (
       if (ai) {
         ai_graded = true;
         const fraction = Math.max(0, Math.min(1, Number.isFinite(ai.score) ? ai.score : 0));
-        const earned = round1(fraction * question.points);
+        const scheme = scheme_for(question);
+        const earned = score_marks(scheme, question.points, fraction, true);
         graded.set(question.id, {
           id: question.id, type: question.type, concept: question.concept, question: question.question,
           options: [], correctIndex: -1, correctAnswer: question.answer, rubric: question.rubric,
           userAnswer: answer, earned, points: question.points,
-          verdict: earned >= question.points ? 'correct' : earned > 0 ? 'partial' : 'incorrect',
+          verdict: fraction >= 1 ? 'correct' : earned > 0 ? 'partial' : 'incorrect',
           feedback: ai.feedback.trim().slice(0, 1500), matched: ai.matched.slice(0, 10), missing: ai.missing.slice(0, 10),
-          explanation: question.explanation, hint: question.hint, gradedBy: 'ai'
+          explanation: question.explanation, hint: question.hint, gradedBy: 'ai',
+          ...(question.sourceId ? { sourceId: question.sourceId } : {}), ...(question.sectionId ? { sectionId: question.sectionId } : {})
         });
       } else {
         fallback_count++;
         const fallback = rubric_grade(question, answer);
-        const earned = round1(fallback.score * question.points);
+        const scheme = scheme_for(question);
+        const earned = score_marks(scheme, question.points, fallback.score, true);
         graded.set(question.id, {
           id: question.id, type: question.type, concept: question.concept, question: question.question,
           options: [], correctIndex: -1, correctAnswer: question.answer, rubric: question.rubric,
           userAnswer: answer, earned, points: question.points,
-          verdict: earned >= question.points ? 'correct' : earned > 0 ? 'partial' : 'incorrect',
+          verdict: fallback.score >= 1 ? 'correct' : earned > 0 ? 'partial' : 'incorrect',
           feedback: fallback.feedback, matched: fallback.matched, missing: fallback.missing,
-          explanation: question.explanation, hint: question.hint, gradedBy: 'rubric'
+          explanation: question.explanation, hint: question.hint, gradedBy: 'rubric',
+          ...(question.sourceId ? { sourceId: question.sourceId } : {}), ...(question.sectionId ? { sectionId: question.sectionId } : {})
         });
       }
     }
@@ -568,7 +785,7 @@ export const submit_exam = async (
   const items = record.questions.map(question => graded.get(question.id)!);
   const total = items.reduce((sum, item) => sum + item.points, 0);
   const earned = round1(items.reduce((sum, item) => sum + item.earned, 0));
-  const percentage = total > 0 ? Math.round((earned / total) * 100) : 0;
+  const percentage = total > 0 ? Math.max(0, Math.min(100, Math.round((earned / total) * 100))) : 0;
   const breakdown = question_types.map(type => {
     const group = items.filter(item => item.type === type);
     return { type, count: group.length, earned: round1(group.reduce((sum, item) => sum + item.earned, 0)), total: group.reduce((sum, item) => sum + item.points, 0) };
@@ -596,7 +813,7 @@ export const submit_exam = async (
     createdAt: record.createdAt,
     submittedAt: options.now ?? Date.now(),
     durationSec: parsed.data.durationSec,
-    autoSubmitted: parsed.data.autoSubmitted,
+    autoSubmitted: auto_submitted,
     earned, total, percentage, breakdown, weakTopics, grading, items
   };
   save_attempt(token, record.id, attempt);

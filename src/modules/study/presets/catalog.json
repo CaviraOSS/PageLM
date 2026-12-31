@@ -1,0 +1,2454 @@
+{
+  "exams": [
+    {
+      "id": "sat-math",
+      "name": "SAT Math",
+      "category": "Test Prep",
+      "description": "Algebra, advanced math, geometry and data analysis for the digital SAT.",
+      "accent": "#3d5afe"
+    },
+    {
+      "id": "sat-reading",
+      "name": "SAT Reading & Writing",
+      "category": "Test Prep",
+      "description": "Evidence-based reading, vocabulary in context and grammar conventions.",
+      "accent": "#6d4aff"
+    },
+    {
+      "id": "act-math",
+      "name": "ACT Math",
+      "category": "Test Prep",
+      "description": "Pre-algebra, algebra, geometry and trigonometry under timed conditions.",
+      "accent": "#0f766e"
+    },
+    {
+      "id": "gre-quant",
+      "name": "GRE Quantitative",
+      "category": "Graduate",
+      "description": "Quantitative comparison, algebra, arithmetic and data interpretation.",
+      "accent": "#b45309"
+    },
+    {
+      "id": "gre-verbal",
+      "name": "GRE Verbal",
+      "category": "Graduate",
+      "description": "Text completion, sentence equivalence and reading comprehension.",
+      "accent": "#9f1239"
+    },
+    {
+      "id": "lsat-logic",
+      "name": "LSAT Logical Reasoning",
+      "category": "Graduate",
+      "description": "Arguments, assumptions, inference and flaw identification.",
+      "accent": "#6b21a8"
+    },
+    {
+      "id": "jee-physics",
+      "name": "JEE Main Physics",
+      "category": "Engineering",
+      "description": "Mechanics, electrodynamics, optics and modern physics fundamentals.",
+      "accent": "#0369a1"
+    },
+    {
+      "id": "jee-chemistry",
+      "name": "JEE Main Chemistry",
+      "category": "Engineering",
+      "description": "Physical, organic and inorganic chemistry concepts and calculations.",
+      "accent": "#0f766e"
+    },
+    {
+      "id": "jee-math",
+      "name": "JEE Main Mathematics",
+      "category": "Engineering",
+      "description": "Calculus, algebra, coordinate geometry and vectors.",
+      "accent": "#c2410c"
+    },
+    {
+      "id": "neet-biology",
+      "name": "NEET Biology",
+      "category": "Medical",
+      "description": "Cell biology, human physiology, genetics and ecology.",
+      "accent": "#15803d"
+    },
+    {
+      "id": "neet-chemistry",
+      "name": "NEET Chemistry",
+      "category": "Medical",
+      "description": "NCERT-focused chemistry for medical entrance preparation.",
+      "accent": "#be123c"
+    },
+    {
+      "id": "upsc-polity",
+      "name": "UPSC Polity",
+      "category": "Civil Services",
+      "description": "Constitution, Parliament, judiciary and governance in India.",
+      "accent": "#92400e"
+    },
+    {
+      "id": "upsc-geography",
+      "name": "UPSC Geography",
+      "category": "Civil Services",
+      "description": "Physical geography, climate, resources and Indian geography.",
+      "accent": "#1d4ed8"
+    },
+    {
+      "id": "gate-cs",
+      "name": "GATE Computer Science",
+      "category": "Engineering",
+      "description": "Algorithms, data structures, operating systems and databases.",
+      "accent": "#4338ca"
+    },
+    {
+      "id": "cbse-science",
+      "name": "CBSE Class 10 Science",
+      "category": "School",
+      "description": "Physics, chemistry and biology essentials for board exams.",
+      "accent": "#a21caf"
+    },
+    {
+      "id": "aws-cloud",
+      "name": "AWS Cloud Practitioner",
+      "category": "Professional",
+      "description": "Cloud concepts, core AWS services, security and billing.",
+      "accent": "#b91c1c"
+    },
+    {
+      "id": "ap-physics",
+      "name": "AP Physics 1",
+      "category": "Science",
+      "description": "Kinematics, forces, energy and circuits reasoning.",
+      "accent": "#1f6feb"
+    },
+    {
+      "id": "ap-chemistry",
+      "name": "AP Chemistry",
+      "category": "Science",
+      "description": "Atomic structure, reactions, gases and equilibrium.",
+      "accent": "#8b5cf6"
+    },
+    {
+      "id": "ap-biology",
+      "name": "AP Biology",
+      "category": "Science",
+      "description": "Cells, genetics, evolution and biological systems.",
+      "accent": "#0f8a5f"
+    },
+    {
+      "id": "ap-calculus",
+      "name": "AP Calculus AB",
+      "category": "Mathematics",
+      "description": "Limits, derivatives, integrals and core techniques.",
+      "accent": "#c2410c"
+    },
+    {
+      "id": "world-history",
+      "name": "World History",
+      "category": "Humanities",
+      "description": "Major turning points across global civilizations.",
+      "accent": "#7c3aed"
+    },
+    {
+      "id": "us-history",
+      "name": "US History",
+      "category": "Humanities",
+      "description": "Founding documents, constitutional development and modern America.",
+      "accent": "#b91c1c"
+    },
+    {
+      "id": "ap-cs",
+      "name": "AP Computer Science A",
+      "category": "Technology",
+      "description": "Programming logic, data structures and binary concepts.",
+      "accent": "#0e7490"
+    },
+    {
+      "id": "data-sql",
+      "name": "SQL & Data Skills",
+      "category": "Technology",
+      "description": "Querying, joins, aggregation and database design.",
+      "accent": "#475569"
+    }
+  ],
+  "questions": [
+    {
+      "id": "sat-math-1",
+      "examId": "sat-math",
+      "topic": "Algebra",
+      "difficulty": 1,
+      "prompt": "If 3x + 5 = 20, what is the value of 6x + 5?",
+      "options": [
+        "20",
+        "25",
+        "35",
+        "40"
+      ],
+      "answer": 2,
+      "explanation": "Subtract 5 to get 3x = 15, so x = 5. Then 6(5) + 5 = 35.",
+      "hint": "Solve for x first, or notice that 6x is twice 3x.",
+      "tags": [
+        "linear-equations"
+      ]
+    },
+    {
+      "id": "sat-math-2",
+      "examId": "sat-math",
+      "topic": "Algebra",
+      "difficulty": 2,
+      "prompt": "The system y = 2x + 1 and y = -x + 7 has a solution (x, y). What is x?",
+      "options": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "answer": 1,
+      "explanation": "Set the expressions equal: 2x + 1 = -x + 7, so 3x = 6 and x = 2.",
+      "hint": "Substitute the first equation into the second.",
+      "tags": [
+        "systems"
+      ]
+    },
+    {
+      "id": "sat-math-3",
+      "examId": "sat-math",
+      "topic": "Algebra",
+      "difficulty": 2,
+      "prompt": "For which value of k does x^2 + kx + 9 have exactly one real root?",
+      "options": [
+        "3",
+        "6",
+        "9",
+        "12"
+      ],
+      "answer": 1,
+      "explanation": "A quadratic has one real root when its discriminant b^2 - 4ac is zero: k^2 - 36 = 0. Since k can be 6 or -6, 6 is the listed answer.",
+      "hint": "Set the discriminant equal to zero.",
+      "tags": [
+        "quadratics"
+      ]
+    },
+    {
+      "id": "sat-math-4",
+      "examId": "sat-math",
+      "topic": "Geometry",
+      "difficulty": 1,
+      "prompt": "A circle has radius 6. What is its area?",
+      "options": [
+        "12π",
+        "24π",
+        "36π",
+        "72π"
+      ],
+      "answer": 2,
+      "explanation": "Area = πr^2 = π(6^2) = 36π.",
+      "hint": "Use A = πr².",
+      "tags": [
+        "circles"
+      ]
+    },
+    {
+      "id": "sat-math-5",
+      "examId": "sat-math",
+      "topic": "Data Analysis",
+      "difficulty": 2,
+      "prompt": "The mean of 4 numbers is 12. If a fifth number 17 is added, what is the new mean?",
+      "options": [
+        "12.5",
+        "13",
+        "14",
+        "15"
+      ],
+      "answer": 1,
+      "explanation": "The original sum is 4 × 12 = 48. The new sum is 48 + 17 = 65 over 5 numbers, giving 13.",
+      "hint": "Find the total sum first.",
+      "tags": [
+        "statistics"
+      ]
+    },
+    {
+      "id": "sat-reading-1",
+      "examId": "sat-reading",
+      "topic": "Grammar",
+      "difficulty": 1,
+      "prompt": "Which choice completes the sentence correctly? The collection of rare coins ___ displayed in the museum.",
+      "options": [
+        "are",
+        "is",
+        "were",
+        "have been"
+      ],
+      "answer": 1,
+      "explanation": "The subject is the singular noun collection, not coins, so the singular verb is is.",
+      "hint": "Ignore the prepositional phrase of rare coins.",
+      "tags": [
+        "subject-verb"
+      ]
+    },
+    {
+      "id": "sat-reading-2",
+      "examId": "sat-reading",
+      "topic": "Vocabulary",
+      "difficulty": 2,
+      "prompt": "In the sentence 'Her terse reply ended the conversation quickly,' terse most nearly means:",
+      "options": [
+        "polite",
+        "brief",
+        "confusing",
+        "angry"
+      ],
+      "answer": 1,
+      "explanation": "Terse means using few words or being abrupt and brief, which matches the clue that the reply ended the conversation quickly.",
+      "hint": "Use the context clue about the conversation ending quickly.",
+      "tags": [
+        "context"
+      ]
+    },
+    {
+      "id": "sat-reading-3",
+      "examId": "sat-reading",
+      "topic": "Grammar",
+      "difficulty": 2,
+      "prompt": "Choose the correct sentence.",
+      "options": [
+        "Each of the students have a notebook.",
+        "Each of the students has a notebook.",
+        "Each of the student have a notebook.",
+        "Each of the students are having a notebook."
+      ],
+      "answer": 1,
+      "explanation": "Each is singular and takes the singular verb has.",
+      "hint": "Each is the grammatical subject.",
+      "tags": [
+        "agreement"
+      ]
+    },
+    {
+      "id": "sat-reading-4",
+      "examId": "sat-reading",
+      "topic": "Reading",
+      "difficulty": 2,
+      "prompt": "An author writes that a policy was 'a costly experiment.' Which statement best captures the author's attitude?",
+      "options": [
+        "The author supports the policy without reservation.",
+        "The author is neutral and gives no opinion.",
+        "The author is skeptical of the policy's value.",
+        "The author believes the policy was inexpensive."
+      ],
+      "answer": 2,
+      "explanation": "Calling the policy a costly experiment signals skepticism about its value and results.",
+      "hint": "Focus on the connotation of costly experiment.",
+      "tags": [
+        "tone"
+      ]
+    },
+    {
+      "id": "sat-reading-5",
+      "examId": "sat-reading",
+      "topic": "Vocabulary",
+      "difficulty": 3,
+      "prompt": "Which word is closest in meaning to 'ubiquitous'?",
+      "options": [
+        "rare",
+        "everywhere",
+        "ancient",
+        "fragile"
+      ],
+      "answer": 1,
+      "explanation": "Ubiquitous means present or found everywhere.",
+      "hint": "Think of smartphones being found almost everywhere.",
+      "tags": [
+        "vocabulary"
+      ]
+    },
+    {
+      "id": "act-math-1",
+      "examId": "act-math",
+      "topic": "Algebra",
+      "difficulty": 1,
+      "prompt": "If 5(x - 2) = 30, what is x?",
+      "options": [
+        "4",
+        "6",
+        "8",
+        "10"
+      ],
+      "answer": 2,
+      "explanation": "Divide by 5: x - 2 = 6, so x = 8.",
+      "hint": "Divide both sides by 5 first.",
+      "tags": [
+        "linear"
+      ]
+    },
+    {
+      "id": "act-math-2",
+      "examId": "act-math",
+      "topic": "Geometry",
+      "difficulty": 2,
+      "prompt": "A right triangle has legs 6 and 8. What is the length of the hypotenuse?",
+      "options": [
+        "9",
+        "10",
+        "12",
+        "14"
+      ],
+      "answer": 1,
+      "explanation": "Using the Pythagorean theorem: 6² + 8² = 36 + 64 = 100, so the hypotenuse is 10.",
+      "hint": "Use a² + b² = c².",
+      "tags": [
+        "pythagorean"
+      ]
+    },
+    {
+      "id": "act-math-3",
+      "examId": "act-math",
+      "topic": "Trigonometry",
+      "difficulty": 2,
+      "prompt": "In a right triangle, if sin θ = 3/5, what is cos θ for acute θ?",
+      "options": [
+        "3/4",
+        "4/5",
+        "5/4",
+        "5/3"
+      ],
+      "answer": 1,
+      "explanation": "For an acute angle, cos θ = √(1 - sin²θ) = √(1 - 9/25) = √(16/25) = 4/5.",
+      "hint": "Use the identity sin²θ + cos²θ = 1.",
+      "tags": [
+        "identities"
+      ]
+    },
+    {
+      "id": "act-math-4",
+      "examId": "act-math",
+      "topic": "Algebra",
+      "difficulty": 2,
+      "prompt": "What is the slope of the line passing through (2, 3) and (6, 11)?",
+      "options": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "answer": 1,
+      "explanation": "Slope = (11 - 3) / (6 - 2) = 8 / 4 = 2.",
+      "hint": "Use rise over run.",
+      "tags": [
+        "slope"
+      ]
+    },
+    {
+      "id": "act-math-5",
+      "examId": "act-math",
+      "topic": "Data Analysis",
+      "difficulty": 1,
+      "prompt": "A shirt costs $40 and is discounted by 25%. What is the sale price?",
+      "options": [
+        "$25",
+        "$30",
+        "$32",
+        "$35"
+      ],
+      "answer": 1,
+      "explanation": "25% of $40 is $10, so the sale price is $40 - $10 = $30.",
+      "hint": "Subtract one quarter of the original price.",
+      "tags": [
+        "percent"
+      ]
+    },
+    {
+      "id": "gre-quant-1",
+      "examId": "gre-quant",
+      "topic": "Arithmetic",
+      "difficulty": 1,
+      "prompt": "What is the least common multiple of 12 and 18?",
+      "options": [
+        "24",
+        "36",
+        "48",
+        "72"
+      ],
+      "answer": 1,
+      "explanation": "Prime factors: 12 = 2² × 3 and 18 = 2 × 3². The LCM is 2² × 3² = 36.",
+      "hint": "Take the highest power of each prime factor.",
+      "tags": [
+        "number-theory"
+      ]
+    },
+    {
+      "id": "gre-quant-2",
+      "examId": "gre-quant",
+      "topic": "Algebra",
+      "difficulty": 2,
+      "prompt": "If x² - 5x + 6 = 0, what is the sum of the possible values of x?",
+      "options": [
+        "1",
+        "5",
+        "6",
+        "11"
+      ],
+      "answer": 1,
+      "explanation": "The roots are 2 and 3, whose sum is 5. Equivalently, the sum of roots is -b/a = 5.",
+      "hint": "Factor the quadratic or use Vieta's formulas.",
+      "tags": [
+        "quadratics"
+      ]
+    },
+    {
+      "id": "gre-quant-3",
+      "examId": "gre-quant",
+      "topic": "Arithmetic",
+      "difficulty": 2,
+      "prompt": "A jar contains 3 red and 5 blue marbles. If one marble is drawn at random, what is the probability it is red?",
+      "options": [
+        "3/8",
+        "3/5",
+        "5/8",
+        "1/3"
+      ],
+      "answer": 0,
+      "explanation": "There are 3 red marbles out of 8 total, so the probability is 3/8.",
+      "hint": "Divide favorable outcomes by total outcomes.",
+      "tags": [
+        "probability"
+      ]
+    },
+    {
+      "id": "gre-quant-4",
+      "examId": "gre-quant",
+      "topic": "Data Interpretation",
+      "difficulty": 2,
+      "prompt": "A dataset has values 4, 7, 7, 9, 13. What is the median?",
+      "options": [
+        "7",
+        "8",
+        "9",
+        "10"
+      ],
+      "answer": 0,
+      "explanation": "The values are already ordered; the middle value is 7.",
+      "hint": "Find the middle value of the ordered list.",
+      "tags": [
+        "statistics"
+      ]
+    },
+    {
+      "id": "gre-quant-5",
+      "examId": "gre-quant",
+      "topic": "Algebra",
+      "difficulty": 3,
+      "prompt": "If f(x) = 2x + 3, what is f(f(2))?",
+      "options": [
+        "10",
+        "13",
+        "17",
+        "21"
+      ],
+      "answer": 2,
+      "explanation": "First f(2) = 2(2) + 3 = 7. Then f(7) = 2(7) + 3 = 17.",
+      "hint": "Evaluate the inner function first.",
+      "tags": [
+        "functions"
+      ]
+    },
+    {
+      "id": "gre-verbal-1",
+      "examId": "gre-verbal",
+      "topic": "Vocabulary",
+      "difficulty": 2,
+      "prompt": "Choose the word that best completes the sentence: The scientist's findings were initially met with ___ , but later experiments confirmed her claims.",
+      "options": [
+        "skepticism",
+        "enthusiasm",
+        "indifference",
+        "celebration"
+      ],
+      "answer": 0,
+      "explanation": "The contrast word 'but' signals initial doubt that later turned into confirmation, so skepticism fits.",
+      "hint": "Look for the contrast signaled by but.",
+      "tags": [
+        "text-completion"
+      ]
+    },
+    {
+      "id": "gre-verbal-2",
+      "examId": "gre-verbal",
+      "topic": "Vocabulary",
+      "difficulty": 2,
+      "prompt": "Which word is most nearly opposite in meaning to 'pragmatic'?",
+      "options": [
+        "practical",
+        "idealistic",
+        "realistic",
+        "sensible"
+      ],
+      "answer": 1,
+      "explanation": "Pragmatic means practical and realistic; idealistic is the closest opposite.",
+      "hint": "Think about dealing with things practically versus in theory.",
+      "tags": [
+        "antonyms"
+      ]
+    },
+    {
+      "id": "gre-verbal-3",
+      "examId": "gre-verbal",
+      "topic": "Reading",
+      "difficulty": 2,
+      "prompt": "A passage argues that urban trees reduce summer energy costs. Which finding would most weaken this argument?",
+      "options": [
+        "Trees provide shade on hot days.",
+        "A study finds buildings near trees use more electricity in summer.",
+        "Cities invest in tree planting programs.",
+        "Trees improve air quality in neighborhoods."
+      ],
+      "answer": 1,
+      "explanation": "If buildings near trees use more electricity in summer, that directly contradicts the claim that trees reduce summer energy costs.",
+      "hint": "Identify evidence that works against the stated claim.",
+      "tags": [
+        "weaken"
+      ]
+    },
+    {
+      "id": "gre-verbal-4",
+      "examId": "gre-verbal",
+      "topic": "Vocabulary",
+      "difficulty": 1,
+      "prompt": "In the sentence 'The novel's plot was convoluted,' convoluted most nearly means:",
+      "options": [
+        "simple",
+        "complicated",
+        "predictable",
+        "humorous"
+      ],
+      "answer": 1,
+      "explanation": "Convoluted means extremely complex or difficult to follow.",
+      "hint": "Think of a tangled storyline.",
+      "tags": [
+        "context"
+      ]
+    },
+    {
+      "id": "gre-verbal-5",
+      "examId": "gre-verbal",
+      "topic": "Reading",
+      "difficulty": 2,
+      "prompt": "The author mentions a 'double-edged sword' primarily to suggest that the technology:",
+      "options": [
+        "has only negative effects",
+        "is too expensive to use",
+        "brings both benefits and risks",
+        "is impossible to understand"
+      ],
+      "answer": 2,
+      "explanation": "A double-edged sword indicates that something has both positive and negative consequences.",
+      "hint": "Consider the literal image of a blade with two edges.",
+      "tags": [
+        "inference"
+      ]
+    },
+    {
+      "id": "lsat-logic-1",
+      "examId": "lsat-logic",
+      "topic": "Assumptions",
+      "difficulty": 2,
+      "prompt": "All students who study daily pass the exam. Maria passed the exam. Which conclusion must be true?",
+      "options": [
+        "Maria studied daily.",
+        "Maria did not study daily.",
+        "Some students who study daily pass the exam.",
+        "Only students who study daily pass the exam."
+      ],
+      "answer": 2,
+      "explanation": "The premise says all daily studiers pass, implying at least some do, assuming students exist. Passing does not prove Maria studied daily, because the conditional is not biconditional.",
+      "hint": "Be careful not to reverse the conditional.",
+      "tags": [
+        "formal-logic"
+      ]
+    },
+    {
+      "id": "lsat-logic-2",
+      "examId": "lsat-logic",
+      "topic": "Flaws",
+      "difficulty": 2,
+      "prompt": "A mayor argues: 'Crime rose after we hired more police, so more police cause crime.' What is the flaw?",
+      "options": [
+        "It relies on a false dilemma.",
+        "It mistakes correlation for causation.",
+        "It attacks the person instead of the argument.",
+        "It uses an appeal to authority."
+      ],
+      "answer": 1,
+      "explanation": "The argument assumes that because two events occurred together, one caused the other, which is a correlation-causation error.",
+      "hint": "Look at the relationship the argument claims between two events.",
+      "tags": [
+        "causation"
+      ]
+    },
+    {
+      "id": "lsat-logic-3",
+      "examId": "lsat-logic",
+      "topic": "Inference",
+      "difficulty": 3,
+      "prompt": "If the library is open, the lights are on. The lights are not on. What follows?",
+      "options": [
+        "The library is open.",
+        "The library is not open.",
+        "The library may or may not be open.",
+        "The lights are broken."
+      ],
+      "answer": 1,
+      "explanation": "By modus tollens, if open implies lights on and lights are off, then the library is not open.",
+      "hint": "Use the contrapositive.",
+      "tags": [
+        "formal-logic"
+      ]
+    },
+    {
+      "id": "lsat-logic-4",
+      "examId": "lsat-logic",
+      "topic": "Strengthen",
+      "difficulty": 2,
+      "prompt": "A company claims its new training program improves productivity. Which evidence would most strengthen that claim?",
+      "options": [
+        "Employees enjoyed the training.",
+        "Productivity rose among trained employees while remaining unchanged among untrained employees.",
+        "The training was expensive.",
+        "The company plans to expand the program."
+      ],
+      "answer": 1,
+      "explanation": "Comparing trained and untrained employees isolates the effect of the training and supports the causal claim.",
+      "hint": "Look for a comparison that controls for other factors.",
+      "tags": [
+        "strengthen"
+      ]
+    },
+    {
+      "id": "lsat-logic-5",
+      "examId": "lsat-logic",
+      "topic": "Inference",
+      "difficulty": 2,
+      "prompt": "Some artists are musicians. All musicians practice daily. What can be concluded?",
+      "options": [
+        "All artists practice daily.",
+        "Some artists practice daily.",
+        "No artists are musicians.",
+        "All musicians are artists."
+      ],
+      "answer": 1,
+      "explanation": "Since at least some artists are musicians and all musicians practice daily, at least some artists practice daily.",
+      "hint": "Combine the two statements using the overlapping group.",
+      "tags": [
+        "syllogism"
+      ]
+    },
+    {
+      "id": "jee-physics-1",
+      "examId": "jee-physics",
+      "topic": "Mechanics",
+      "difficulty": 1,
+      "prompt": "A body moves with constant velocity. What is the net force acting on it?",
+      "options": [
+        "Zero",
+        "Constant but nonzero",
+        "Increasing",
+        "Equal to its weight"
+      ],
+      "answer": 0,
+      "explanation": "By Newton's first law, constant velocity means zero acceleration, so the net force is zero.",
+      "hint": "Recall F = ma and what constant velocity means for acceleration.",
+      "tags": [
+        "newton-laws"
+      ]
+    },
+    {
+      "id": "jee-physics-2",
+      "examId": "jee-physics",
+      "topic": "Electrostatics",
+      "difficulty": 2,
+      "prompt": "The electric potential at a distance r from a point charge q is proportional to:",
+      "options": [
+        "1/r",
+        "1/r²",
+        "r",
+        "r²"
+      ],
+      "answer": 0,
+      "explanation": "V = kq/r, so potential is inversely proportional to distance.",
+      "hint": "Compare potential with electric field.",
+      "tags": [
+        "potential"
+      ]
+    },
+    {
+      "id": "jee-physics-3",
+      "examId": "jee-physics",
+      "topic": "Optics",
+      "difficulty": 2,
+      "prompt": "A convex lens has focal length 10 cm. Where is the image of an object placed 20 cm from the lens?",
+      "options": [
+        "At the lens",
+        "At 10 cm on the same side",
+        "At 20 cm on the other side",
+        "At infinity"
+      ],
+      "answer": 2,
+      "explanation": "Using 1/f = 1/v - 1/u with u = -20 cm: 1/10 = 1/v + 1/20, so 1/v = 1/20 and v = 20 cm on the other side.",
+      "hint": "Apply the thin lens equation with proper signs.",
+      "tags": [
+        "lenses"
+      ]
+    },
+    {
+      "id": "jee-physics-4",
+      "examId": "jee-physics",
+      "topic": "Modern Physics",
+      "difficulty": 2,
+      "prompt": "The photoelectric effect demonstrates that light:",
+      "options": [
+        "is a continuous wave",
+        "behaves as discrete quanta",
+        "cannot eject electrons",
+        "travels slower in vacuum"
+      ],
+      "answer": 1,
+      "explanation": "The photoelectric effect shows that light energy is delivered in discrete packets called photons.",
+      "hint": "Think about work function and threshold frequency.",
+      "tags": [
+        "photons"
+      ]
+    },
+    {
+      "id": "jee-physics-5",
+      "examId": "jee-physics",
+      "topic": "Mechanics",
+      "difficulty": 2,
+      "prompt": "A ball is dropped from rest. Ignoring air resistance, what is its speed after 3 s? (g = 10 m/s²)",
+      "options": [
+        "10 m/s",
+        "20 m/s",
+        "30 m/s",
+        "45 m/s"
+      ],
+      "answer": 2,
+      "explanation": "v = u + gt = 0 + 10 × 3 = 30 m/s.",
+      "hint": "Use the first equation of motion.",
+      "tags": [
+        "kinematics"
+      ]
+    },
+    {
+      "id": "jee-chemistry-1",
+      "examId": "jee-chemistry",
+      "topic": "Atomic Structure",
+      "difficulty": 1,
+      "prompt": "How many electrons does a neutral carbon atom have in its valence shell?",
+      "options": [
+        "2",
+        "4",
+        "6",
+        "8"
+      ],
+      "answer": 1,
+      "explanation": "Carbon has atomic number 6 with configuration 1s² 2s² 2p², giving 4 valence electrons.",
+      "hint": "Look at group 14 or electron configuration.",
+      "tags": [
+        "periodic-table"
+      ]
+    },
+    {
+      "id": "jee-chemistry-2",
+      "examId": "jee-chemistry",
+      "topic": "Chemical Bonding",
+      "difficulty": 2,
+      "prompt": "Which molecule has a trigonal planar geometry?",
+      "options": [
+        "NH3",
+        "H2O",
+        "BF3",
+        "CH4"
+      ],
+      "answer": 2,
+      "explanation": "BF3 has three bonding pairs and no lone pairs on boron, giving trigonal planar geometry.",
+      "hint": "Count electron domains around the central atom.",
+      "tags": [
+        "vsepr"
+      ]
+    },
+    {
+      "id": "jee-chemistry-3",
+      "examId": "jee-chemistry",
+      "topic": "Equilibrium",
+      "difficulty": 2,
+      "prompt": "For an exothermic reaction at equilibrium, increasing temperature will:",
+      "options": [
+        "shift equilibrium toward products",
+        "shift equilibrium toward reactants",
+        "have no effect",
+        "increase the equilibrium constant"
+      ],
+      "answer": 1,
+      "explanation": "By Le Chatelier's principle, added heat favors the endothermic direction, which is the reverse reaction for an exothermic process.",
+      "hint": "Consider which direction absorbs heat.",
+      "tags": [
+        "le-chatelier"
+      ]
+    },
+    {
+      "id": "jee-chemistry-4",
+      "examId": "jee-chemistry",
+      "topic": "Organic Chemistry",
+      "difficulty": 2,
+      "prompt": "Which functional group is present in ethanol?",
+      "options": [
+        "Aldehyde",
+        "Alcohol",
+        "Carboxylic acid",
+        "Ester"
+      ],
+      "answer": 1,
+      "explanation": "Ethanol contains the -OH group attached to a carbon, making it an alcohol.",
+      "hint": "Ethanol is C2H5OH.",
+      "tags": [
+        "functional-groups"
+      ]
+    },
+    {
+      "id": "jee-chemistry-5",
+      "examId": "jee-chemistry",
+      "topic": "Thermodynamics",
+      "difficulty": 2,
+      "prompt": "For an isothermal reversible expansion of an ideal gas, which quantity is zero?",
+      "options": [
+        "Change in internal energy",
+        "Work done",
+        "Heat absorbed",
+        "Entropy change"
+      ],
+      "answer": 0,
+      "explanation": "For an ideal gas, internal energy depends only on temperature; at constant temperature, ΔU = 0.",
+      "hint": "What does internal energy depend on for an ideal gas?",
+      "tags": [
+        "first-law"
+      ]
+    },
+    {
+      "id": "jee-math-1",
+      "examId": "jee-math",
+      "topic": "Calculus",
+      "difficulty": 1,
+      "prompt": "What is the derivative of x² with respect to x?",
+      "options": [
+        "x",
+        "2x",
+        "x²/2",
+        "2"
+      ],
+      "answer": 1,
+      "explanation": "By the power rule, d/dx(x²) = 2x.",
+      "hint": "Use d/dx(x^n) = nx^(n-1).",
+      "tags": [
+        "derivatives"
+      ]
+    },
+    {
+      "id": "jee-math-2",
+      "examId": "jee-math",
+      "topic": "Calculus",
+      "difficulty": 2,
+      "prompt": "What is the value of ∫ from 0 to 1 of 2x dx?",
+      "options": [
+        "0",
+        "1/2",
+        "1",
+        "2"
+      ],
+      "answer": 2,
+      "explanation": "The antiderivative is x², evaluated from 0 to 1 gives 1² - 0² = 1.",
+      "hint": "Integrate term by term.",
+      "tags": [
+        "integrals"
+      ]
+    },
+    {
+      "id": "jee-math-3",
+      "examId": "jee-math",
+      "topic": "Coordinate Geometry",
+      "difficulty": 1,
+      "prompt": "What is the distance between (0, 0) and (3, 4)?",
+      "options": [
+        "3",
+        "4",
+        "5",
+        "7"
+      ],
+      "answer": 2,
+      "explanation": "Distance = √(3² + 4²) = √25 = 5.",
+      "hint": "Use the distance formula.",
+      "tags": [
+        "distance"
+      ]
+    },
+    {
+      "id": "jee-math-4",
+      "examId": "jee-math",
+      "topic": "Algebra",
+      "difficulty": 2,
+      "prompt": "If the roots of x² - 7x + 10 = 0 are a and b, what is a + b?",
+      "options": [
+        "-7",
+        "7",
+        "10",
+        "-10"
+      ],
+      "answer": 1,
+      "explanation": "By Vieta's formulas, the sum of roots is -b/a = 7/1 = 7.",
+      "hint": "Use the coefficient of x with a sign change.",
+      "tags": [
+        "quadratics"
+      ]
+    },
+    {
+      "id": "jee-math-5",
+      "examId": "jee-math",
+      "topic": "Vectors",
+      "difficulty": 2,
+      "prompt": "If vectors a = (1, 2) and b = (3, -1), what is the dot product a · b?",
+      "options": [
+        "1",
+        "2",
+        "5",
+        "-1"
+      ],
+      "answer": 0,
+      "explanation": "The dot product is 1 × 3 + 2 × (-1) = 3 - 2 = 1.",
+      "hint": "Multiply matching components and add.",
+      "tags": [
+        "vectors"
+      ]
+    },
+    {
+      "id": "neet-biology-1",
+      "examId": "neet-biology",
+      "topic": "Cell Biology",
+      "difficulty": 1,
+      "prompt": "Which organelle is known as the powerhouse of the cell?",
+      "options": [
+        "Ribosome",
+        "Mitochondria",
+        "Golgi apparatus",
+        "Lysosome"
+      ],
+      "answer": 1,
+      "explanation": "Mitochondria carry out aerobic respiration and produce most of the cell's ATP.",
+      "hint": "Think about cellular respiration and ATP production.",
+      "tags": [
+        "organelles"
+      ]
+    },
+    {
+      "id": "neet-biology-2",
+      "examId": "neet-biology",
+      "topic": "Genetics",
+      "difficulty": 2,
+      "prompt": "In a cross between two heterozygous pea plants (Tt × Tt), what fraction of offspring show the recessive phenotype?",
+      "options": [
+        "1/4",
+        "1/2",
+        "3/4",
+        "0"
+      ],
+      "answer": 0,
+      "explanation": "The genotypic ratio is 1 TT : 2 Tt : 1 tt, so 1/4 of offspring are tt and show the recessive phenotype.",
+      "hint": "Draw a Punnett square.",
+      "tags": [
+        "mendelian"
+      ]
+    },
+    {
+      "id": "neet-biology-3",
+      "examId": "neet-biology",
+      "topic": "Human Physiology",
+      "difficulty": 2,
+      "prompt": "Which blood cells are primarily involved in oxygen transport?",
+      "options": [
+        "Platelets",
+        "White blood cells",
+        "Red blood cells",
+        "Plasma cells"
+      ],
+      "answer": 2,
+      "explanation": "Red blood cells contain hemoglobin, which binds and transports oxygen.",
+      "hint": "Think about hemoglobin.",
+      "tags": [
+        "circulation"
+      ]
+    },
+    {
+      "id": "neet-biology-4",
+      "examId": "neet-biology",
+      "topic": "Ecology",
+      "difficulty": 2,
+      "prompt": "The flow of energy through an ecosystem is best described as:",
+      "options": [
+        "cyclic and conserved",
+        "unidirectional and decreasing",
+        "random and increasing",
+        "limited to producers"
+      ],
+      "answer": 1,
+      "explanation": "Energy flows in one direction through trophic levels and decreases at each transfer due to heat losses and metabolism.",
+      "hint": "Apply the 10% law of energy transfer.",
+      "tags": [
+        "energy-flow"
+      ]
+    },
+    {
+      "id": "neet-biology-5",
+      "examId": "neet-biology",
+      "topic": "Cell Biology",
+      "difficulty": 1,
+      "prompt": "Which structure controls the movement of substances into and out of a cell?",
+      "options": [
+        "Cell wall",
+        "Cell membrane",
+        "Nucleus",
+        "Vacuole"
+      ],
+      "answer": 1,
+      "explanation": "The cell membrane is selectively permeable and regulates transport in and out of the cell.",
+      "hint": "Think of the selectively permeable barrier.",
+      "tags": [
+        "membrane"
+      ]
+    },
+    {
+      "id": "neet-chemistry-1",
+      "examId": "neet-chemistry",
+      "topic": "Mole Concept",
+      "difficulty": 1,
+      "prompt": "How many moles are present in 18 g of water? (H2O molar mass = 18 g/mol)",
+      "options": [
+        "0.5",
+        "1",
+        "2",
+        "18"
+      ],
+      "answer": 1,
+      "explanation": "Moles = mass / molar mass = 18 / 18 = 1 mol.",
+      "hint": "Divide mass by molar mass.",
+      "tags": [
+        "stoichiometry"
+      ]
+    },
+    {
+      "id": "neet-chemistry-2",
+      "examId": "neet-chemistry",
+      "topic": "Solutions",
+      "difficulty": 2,
+      "prompt": "The pH of a neutral aqueous solution at 25°C is:",
+      "options": [
+        "0",
+        "7",
+        "14",
+        "1"
+      ],
+      "answer": 1,
+      "explanation": "At 25°C, neutral water has [H+] = 10^-7 M, so pH = 7.",
+      "hint": "Recall the pH of pure water at room temperature.",
+      "tags": [
+        "acids-bases"
+      ]
+    },
+    {
+      "id": "neet-chemistry-3",
+      "examId": "neet-chemistry",
+      "topic": "Organic Chemistry",
+      "difficulty": 2,
+      "prompt": "Which of the following is the simplest alkene?",
+      "options": [
+        "Methane",
+        "Ethene",
+        "Ethyne",
+        "Ethanol"
+      ],
+      "answer": 1,
+      "explanation": "Ethene (C2H4) contains a carbon-carbon double bond and is the simplest alkene.",
+      "hint": "Alkenes contain a C=C double bond.",
+      "tags": [
+        "hydrocarbons"
+      ]
+    },
+    {
+      "id": "neet-chemistry-4",
+      "examId": "neet-chemistry",
+      "topic": "Periodic Table",
+      "difficulty": 2,
+      "prompt": "Which element is most electronegative?",
+      "options": [
+        "Oxygen",
+        "Fluorine",
+        "Chlorine",
+        "Nitrogen"
+      ],
+      "answer": 1,
+      "explanation": "Fluorine is the most electronegative element on the Pauling scale.",
+      "hint": "Look at the top right of the periodic table.",
+      "tags": [
+        "periodicity"
+      ]
+    },
+    {
+      "id": "neet-chemistry-5",
+      "examId": "neet-chemistry",
+      "topic": "Thermodynamics",
+      "difficulty": 2,
+      "prompt": "A spontaneous reaction at constant temperature and pressure generally has:",
+      "options": [
+        "ΔG > 0",
+        "ΔG < 0",
+        "ΔG = 0 always",
+        "ΔH > 0 always"
+      ],
+      "answer": 1,
+      "explanation": "A negative Gibbs free energy change indicates a thermodynamically spontaneous process at constant T and P.",
+      "hint": "Recall the sign of ΔG for spontaneity.",
+      "tags": [
+        "gibbs"
+      ]
+    },
+    {
+      "id": "upsc-polity-1",
+      "examId": "upsc-polity",
+      "topic": "Constitution",
+      "difficulty": 1,
+      "prompt": "Who is the custodian of the Constitution of India?",
+      "options": [
+        "President",
+        "Prime Minister",
+        "Supreme Court",
+        "Parliament"
+      ],
+      "answer": 2,
+      "explanation": "The Supreme Court is regarded as the guardian and custodian of the Constitution.",
+      "hint": "Think about the institution with power of judicial review.",
+      "tags": [
+        "judiciary"
+      ]
+    },
+    {
+      "id": "upsc-polity-2",
+      "examId": "upsc-polity",
+      "topic": "Parliament",
+      "difficulty": 2,
+      "prompt": "A Money Bill can be introduced only in:",
+      "options": [
+        "Rajya Sabha",
+        "Lok Sabha",
+        "Either House",
+        "Joint sitting"
+      ],
+      "answer": 1,
+      "explanation": "Under Article 110, a Money Bill can be introduced only in the Lok Sabha, on the recommendation of the President.",
+      "hint": "Which House has the final say on money matters?",
+      "tags": [
+        "money-bill"
+      ]
+    },
+    {
+      "id": "upsc-polity-3",
+      "examId": "upsc-polity",
+      "topic": "Fundamental Rights",
+      "difficulty": 2,
+      "prompt": "Which Article of the Indian Constitution guarantees the right to equality before the law?",
+      "options": [
+        "Article 14",
+        "Article 19",
+        "Article 21",
+        "Article 32"
+      ],
+      "answer": 0,
+      "explanation": "Article 14 guarantees equality before the law and equal protection of the laws.",
+      "hint": "It is one of the earliest articles in Part III.",
+      "tags": [
+        "articles"
+      ]
+    },
+    {
+      "id": "upsc-polity-4",
+      "examId": "upsc-polity",
+      "topic": "Federalism",
+      "difficulty": 2,
+      "prompt": "The concept of 'cooperative federalism' in India refers to:",
+      "options": [
+        "Complete separation of powers between Centre and States",
+        "Cooperation between Centre and States in governance",
+        "Only State governments exercising power",
+        "Dissolution of State legislatures"
+      ],
+      "answer": 1,
+      "explanation": "Cooperative federalism emphasizes collaboration and coordination between the Union and the States in policy and administration.",
+      "hint": "Think of Centre-State partnership.",
+      "tags": [
+        "federalism"
+      ]
+    },
+    {
+      "id": "upsc-polity-5",
+      "examId": "upsc-polity",
+      "topic": "Judiciary",
+      "difficulty": 2,
+      "prompt": "The power of judicial review in India is primarily derived from:",
+      "options": [
+        "Article 32 only",
+        "Various constitutional provisions and the basic structure doctrine",
+        "The President's ordinance power",
+        "Parliamentary convention"
+      ],
+      "answer": 1,
+      "explanation": "Judicial review is supported by Articles 13, 32, 226 and other provisions, and reinforced by the basic structure doctrine.",
+      "hint": "Consider Articles 13 and 226.",
+      "tags": [
+        "judicial-review"
+      ]
+    },
+    {
+      "id": "upsc-geography-1",
+      "examId": "upsc-geography",
+      "topic": "Physical Geography",
+      "difficulty": 1,
+      "prompt": "Which layer of the atmosphere contains the ozone layer?",
+      "options": [
+        "Troposphere",
+        "Stratosphere",
+        "Mesosphere",
+        "Thermosphere"
+      ],
+      "answer": 1,
+      "explanation": "The ozone layer is mainly found in the stratosphere, where it absorbs harmful ultraviolet radiation.",
+      "hint": "It lies above the troposphere.",
+      "tags": [
+        "atmosphere"
+      ]
+    },
+    {
+      "id": "upsc-geography-2",
+      "examId": "upsc-geography",
+      "topic": "Indian Geography",
+      "difficulty": 2,
+      "prompt": "The Tropic of Cancer passes through how many Indian states?",
+      "options": [
+        "6",
+        "7",
+        "8",
+        "9"
+      ],
+      "answer": 2,
+      "explanation": "The Tropic of Cancer passes through eight states: Gujarat, Rajasthan, Madhya Pradesh, Chhattisgarh, Jharkhand, West Bengal, Tripura and Mizoram.",
+      "hint": "Count the eastern and western states it crosses.",
+      "tags": [
+        "india"
+      ]
+    },
+    {
+      "id": "upsc-geography-3",
+      "examId": "upsc-geography",
+      "topic": "Climatology",
+      "difficulty": 2,
+      "prompt": "Monsoon in India is primarily caused by:",
+      "options": [
+        "Differential heating of land and sea",
+        "Earth's rotation only",
+        "Ocean salinity only",
+        "Volcanic activity"
+      ],
+      "answer": 0,
+      "explanation": "The seasonal reversal of winds in the Indian monsoon is driven largely by differential heating between the landmass and the ocean.",
+      "hint": "Think about land warming faster than water in summer.",
+      "tags": [
+        "monsoon"
+      ]
+    },
+    {
+      "id": "upsc-geography-4",
+      "examId": "upsc-geography",
+      "topic": "Resources",
+      "difficulty": 2,
+      "prompt": "Which state is the largest producer of tea in India?",
+      "options": [
+        "Assam",
+        "Kerala",
+        "Punjab",
+        "Gujarat"
+      ],
+      "answer": 0,
+      "explanation": "Assam is the largest tea-producing state in India, accounting for a major share of national output.",
+      "hint": "Think of the Brahmaputra valley.",
+      "tags": [
+        "agriculture"
+      ]
+    },
+    {
+      "id": "upsc-geography-5",
+      "examId": "upsc-geography",
+      "topic": "Physical Geography",
+      "difficulty": 2,
+      "prompt": "The Deccan Plateau is primarily composed of:",
+      "options": [
+        "Sedimentary sandstone",
+        "Basaltic lava",
+        "Alluvial soil",
+        "Glacial deposits"
+      ],
+      "answer": 1,
+      "explanation": "The Deccan Plateau was formed by volcanic activity and is largely made of basaltic lava (Deccan Traps).",
+      "hint": "Recall the Deccan Traps.",
+      "tags": [
+        "plateaus"
+      ]
+    },
+    {
+      "id": "gate-cs-1",
+      "examId": "gate-cs",
+      "topic": "Data Structures",
+      "difficulty": 1,
+      "prompt": "What is the time complexity of binary search on a sorted array of n elements?",
+      "options": [
+        "O(1)",
+        "O(log n)",
+        "O(n)",
+        "O(n log n)"
+      ],
+      "answer": 1,
+      "explanation": "Binary search halves the search interval each step, giving O(log n) time.",
+      "hint": "Think of repeatedly dividing the array in half.",
+      "tags": [
+        "searching"
+      ]
+    },
+    {
+      "id": "gate-cs-2",
+      "examId": "gate-cs",
+      "topic": "Operating Systems",
+      "difficulty": 2,
+      "prompt": "Which scheduling algorithm can cause starvation of long processes?",
+      "options": [
+        "First Come First Serve",
+        "Shortest Job First",
+        "Round Robin",
+        "FIFO with aging"
+      ],
+      "answer": 1,
+      "explanation": "Shortest Job First may indefinitely delay longer jobs if shorter jobs keep arriving.",
+      "hint": "Consider priority by burst time.",
+      "tags": [
+        "scheduling"
+      ]
+    },
+    {
+      "id": "gate-cs-3",
+      "examId": "gate-cs",
+      "topic": "Databases",
+      "difficulty": 2,
+      "prompt": "In a relational database, which normal form removes partial dependencies on a composite primary key?",
+      "options": [
+        "1NF",
+        "2NF",
+        "3NF",
+        "BCNF"
+      ],
+      "answer": 1,
+      "explanation": "Second Normal Form (2NF) requires that no non-key attribute depends on only part of a composite primary key.",
+      "hint": "It builds on 1NF by removing partial dependencies.",
+      "tags": [
+        "normalization"
+      ]
+    },
+    {
+      "id": "gate-cs-4",
+      "examId": "gate-cs",
+      "topic": "Algorithms",
+      "difficulty": 2,
+      "prompt": "Dijkstra's algorithm fails on graphs that contain:",
+      "options": [
+        "Cycles",
+        "Negative edge weights",
+        "Disconnected vertices",
+        "Undirected edges"
+      ],
+      "answer": 1,
+      "explanation": "Dijkstra's greedy relaxation is not valid with negative-weight edges because a shorter path may be found after a vertex is finalized.",
+      "hint": "Think about the greedy assumption of nonnegative weights.",
+      "tags": [
+        "shortest-path"
+      ]
+    },
+    {
+      "id": "gate-cs-5",
+      "examId": "gate-cs",
+      "topic": "Computer Networks",
+      "difficulty": 2,
+      "prompt": "Which protocol provides reliable, connection-oriented transmission?",
+      "options": [
+        "UDP",
+        "TCP",
+        "ICMP",
+        "ARP"
+      ],
+      "answer": 1,
+      "explanation": "TCP provides connection-oriented, reliable byte-stream delivery with acknowledgments and retransmissions.",
+      "hint": "It uses handshakes and acknowledgments.",
+      "tags": [
+        "transport-layer"
+      ]
+    },
+    {
+      "id": "cbse-science-1",
+      "examId": "cbse-science",
+      "topic": "Physics",
+      "difficulty": 1,
+      "prompt": "The SI unit of electric current is:",
+      "options": [
+        "Volt",
+        "Ampere",
+        "Ohm",
+        "Watt"
+      ],
+      "answer": 1,
+      "explanation": "Electric current is measured in amperes (A).",
+      "hint": "It measures the flow of charge.",
+      "tags": [
+        "electricity"
+      ]
+    },
+    {
+      "id": "cbse-science-2",
+      "examId": "cbse-science",
+      "topic": "Chemistry",
+      "difficulty": 1,
+      "prompt": "Which gas is released when magnesium reacts with dilute hydrochloric acid?",
+      "options": [
+        "Oxygen",
+        "Hydrogen",
+        "Carbon dioxide",
+        "Nitrogen"
+      ],
+      "answer": 1,
+      "explanation": "Metals like magnesium react with dilute acids to release hydrogen gas.",
+      "hint": "Think of the pop test.",
+      "tags": [
+        "acids"
+      ]
+    },
+    {
+      "id": "cbse-science-3",
+      "examId": "cbse-science",
+      "topic": "Biology",
+      "difficulty": 1,
+      "prompt": "Which part of the plant carries out photosynthesis?",
+      "options": [
+        "Root",
+        "Leaf",
+        "Stem",
+        "Flower"
+      ],
+      "answer": 1,
+      "explanation": "Leaves contain chlorophyll and are the main site of photosynthesis.",
+      "hint": "Think of the green, flat plant organ.",
+      "tags": [
+        "plants"
+      ]
+    },
+    {
+      "id": "cbse-science-4",
+      "examId": "cbse-science",
+      "topic": "Physics",
+      "difficulty": 2,
+      "prompt": "A convex mirror always forms an image that is:",
+      "options": [
+        "real and inverted",
+        "virtual and diminished",
+        "virtual and magnified",
+        "real and magnified"
+      ],
+      "answer": 1,
+      "explanation": "A convex mirror always forms a virtual, erect and diminished image behind the mirror.",
+      "hint": "Convex mirrors are used as rear-view mirrors.",
+      "tags": [
+        "optics"
+      ]
+    },
+    {
+      "id": "cbse-science-5",
+      "examId": "cbse-science",
+      "topic": "Chemistry",
+      "difficulty": 1,
+      "prompt": "The chemical formula of common table salt is:",
+      "options": [
+        "NaHCO3",
+        "NaCl",
+        "NaOH",
+        "Na2CO3"
+      ],
+      "answer": 1,
+      "explanation": "Table salt is sodium chloride, NaCl.",
+      "hint": "It contains sodium and chlorine.",
+      "tags": [
+        "compounds"
+      ]
+    },
+    {
+      "id": "aws-cloud-1",
+      "examId": "aws-cloud",
+      "topic": "Cloud Concepts",
+      "difficulty": 1,
+      "prompt": "Which AWS service provides scalable object storage?",
+      "options": [
+        "Amazon EC2",
+        "Amazon S3",
+        "Amazon RDS",
+        "AWS Lambda"
+      ],
+      "answer": 1,
+      "explanation": "Amazon S3 (Simple Storage Service) provides highly scalable object storage.",
+      "hint": "Think of buckets.",
+      "tags": [
+        "storage"
+      ]
+    },
+    {
+      "id": "aws-cloud-2",
+      "examId": "aws-cloud",
+      "topic": "Core Services",
+      "difficulty": 1,
+      "prompt": "Which AWS service runs code without provisioning or managing servers?",
+      "options": [
+        "AWS Lambda",
+        "Amazon EC2",
+        "Amazon EBS",
+        "AWS Direct Connect"
+      ],
+      "answer": 0,
+      "explanation": "AWS Lambda is a serverless compute service that runs code in response to events.",
+      "hint": "Think serverless functions.",
+      "tags": [
+        "compute"
+      ]
+    },
+    {
+      "id": "aws-cloud-3",
+      "examId": "aws-cloud",
+      "topic": "Security",
+      "difficulty": 2,
+      "prompt": "Which AWS service helps manage user permissions and identity federation?",
+      "options": [
+        "Amazon CloudFront",
+        "AWS IAM",
+        "Amazon Route 53",
+        "AWS Config"
+      ],
+      "answer": 1,
+      "explanation": "AWS Identity and Access Management (IAM) controls access to AWS resources and supports federated identities.",
+      "hint": "It manages users, groups and roles.",
+      "tags": [
+        "iam"
+      ]
+    },
+    {
+      "id": "aws-cloud-4",
+      "examId": "aws-cloud",
+      "topic": "Billing",
+      "difficulty": 1,
+      "prompt": "Which AWS tool provides cost tracking and budget alerts?",
+      "options": [
+        "AWS Budgets",
+        "AWS Shield",
+        "Amazon Inspector",
+        "AWS CloudFormation"
+      ],
+      "answer": 0,
+      "explanation": "AWS Budgets lets you set custom cost, usage and reservation budgets with alerts.",
+      "hint": "It is specifically named for spending plans.",
+      "tags": [
+        "cost"
+      ]
+    },
+    {
+      "id": "aws-cloud-5",
+      "examId": "aws-cloud",
+      "topic": "Cloud Concepts",
+      "difficulty": 2,
+      "prompt": "The AWS Shared Responsibility Model says that customers are responsible for:",
+      "options": [
+        "security OF the cloud",
+        "security IN the cloud",
+        "physical data center security",
+        "host hardware firmware"
+      ],
+      "answer": 1,
+      "explanation": "AWS is responsible for security OF the cloud; customers are responsible for security IN the cloud, such as data and access configuration.",
+      "hint": "Who configures your data and permissions?",
+      "tags": [
+        "shared-responsibility"
+      ]
+    },
+    {
+      "id": "ap-physics-1",
+      "examId": "ap-physics",
+      "topic": "Forces",
+      "difficulty": 1,
+      "prompt": "A 5 kg block experiences a 20 N net horizontal force. What is its acceleration?",
+      "options": [
+        "2 m/s²",
+        "4 m/s²",
+        "5 m/s²",
+        "10 m/s²"
+      ],
+      "answer": 1,
+      "explanation": "Newton’s second law gives a = F / m = 20 / 5 = 4 m/s².",
+      "hint": "Use a = F/m.",
+      "tags": [
+        "mechanics"
+      ]
+    },
+    {
+      "id": "ap-physics-2",
+      "examId": "ap-physics",
+      "topic": "Energy",
+      "difficulty": 1,
+      "prompt": "If a moving object’s speed is doubled while its mass stays the same, its kinetic energy becomes:",
+      "options": [
+        "The same",
+        "Twice as large",
+        "Three times as large",
+        "Four times as large"
+      ],
+      "answer": 3,
+      "explanation": "KE = ½mv². Doubling v multiplies v² by 4, so kinetic energy becomes four times larger.",
+      "hint": "Kinetic energy depends on v squared.",
+      "tags": [
+        "energy"
+      ]
+    },
+    {
+      "id": "ap-physics-3",
+      "examId": "ap-physics",
+      "topic": "Projectiles",
+      "difficulty": 2,
+      "prompt": "At the highest point of an ideal projectile path, which velocity component is zero?",
+      "options": [
+        "Horizontal only",
+        "Vertical only",
+        "Both components",
+        "Neither component"
+      ],
+      "answer": 1,
+      "explanation": "Horizontal velocity is unchanged in ideal projectile motion; vertical velocity is zero at the peak.",
+      "hint": "Gravity changes only the vertical component.",
+      "tags": [
+        "kinematics"
+      ]
+    },
+    {
+      "id": "ap-physics-4",
+      "examId": "ap-physics",
+      "topic": "Circuits",
+      "difficulty": 1,
+      "prompt": "A resistor has a 12 V potential difference across it and a current of 3 A. What is its resistance?",
+      "options": [
+        "0.25 Ω",
+        "3 Ω",
+        "4 Ω",
+        "36 Ω"
+      ],
+      "answer": 2,
+      "explanation": "Ohm’s law: R = V / I = 12 / 3 = 4 Ω.",
+      "hint": "Rearrange V = IR.",
+      "tags": [
+        "circuits"
+      ]
+    },
+    {
+      "id": "ap-physics-5",
+      "examId": "ap-physics",
+      "topic": "Modern Physics",
+      "difficulty": 2,
+      "prompt": "For electromagnetic radiation, increasing the frequency while keeping amplitude fixed causes photon energy to:",
+      "options": [
+        "Decrease",
+        "Stay the same",
+        "Increase",
+        "Become zero"
+      ],
+      "answer": 2,
+      "explanation": "Photon energy is E = hf, so it increases directly with frequency.",
+      "hint": "Use E = hf.",
+      "tags": [
+        "modern"
+      ]
+    },
+    {
+      "id": "ap-chemistry-1",
+      "examId": "ap-chemistry",
+      "topic": "Acids and Bases",
+      "difficulty": 1,
+      "prompt": "A solution has a pH of 3. What is its hydrogen ion concentration?",
+      "options": [
+        "1 × 10⁻³ M",
+        "1 × 10⁻¹¹ M",
+        "3 M",
+        "1 × 10³ M"
+      ],
+      "answer": 0,
+      "explanation": "pH = −log[H⁺], so [H⁺] = 10⁻³ = 1 × 10⁻³ M.",
+      "hint": "Invert the pH definition.",
+      "tags": [
+        "equilibrium"
+      ]
+    },
+    {
+      "id": "ap-chemistry-2",
+      "examId": "ap-chemistry",
+      "topic": "Redox",
+      "difficulty": 1,
+      "prompt": "In a redox reaction, oxidation is best described as:",
+      "options": [
+        "Gaining electrons",
+        "Losing electrons",
+        "Gaining protons",
+        "Losing neutrons"
+      ],
+      "answer": 1,
+      "explanation": "Oxidation is loss of electrons; reduction is gain of electrons.",
+      "hint": "Remember OIL RIG.",
+      "tags": [
+        "reactions"
+      ]
+    },
+    {
+      "id": "ap-chemistry-3",
+      "examId": "ap-chemistry",
+      "topic": "Stoichiometry",
+      "difficulty": 1,
+      "prompt": "What is the molar mass of carbon dioxide, CO₂?",
+      "options": [
+        "28 g/mol",
+        "32 g/mol",
+        "44 g/mol",
+        "48 g/mol"
+      ],
+      "answer": 2,
+      "explanation": "Carbon contributes 12 g/mol and two oxygens contribute 32 g/mol, totaling 44 g/mol.",
+      "hint": "12 + 2 × 16.",
+      "tags": [
+        "moles"
+      ]
+    },
+    {
+      "id": "ap-chemistry-4",
+      "examId": "ap-chemistry",
+      "topic": "Gases",
+      "difficulty": 2,
+      "prompt": "For an ideal gas at constant temperature and amount, doubling the pressure makes the volume:",
+      "options": [
+        "Double",
+        "Halve",
+        "Stay the same",
+        "Become zero"
+      ],
+      "answer": 1,
+      "explanation": "Boyle’s law says PV is constant at fixed temperature, so doubling P halves V.",
+      "hint": "Use Boyle’s law.",
+      "tags": [
+        "gases"
+      ]
+    },
+    {
+      "id": "ap-chemistry-5",
+      "examId": "ap-chemistry",
+      "topic": "Kinetics",
+      "difficulty": 2,
+      "prompt": "A catalyst increases the rate of a reaction by:",
+      "options": [
+        "Increasing the activation energy",
+        "Lowering the activation energy",
+        "Changing the equilibrium constant",
+        "Increasing the enthalpy of products"
+      ],
+      "answer": 1,
+      "explanation": "Catalysts provide an alternate pathway with a lower activation energy; they do not shift equilibrium.",
+      "hint": "Think about reaction pathway energy.",
+      "tags": [
+        "kinetics"
+      ]
+    },
+    {
+      "id": "ap-biology-1",
+      "examId": "ap-biology",
+      "topic": "Cell Structure",
+      "difficulty": 1,
+      "prompt": "Which organelle produces most of the ATP during aerobic cellular respiration?",
+      "options": [
+        "Ribosome",
+        "Mitochondrion",
+        "Golgi apparatus",
+        "Lysosome"
+      ],
+      "answer": 1,
+      "explanation": "Mitochondria carry out oxidative phosphorylation, producing most ATP in aerobic respiration.",
+      "hint": "Powerhouse of the cell.",
+      "tags": [
+        "cells"
+      ]
+    },
+    {
+      "id": "ap-biology-2",
+      "examId": "ap-biology",
+      "topic": "Molecular Biology",
+      "difficulty": 1,
+      "prompt": "Transcription uses DNA as a template to produce:",
+      "options": [
+        "A protein directly",
+        "mRNA",
+        "A lipid",
+        "A carbohydrate"
+      ],
+      "answer": 1,
+      "explanation": "Transcription synthesizes RNA from a DNA template; translation then builds protein from mRNA.",
+      "hint": "DNA → RNA → protein.",
+      "tags": [
+        "genetics"
+      ]
+    },
+    {
+      "id": "ap-biology-3",
+      "examId": "ap-biology",
+      "topic": "Cell Division",
+      "difficulty": 1,
+      "prompt": "Mitosis produces daughter cells that are:",
+      "options": [
+        "Genetically identical to each other and the parent cell",
+        "All haploid",
+        "Genetically unique due to crossing over",
+        "Four in number"
+      ],
+      "answer": 0,
+      "explanation": "Mitosis makes two genetically identical diploid daughter cells.",
+      "hint": "Contrast with meiosis.",
+      "tags": [
+        "cells"
+      ]
+    },
+    {
+      "id": "ap-biology-4",
+      "examId": "ap-biology",
+      "topic": "Enzymes",
+      "difficulty": 2,
+      "prompt": "When an enzyme denatures, its activity usually drops because:",
+      "options": [
+        "Its substrate disappears",
+        "Its active site changes shape",
+        "Its atoms lose all electrons",
+        "Its peptide bonds become stronger"
+      ],
+      "answer": 1,
+      "explanation": "Denaturation disrupts folding, changing the active site so substrate binding is impaired.",
+      "hint": "Shape determines function.",
+      "tags": [
+        "biochemistry"
+      ]
+    },
+    {
+      "id": "ap-biology-5",
+      "examId": "ap-biology",
+      "topic": "Evolution",
+      "difficulty": 2,
+      "prompt": "Natural selection requires which of the following in a population?",
+      "options": [
+        "No variation",
+        "Heritable variation in traits affecting survival or reproduction",
+        "Identical environments for every individual",
+        "Random mating with no mutations"
+      ],
+      "answer": 1,
+      "explanation": "Selection acts when heritable traits vary and affect reproductive success.",
+      "hint": "Selection needs variation that can be inherited.",
+      "tags": [
+        "evolution"
+      ]
+    },
+    {
+      "id": "ap-calculus-1",
+      "examId": "ap-calculus",
+      "topic": "Derivatives",
+      "difficulty": 1,
+      "prompt": "What is the derivative of x² with respect to x?",
+      "options": [
+        "x",
+        "2x",
+        "x²/2",
+        "2"
+      ],
+      "answer": 1,
+      "explanation": "The power rule gives d/dx(x²) = 2x.",
+      "hint": "Bring the exponent down and reduce it by one.",
+      "tags": [
+        "derivatives"
+      ]
+    },
+    {
+      "id": "ap-calculus-2",
+      "examId": "ap-calculus",
+      "topic": "Integrals",
+      "difficulty": 1,
+      "prompt": "What is the value of ∫₀² x dx?",
+      "options": [
+        "1",
+        "2",
+        "4",
+        "8"
+      ],
+      "answer": 1,
+      "explanation": "The antiderivative is x²/2. Evaluating from 0 to 2 gives 4/2 = 2.",
+      "hint": "Use the power rule for integration.",
+      "tags": [
+        "integrals"
+      ]
+    },
+    {
+      "id": "ap-calculus-3",
+      "examId": "ap-calculus",
+      "topic": "Derivatives",
+      "difficulty": 1,
+      "prompt": "What is d/dx(sin x)?",
+      "options": [
+        "cos x",
+        "−cos x",
+        "sin x",
+        "−sin x"
+      ],
+      "answer": 0,
+      "explanation": "The derivative of sin x is cos x.",
+      "hint": "Standard derivative identity.",
+      "tags": [
+        "derivatives"
+      ]
+    },
+    {
+      "id": "ap-calculus-4",
+      "examId": "ap-calculus",
+      "topic": "Limits",
+      "difficulty": 2,
+      "prompt": "What is lim(x→1) (x² − 1)/(x − 1)?",
+      "options": [
+        "0",
+        "1",
+        "2",
+        "Undefined"
+      ],
+      "answer": 2,
+      "explanation": "Factor the numerator: (x − 1)(x + 1)/(x − 1) = x + 1 for x ≠ 1, so the limit is 2.",
+      "hint": "Factor before substituting.",
+      "tags": [
+        "limits"
+      ]
+    },
+    {
+      "id": "ap-calculus-5",
+      "examId": "ap-calculus",
+      "topic": "Derivatives",
+      "difficulty": 2,
+      "prompt": "What is the derivative of e^(3x) with respect to x?",
+      "options": [
+        "e^(3x)",
+        "3e^(3x)",
+        "e^(3x)/3",
+        "3e^(x)"
+      ],
+      "answer": 1,
+      "explanation": "The chain rule gives e^(3x) · 3 = 3e^(3x).",
+      "hint": "Differentiate the exponent and multiply.",
+      "tags": [
+        "derivatives"
+      ]
+    },
+    {
+      "id": "world-history-1",
+      "examId": "world-history",
+      "topic": "Trade Networks",
+      "difficulty": 1,
+      "prompt": "The Silk Road primarily connected which two regions?",
+      "options": [
+        "China and the Mediterranean world",
+        "Australia and South America",
+        "Greenland and North Africa",
+        "Japan and Antarctica"
+      ],
+      "answer": 0,
+      "explanation": "Silk Road trade linked China with Central Asia, the Middle East and the Mediterranean.",
+      "hint": "Follow the routes across Eurasia.",
+      "tags": [
+        "trade"
+      ]
+    },
+    {
+      "id": "world-history-2",
+      "examId": "world-history",
+      "topic": "Medieval Europe",
+      "difficulty": 1,
+      "prompt": "Magna Carta is historically significant because it:",
+      "options": [
+        "Established universal suffrage",
+        "Limited the English monarch’s power",
+        "Ended the Hundred Years’ War",
+        "Created the United Nations"
+      ],
+      "answer": 1,
+      "explanation": "The 1215 charter placed limits on royal authority and established protections under law.",
+      "hint": "Think about king–baron relations.",
+      "tags": [
+        "government"
+      ]
+    },
+    {
+      "id": "world-history-3",
+      "examId": "world-history",
+      "topic": "Industrialization",
+      "difficulty": 1,
+      "prompt": "The Industrial Revolution first took off in:",
+      "options": [
+        "France",
+        "Germany",
+        "Britain",
+        "Russia"
+      ],
+      "answer": 2,
+      "explanation": "Britain combined coal, capital, textiles and stable institutions to industrialize first.",
+      "hint": "Think about factories and steam power.",
+      "tags": [
+        "economy"
+      ]
+    },
+    {
+      "id": "world-history-4",
+      "examId": "world-history",
+      "topic": "Printing",
+      "difficulty": 1,
+      "prompt": "Which invention most directly accelerated the spread of printed knowledge in Europe?",
+      "options": [
+        "The steam engine",
+        "The moveable-type printing press",
+        "The radio",
+        "The telegraph"
+      ],
+      "answer": 1,
+      "explanation": "Gutenberg’s moveable-type press made rapid, affordable book production possible.",
+      "hint": "Think fifteenth-century publishing.",
+      "tags": [
+        "technology"
+      ]
+    },
+    {
+      "id": "world-history-5",
+      "examId": "world-history",
+      "topic": "Postwar World",
+      "difficulty": 2,
+      "prompt": "Decolonization in Africa and Asia accelerated mainly after:",
+      "options": [
+        "World War I",
+        "World War II",
+        "The Protestant Reformation",
+        "The Industrial Revolution"
+      ],
+      "answer": 1,
+      "explanation": "World War II weakened empires and strengthened independence movements across Asia and Africa.",
+      "hint": "Think about the mid-twentieth century.",
+      "tags": [
+        "empires"
+      ]
+    },
+    {
+      "id": "us-history-1",
+      "examId": "us-history",
+      "topic": "Founding",
+      "difficulty": 1,
+      "prompt": "The Declaration of Independence was adopted in:",
+      "options": [
+        "1776",
+        "1789",
+        "1803",
+        "1861"
+      ],
+      "answer": 0,
+      "explanation": "The Continental Congress adopted the Declaration on July 4, 1776.",
+      "hint": "Fourth of July.",
+      "tags": [
+        "revolution"
+      ]
+    },
+    {
+      "id": "us-history-2",
+      "examId": "us-history",
+      "topic": "Constitution",
+      "difficulty": 1,
+      "prompt": "The Bill of Rights consists of:",
+      "options": [
+        "The first ten amendments",
+        "The three branches of government",
+        "The Articles of Confederation",
+        "The Federalist Papers"
+      ],
+      "answer": 0,
+      "explanation": "The Bill of Rights is the first ten amendments to the Constitution.",
+      "hint": "Ratified in 1791.",
+      "tags": [
+        "constitution"
+      ]
+    },
+    {
+      "id": "us-history-3",
+      "examId": "us-history",
+      "topic": "Civil War",
+      "difficulty": 1,
+      "prompt": "The primary cause of the US Civil War was conflict over:",
+      "options": [
+        "Westward exploration",
+        "Slavery and its expansion",
+        "Taxation without representation",
+        "Borders with Canada"
+      ],
+      "answer": 1,
+      "explanation": "Slavery and its expansion into territories drove the sectional crisis and secession.",
+      "hint": "Think about the 1850s.",
+      "tags": [
+        "civil-war"
+      ]
+    },
+    {
+      "id": "us-history-4",
+      "examId": "us-history",
+      "topic": "Depression and New Deal",
+      "difficulty": 1,
+      "prompt": "The New Deal was a set of programs launched by which president?",
+      "options": [
+        "Herbert Hoover",
+        "Franklin D. Roosevelt",
+        "Theodore Roosevelt",
+        "Woodrow Wilson"
+      ],
+      "answer": 1,
+      "explanation": "Franklin D. Roosevelt launched the New Deal to address the Great Depression.",
+      "hint": "Look at the 1930s.",
+      "tags": [
+        "economy"
+      ]
+    },
+    {
+      "id": "us-history-5",
+      "examId": "us-history",
+      "topic": "Expansion",
+      "difficulty": 1,
+      "prompt": "The Louisiana Purchase in 1803:",
+      "options": [
+        "Ended the War of 1812",
+        "Doubled the land area of the United States",
+        "Created the Bill of Rights",
+        "Established the Federal Reserve"
+      ],
+      "answer": 1,
+      "explanation": "The purchase from France roughly doubled US territory and opened westward expansion.",
+      "hint": "Napoleon sold territory.",
+      "tags": [
+        "expansion"
+      ]
+    },
+    {
+      "id": "ap-cs-1",
+      "examId": "ap-cs",
+      "topic": "Binary",
+      "difficulty": 1,
+      "prompt": "What is the decimal value of the binary number 1011?",
+      "options": [
+        "9",
+        "11",
+        "13",
+        "15"
+      ],
+      "answer": 1,
+      "explanation": "1011₂ = 8 + 2 + 1 = 11.",
+      "hint": "Use powers 8, 4, 2, 1.",
+      "tags": [
+        "binary"
+      ]
+    },
+    {
+      "id": "ap-cs-2",
+      "examId": "ap-cs",
+      "topic": "Algorithms",
+      "difficulty": 1,
+      "prompt": "What is the worst-case time complexity of binary search on a sorted array?",
+      "options": [
+        "O(1)",
+        "O(log n)",
+        "O(n)",
+        "O(n²)"
+      ],
+      "answer": 1,
+      "explanation": "Binary search halves the search space each step, giving O(log n).",
+      "hint": "It divides the array in half.",
+      "tags": [
+        "search"
+      ]
+    },
+    {
+      "id": "ap-cs-3",
+      "examId": "ap-cs",
+      "topic": "Data Structures",
+      "difficulty": 1,
+      "prompt": "A stack removes elements in what order?",
+      "options": [
+        "First in, first out",
+        "Last in, first out",
+        "Random order",
+        "Sorted order"
+      ],
+      "answer": 1,
+      "explanation": "A stack is LIFO: the most recently pushed element is popped first.",
+      "hint": "Push and pop endpoints.",
+      "tags": [
+        "stack"
+      ]
+    },
+    {
+      "id": "ap-cs-4",
+      "examId": "ap-cs",
+      "topic": "Web",
+      "difficulty": 1,
+      "prompt": "An HTTP 404 response means:",
+      "options": [
+        "The request succeeded",
+        "The requested resource was not found",
+        "The server crashed",
+        "Authentication is required"
+      ],
+      "answer": 1,
+      "explanation": "404 Not Found means the server could not locate the requested resource.",
+      "hint": "Think page not found.",
+      "tags": [
+        "networking"
+      ]
+    },
+    {
+      "id": "ap-cs-5",
+      "examId": "ap-cs",
+      "topic": "Recursion",
+      "difficulty": 2,
+      "prompt": "Why does a recursive method need a base case?",
+      "options": [
+        "To increase memory usage",
+        "To stop the recursion from continuing forever",
+        "To convert recursion into a loop",
+        "To sort the output automatically"
+      ],
+      "answer": 1,
+      "explanation": "The base case terminates recursive calls; without it the call stack grows until overflow.",
+      "hint": "Recursion must terminate.",
+      "tags": [
+        "recursion"
+      ]
+    },
+    {
+      "id": "data-sql-1",
+      "examId": "data-sql",
+      "topic": "Queries",
+      "difficulty": 1,
+      "prompt": "Which SQL clause filters rows before grouping?",
+      "options": [
+        "ORDER BY",
+        "WHERE",
+        "GROUP BY",
+        "LIMIT"
+      ],
+      "answer": 1,
+      "explanation": "WHERE specifies a condition that individual rows must satisfy.",
+      "hint": "Row-level filtering comes before GROUP BY.",
+      "tags": [
+        "sql"
+      ]
+    },
+    {
+      "id": "data-sql-2",
+      "examId": "data-sql",
+      "topic": "Keys",
+      "difficulty": 1,
+      "prompt": "A primary key in a relational table must be:",
+      "options": [
+        "Unique and non-null",
+        "Nullable and repeated",
+        "Always a text string",
+        "Encrypted"
+      ],
+      "answer": 0,
+      "explanation": "Primary keys uniquely identify each row and cannot be null.",
+      "hint": "Uniqueness is essential.",
+      "tags": [
+        "database"
+      ]
+    },
+    {
+      "id": "data-sql-3",
+      "examId": "data-sql",
+      "topic": "Aggregation",
+      "difficulty": 1,
+      "prompt": "Which clause groups rows so an aggregate like COUNT can be computed per group?",
+      "options": [
+        "WHERE",
+        "GROUP BY",
+        "ORDER BY",
+        "DISTINCT"
+      ],
+      "answer": 1,
+      "explanation": "GROUP BY partitions rows into groups for aggregate functions.",
+      "hint": "Combine with COUNT/SUM.",
+      "tags": [
+        "sql"
+      ]
+    },
+    {
+      "id": "data-sql-4",
+      "examId": "data-sql",
+      "topic": "Joins",
+      "difficulty": 1,
+      "prompt": "An INNER JOIN returns:",
+      "options": [
+        "All rows from both tables",
+        "Only rows with matching keys in both tables",
+        "Only unmatched rows",
+        "Exactly one row"
+      ],
+      "answer": 1,
+      "explanation": "INNER JOIN keeps rows where the join condition matches in both tables.",
+      "hint": "Matches only.",
+      "tags": [
+        "sql"
+      ]
+    },
+    {
+      "id": "data-sql-5",
+      "examId": "data-sql",
+      "topic": "Performance",
+      "difficulty": 2,
+      "prompt": "An index on a column primarily improves:",
+      "options": [
+        "Storage compression",
+        "Speed of lookups filtering or joining on that column",
+        "Guaranteed uniqueness",
+        "Transaction isolation"
+      ],
+      "answer": 1,
+      "explanation": "Indexes let the database locate matching rows without scanning the whole table.",
+      "hint": "Think lookup speed.",
+      "tags": [
+        "database"
+      ]
+    }
+  ]
+}
