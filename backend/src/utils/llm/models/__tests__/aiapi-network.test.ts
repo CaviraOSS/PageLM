@@ -30,7 +30,10 @@ import { config } from '../../../../config/env'
 
 const connection = {
   baseURL: 'https://api.aiapi.network/v1',
-  defaultHeaders: { 'X-Title': 'PageLM' },
+  organization: null,
+  project: null,
+  defaultHeaders: { Authorization: 'Bearer test-key', 'X-Title': 'PageLM' },
+  fetch: expect.any(Function),
 }
 
 describe('AI API (aiapi.network) provider', () => {
@@ -76,7 +79,11 @@ describe('AI API (aiapi.network) provider', () => {
     expect(ChatOpenAI).toHaveBeenCalledWith(
       expect.objectContaining({
         model: 'glm-5.3-flash',
-        configuration: { ...connection, baseURL: 'https://gateway.example.test/v1' },
+        configuration: {
+          ...connection,
+          baseURL: 'https://gateway.example.test/v1',
+          defaultHeaders: { ...connection.defaultHeaders, Authorization: 'Bearer key' },
+        },
       }),
     )
   })

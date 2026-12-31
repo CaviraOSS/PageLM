@@ -6,9 +6,26 @@ export const AIAPI_BASE_URL = 'https://api.aiapi.network/v1'
 // Shows requests as PageLM in the logs of the key's owner.
 export const AIAPI_HEADERS = { 'X-Title': 'PageLM' } as const
 
+// The OpenAI client adds the headers in OPENAI_CUSTOM_HEADERS to every request, and LangChain
+// has no option to turn that off. They are meant for OpenAI, so take them out again here.
+const fetchWithoutOpenAIHeaders: typeof fetch = (url, init) => {
+  const headers = new Headers(init?.headers)
+  for (const line of (process.env.OPENAI_CUSTOM_HEADERS || '').split('\n')) {
+    const colon = line.indexOf(':')
+    const name = line.slice(0, colon).trim()
+    if (colon > 0 && headers.get(name) === line.slice(colon + 1).trim()) headers.delete(name)
+  }
+  return fetch(url, { ...init, headers })
+}
+
 const connection = (cfg: any) => ({
   baseURL: cfg.aiapi_base || AIAPI_BASE_URL,
-  defaultHeaders: { ...AIAPI_HEADERS },
+  // Keep OPENAI_ORGANIZATION / OPENAI_ORG_ID / OPENAI_PROJECT_ID headers off AI API requests.
+  organization: null,
+  project: null,
+  // The key is repeated here because OPENAI_CUSTOM_HEADERS may set Authorization too.
+  defaultHeaders: { Authorization: `Bearer ${cfg.aiapi.trim()}`, ...AIAPI_HEADERS },
+  fetch: fetchWithoutOpenAIHeaders,
 })
 
 export const makeLLM: MkLLM = (cfg: any) => {
