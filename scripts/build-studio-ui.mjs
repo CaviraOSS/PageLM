@@ -1,6 +1,6 @@
 import { build } from 'esbuild';
 import { compile } from 'tailwindcss';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 
@@ -36,6 +36,9 @@ const sheets = [
   { id: 'smartnotes', output: join(output, 'areas/smartnotes.css') },
   { id: 'practice', output: join(output, 'areas/practice.css') },
   { id: 'podcast', output: join(output, 'areas/podcast.css') },
+  { id: 'react', output: join(output, 'areas/react.css') },
+  { id: 'notesreact', source: 'notes-react', output: join(output, 'areas/notes-react.css') },
+  { id: 'studytools', source: 'study-tools', output: join(output, 'areas/study-tools.css') },
   { id: 'widget', output: join(output, 'vendor/studio-ui.css'), bundle_only: true },
   { id: 'lessonkit', output: join(lesson_output, 'lesson-kit.css') },
   { id: 'lessonframe', output: join(lesson_output, 'lesson-frame.css') }
@@ -83,7 +86,6 @@ const collect_files = async dir => {
   }
 };
 await collect_files(resolve('src/app'));
-source_files.push(resolve('scripts/studio-ui/index.ts'));
 
 const candidates_by_sheet = new Map(sheets.map(sheet => [sheet.id, new Set()]));
 for (const file of source_files) {
@@ -94,8 +96,8 @@ for (const file of source_files) {
   }
 }
 
-const compile_sheet = async id => {
-  const compiler = await compile(await tailwind_input(id), { loadStylesheet });
+const compile_sheet = async (id, source_id = id) => {
+  const compiler = await compile(await tailwind_input(source_id), { loadStylesheet });
   return compiler.build([...candidates_by_sheet.get(id)]);
 };
 
@@ -105,28 +107,33 @@ await mkdir(output, { recursive: true });
 await mkdir(lesson_output, { recursive: true });
 
 await Promise.all([
-  // Keep the remaining compatibility code in module scope. It must not
-  // publish classic-script globals (notably the old history() view).
-  (async () => {
-    const runtime = 'src/app/(workspace)/_runtime';
-    const parts = await Promise.all(['app.js', 'live.js', 'amoled.js'].map(entry => readFile(join(runtime, entry), 'utf8')));
-    await writeFile(join(runtime, 'runtime.generated.js'), 'export function initializeWorkspace() {\n' + parts.join('\n;\n') + '\n}\n');
-  })(),
+  rm(join(output, 'vendor/studio-ui.js'), { force: true }),
+  rm('src/app/(workspace)/_runtime/runtime.generated.js', { force: true }),
   (async () => {
     // fonts.css is only @font-face declarations; keep the Tailwind banner and raw descriptors.
     const compiled = await compile(`${theme}\n${fonts}`, { loadStylesheet });
     await writeFile(join(output, 'fonts.css'), compiled.build([]));
   })(),
   ...sheets.map(async sheet => {
-    const css = sheet.bundle_only ? widget_css : await compile_sheet(sheet.id);
+    const css = sheet.bundle_only ? widget_css : await compile_sheet(sheet.id, sheet.source);
     if (!sheet.bundle_only) {
       await mkdir(dirname(sheet.output), { recursive: true });
       await writeFile(sheet.output, css);
     }
   }),
   build({
-    entryPoints: ['scripts/studio-ui/index.ts'],
-    outfile: `${output}/vendor/studio-ui.js`,
+    stdin: {
+      contents: [
+        '@import "fullcalendar/skeleton.css";',
+        '@import "fullcalendar/themes/classic/palette.css";',
+        '@import "fullcalendar/themes/classic/theme.css";',
+        '@import "reveal.js/reveal.css";',
+        '@import "./scripts/studio-ui/style.css";',
+      ].join('\n'),
+      resolveDir: process.cwd(),
+      loader: 'css',
+    },
+    outfile: `${output}/vendor/studio-ui.css`,
     bundle: true,
     format: 'iife',
     platform: 'browser',
@@ -148,9 +155,9 @@ await Promise.all([
 ]);
 
 
-// Public workspace styles and the widget script are not fingerprinted by Next.
+// Public workspace styles are not fingerprinted by Next.
 // A deterministic build revision prevents stale CSS from mixing with new markup.
-const assets = [join(output,'fonts.css'), ...sheets.filter(sheet=>sheet.output.startsWith(output+'/')).map(sheet=>sheet.output), join(output,'vendor/studio-ui.js')].sort();
+const assets = [join(output,'fonts.css'), ...sheets.filter(sheet=>sheet.output.startsWith(output+'/')).map(sheet=>sheet.output)].sort();
 const revision = createHash('sha256');
 for (const entry of assets) revision.update(entry).update(await readFile(entry));
 await writeFile('src/app/(workspace)/_runtime/assets.generated.ts',

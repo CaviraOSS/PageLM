@@ -7,78 +7,64 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = path => readFileSync(join(root, path), 'utf8');
 
-test('studio integration bundle and stylesheet are wired into the workspace page', () => {
+const workspace = 'src/app/(workspace)/workspace';
+
+test('the Studio stylesheet is versioned without a global script or runtime mount', () => {
   const page = read('src/app/(workspace)/_components/WorkspaceShell.tsx');
   const pkg = JSON.parse(read('package.json'));
-
   assert.match(page, /href=\{asset_url\("\/assets\/workspace\/vendor\/studio-ui\.css"\)\}/);
-  assert.match(page, /id="workspace-studio-ui"[^>]*src=\{asset_url\("\/assets\/workspace\/vendor\/studio-ui\.js"\)\}/);
-  assert.match(page, /import\('..\/_runtime\/runtime.generated.js'\)/);
-  assert.match(page, /runtime.initializeWorkspace\(\)/);
+  assert.doesNotMatch(page, /workspace-studio-ui|runtime\.generated|initializeWorkspace/);
   assert.equal(pkg.scripts['build:studio'], 'node scripts/build-studio-ui.mjs');
   assert.match(pkg.scripts.build, /npm run build:studio/);
 });
 
-test('studio integration source uses all nine selected components', () => {
-  const source = read('scripts/studio-ui/index.ts');
-  for (const needle of [
-    "from '@formkit/auto-animate'",
-    "from 'driver.js'",
-    "from 'tom-select'",
-    "from '@uppy/core'",
-    "from '@uppy/xhr-upload'",
-    "from '@markmap/parse'",
-    "from '@markmap/view'",
-    "from 'fullcalendar/all'",
-    "from 'fullcalendar/themes/classic'",
-    "from 'reveal.js'",
-    "from '@zag-js/tabs'",
-    'autoAnimate(',
-    'driver({',
-    'new TomSelect(',
-    'new Uppy(',
-    'new Markmap(',
-    'new Calendar(',
-    'new Reveal(',
-    'new VanillaMachine(tabs.machine'
-  ]) assert.ok(source.includes(needle), `studio-ui source should include ${needle}`);
-  const player = read('src/app/(workspace)/workspace/podcast/PodcastPlayer.tsx');
+test('vendor widgets have local React hosts and release resources on unmount', () => {
+  const markmap = read(`${workspace}/mindmap/MarkmapView.tsx`);
+  assert.match(markmap, /@markmap\/render/);
+  assert.match(markmap, /@markmap\/view/);
+  assert.match(markmap, /<svg/);
+  assert.match(markmap, /markmap\?\.destroy\(/);
+  const calendar = read(`${workspace}/planner/PlannerCalendar.tsx`);
+  assert.match(calendar, /fullcalendar\/all/);
+  assert.match(calendar, /fullcalendar\/themes\/classic/);
+  assert.match(calendar, /\.destroy\(/);
+  const video = read(`${workspace}/video/VideoPresentation.tsx`);
+  assert.match(video, /reveal\.js/);
+  assert.match(video, /ref=\{deckRef\}/);
+  assert.match(video, /deck\?\.destroy\(/);
+  const player = read(`${workspace}/podcast/PodcastPlayer.tsx`);
   assert.match(player, /import\('wavesurfer.js'\)/);
   assert.match(player, /WaveSurfer.create\(/);
+  assert.match(player, /\.destroy\(/);
 });
 
-test('studio integration source keeps existing workspaces as fallbacks', () => {
-  const source = read('scripts/studio-ui/index.ts');
-  assert.match(source, /data-studio-planner/);
-  assert.match(source, /data-studio-tour/);
-  assert.match(source, /data-studio-present/);
-  assert.doesNotMatch(source, /syncPodcast/); // React owns the waveform now.
-  assert.match(source, /data-studio-upload-list/);
-  assert.match(source, /studio-markmap/);
-  assert.match(source, /localStorage|prefers-reduced-motion/);
-  assert.match(source, /reduced\(\)/);
+test('React owns the Tour, upload queue and keyboard tab interactions', () => {
+  const studio = read(`${workspace}/studio/StudioPage.tsx`);
+  const overlays = read('src/app/(workspace)/_components/WorkspaceOverlays.tsx');
+  const planner = read(`${workspace}/planner/PlannerTabs.tsx`);
+  const upload = read(`${workspace}/sources/UploadQueue.tsx`);
+  assert.match(studio, /data-studio-tour=.*onClick=\{model.openTour\}/);
+  assert.match(overlays, /Skip tour/);
+  assert.match(overlays, /localStorage/);
+  assert.match(planner, /role="tablist"/);
+  assert.match(planner, /ArrowLeft|ArrowRight/);
+  assert.match(upload, /onDrop|onChange|abort/);
+  assert.doesNotMatch(studio + overlays + planner + upload, /MutationObserver|\.innerHTML\s*=/);
 });
 
-test('built studio bundle, stylesheet and third-party notices exist', () => {
+test('the built widget stylesheet and third-party notices remain available', () => {
   const js = join(root, 'public/assets/workspace/vendor/studio-ui.js');
   const css = join(root, 'public/assets/workspace/vendor/studio-ui.css');
   const licenses = join(root, 'public/assets/workspace/vendor/studio-ui.LICENSES.txt');
-  assert.equal(existsSync(js), true, 'run npm run build:studio first');
-  assert.equal(existsSync(css), true);
+  assert.equal(existsSync(js), false);
+  assert.equal(existsSync(css), true, 'run npm run build:studio first');
   assert.equal(existsSync(licenses), true);
-  assert.ok(statSync(js).size > 500000, 'bundle should contain the bundled components');
-
-  const bundle = read('public/assets/workspace/vendor/studio-ui.js');
-  for (const marker of ['studio-planner-tabs', 'studio-tour-btn', 'studio-markmap', 'studio-upload', 'studio-reveal']) {
-    assert.ok(bundle.includes(marker), `bundle should include ${marker}`);
-  }
-
+  assert.ok(statSync(css).size > 10000);
   const styles = read('public/assets/workspace/vendor/studio-ui.css');
-  for (const marker of ['.studio-tour-btn', '.studio-tablist', '.studio-markmap', '.ts-wrapper', '.studio-upload', '.studio-wave', '.studio-reveal']) {
+  for (const marker of ['.studio-tour-btn', '.studio-tablist', '.studio-markmap', '.studio-upload', '.studio-wave', '.studio-reveal']) {
     assert.ok(styles.includes(marker), `stylesheet should include ${marker}`);
   }
   assert.match(styles, /--fc-classic-background:\s*#000[;}]/);
-
   const notices = read('public/assets/workspace/vendor/studio-ui.LICENSES.txt');
   for (const name of ['@formkit/auto-animate', 'driver.js', 'tom-select', 'wavesurfer.js', '@uppy/core', '@markmap/view', 'fullcalendar', 'reveal.js', '@zag-js/tabs']) {
     assert.ok(notices.includes(name), `notices should list ${name}`);

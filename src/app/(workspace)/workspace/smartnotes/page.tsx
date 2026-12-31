@@ -1,4 +1,4 @@
-import WorkspacePage from '../../_components/WorkspacePage';
+import SmartNotesPage from './SmartNotesPage';
 export default function Page() {
-  return <WorkspacePage route="notes" />;
+  return <SmartNotesPage />;
 }

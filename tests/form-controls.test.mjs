@@ -23,6 +23,7 @@ test('native controls are drawn by PageLM in the workspace and in dialogs', () =
 });
 
 test('settings offers a way to replay the workspace tour', () => {
-  assert.match(read('src/app/(workspace)/_runtime/app.js'), /data-action="workspace-tour"/);
-  assert.match(read('scripts/studio-ui/index.ts'), /data-action="workspace-tour"/);
+  const overlays = read('src/app/(workspace)/_components/WorkspaceOverlays.tsx');
+  assert.match(overlays, /data-action="workspace-tour" onClick=\{\(\) => openDialog\('tour'\)\}/);
+  assert.match(overlays, /dialog === 'tour' \? <Tour/);
 });

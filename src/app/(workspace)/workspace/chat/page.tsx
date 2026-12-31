@@ -1,4 +1,4 @@
-import WorkspacePage from '../../_components/WorkspacePage';
+import ChatPage from './ChatPage';
 export default function Page() {
-  return <WorkspacePage route="learn" />;
+  return <ChatPage />;
 }

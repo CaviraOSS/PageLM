@@ -1095,7 +1095,7 @@ try {
   for (const path of ['/workspace-preview/index.html', '/workspace-preview/loaders.html', '/workspace-preview/studio-components.html', '/workspace-preview/style.css']) {
     assert.equal((await fetch(url + path)).status, 404, path);
   }
-  for (const path of ['/assets/workspace/style.css', '/assets/workspace/vendor/studio-ui.js', '/assets/fonts/inter-400.ttf', '/assets/lessons/lesson-kit.css', '/assets/lessons/lesson-kit.js', '/assets/lessons/vendor/three.min.js', '/assets/notes/style-previews/academic-classic.webp']) {
+  for (const path of ['/assets/workspace/style.css', '/assets/workspace/vendor/studio-ui.css', '/assets/fonts/inter-400.ttf', '/assets/lessons/lesson-kit.css', '/assets/lessons/lesson-kit.js', '/assets/lessons/vendor/three.min.js', '/assets/notes/style-previews/academic-classic.webp']) {
     const response = await fetch(url + path);
     assert.equal(response.status, 200, path);
     await response.arrayBuffer();

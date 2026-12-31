@@ -133,13 +133,13 @@ test('learning profile reports daily goal, focus events and activity streaks', a
 });
 
 test('workspace UI exposes spaced repetition and learning activity controls', () => {
-  const live = readFileSync(join(root, 'src', 'app', '(workspace)', '_runtime', 'live.js'), 'utf8');
+  const view = name => readFileSync(join(root, 'src', 'app', '(workspace)', 'workspace', name), 'utf8');
+  const cards = view('flashcards/FlashcardsPage.tsx');
+  const learning = view('learning-profile/LearningProfilePage.tsx');
+  const timer = view('learning-profile/FocusTimer.tsx');
   const css = readFileSync(join(root, 'public', 'assets', 'workspace', 'style.css'), 'utf8');
-  for (const needle of ['/flashcards/import', '/review', 'daily_goal', 'focus', 'activity-days', 'data-card-export', 'liveCardImportForm']) {
-    assert.ok(live.includes(needle), `live.js should include ${needle}`);
-  }
+  for (const needle of ['/flashcards/import', '/review', 'cardsCsv', 'onSubmit']) assert.ok(cards.includes(needle), needle);
+  for (const needle of ['daily_goal', 'activity-days', 'learning-activity']) assert.ok(learning.includes(needle), needle);
+  assert.match(timer, /learning-focus/);
   assert.match(css, /^\/\*! tailwindcss v4/);
-  for (const token of ['card-tools', 'learning-activity', 'activity-days', 'learning-focus']) {
-    assert.match(live, new RegExp(`class="[^"]*\\b${token}\\b[^"]*#tw-sheet-`), token);
-  }
 });

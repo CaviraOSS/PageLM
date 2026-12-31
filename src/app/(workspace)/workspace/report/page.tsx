@@ -1,4 +1,9 @@
-import WorkspacePage from '../../_components/WorkspacePage';
+'use client';
+
+import { Suspense } from 'react';
+import { useWorkspace } from '../../_components/WorkspaceProvider';
+import ReportPage from './ReportPage';
+
 export default function Page() {
-  return <WorkspacePage route="report" />;
+  return <Suspense><ReportPage {...useWorkspace()} /></Suspense>;
 }

@@ -1,0 +1,175 @@
+'use client';
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { workspaceDestination, workspacePath } from './routes';
+import { createChatStore } from '../workspace/chat/chat-store';
+
+export const layouts = [
+  ['workspace', 'Workspace', 'Floating sidebar and bottom composer'],
+  ['library', 'Library', 'Full sidebar and recent chats'],
+  ['dock', 'Dock', 'Bottom app navigation'],
+  ['islands', 'Islands', 'Separate floating navigation groups'],
+] as const;
+export type Layout = typeof layouts[number][0];
+export const workspaceColors = {
+  blue: [87, 131, 255], silver: [185, 187, 199], amber: [235, 157, 72],
+  violet: [158, 113, 240], emerald: [52, 199, 123], rose: [232, 93, 130],
+} as const;
+export const chatLoaders = [
+  ['01', 'Shiny text'], ['02', 'Shimmer marker'], ['03', 'Word wave'], ['04', 'Reasoning tracker'],
+  ['05', 'Letter glow'], ['06', 'Agent progress'], ['09', 'Tool call'], ['23', 'Grid scan'], ['24', 'Shimmer button'],
+] as const;
+export type Preferences = {
+  layout: Layout;
+  material: 'dither' | 'glass' | 'grain' | 'hybrid';
+  performance: 'auto' | 'full' | 'lite';
+  color: keyof typeof workspaceColors;
+  intensity: number;
+  motion: boolean;
+  focus: boolean;
+  loader: typeof chatLoaders[number][0];
+};
+const prefsKey = 'pagelm-access-prefs';
+const defaultPreferences: Preferences = {
+  layout: 'workspace', material: 'dither', intensity: 80, color: 'blue',
+  motion: true, focus: false, performance: 'auto', loader: '04',
+};
+export type DialogName = 'appearance' | 'layout' | 'search' | 'model' | 'models' | 'instructions' | 'usage' | 'cost' | 'tour' | 'chat-studio' | 'memory';
+type Workspace = {
+  navigate: (destination: string, query?: URLSearchParams) => void;
+  openDialog: (name: DialogName) => void;
+  openStudio: (topic: string) => void;
+  studioTopic: string;
+  toast: (text: string) => void;
+  closeDialog: () => void;
+  destination: string;
+  prefs: Preferences;
+  layout: Layout;
+  setPreferences: (patch: Partial<Preferences>) => void;
+  focus: boolean;
+  setFocus: (value: boolean) => void;
+  lite: boolean;
+  ready: boolean;
+  setupRequired: boolean;
+  setupComplete: () => void;
+  status: 'loading' | 'ready' | 'error';
+  retry: () => void;
+  dialog: DialogName | null;
+  notification: string;
+  chat: ReturnType<typeof createChatStore>;
+  contextOpen: boolean;
+  setContextOpen: (value: boolean) => void;
+};
+
+const Context = createContext<Workspace | null>(null);
+
+export function useWorkspace() {
+  const ctx = useContext(Context);
+  if (!ctx) throw new Error('WorkspaceProvider is missing.');
+  return ctx;
+}
+
+export function WorkspaceProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const destination = workspaceDestination(pathname);
+  const [prefs, setPrefs] = useState(defaultPreferences);
+  const [chat] = useState(createChatStore);
+  const [dialog, setDialog] = useState<DialogName | null>(null);
+  const [studioTopic, setStudioTopic] = useState('');
+  const [notification, setNotification] = useState('');
+  const [contextOpen, setContextOpen] = useState(false);
+  const [autoLite, setAutoLite] = useState(false);
+  const [status, setStatus] = useState<Workspace['status']>('loading');
+  const [setupRequired, setSetupRequired] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const clearToast = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => {
+    let saved: Partial<Preferences> | null = null;
+    try { saved = JSON.parse(localStorage.getItem(prefsKey) ?? 'null'); } catch {}
+    if (saved) {
+      const { layout, material, intensity, color, motion, focus, performance, loader } = saved;
+      setPrefs({
+        layout: layouts.some(option => option[0] === layout) ? layout! : defaultPreferences.layout,
+        material: material && ['dither', 'glass', 'grain', 'hybrid'].includes(material) ? material : defaultPreferences.material,
+        intensity: typeof intensity === 'number' && Number.isFinite(intensity) ? Math.max(0, Math.min(100, intensity)) : defaultPreferences.intensity,
+        color: color && Object.hasOwn(workspaceColors, color) ? color : defaultPreferences.color,
+        motion: motion !== false, focus: focus === true,
+        performance: performance === 'lite' || performance === 'full' ? performance : 'auto',
+        loader: chatLoaders.some(option => option[0] === loader) ? loader! : defaultPreferences.loader,
+      });
+    }
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setAutoLite(reduced.matches || (navigator.hardwareConcurrency || 8) <= 4
+      || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory || 8) <= 4);
+    sync();
+    reduced.addEventListener('change', sync);
+    return () => reduced.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void chat.connect().then(required => {
+      if (controller.signal.aborted) return;
+      chat.restoreDraftKey();
+      setSetupRequired(required);
+      setStatus('ready');
+      if (!required) chat.restoreJobs(controller.signal);
+    }).catch(() => { if (!controller.signal.aborted) setStatus('error'); });
+    return () => controller.abort();
+  }, [chat, revision]);
+
+  useEffect(() => () => { chat.disconnect(); clearTimeout(clearToast.current); }, [chat]);
+
+  useEffect(() => {
+    function translateHash() {
+      const hash = location.hash;
+      if (!hash) return;
+      const translated = workspaceDestination(location.pathname, hash);
+      if (`#${translated}` !== hash) return;
+      router.replace(workspacePath(translated), { scroll: false });
+    }
+    translateHash();
+    window.addEventListener('hashchange', translateHash);
+    return () => window.removeEventListener('hashchange', translateHash);
+  }, [pathname, router]);
+
+  const navigate = useCallback((next: string, query?: URLSearchParams) => {
+    const search = query?.toString();
+    const path = workspacePath(next) + (search ? `?${search}` : '');
+    if (location.pathname + location.search !== path || location.hash) router.push(path, { scroll: false });
+    setDialog(null);
+    setContextOpen(false);
+  }, [router]);
+  const setPreferences = useCallback((patch: Partial<Preferences>) => {
+    setPrefs(existing => {
+      const next = { ...existing, ...patch };
+      try {
+        const stored = JSON.parse(localStorage.getItem(prefsKey) ?? '{}');
+        localStorage.setItem(prefsKey, JSON.stringify({ ...stored, ...next, workspaceLayoutSeen: true }));
+      } catch {}
+      return next;
+    });
+  }, []);
+  const toast = useCallback((text: string) => {
+    setNotification(text);
+    clearTimeout(clearToast.current);
+    clearToast.current = setTimeout(() => setNotification(''), 2700);
+  }, []);
+  const closeDialog = useCallback(() => setDialog(null), []);
+  const setupComplete = useCallback(() => setSetupRequired(false), []);
+  const retry = useCallback(() => { setStatus('loading'); setRevision(value => value + 1); }, []);
+  const setFocus = useCallback((value: boolean) => setPreferences({ focus: value }), [setPreferences]);
+  const openStudio = useCallback((topic: string) => { setStudioTopic(topic.slice(0, 300)); setDialog('chat-studio'); }, []);
+  const lite = prefs.performance === 'lite' || (prefs.performance === 'auto' && autoLite);
+  const value = useMemo<Workspace>(() => ({
+    prefs, layout: prefs.layout, navigate, openDialog: setDialog, openStudio, studioTopic, closeDialog, toast, dialog, notification, chat,
+    status, retry, destination, setupRequired, setupComplete, setPreferences, lite,
+    ready: status === 'ready' && !setupRequired,
+    focus: prefs.focus, setFocus, contextOpen, setContextOpen,
+  }), [prefs, navigate, openStudio, studioTopic, closeDialog, toast, dialog, notification, chat, status, retry, destination,
+    setupRequired, setupComplete, setPreferences, lite, setFocus, contextOpen]);
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type CSSProperties, type MouseEvent } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Icon } from '../../_components/Icon';
 
 export type StudioModel = {
@@ -11,6 +11,7 @@ export type StudioModel = {
   query: string;
   category: string;
   setFilters: (query: string, category: string) => void;
+  openTour: () => void;
   go: (route: string) => void;
 };
 
@@ -30,13 +31,6 @@ const accents: Record<string, string> = {
 
 function toolGroup(route: string) {
   return studioGroups.find(group => group.routes.includes(route))?.id ?? 'organise';
-}
-
-function navigate(event: MouseEvent<HTMLButtonElement>, model: StudioModel, route: string) {
-  // React owns the Studio subtree; don't dispatch the legacy delegated click as well.
-  event.stopPropagation();
-  event.nativeEvent.stopImmediatePropagation();
-  model.go(route);
 }
 
 function ToolIcon({ route, icon }: { route: string; icon: string }) {
@@ -60,7 +54,7 @@ function PracticeTile({ model, route, icon, label, status, completed }: {
       type="button"
       className="studio-hub-practice [&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[flex-direction:column] [&:where(*,#tw-sheet-studio)]:[align-items:stretch] [&:where(*,#tw-sheet-studio)]:[text-align:left] [&:where(*,#tw-sheet-studio)]:[min-width:0] [&:where(*,#tw-sheet-studio)]:[gap:15px] [&:where(*,#tw-sheet-studio)]:[padding:18px]! [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#1b1d24]! [&:where(*,#tw-sheet-studio)]:[border-radius:16px]! [&:where(*,#tw-sheet-studio)]:[background:#060608]! [&:where(*,#tw-sheet-studio)]:[cursor:pointer] [&:where(*,#tw-sheet-studio)]:[transition:background_.15s_ease,border-color_.15s_ease] [&:where(*,#tw-sheet-studio):hover]:[background:#0b0e16]! [&:where(*,#tw-sheet-studio):hover]:[border-color:#344163]! [&:where(*,#tw-sheet-studio):focus-visible]:[outline:2px_solid_var(--focus-ring)] [&:where(*,#tw-sheet-studio):focus-visible]:[outline-offset:2px]"
       data-route={route}
-      onClick={event => navigate(event, model, route)}
+      onClick={() => model.go(route)}
     >
       <div className="[&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[align-items:center] [&:where(*,#tw-sheet-studio)]:[gap:11px] [&:where(*,#tw-sheet-studio)]:[color:#7f8596]">
         <ToolIcon route={route} icon={icon} />
@@ -102,7 +96,7 @@ export default function StudioPage({ model }: { model: StudioModel }) {
 
         <div className="studio-toolbar [&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[flex-wrap:wrap] [&:where(*,#tw-sheet-studio)]:[align-items:center] [&:where(*,#tw-sheet-studio)]:[gap:10px] [&:where(*,#tw-sheet-studio)]:[margin-bottom:14px]">
           <h2 className="[&:where(*,#tw-sheet-studio)]:[flex:1] [&:where(*,#tw-sheet-studio)]:[font-size:17px] [&:where(*,#tw-sheet-studio)]:[font-weight:650] [&:where(*,#tw-sheet-studio)]:[letter-spacing:-.02em] [&:where(*,#tw-sheet-studio)]:[color:#eef0f4] [&:where(*,#tw-sheet-studio)]:[margin:0]">Studio toolkit</h2>
-          <button type="button" data-studio-tour="" className="studio-tour-btn [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#1e212b]! [&:where(*,#tw-sheet-studio)]:[border-radius:10px]! [&:where(*,#tw-sheet-studio)]:[padding:8px_13px]! [&:where(*,#tw-sheet-studio)]:[background:#060608]! [&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[font-weight:500] [&:where(*,#tw-sheet-studio)]:[color:#cfd3de] [&:where(*,#tw-sheet-studio)]:[cursor:pointer] [&:where(*,#tw-sheet-studio)]:[transition:background_.15s_ease,border-color_.15s_ease,color_.15s_ease] [&:where(*,#tw-sheet-studio):hover]:[background:#0f1422]! [&:where(*,#tw-sheet-studio):hover]:[border-color:#3a486e]! [&:where(*,#tw-sheet-studio):hover]:[color:#f2f5ff]! [&:where(*,#tw-sheet-studio):focus-visible]:[outline:2px_solid_var(--focus-ring)] [&:where(*,#tw-sheet-studio):focus-visible]:[outline-offset:2px]">Take a tour</button>
+          <button type="button" data-studio-tour="" onClick={model.openTour} className="studio-tour-btn [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#1e212b]! [&:where(*,#tw-sheet-studio)]:[border-radius:10px]! [&:where(*,#tw-sheet-studio)]:[padding:8px_13px]! [&:where(*,#tw-sheet-studio)]:[background:#060608]! [&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[font-weight:500] [&:where(*,#tw-sheet-studio)]:[color:#cfd3de] [&:where(*,#tw-sheet-studio)]:[cursor:pointer] [&:where(*,#tw-sheet-studio)]:[transition:background_.15s_ease,border-color_.15s_ease,color_.15s_ease] [&:where(*,#tw-sheet-studio):hover]:[background:#0f1422]! [&:where(*,#tw-sheet-studio):hover]:[border-color:#3a486e]! [&:where(*,#tw-sheet-studio):hover]:[color:#f2f5ff]! [&:where(*,#tw-sheet-studio):focus-visible]:[outline:2px_solid_var(--focus-ring)] [&:where(*,#tw-sheet-studio):focus-visible]:[outline-offset:2px]">Take a tour</button>
           <label data-studio-search="" className="[&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[align-items:center] [&:where(*,#tw-sheet-studio)]:[gap:9px] [&:where(*,#tw-sheet-studio)]:[width:100%] [&:where(*,#tw-sheet-studio)]:[padding:0_13px] [&:where(*,#tw-sheet-studio)]:[min-height:44px] [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#1c1f28] [&:where(*,#tw-sheet-studio)]:[border-radius:12px] [&:where(*,#tw-sheet-studio)]:[background:#040406] [&:where(*,#tw-sheet-studio)]:[color:#838896] [&:where(*,#tw-sheet-studio)]:[transition:border-color_.15s_ease,box-shadow_.15s_ease] [&:where(*,#tw-sheet-studio):focus-within]:[border-color:var(--focus-ring)] [&:where(*,#tw-sheet-studio):focus-within]:[box-shadow:0_0_0_1px_#5f70ad33] [&:where(*,#tw-sheet-studio)_input]:[flex:1] [&:where(*,#tw-sheet-studio)_input]:[min-width:0] [&:where(*,#tw-sheet-studio)_input]:[background:transparent]! [&:where(*,#tw-sheet-studio)_input]:[border:0]! [&:where(*,#tw-sheet-studio)_input]:[box-shadow:none]! [&:where(*,#tw-sheet-studio)_input]:[outline:none]! [&:where(*,#tw-sheet-studio)_input]:[padding:10px_0]! [&:where(*,#tw-sheet-studio)_input]:[margin:0]! [&:where(*,#tw-sheet-studio)_input]:[color:#f0f1f5] [&:where(*,#tw-sheet-studio)_input]:[font-size:14px]">
             <Icon name="search" size={18} />
             <input id="studioToolSearch" type="search" placeholder="Search tools…" aria-label="Search tools" autoComplete="off" value={query}
@@ -115,7 +109,7 @@ export default function StudioPage({ model }: { model: StudioModel }) {
           {[{ id: 'all', label: 'All tools' }, ...studioGroups].map(group => (
             <button key={group.id} type="button" data-studio-category={group.id} aria-pressed={category === group.id}
               className="[&:where(*,#tw-sheet-studio)]:[padding:8px_13px]! [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#1c1f28]! [&:where(*,#tw-sheet-studio)]:[border-radius:10px]! [&:where(*,#tw-sheet-studio)]:[background:#050507]! [&:where(*,#tw-sheet-studio)]:[color:#9ba0ad]! [&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[font-weight:500] [&:where(*,#tw-sheet-studio)]:[cursor:pointer] [&:where(*,#tw-sheet-studio)]:[transition:background_.15s_ease,border-color_.15s_ease,color_.15s_ease] [&:where(*,#tw-sheet-studio):hover]:[background:#0c101b]! [&:where(*,#tw-sheet-studio):hover]:[border-color:#2e3854]! [&:where(*,#tw-sheet-studio):hover]:[color:#dfe5f4]! [&:where(*,#tw-sheet-studio)[aria-pressed=true]]:[background:#10172b]! [&:where(*,#tw-sheet-studio)[aria-pressed=true]]:[border-color:#4b619c]! [&:where(*,#tw-sheet-studio)[aria-pressed=true]]:[color:#eef3ff]! [&:where(*,#tw-sheet-studio):focus-visible]:[outline:2px_solid_var(--focus-ring)] [&:where(*,#tw-sheet-studio):focus-visible]:[outline-offset:2px]"
-              onClick={event => { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation(); setCategory(group.id); model.setFilters(query, group.id); }}>
+              onClick={() => { setCategory(group.id); model.setFilters(query, group.id); }}>
               {group.label}
             </button>
           ))}
@@ -132,7 +126,7 @@ export default function StudioPage({ model }: { model: StudioModel }) {
                   {list.map(tool => (
                     <button key={tool.route} type="button" data-route={tool.route} data-studio-tool="" data-studio-group={group.id}
                       className="studio-hub-card [&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[align-items:center] [&:where(*,#tw-sheet-studio)]:[gap:12px] [&:where(*,#tw-sheet-studio)]:[width:100%] [&:where(*,#tw-sheet-studio)]:[min-width:0] [&:where(*,#tw-sheet-studio)]:[min-height:80px] [&:where(*,#tw-sheet-studio)]:[text-align:left] [&:where(*,#tw-sheet-studio)]:[padding:14px]! [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#1b1d24]! [&:where(*,#tw-sheet-studio)]:[border-radius:14px]! [&:where(*,#tw-sheet-studio)]:[background:#060608]! [&:where(*,#tw-sheet-studio)]:[cursor:pointer] [&:where(*,#tw-sheet-studio)]:[transition:background_.15s_ease,border-color_.15s_ease] [&:where(*,#tw-sheet-studio):hover]:[background:#0b0e16]! [&:where(*,#tw-sheet-studio):hover]:[border-color:#344163]! [&:where(*,#tw-sheet-studio):focus-visible]:[outline:2px_solid_var(--focus-ring)] [&:where(*,#tw-sheet-studio):focus-visible]:[outline-offset:2px]"
-                      onClick={event => navigate(event, model, tool.route)}>
+                      onClick={() => model.go(tool.route)}>
                       <ToolIcon route={tool.route} icon={tool.icon} />
                       <span className="[&:where(*,#tw-sheet-studio)]:[flex:1] [&:where(*,#tw-sheet-studio)]:[min-width:0] [&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[flex-direction:column] [&:where(*,#tw-sheet-studio)]:[gap:3px]">
                         <strong className="[&:where(*,#tw-sheet-studio)]:[font-size:14px] [&:where(*,#tw-sheet-studio)]:[font-weight:600] [&:where(*,#tw-sheet-studio)]:[color:#eef0f4]">{tool.label}</strong>

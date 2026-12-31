@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type SyntheticEvent,
+  type RefObject,
 } from 'react';
 import { Icon } from '../../_components/Icon';
 import PodcastPlayer, {
@@ -88,12 +88,6 @@ export type PodcastModel = {
 
 type StageTab = 'lyrics' | 'keypoints' | 'pinned';
 type SpeakerFilter = 'all' | 'A' | 'B' | 'pinned';
-
-// Kill the event before the legacy document-level click handlers see it.
-const stop = (event: SyntheticEvent) => {
-  event.stopPropagation();
-  event.nativeEvent.stopImmediatePropagation();
-};
 
 const formatIcons: Record<string, string> = {
   explainer: 'learn',
@@ -236,7 +230,6 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
         className="pod-create pod-composer"
         onSubmit={event => {
           event.preventDefault();
-          stop(event);
           model.generate();
         }}
       >
@@ -250,10 +243,7 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
             required
             value={model.topic}
             disabled={disabled}
-            onChange={event => {
-              stop(event);
-              model.change('topic', event.target.value);
-            }}
+            onChange={event => model.change('topic', event.target.value)}
           />
         </label>
         <div className="pod-composer-foot">
@@ -276,10 +266,7 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
             disabled={disabled}
             aria-pressed={model.style === id}
             title={description}
-            onClick={event => {
-              stop(event);
-              model.change('style', id);
-            }}
+            onClick={() => model.change('style', id)}
           >
             <span
               className="pod-style-tile"
@@ -308,10 +295,7 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
               disabled={disabled}
               aria-pressed={model.length === id}
               title={description}
-              onClick={event => {
-                stop(event);
-                model.change('length', id);
-              }}
+              onClick={() => model.change('length', id)}
             >
               <strong>{label}</strong>
               <small>{description}</small>
@@ -333,10 +317,7 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
           className="pod-generate"
           type="button"
           disabled={disabled || !model.topic.trim()}
-          onClick={event => {
-            stop(event);
-            model.generate();
-          }}
+          onClick={() => model.generate()}
         >
           {model.busy ? 'Generating…' : 'Create podcast'}
         </button>
@@ -379,6 +360,7 @@ function StudyStage({
   onTogglePinTurn,
   onRemoveBookmark,
   onPinCurrent,
+  sectionRef,
 }: {
   model: PodcastModel;
   episode: Episode;
@@ -395,6 +377,7 @@ function StudyStage({
   onTogglePinTurn: (turnIndex: number) => void;
   onRemoveBookmark: (index: number) => void;
   onPinCurrent: () => void;
+  sectionRef: RefObject<HTMLElement | null>;
 }) {
   const [tab, setTab] = useState<StageTab>('lyrics');
   const [speakerFilter, setSpeakerFilter] = useState<SpeakerFilter>('all');
@@ -488,7 +471,7 @@ function StudyStage({
   }, 0);
 
   return (
-    <section className="pod-transcript" aria-label="Transcript and keypoints">
+    <section ref={sectionRef} className="pod-transcript" aria-label="Transcript and keypoints">
       <div className="pod-stage-tabs-bar">
         <div className="pod-tabs" role="tablist" aria-label="Episode study views">
           <button
@@ -601,10 +584,7 @@ function StudyStage({
                 placeholder="Find in transcript"
                 aria-label="Search transcript"
                 value={model.transcriptQuery}
-                onChange={event => {
-                  stop(event);
-                  model.change('transcriptQuery', event.target.value);
-                }}
+                onChange={event => model.change('transcriptQuery', event.target.value)}
               />
             </label>
 
@@ -968,10 +948,7 @@ function Library({ model }: { model: PodcastModel }) {
               placeholder="Search episodes"
               aria-label="Search saved podcasts"
               value={model.libraryQuery}
-              onChange={event => {
-                stop(event);
-                model.change('libraryQuery', event.target.value);
-              }}
+              onChange={event => model.change('libraryQuery', event.target.value)}
             />
           </label>
           <button
@@ -1093,6 +1070,7 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
     playing: false,
   });
   const playbackRef = useRef<PlaybackHandle | null>(null);
+  const sectionRef = useRef<HTMLElement>(null);
 
   const storageKey = model.episode
     ? pinStorageKey(model.file, model.episode.title)
@@ -1265,10 +1243,7 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
           type="button"
           className="backlink [&:where(*,#tw-sheet-style)]:[display:flex] [&:where(*,#tw-sheet-style)]:[align-items:center] [&:where(*,#tw-sheet-style)]:[gap:7px] [&:where(*,#tw-sheet-style)]:[color:#a7a7a7] [&:where(*,#tw-sheet-style)]:[margin-bottom:17px] [&:where(*,#tw-sheet-style)]:[min-height:35px] [&:where(*,#tw-sheet-style)]:[font-size:13px] [&:where(*,#tw-sheet-amoled)]:[margin-bottom:16px] [&:where(*,#tw-sheet-amoled)]:[display:inline-flex] [&:where(*,#tw-sheet-amoled)]:[align-items:center] [&:where(*,#tw-sheet-amoled)]:[gap:6px] [&:where(*,#tw-sheet-amoled)]:[padding:0px] [&:where(*,#tw-sheet-amoled)]:[color:#8d8d94] [&:where(*,#tw-sheet-amoled)]:[background:transparent] [&:where(*,#tw-sheet-amoled)]:[border:0] [&:where(*,#tw-sheet-amoled)]:[cursor:pointer] [&:where(*,#tw-sheet-amoled)]:[font-size:12px] [&:where(*,#tw-sheet-amoled)]:[font-weight:600] [&:where(*,#tw-sheet-amoled):hover]:[color:#fff] [&:where(*,#tw-sheet-amoled)]:[-webkit-tap-highlight-color:transparent] [&:where(*,#tw-sheet-amoled)]:[position:relative] [&:where(*,#tw-sheet-amoled)]:[overflow:hidden]"
           data-route="practice"
-          onClick={event => {
-            stop(event);
-            model.back();
-          }}
+          onClick={() => model.back()}
         >
           <Icon name="left" size={17} /> Studio
         </button>
@@ -1334,7 +1309,7 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
               libraryOpen={libraryOpen}
               onToggleLibrary={() => setLibraryOpen(value => !value)}
               onFocusLyrics={() => {
-                const target = document.querySelector('.pod-transcript');
+                const target = sectionRef.current;
                 if (target) {
                   const reduced =
                     document.documentElement.classList.contains('optical-still') ||
@@ -1360,6 +1335,7 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
                 onTogglePinTurn={togglePinTurn}
                 onRemoveBookmark={removeBookmark}
                 onPinCurrent={pinCurrentMoment}
+                sectionRef={sectionRef}
               />
             )}
               </div>

@@ -3,6 +3,9 @@ import type { ReactNode } from 'react';
 // Hand-drawn little line icons. Apparently nobody wanted an icon dependency,
 // so here's a pile of SVG paths instead. Fuck it, it works and it's tiny.
 const glyphs: Record<string, ReactNode> = {
+  send: <path d="M12 20V4m-7 7 7-7 7 7" />,
+  brain: <><path d="M12 5a3 3 0 0 0-6-.2A4 4 0 0 0 4 12a4 4 0 0 0 2 6.8A3 3 0 0 0 12 19V5Zm0 0a3 3 0 0 1 6-.2A4 4 0 0 1 20 12a4 4 0 0 1-2 6.8A3 3 0 0 1 12 19" /><path d="M6 8a4 4 0 0 0 3 3m9-3a4 4 0 0 1-3 3" /></>,
+  globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 0 0 18 15 15 0 0 0 0-18Z" /></>,
   home: (
     <>
       <path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z" />

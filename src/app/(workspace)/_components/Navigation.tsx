@@ -1,6 +1,6 @@
 'use client';
 
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Icon, Mark } from './Icon';
 
 export type SessionSummary = {
@@ -77,12 +77,7 @@ function NavButton({
   expanded,
   children,
 }: NavButtonProps) {
-  const press = (event: MouseEvent<HTMLButtonElement>) => {
-    // Old document-level click handlers still serve non-React views.
-    // Do not let them dispatch this action a second time, you absolute gremlins.
-    event.stopPropagation();
-    event.nativeEvent.stopImmediatePropagation();
-
+  const press = () => {
     if (action) model.action(action);
     else if (route) model.go(route);
     else if (session) model.openSession(session);

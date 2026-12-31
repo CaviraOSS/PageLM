@@ -1,4 +1,5 @@
-import WorkspacePage from '../../_components/WorkspacePage';
+import ModelsPage from './ModelsPage';
+
 export default function Page() {
-  return <WorkspacePage route="models" />;
+  return <ModelsPage />;
 }

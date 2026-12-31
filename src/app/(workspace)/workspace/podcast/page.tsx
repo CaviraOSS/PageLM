@@ -1,7 +1,13 @@
 'use client';
-import { usePageModel } from '../../_components/useWorkspaceBridge';
+import { Suspense } from 'react';
+import { useWorkspace } from '../../_components/WorkspaceProvider';
+import { usePodcastModel } from './usePodcastModel';
 import PodcastPage from './PodcastPage';
+
+function Podcast() {
+  return <PodcastPage model={usePodcastModel(useWorkspace())} />;
+}
+
 export default function Page() {
-  const model = usePageModel('podcast');
-  return model ? <PodcastPage model={model} /> : null;
+  return <Suspense><Podcast /></Suspense>;
 }

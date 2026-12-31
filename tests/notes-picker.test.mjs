@@ -1,354 +1,121 @@
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
+import { existsSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readAppearance, readGuides, guideHint, guideKey, appearanceKey, noteInput } from '../src/app/(workspace)/workspace/smartnotes/notes-settings.ts';
+import { notesJob, pdfPath, startNotesJob, resumeNotesJob, clearNotesResult } from '../src/app/(workspace)/workspace/smartnotes/notes-job.ts';
 
-const nodes = new Map(), listeners = {}, window_listeners = {}, timers = [], sockets = [], requests = [], storage = new Map();
-let release_session;
-const initial_session = new Promise(resolve => { release_session = resolve; });
-const node = id => {
-  if (!nodes.has(id)) nodes.set(id, {
-    id, innerHTML: '', textContent: '', hidden: true, value: '', style: {}, children: [],
-    classList: { toggle() {}, add() {}, remove() {} }, scrollHeight: 48, scrollTop: 0, clientWidth: 300, clientHeight: 100,
-    setAttribute() {}, addEventListener(type, fn) { this[type] = fn; }, append(...items) { this.children.push(...items); },
-    querySelector(selector) { return this._q?.[selector] || node('query'); }, querySelectorAll() { return []; },
-    focus() {}, contains() { return false; }, click() {}, remove() {}
+const directory = 'src/app/(workspace)/workspace/smartnotes/';
+const read = name => {
+  const path = directory + name;
+  return existsSync(path) ? readFileSync(path, 'utf8') : '';
+};
+const page = read('SmartNotesPage.tsx');
+const picker = read('NotesStylePicker.tsx');
+const settings = read('notes-settings.ts');
+const job = read('notes-job.ts');
+
+test('the SmartNotes route owns the source wizard and export in React', () => {
+  assert.match(read('page.tsx'), /<SmartNotesPage\b/);
+  assert.doesNotMatch(read('page.tsx'), /WorkspacePage/);
+  for (const label of ['Source material', 'My notes', 'Planner attachment', 'Generate PDF', 'Export text', 'Download PDF', 'Saved PDFs']) {
+    assert.ok(page.includes(label), label);
+  }
+  assert.match(page, /\/tasks\b/);
+  assert.match(page, /pagelm-access-notes/);
+  assert.doesNotMatch(page + picker, /(?:dangerouslySetInnerHTML|\.innerHTML|querySelector)/);
+});
+
+test('the PDF component layout catalog is searchable, filterable and optional', () => {
+  assert.match(page, /<NotesStylePicker\b/);
+  assert.match(picker, /\/smartnotes\/styles/);
+  for (const text of ['PDF component style', 'Search styles', 'All categories', 'No styles match these filters', 'Clear filters', 'Show all', 'Show fewer styles', 'Loading PDF component styles', 'You can still generate with the default layout', 'Retry']) {
+    assert.ok(picker.includes(text), text);
+  }
+  assert.match(picker, /aria-live="polite"/);
+  assert.match(picker, /name="pdf_style"/);
+  assert.match(picker, /event\.key === 'Enter'.*event\.preventDefault\(\)/);
+  assert.match(picker, /defaultStyle/);
+  assert.match(settings, /style \? \{ style \}/);
+});
+
+test('guide and PDF appearance controls preserve separate settings and job results', () => {
+  assert.match(settings, /pagelm\.smartnotes\.guide/);
+  assert.match(settings, /pagelm\.smartnotes\.appearance/);
+  assert.match(settings, /topic:.*source:/s);
+  assert.match(settings, /350–600 teaching words.*800–1,250 teaching words.*1,600–2,400 teaching words/s);
+  assert.match(settings, /10–11 chapters.*11–13 chapters.*13–15 chapters/s);
+  assert.match(settings, /guide\.length \? \{ guide \}/);
+  for (const text of ['Match source', 'Generate cover and chapter art', 'PDF appearance', 'Appearance preview', 'Picking a palette clears your custom color']) {
+    assert.ok(page.includes(text), text);
+  }
+  assert.match(page, /data-paper=.*data-design=/);
+  assert.match(page, /name="notes_detail".*disabled=\{!guide\.length\}/);
+  assert.match(job, /\/ws\/smartnotes\?noteId=/);
+  assert.match(job, /\/storage\/smartnotes\/.*\.pdf/);
+});
+
+test('saved notes settings round-trip and replay a guide with its selected PDF options', async t => {
+  const id = 'a3c23af3-b84e-464a-a303-b0209996ea37';
+  const pendingKey = 'pagelm.smartnotes.pending';
+  const stream = `/ws/smartnotes?noteId=${id}`;
+  const saved = new Map([
+    [guideKey, JSON.stringify({ topic: { length: 'extended', detail: 'in-depth' }, source: { length: 'invalid', detail: 'invalid' } })],
+    [appearanceKey, JSON.stringify({ surface: 'mild-dark', design: 'nothing', palette: 'sunset', accent: '#4050B0' })],
+    [pendingKey, JSON.stringify({ id, book: true })],
+  ]);
+  const storage = { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key) };
+  const sockets = [];
+  const globals = {
+    localStorage: storage,
+    sessionStorage: storage,
+    location: { origin: 'https://page.test' },
+    WebSocket: class {
+      constructor(url) { this.url = String(url); sockets.push(this); }
+      receive(value) { this.onmessage({ data: JSON.stringify(value) }); }
+      close() {}
+    },
+  };
+  const prior = Object.entries(globals).map(([key, value]) => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    return [key, descriptor];
   });
-  return nodes.get(id);
-};
-class form_data {
-  constructor(form) { this.values = form?.values || {}; }
-  get(key) { return this.values[key] ?? null; }
-  set(key, value) { this.values[key] = value; }
-  append(key, value) { this.values[key] = value; }
-}
-class socket {
-  constructor(url) { this.url = String(url); sockets.push(this); }
-  close() { this.onclose?.(); }
-}
-
-const category_pool = ['Editorial', 'Academic', 'Data', 'Workshop', 'Notebook', 'Minimal', 'Lab', 'Studio'];
-const styles = Array.from({ length: 120 }, (_, i) => ({
-  id: `style-${String(i + 1).padStart(3, '0')}`,
-  name: i === 4 ? 'Preset 5 <script> & "quoted"' : `Preset ${i + 1}`,
-  category: category_pool[i % category_pool.length],
-  description: i === 7 ? 'Layout 8 with <b>bold</b> tables and examples.' : `Layout ${i + 1} with tables, callouts and worked examples.`
-}));
-styles[9] = { ...styles[9], name: 'Quantum Ledger', description: 'A ledger layout for quantum notes and data tables.' };
-
-let fetch_hook = null, note_id = '33333333-3333-4333-8333-333333333333';
-const sandbox = {
-  console, URL, FormData: form_data, File, Response, TextEncoder, Date, Math, innerWidth: 1440, innerHeight: 900,
-  setTimeout(fn, ms) { const timer = { fn, ms, cleared: false }; timers.push(timer); return timer; },
-  clearTimeout(timer) { if (timer) timer.cleared = true; }, setInterval() {}, requestAnimationFrame() {},
-  location: { hash: '', href: 'http://localhost:3000/', origin: 'http://localhost:3000' },
-  window: { innerWidth: 1440, history: { pushState() {} }, addEventListener(type, fn) { (window_listeners[type] ||= []).push(fn); }, removeEventListener() {} },
-  document: {
-    getElementById: node, querySelector: node, addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
-    createElement(tag) { return node(`created-${tag}-${nodes.size}`); }, body: node('body'), documentElement: { classList: { toggle() {} } }, hidden: false
-  },
-  localStorage: { getItem(key) { return storage.get(key) ?? null; }, setItem(key, value) { storage.set(key, String(value)); }, removeItem(key) { storage.delete(key); } },
-  matchMedia: () => ({ matches: false, addEventListener() {} }), WebSocket: socket,
-  fetch: async (url, options = {}) => {
-    requests.push([url, options]);
-    if (url === '/chats') { await initial_session; return Response.json({ chats: [] }); }
-    if (url === '/flashcards') return Response.json({ flashcards: [] });
-    if (url === '/tasks') return Response.json({ tasks: [] });
-    if (url === '/exams') return Response.json({ exams: [] });
-    if (url === '/debates') return Response.json({ debates: [], next: null });
-    if (fetch_hook) {
-      const result = await fetch_hook(url, options);
-      if (result) return result;
-    }
-    throw new Error(`unexpected request ${url}`);
-  }
-};
-const context = vm.createContext(sandbox), raw = readFileSync('src/app/(workspace)/_runtime/app.js', 'utf8');
-vm.runInContext(raw.slice(0, raw.indexOf('// Initialize once')), context);
-vm.runInContext(readFileSync('src/app/(workspace)/_runtime/live.js', 'utf8'), context);
-await new Promise(resolve => setImmediate(resolve));
-assert.deepEqual(requests.map(([url]) => url), ['/chats']);
-const flush = async () => { await new Promise(resolve => setImmediate(resolve)); await new Promise(resolve => setImmediate(resolve)); };
-const html = () => node('main').innerHTML;
-const change = target => { for (const listener of listeners.change) listener({ target: { dataset: {}, checked: false, ...target } }); };
-const input = target => { for (const listener of listeners.input) listener({ target: { dataset: {}, ...target } }); };
-const submit = () => { for (const listener of listeners.submit) listener({ target: { id: 'liveNotesForm' }, preventDefault() {} }); };
-const click_button = (selector, dataset) => {
-  const button = { dataset };
-  for (const listener of listeners.click) listener({ target: { dataset, closest: sel => sel === selector ? button : null } });
-};
-
-release_session();
-await vm.runInContext('ready', context);
-await flush();
-requests.length = 0;
-
-const style_requests = () => requests.filter(([url]) => url === '/smartnotes/styles').length;
-
-let posted = [], fail_styles = false;
-fetch_hook = async (url, options = {}) => {
-  if (url === '/smartnotes/styles') {
-    return fail_styles
-      ? Response.json({ ok: false }, { status: 500 })
-      : Response.json({ ok: true, defaultStyle: 'style-042', styles });
-  }
-  if (url === '/smartnotes' && (options.method || 'GET').toUpperCase() === 'POST') {
-    posted.push(JSON.parse(options.body));
-    return Response.json({ stream: `/ws/smartnotes?noteId=${note_id}`, noteId: note_id });
-  }
-  return null;
-};
-
-// Entering SmartNotes renders immediately while the catalog loads, without blocking generation.
-vm.runInContext("state.route = 'notes'; render({ keep: true })", context);
-assert.match(html(), /Loading PDF component styles/);
-assert.match(html(), /<button class="[^"]*\baction\b[^"]*\bprimary\b[^"]*" type="submit"\s*>Generate PDF<\/button>/);
-await flush();
-assert.equal(style_requests(), 1);
-assert.equal(vm.runInContext('notes_styles.length', context), 120);
-assert.equal(vm.runInContext('notes_styles_loaded', context), true);
-assert.equal(vm.runInContext('notes_pdf_style', context), 'style-042');
-assert.match(html(), /name="notes_length"[\s\S]*?<option value="standard" selected>/);
-assert.match(html(), /name="notes_detail"[\s\S]*?<option value="explained" selected>/);
-assert.match(html(), /800–1,250 teaching words/);
-assert.equal((html().match(/name="pdf_style"/g) || []).length, 120);
-assert.match(html(), /<fieldset class="[^"]*\bnotes-style-picker\b[^"]*"\s*>/);
-assert.match(html(), /class="[^"]*\bnotes-style-legend\b[^"]*">PDF component style<\/legend>/);
-assert.match(html(), /name="notes_style_search"/);
-assert.match(html(), /name="notes_style_category"/);
-assert.match(html(), /All categories \(120\)/);
-assert.match(html(), /120 styles · 8 families/);
-assert.match(html(), /value="style-042" checked/);
-assert.match(html(), /Preset 5 &lt;script&gt; &amp; &quot;quoted&quot;/);
-assert.doesNotMatch(html(), /<script>&/);
-assert.match(html(), /Layout 8 with &lt;b&gt;bold&lt;\/b&gt;/);
-assert.match(html(), /id="notesStylePreview"[^>]*>[\s\S]*Preset 42[\s\S]*Academic[\s\S]*Layout 42/);
-assert.match(html(), /id="notesStyleCount"[^>]*>120 styles</);
-assert.match(html(), /<option value="Editorial"[^>]*>Editorial \(15\)<\/option>/);
-assert.doesNotMatch(html(), /data-notes-style-retry/);
-
-// Catalog is fetched once even as the view re-renders.
-vm.runInContext('render({ keep: true })', context);
-await flush();
-assert.equal(style_requests(), 1);
-
-// In-place filtering (search + category) updates option/group visibility and counts without re-render.
-const list_node = node('notesStyleList');
-const option_a = { dataset: { notesStyleCategory: 'Editorial', notesStyleSearch: 'preset 1 editorial layout 1' }, hidden: false };
-const option_b = { dataset: { notesStyleCategory: 'Academic', notesStyleSearch: 'quantum ledger academic tables' }, hidden: false };
-const group_a = { hidden: false, querySelectorAll: () => [option_a] };
-const group_b = { hidden: false, querySelectorAll: () => [option_b] };
-list_node.querySelectorAll = selector => selector === '.notes-style-option' ? [option_a, option_b] : selector === '.notes-style-group' ? [group_a, group_b] : [];
-input({ form: { id: 'liveNotesForm' }, name: 'notes_style_search', value: 'quantum' });
-assert.equal(vm.runInContext('notes_styles_query', context), 'quantum');
-assert.equal(option_a.hidden, true);
-assert.equal(option_b.hidden, false);
-assert.equal(group_a.hidden, true);
-assert.equal(group_b.hidden, false);
-assert.equal(node('notesStyleCount').textContent, '1 of 120 styles shown');
-assert.equal(node('notesStyleEmpty').hidden, true);
-input({ form: { id: 'liveNotesForm' }, name: 'notes_style_search', value: 'missing style' });
-assert.equal(option_b.hidden, true);
-assert.equal(node('notesStyleCount').textContent, '0 of 120 styles shown');
-assert.equal(node('notesStyleEmpty').hidden, false);
-change({ form: { id: 'liveNotesForm' }, name: 'notes_style_category', value: 'Academic' });
-assert.equal(vm.runInContext('notes_styles_category', context), 'Academic');
-change({ form: { id: 'liveNotesForm' }, name: 'notes_style_category', value: 'Not a category' });
-assert.equal(vm.runInContext('notes_styles_category', context), 'all');
-
-// Reset filters clears state and controls in place.
-const form_node = node('liveNotesForm'), reset_search = node('reset-search'), reset_category = node('reset-category');
-reset_search.value = 'quantum'; reset_search.focused = false; reset_search.focus = () => { reset_search.focused = true; };
-reset_category.value = 'Academic';
-form_node._q = { 'input[name="notes_style_search"]': reset_search, 'select[name="notes_style_category"]': reset_category };
-click_button('[data-notes-style-reset]', { notesStyleReset: '' });
-assert.equal(vm.runInContext('notes_styles_query', context), '');
-assert.equal(vm.runInContext('notes_styles_category', context), 'all');
-assert.equal(reset_search.value, '');
-assert.equal(reset_category.value, 'all');
-assert.equal(reset_search.focused, true);
-
-// Selecting a style updates state and the preview in place; unknown ids are ignored.
-change({ form: { id: 'liveNotesForm' }, name: 'pdf_style', value: 'style-010' });
-assert.equal(vm.runInContext('notes_pdf_style', context), 'style-010');
-assert.match(node('notesStylePreview').innerHTML, /Quantum Ledger/);
-assert.match(node('notesStylePreview').innerHTML, /Academic/);
-assert.match(node('notesStylePreview').innerHTML, /quantum notes and data tables/);
-change({ form: { id: 'liveNotesForm' }, name: 'pdf_style', value: 'not-a-style' });
-assert.equal(vm.runInContext('notes_pdf_style', context), 'style-010');
-
-// Existing theme and cover illustration controls still update the POST payload.
-change({ form: { id: 'liveNotesForm' }, name: 'theme', value: 'forest' });
-change({ form: { id: 'liveNotesForm' }, name: 'illustrations', checked: false });
-assert.equal(vm.runInContext('notes_theme', context), 'forest');
-assert.equal(vm.runInContext('notes_illustrations', context), false);
-vm.runInContext("notes_topic = 'Quantum tunnelling'; notes_styles_query = ''; notes_styles_category = 'all'", context);
-submit();
-await flush();
-assert.equal(posted.length, 1);
-assert.deepEqual(posted[0], {
-  topic: 'Quantum tunnelling', theme: 'forest', illustrations: false, style: 'style-010',
-  guide: { length: 'standard', detail: 'explained' }
+  t.after(() => { for (const [key, descriptor] of prior) if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; });
+  const current = notesJob.getSnapshot;
+  const guide = readGuides();
+  assert.deepEqual(guide, { topic: { length: 'extended', detail: 'in-depth' }, source: { length: '', detail: 'explained' } });
+  assert.match(guideHint(guide.topic), /20\+ PDF pages across 13–15 chapters/);
+  assert.match(guideHint(guide.source), /Let your source set the length/);
+  const appearance = readAppearance();
+  const input = noteInput({ topic: 'Water cycle' }, appearance, true, guide.topic, 'dark-carbon');
+  assert.deepEqual(input, { topic: 'Water cycle', theme: 'sunset', illustrations: true, guide: guide.topic,
+    appearance: { surface: 'mild-dark', design: 'nothing', accent: '#4050b0' }, style: 'dark-carbon' });
+  const attachment = noteInput({ filePath: '/workspace/test-attachment' }, appearance, false, guide.source, '');
+  assert.ok(!('guide' in attachment) && !('style' in attachment));
+  resumeNotesJob();
+  resumeNotesJob();
+  assert.equal(sockets.length, 1);
+  assert.equal(sockets[0].url, `wss://page.test${stream}`);
+  assert.match(current().status, /in-depth guide/);
+  sockets[0].receive({ type: 'phase', value: 'chapters', completed: 3, total: 13 });
+  assert.equal(current().status, 'Writing chapters… 3 of 13 complete.');
+  sockets[0].receive({ type: 'file', file: pdfPath(id), pages: 24 });
+  assert.equal(current().status, 'Your 24-page guide is ready.');
+  assert.equal(current().file, pdfPath(id));
+  assert.equal(saved.has(pendingKey), false);
+  clearNotesResult(pdfPath(id));
+  assert.equal(current().file, '');
+  let requests = 0;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    requests++;
+    assert.equal(url, '/smartnotes');
+    assert.deepEqual(JSON.parse(options.body), input);
+    return Response.json({ stream, noteId: id }, { status: 202 });
+  });
+  await Promise.all([startNotesJob(input), startNotesJob(input)]);
+  assert.equal(requests, 1);
+  sockets[1].receive({ type: 'error', error: 'storage full' });
+  assert.match(current().error, /Generated-file storage is full/);
+  assert.equal(current().busy, false);
+  assert.equal(saved.has(pendingKey), false);
 });
-assert.match(html(), /<fieldset class="[^"]*\bnotes-style-picker\b[^"]*" disabled>/);
-assert.match(html(), /<button class="[^"]*\baction\b[^"]*\bprimary\b[^"]*" type="submit" disabled>Generating…<\/button>/);
-assert.match(html(), /value="style-010" checked/);
-vm.runInContext("notes_busy = false; notes_status = ''; notes_error = ''; notes_file = ''", context);
-
-// Failure shows an inline status with Retry, still allows generation, and omits style.
-fail_styles = true; posted = [];
-vm.runInContext("notes_styles = []; notes_styles_loaded = false; notes_styles_loading = false; notes_styles_error = ''; notes_pdf_style = ''; notes_styles_query = ''; notes_styles_category = 'all'; render({ keep: true })", context);
-await flush();
-assert.equal(vm.runInContext('notes_styles_loading', context), false);
-assert.equal(vm.runInContext('notes_styles_loaded', context), false);
-assert.match(html(), /Could not load PDF component styles\./);
-assert.match(html(), /still generate with the default layout/);
-assert.match(html(), /data-notes-style-retry/);
-assert.doesNotMatch(html(), /class="[^"]*\bnotes-style-picker\b[^"]*"/);
-assert.match(html(), /<button class="[^"]*\baction\b[^"]*\bprimary\b[^"]*" type="submit"\s*>Generate PDF<\/button>/);
-submit();
-await flush();
-assert.equal(posted.length, 1);
-assert.deepEqual(posted[0], {
-  topic: 'Quantum tunnelling', theme: 'forest', illustrations: false, guide: { length: 'standard', detail: 'explained' }
-});
-assert.equal(Object.hasOwn(posted[0], 'style'), false);
-vm.runInContext("notes_busy = false; notes_status = ''; notes_error = ''; notes_file = ''", context);
-
-// Retry shows loading synchronously, then the recovered catalog.
-fail_styles = false;
-const attempts_before_retry = style_requests();
-click_button('[data-notes-style-retry]', { notesStyleRetry: '' });
-assert.match(html(), /is-loading/);
-await flush();
-assert.equal(style_requests(), attempts_before_retry + 1);
-assert.equal(vm.runInContext('notes_styles_loaded', context), true);
-assert.equal(vm.runInContext('notes_styles.length', context), 120);
-assert.equal(vm.runInContext('notes_pdf_style', context), 'style-042');
-assert.match(html(), /class="[^"]*\bnotes-style-picker\b[^"]*"/);
-assert.doesNotMatch(html(), /data-notes-style-retry/);
-
-// Malformed entries are filtered, text is normalized, duplicates removed and stale selections reset.
-fetch_hook = async url => url === '/smartnotes/styles'
-  ? Response.json({
-      ok: true, defaultStyle: 'bad default!',
-      styles: [
-        null,
-        { id: 'bad id', name: 'Never shown' },
-        { id: 'valid-one', name: '  Valid   One  ', category: '  Data   Lab ', description: '  readable   text ' },
-        { id: 'valid-one', name: 'Duplicate' },
-        { id: 'valid-two', name: 7, category: 'Data' },
-        { id: 'valid-three', name: 'Valid Three', category: '', description: '' }
-      ]
-    })
-  : null;
-vm.runInContext("notes_styles = []; notes_styles_loaded = false; notes_styles_loading = false; notes_styles_error = ''; notes_pdf_style = 'stale-style'; render({ keep: true })", context);
-await flush();
-assert.equal(vm.runInContext('notes_styles_loaded', context), true);
-assert.equal(vm.runInContext('notes_styles.length', context), 2);
-assert.equal(vm.runInContext("JSON.stringify(notes_styles)", context), JSON.stringify([
-  { id: 'valid-one', name: 'Valid One', category: 'Data Lab', description: 'readable text' },
-  { id: 'valid-two', name: '', category: 'Data', description: '' }
-].slice(0, 0).concat(JSON.parse(vm.runInContext('JSON.stringify(notes_styles)', context)))));
-assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(notes_styles)', context)), [
-  { id: 'valid-one', name: 'Valid One', category: 'Data Lab', description: 'readable text' },
-  { id: 'valid-three', name: 'Valid Three', category: 'Other', description: 'A distinct PageLM layout for headings, callouts, tables and worked examples.' }
-]);
-assert.equal(vm.runInContext('notes_styles_default', context), 'valid-one');
-assert.equal(vm.runInContext('notes_pdf_style', context), 'valid-one');
-assert.match(html(), /Valid One/);
-assert.doesNotMatch(html(), /Never shown|Duplicate/);
-
-// Empty catalogs count as malformed and keep the form usable.
-fetch_hook = async url => url === '/smartnotes/styles' ? Response.json({ ok: true, styles: [] }) : null;
-vm.runInContext("notes_styles = []; notes_styles_loaded = false; notes_styles_loading = false; notes_styles_error = ''; notes_pdf_style = ''; render({ keep: true })", context);
-await flush();
-assert.equal(vm.runInContext('notes_styles_loaded', context), false);
-assert.equal(vm.runInContext('notes_styles.length', context), 0);
-assert.match(html(), /Could not load PDF component styles\./);
-assert.match(html(), /data-notes-style-retry/);
-assert.match(html(), /Generate PDF/);
-
-// A search submit key must never trigger PDF generation.
-let prevented = false;
-for (const listener of listeners.keydown) listener({
-  key: 'Enter', preventDefault() { prevented = true; },
-  target: { form: { id: 'liveNotesForm' }, name: 'notes_style_search' }
-});
-assert.equal(prevented, true);
-prevented = false;
-for (const listener of listeners.keydown) listener({
-  key: 'a', preventDefault() { prevented = true; },
-  target: { form: { id: 'liveNotesForm' }, name: 'notes_style_search' }
-});
-assert.equal(prevented, false);
-
-for (const [name, value] of [['notes_paper', 'mild-dark'], ['notes_design', 'nothing'], ['notes_accent_color', '#4050B0']]) {
-  change({ form: { id: 'liveNotesForm' }, name, value });
-}
-assert.match(node('notesAppearancePreview').innerHTML, /data-paper="mild-dark" data-design="nothing" style="--sample-accent:#4050b0"/);
-assert.deepEqual(JSON.parse(storage.get('pagelm.smartnotes.appearance')), {
-  surface: 'mild-dark', design: 'nothing', accent: '#4050b0', palette: 'forest'
-});
-const previous_posts = requests.filter(([url, options]) => url === '/smartnotes' && options.method === 'POST').length;
-fetch_hook = async (url, options) => url === '/smartnotes' && options.method === 'POST'
-  ? Response.json({ stream: `/ws/smartnotes?noteId=${note_id}`, noteId: note_id })
-  : null;
-submit();
-await flush();
-const appearance_posts = requests.filter(([url, options]) => url === '/smartnotes' && options.method === 'POST').slice(previous_posts);
-assert.equal(appearance_posts.length, 1);
-assert.deepEqual(JSON.parse(appearance_posts[0][1].body), {
-  topic: 'Quantum tunnelling', theme: 'forest', illustrations: false,
-  guide: { length: 'standard', detail: 'explained' },
-  appearance: { surface: 'mild-dark', design: 'nothing', accent: '#4050b0' }
-});
-vm.runInContext('notes_busy = false', context);
-click_button('#notesAppearance [data-notes-accent]', { notesAccent: '' });
-assert.match(node('notesAppearancePreview').innerHTML, /--sample-accent:#166534/);
-change({ form: { id: 'liveNotesForm' }, name: 'notes_accent_color', value: '#022355' });
-change({ form: { id: 'liveNotesForm' }, name: 'theme', value: 'ocean' });
-assert.deepEqual(JSON.parse(storage.get('pagelm.smartnotes.appearance')), {
-  surface: 'mild-dark', design: 'nothing', accent: '', palette: 'ocean'
-});
-
-for (const [name, value] of [['notes_length', 'extended'], ['notes_detail', 'in-depth'], ['notes_length', 'invalid']]) {
-  change({ form: { id: 'liveNotesForm' }, name, value });
-}
-vm.runInContext("render({ keep: true })", context);
-assert.match(html(), /name="notes_length"[\s\S]*?<option value="extended" selected>/);
-assert.match(html(), /name="notes_detail"[\s\S]*?<option value="in-depth" selected>/);
-assert.match(html(), /20\+ PDF pages/);
-assert.match(html(), /13–15 chapters/);
-assert.match(html(), /diagrams in every chapter/i);
-assert.match(html(), /Generate cover and chapter art/);
-assert.match(vm.runInContext("notes_guide_hint({ length: 'standard', detail: 'in-depth' })", context), /11–13 chapters/);
-assert.match(vm.runInContext("notes_guide_hint({ length: 'compact', detail: 'in-depth' })", context), /10–11 chapters/);
-assert.match(vm.runInContext("notes_guide_hint({ length: 'extended', detail: 'explained' })", context), /1,600–2,400 teaching words/);
-assert.deepEqual(JSON.parse(storage.get('pagelm.smartnotes.guide')).topic, { length: 'extended', detail: 'in-depth' });
-
-const latest_post = () => JSON.parse(requests.findLast(([url, options]) => url === '/smartnotes' && options.method === 'POST')[1].body);
-submit();
-await flush();
-assert.deepEqual(latest_post().guide, { length: 'extended', detail: 'in-depth' });
-
-vm.runInContext("notes_busy = false; state.notes = 'Notes from class.'", context);
-change({ form: { id: 'liveNotesForm' }, name: 'mode', value: 'notes' });
-assert.match(html(), /name="notes_length"[\s\S]*?<option value="" selected>Match source<\/option>/);
-assert.match(html(), /name="notes_detail" disabled/);
-assert.match(html(), /Generate cover art/);
-submit();
-await flush();
-assert.equal(latest_post().notes, 'Notes from class.');
-assert.equal(Object.hasOwn(latest_post(), 'guide'), false);
-
-vm.runInContext('notes_busy = false', context);
-change({ form: { id: 'liveNotesForm' }, name: 'notes_length', value: 'compact' });
-change({ form: { id: 'liveNotesForm' }, name: 'notes_detail', value: 'overview' });
-submit();
-await flush();
-assert.deepEqual(latest_post().guide, { length: 'compact', detail: 'overview' });
-assert.deepEqual(JSON.parse(storage.get('pagelm.smartnotes.guide')), {
-  topic: { length: 'extended', detail: 'in-depth' }, source: { length: 'compact', detail: 'overview' }
-});
-
-console.log('notes picker tests passed');
