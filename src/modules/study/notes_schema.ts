@@ -92,6 +92,7 @@ export const notes_input = z.object({
   notes: z.string().trim().min(1).max(50000).optional(),
   filePath: z.string().max(100).regex(/^\/tasks\/[a-f0-9-]{36}\/files\/[a-f0-9-]{36}$/i).optional(),
   guide: guide_input.optional(),
+  scope: z.object({ notebookId: z.uuid().optional(), sourceIds: z.array(z.uuid()).max(8).optional() }).strict().optional(),
   theme: z.enum(['auto', 'ocean', 'forest', 'sunset', 'violet', 'graphite']).optional(),
   illustrations: z.boolean().optional(),
   appearance: z.object({

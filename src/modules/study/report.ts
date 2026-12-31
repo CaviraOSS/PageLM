@@ -1,13 +1,17 @@
 import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { output_format } from '../ai/schema.ts';
 import { open_db } from '../db/sqlite.ts';
+import { generation_scope_schema } from '../workspace/contracts.ts';
+import { delete_artifact_by_payload, ensure_legacy_projection, find_artifact_by_payload, register_payload_adapter, save_artifact, type ArtifactScopeInput } from '../workspace/artifacts.ts';
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 export const report_kinds = ['briefing', 'study-guide', 'faq', 'timeline'] as const;
 export const report_input = z.object({
   topic: text(4000),
-  kind: z.enum(report_kinds).optional().default('briefing')
+  kind: z.enum(report_kinds).optional().default('briefing'),
+  scope: generation_scope_schema.optional()
 }).strict();
 export const report_schema = z.object({
   title: text(200),
@@ -26,6 +30,7 @@ export type report_document = z.infer<typeof report_schema>;
 export type report_summary = { id: string; topic: string; kind: string; title: string; created: number };
 export type report_record = report_summary & { report: report_document };
 export type report_ask = (prompt: string, topic: string, env: NodeJS.ProcessEnv, history: never[], format: Record<string, unknown>, signal?: AbortSignal, validate?: (raw: string) => boolean) => Promise<string>;
+export type report_save_meta = { scope?: ArtifactScopeInput; parentArtifactId?: string; title?: string; description?: string };
 
 const labels: Record<string, string> = { briefing: 'briefing', 'study-guide': 'study guide', faq: 'FAQ', timeline: 'timeline' };
 const parse = (raw: string) => report_schema.parse(JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, '')));
@@ -38,21 +43,46 @@ export const generate_report = async (input: report_input_type, ask: report_ask,
   } catch { throw new Error('report generation failed'); }
 };
 
+export const init_report_schema = (store: DatabaseSync) => {
+  store.exec('create table if not exists reports (id text primary key, owner text not null, topic text not null, kind text not null, report text not null, created integer not null); create index if not exists reports_owner on reports(owner, created)');
+};
+register_payload_adapter('report', {
+  payloadDb: 'reports',
+  open: () => db(),
+  initialize: init_report_schema,
+  exists: (tx, schema, owner, id) => !!tx.prepare(`select 1 from ${schema}.reports where id = ? and owner = ?`).get(id, owner),
+  remove: (tx, schema, owner, id) => Number(tx.prepare(`delete from ${schema}.reports where id = ? and owner = ?`).run(id, owner).changes) > 0,
+  readContent: (db, _schema, record) => {
+    const row = db.prepare('select report, created from reports where id = ? and owner = ?').get(record.payloadId, record.owner);
+    return row ? { ...parse(String(row.report)), created: Number(row.created) } : null;
+  },
+  writeContent: (tx, schema, owner, id, content) => {
+    const validated = report_schema.parse(content);
+    return Number(tx.prepare(`update ${schema}.reports set report = ? where id = ? and owner = ?`).run(JSON.stringify(validated), id, owner).changes) > 0;
+  },
+  validateContent: content => report_schema.parse(content),
+});
 const db = () => {
   const store = open_db('reports.sqlite');
-  store.exec('create table if not exists reports (id text primary key, owner text not null, topic text not null, kind text not null, report text not null, created integer not null); create index if not exists reports_owner on reports(owner, created)');
+  init_report_schema(store);
   return store;
 };
 
-export const save_report = (owner: string, topic: string, kind: string, report: report_document) => {
-  const id = randomUUID(), created = Date.now(), store = db();
-  try {
-    store.prepare('insert into reports (id, owner, topic, kind, report, created) values (?, ?, ?, ?, ?, ?)').run(id, owner, topic, kind, JSON.stringify(report), created);
-    return { id, created };
-  } finally { store.close(); }
+export const insert_report_in_tx = (tx: DatabaseSync, schema: string, owner: string, id: string, topic: string, kind: string, report: report_document, created = Date.now()) => {
+  tx.prepare(`insert into ${schema}.reports (id, owner, topic, kind, report, created) values (?, ?, ?, ?, ?, ?)`).run(id, owner, topic, kind, JSON.stringify(report), created);
+};
+
+export const save_report = (owner: string, topic: string, kind: string, report: report_document, meta: report_save_meta = {}) => {
+  const id = randomUUID(), created = Date.now();
+  const { artifact } = save_artifact(owner, {
+    kind: 'report', payloadId: id, title: meta.title ?? report.title, description: meta.description ?? report.subtitle.slice(0, 2000),
+    topic, settings: { kind }, scope: meta.scope, parentArtifactId: meta.parentArtifactId
+  }, ({ tx, schema }) => insert_report_in_tx(tx, schema, owner, id, topic, kind, report, created));
+  return { id, created, artifactId: artifact.id, notebookId: artifact.notebookId };
 };
 
 export const list_reports = (owner: string): report_summary[] => {
+  ensure_legacy_projection(owner, ['report']);
   const store = db();
   try {
     return store.prepare('select id, topic, kind, report, created from reports where owner = ? order by created desc, id desc limit 100').all(owner).map(row => {
@@ -64,6 +94,7 @@ export const list_reports = (owner: string): report_summary[] => {
 };
 
 export const get_report = (owner: string, id: string): report_record | null => {
+  ensure_legacy_projection(owner, ['report']);
   const store = db();
   try {
     const row = store.prepare('select id, topic, kind, report, created from reports where id = ? and owner = ?').get(id, owner);
@@ -73,9 +104,5 @@ export const get_report = (owner: string, id: string): report_record | null => {
   } finally { store.close(); }
 };
 
-export const delete_report = (owner: string, id: string) => {
-  const store = db();
-  try {
-    return Number(store.prepare('delete from reports where id = ? and owner = ?').run(id, owner).changes) > 0;
-  } finally { store.close(); }
-};
+export const delete_report = (owner: string, id: string) => !!delete_artifact_by_payload(owner, 'report', id)?.removed;
+export const report_artifact_id = (owner: string, id: string) => find_artifact_by_payload(owner, 'report', id)?.id ?? null;

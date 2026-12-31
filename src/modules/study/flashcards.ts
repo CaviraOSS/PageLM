@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { open_db, owner_key } from '../db/sqlite.ts';
+import { delete_artifact_by_payload, register_payload_adapter, remove_card_from_artifacts, save_artifact_in_tx, type ArtifactScopeInput } from '../workspace/artifacts.ts';
+import { with_workspace_attached_tx, with_workspace_db } from '../workspace/db.ts';
 
 const DAY = 86400000;
 const AGAIN_DELAY = 10 * 60000;
@@ -67,8 +70,7 @@ export const review_schedule = (
 export const due_count = (cards: { due: number | null }[], now = Date.now()) =>
   cards.filter(card => card.due === null || card.due === undefined || Number(card.due) <= now).length;
 
-const db = () => {
-  const store = open_db('flashcards.sqlite');
+export const init_flashcard_schema = (store: DatabaseSync) => {
   store.exec(`
     create table if not exists flashcards (owner text not null, id text primary key, question text not null, answer text not null, tag text not null, created integer not null);
     create index if not exists flashcards_owner on flashcards(owner, created);
@@ -79,6 +81,39 @@ const db = () => {
     );
     create index if not exists flashcard_reviews_owner_due on flashcard_reviews(owner, due);
   `);
+};
+register_payload_adapter('flashcards', {
+  payloadDb: 'flashcards',
+  verifyPayload: false,
+  initialize: init_flashcard_schema,
+  exists: (tx, schema, owner, id) => !!tx.prepare(`select 1 from ${schema}.flashcards where owner = ? and id = ?`).get(owner, id),
+  remove: (tx, schema, owner, id) => {
+    const members = (tx.prepare(`SELECT ac.card_id AS card_id FROM main.artifact_cards ac JOIN main.artifacts a ON a.owner = ac.owner AND a.id = ac.artifact_id
+      WHERE ac.owner = ? AND a.owner = ? AND a.kind = 'flashcards' AND a.payload_id = ?`).all(owner, owner, id) as { card_id: string }[]).map(row => row.card_id);
+    const targets = members.length ? members : [id];
+    let removed = false;
+    for (const cardId of targets) {
+      tx.prepare(`delete from ${schema}.flashcard_reviews where owner = ? and card_id = ?`).run(owner, cardId);
+      removed = Number(tx.prepare(`delete from ${schema}.flashcards where owner = ? and id = ?`).run(owner, cardId).changes) > 0 || removed;
+    }
+    return removed;
+  },
+  readContent: (_db, _schema, record) => {
+    const store = db();
+    try {
+      const members = with_workspace_db(catalog => (catalog.prepare('SELECT card_id FROM artifact_cards WHERE owner = ? AND artifact_id = ?').all(record.owner, record.id) as { card_id: string }[]).map(row => row.card_id));
+      if (!members.length) return null;
+      const placeholders = members.map(() => '?').join(', ');
+      return {
+        cards: (store.prepare(`select id, question, answer, tag, created from flashcards where owner = ? and id in (${placeholders}) order by created, id`).all(record.owner, ...members) as { id: string; question: string; answer: string; tag: string; created: number }[])
+          .map(row => ({ id: String(row.id), question: String(row.question), answer: String(row.answer), tag: String(row.tag), created: Number(row.created) }))
+      };
+    } finally { store.close(); }
+  },
+});
+const db = () => {
+  const store = open_db('flashcards.sqlite');
+  init_flashcard_schema(store);
   return store;
 };
 
@@ -130,28 +165,49 @@ export const add_card = (token: string, raw: unknown): stored_card => {
   } finally { store.close(); }
 };
 
-export const import_cards = (token: string, raw: unknown): { imported: number; flashcards: stored_card[] } => {
+export type deck_meta = { title?: string; description?: string; topic?: string; scope?: ArtifactScopeInput; settings?: Record<string, unknown> };
+
+const insert_cards_in_tx = (tx: DatabaseSync, schema: string, owner: string, cards: z.infer<typeof card_input>[]): stored_card[] => {
+  if (!tx.isTransaction) throw new Error('insert_cards_in_tx requires an active transaction');
+  const count = tx.prepare(`select count(*) as n from ${schema}.flashcards where owner = ?`).get(owner);
+  if (Number(count?.n) + cards.length > 1000) throw new FlashcardError('flashcard limit reached', 429);
+  const insert = tx.prepare(`insert into ${schema}.flashcards (owner, id, question, answer, tag, created) values (?, ?, ?, ?, ?, ?)`);
+  const now = Date.now();
+  return cards.map((card, index) => {
+    const stored = { id: randomUUID(), ...card, created: now + index };
+    insert.run(owner, stored.id, stored.question, stored.answer, stored.tag, stored.created);
+    return stored;
+  });
+};
+
+// Deck imports keep every card and the artifact row in one attached transaction so a quota or
+// catalog failure never leaves half a deck behind. Chat auto-import and generation use this hook.
+export const import_cards = (token: string, raw: unknown, deck?: deck_meta): { imported: number; flashcards: stored_card[]; artifactId?: string; notebookId?: string } => {
   const parsed = import_input.safeParse(raw);
   if (!parsed.success) throw new FlashcardError('invalid flashcards', 400);
-  const store = db();
   const owner = owner_key(token);
-  store.exec('begin immediate');
-  try {
-    const count = store.prepare('select count(*) as n from flashcards where owner = ?').get(owner);
-    if (Number(count?.n) + parsed.data.cards.length > 1000) { store.exec('rollback'); throw new FlashcardError('flashcard limit reached', 429); }
-    const insert = store.prepare('insert into flashcards (owner, id, question, answer, tag, created) values (?, ?, ?, ?, ?, ?)');
-    const now = Date.now();
-    const flashcards = parsed.data.cards.map((card, index) => {
-      const stored = { id: randomUUID(), ...card, created: now + index };
-      insert.run(owner, stored.id, stored.question, stored.answer, stored.tag, stored.created);
-      return stored;
-    });
-    store.exec('commit');
-    return { imported: flashcards.length, flashcards };
-  } catch (err) {
-    if (store.isTransaction) store.exec('rollback');
-    throw err;
-  } finally { store.close(); }
+  if (!deck) {
+    const store = db();
+    try {
+      store.exec('begin immediate');
+      try {
+        const flashcards = insert_cards_in_tx(store, 'main', owner, parsed.data.cards);
+        store.exec('commit');
+        return { imported: flashcards.length, flashcards };
+      } catch (err) { if (store.isTransaction) store.exec('rollback'); throw err; }
+    } finally { store.close(); }
+  }
+  const title = (deck.title || deck.topic || '').trim().slice(0, 120) || 'Flashcard deck';
+  return with_workspace_attached_tx({ payload: { key: 'flashcards', initialize: init_flashcard_schema } }, (tx, schemas) => {
+    const schema = schemas.payload;
+    if (!schema) throw new Error('payload schema is required');
+    const flashcards = insert_cards_in_tx(tx, schema, owner, parsed.data.cards);
+    const artifact = save_artifact_in_tx(tx, owner, {
+      kind: 'flashcards', payloadId: randomUUID(), title, description: deck.description, topic: deck.topic,
+      settings: { ...deck.settings, count: flashcards.length, tag: parsed.data.cards[0]?.tag }, scope: deck.scope, cardIds: flashcards.map(card => card.id)
+    }, { schema });
+    return { imported: flashcards.length, flashcards, artifactId: artifact.id, notebookId: artifact.notebookId };
+  });
 };
 
 export const review_card = (token: string, card_id: string, raw: unknown) => {
@@ -178,10 +234,7 @@ export const review_card = (token: string, card_id: string, raw: unknown) => {
 };
 
 export const delete_card = (token: string, id: string) => {
-  const store = db();
   const owner = owner_key(token);
-  try {
-    store.prepare('delete from flashcard_reviews where owner = ? and card_id = ?').run(owner, id);
-    store.prepare('delete from flashcards where owner = ? and id = ?').run(owner, id);
-  } finally { store.close(); }
+  remove_card_from_artifacts(owner, id);
+  delete_artifact_by_payload(owner, 'flashcards', id);
 };

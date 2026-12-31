@@ -3,8 +3,8 @@ import { study_model } from '../ai/route.ts';
 import { session_store } from '../auth/sessions.ts';
 import { owner_key } from '../db/sqlite.ts';
 import { clear_learning, get_profile, learning_context, record_event, save_preferences } from '../ai/learning.ts';
-import { delete_report, generate_report, get_report, list_reports, report_input, save_report } from '../study/report.ts';
-import { delete_video, generate_video, get_video, list_videos, save_video, video_input } from '../study/video.ts';
+import { delete_report, generate_report, get_report, list_reports, report_artifact_id, report_input, save_report, type report_save_meta } from '../study/report.ts';
+import { delete_video, generate_video, get_video, list_videos, video_artifact_id, save_video, video_input, type video_save_meta } from '../study/video.ts';
 import { realtime_jobs } from '../realtime/jobs.ts';
 
 let sessions: ReturnType<typeof session_store> | undefined;
@@ -65,7 +65,7 @@ export const learning_preferences_post = (req: Request) => guard(req, async toke
   return json({ ok: true, preferences: save_preferences(token, parsed.body) });
 });
 
-export const report_get = (req: Request) => guard(req, (_token, owner) => json({ reports: list_reports(owner) }));
+export const report_get = (req: Request) => guard(req, (_token, owner) => json({ reports: list_reports(owner).map(item => ({ ...item, artifactId: report_artifact_id(owner, item.id) })) }));
 export const report_post = (req: Request) => guard(req, async (token, owner) => {
   const parsed = await body_or_400(req);
   if (!parsed) return json({ ok: false, error: 'invalid request' }, 400);
@@ -75,9 +75,9 @@ export const report_post = (req: Request) => guard(req, async (token, owner) => 
   try {
     const context = await learning_context(owner, input.topic);
     const report = await generate_report(input, (prompt, topic, env, history, format, signal, validate) => study_model(prompt, topic, env, history, format, signal, validate), context);
-    const saved = save_report(owner, input.topic, input.kind, report);
-    void record_event(token, { kind: 'report', topic: input.topic, detail: report.title }).catch(() => {});
-    return json({ ok: true, id: saved.id, created: saved.created, report });
+    const saved = save_report(owner, input.topic, input.kind, report, { scope: input.scope } satisfies report_save_meta);
+    void record_event(token, { kind: 'report', topic: input.topic, detail: report.title }, { notebookId: saved.notebookId, eventId: saved.artifactId }).catch(() => {});
+    return json({ ok: true, id: saved.id, artifactId: saved.artifactId, created: saved.created, report });
   } catch (err) {
     if (err instanceof ZodError) return json({ ok: false, error: 'invalid request' }, 400);
     return json({ ok: false, error: 'report generation failed' }, 502);
@@ -85,14 +85,14 @@ export const report_post = (req: Request) => guard(req, async (token, owner) => 
 });
 export const report_item_get = (req: Request, id: string) => guard(req, (_token, owner) => {
   const record = /^[a-f0-9-]{36}$/i.test(id) ? get_report(owner, id) : null;
-  return record ? json({ ok: true, ...record }) : json({ ok: false, error: 'not found' }, 404);
+  return record ? json({ ok: true, artifactId: report_artifact_id(owner, id), ...record }) : json({ ok: false, error: 'not found' }, 404);
 });
 export const report_item_delete = (req: Request, id: string) => guard(req, (_token, owner) => {
   const removed = /^[a-f0-9-]{36}$/i.test(id) ? delete_report(owner, id) : false;
   return removed ? json({ ok: true }) : json({ ok: false, error: 'not found' }, 404);
 });
 
-export const video_get = (req: Request) => guard(req, (_token, owner) => json({ videos: list_videos(owner) }));
+export const video_get = (req: Request) => guard(req, (_token, owner) => json({ videos: list_videos(owner).map(item => ({ ...item, artifactId: video_artifact_id(owner, item.id) })) }));
 export const video_post = (req: Request) => guard(req, async (token, owner) => {
   const parsed = await body_or_400(req);
   if (!parsed) return json({ ok: false, error: 'invalid request' }, 400);
@@ -102,9 +102,9 @@ export const video_post = (req: Request) => guard(req, async (token, owner) => {
   try {
     const context = await learning_context(owner, input.topic);
     const video = await generate_video(input, (prompt, topic, env, history, format, signal, validate) => study_model(prompt, topic, env, history, format, signal, validate), context);
-    const saved = save_video(owner, input.topic, video);
-    void record_event(token, { kind: 'video', topic: input.topic, detail: video.title }).catch(() => {});
-    return json({ ok: true, id: saved.id, created: saved.created, video });
+    const saved = save_video(owner, input.topic, video, { scope: input.scope } satisfies video_save_meta);
+    void record_event(token, { kind: 'video', topic: input.topic, detail: video.title }, { notebookId: saved.notebookId, eventId: saved.artifactId }).catch(() => {});
+    return json({ ok: true, id: saved.id, artifactId: saved.artifactId, created: saved.created, video });
   } catch (err) {
     if (err instanceof ZodError) return json({ ok: false, error: 'invalid request' }, 400);
     return json({ ok: false, error: 'video generation failed' }, 502);
@@ -112,7 +112,7 @@ export const video_post = (req: Request) => guard(req, async (token, owner) => {
 });
 export const video_item_get = (req: Request, id: string) => guard(req, (_token, owner) => {
   const record = /^[a-f0-9-]{36}$/i.test(id) ? get_video(owner, id) : null;
-  return record ? json({ ok: true, ...record }) : json({ ok: false, error: 'not found' }, 404);
+  return record ? json({ ok: true, artifactId: video_artifact_id(owner, id), ...record }) : json({ ok: false, error: 'not found' }, 404);
 });
 export const video_item_delete = (req: Request, id: string) => guard(req, (_token, owner) => {
   const removed = /^[a-f0-9-]{36}$/i.test(id) ? delete_video(owner, id) : false;

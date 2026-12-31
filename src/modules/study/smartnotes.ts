@@ -1,7 +1,8 @@
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { extract } from '../documents/extract.ts';
-import { files_full, list_files, open_db, owner_key, save_file } from '../db/sqlite.ts';
+import { files_full, list_files, open_db, owner_key, save_file_in_tx } from '../db/sqlite.ts';
+import { delete_artifact_by_payload, ensure_legacy_projection, find_artifact_by_payload, register_payload_adapter, save_artifact } from '../workspace/artifacts.ts';
 import { realtime_jobs } from '../realtime/jobs.ts';
 import { get_attachment } from '../planner/index.ts';
 import { resolve_notes, notes_book_section_limit, notes_format, notes_guide_issues, notes_guide_prompt, notes_prompt, notes_source_prompt, notes_topic_prompt, parse_notes, topic_notes_have_depth, type notes_input as input, type notes } from './notes_schema.ts';
@@ -20,19 +21,34 @@ import { generate_with } from '../../modules/llm/index.ts';
 
 export { notes_input } from './notes_schema.ts';
 export { notes_styles, notes_styles_payload, notes_style_ids, notes_style_spec, resolve_notes_style, default_notes_style } from './notes_styles.ts';
+export const init_notes_schema = (store: DatabaseSync) => {
+  store.exec('create table if not exists notes (id text primary key, owner text not null, pdf blob not null, created integer not null); create index if not exists notes_owner on notes(owner, created)');
+};
+register_payload_adapter('smartnotes', {
+  payloadDb: 'smartnotes',
+  initialize: init_notes_schema,
+  exists: (tx, schema, owner, id) => !!tx.prepare(`select 1 from ${schema}.notes where id = ? and owner = ?`).get(id, owner),
+  remove: (tx, schema, owner, id) => Number(tx.prepare(`delete from ${schema}.notes where id = ? and owner = ?`).run(id, owner).changes) > 0,
+  downloadUrl: id => `/storage/smartnotes/${id}.pdf`,
+});
 let jobs: ReturnType<typeof realtime_jobs> | undefined, database: DatabaseSync | undefined;
 const db = () => {
   if (database) return database;
   const store = open_db('smartnotes.sqlite');
-  store.exec('create table if not exists notes (id text primary key, owner text not null, pdf blob not null, created integer not null); create index if not exists notes_owner on notes(owner, created)');
+  init_notes_schema(store);
   return database = store;
 };
 export const get_notes = (token: string, id: string) => {
   const row = db().prepare('select pdf from notes where id = ? and owner = ?').get(id, owner_key(token));
   return row?.pdf instanceof Uint8Array ? row.pdf : null;
 };
-export const list_notes = (token: string, cursor: { at: number; id: string } | null) => list_files(db(), 'notes', owner_key(token), cursor);
-export const delete_notes = (token: string, id: string) => !!db().prepare('delete from notes where id = ? and owner = ?').run(id, owner_key(token)).changes;
+export const list_notes = (token: string, cursor: { at: number; id: string } | null) => {
+  const owner = owner_key(token);
+  ensure_legacy_projection(owner, ['smartnotes']);
+  const result = list_files(db(), 'notes', owner, cursor);
+  return { ...result, files: result.files.map(file => ({ ...file, artifactId: find_artifact_by_payload(owner, 'smartnotes', String(file.id))?.id ?? null })) };
+};
+export const delete_notes = (token: string, id: string) => !!delete_artifact_by_payload(owner_key(token), 'smartnotes', id)?.removed;
 export const notes_full = (token: string) => files_full(db(), 'notes', owner_key(token));
 
 export const read_task_file = async (token: string, reference: string, signal?: AbortSignal) => {
@@ -227,9 +243,17 @@ export const start_notes = (token: string, input: input) => {
       bytes = await render_notes(vector_fallback_note(parsed), render_options);
     }
     const pages = book ? await smartnotes_book_page_count(bytes) : undefined;
-    if (!save_file(db(), 'notes', owner_key(token), id, bytes)) throw new Error('storage full');
-    queue.emit(id, { type: 'file', file: `/storage/smartnotes/${id}.pdf`, provider: routed.provider, model: routed.model, providerLabel: routed.providerLabel, ...(cover_model ? { imageProvider: cover_model.provider, imageModel: cover_model.model } : {}), sources: assets.sources.length, pages });
-    void record_event(token, { kind: 'notes', topic: input.topic || parsed.title, detail: parsed.title }).catch(() => {});
+    const owner = owner_key(token);
+    const { artifact } = save_artifact(owner, {
+      kind: 'smartnotes', payloadId: id, title: parsed.title, description: (parsed.summary || '').slice(0, 2000),
+      topic: input.topic || query, provider: routed.provider, model: routed.model, scope: input.scope,
+      settings: {
+        ...(guide ? { length: guide.length, detail: guide.detail } : {}), style: input.style, palette: input.theme,
+        format: book ? 'book' : 'guide', bookMode: book ? 'book' : 'guide', illustrations: input.illustrations !== false
+      }
+    }, ({ tx, schema }) => { if (!save_file_in_tx(tx, 'notes', owner, id, bytes, { schema })) throw new Error('storage full'); });
+    queue.emit(id, { type: 'file', artifactId: artifact.id, file: `/storage/smartnotes/${id}.pdf`, provider: routed.provider, model: routed.model, providerLabel: routed.providerLabel, ...(cover_model ? { imageProvider: cover_model.provider, imageModel: cover_model.model } : {}), sources: assets.sources.length, pages });
+    void record_event(token, { kind: 'notes', topic: input.topic || parsed.title, detail: parsed.title }, { notebookId: artifact.notebookId, eventId: artifact.id }).catch(() => {});
     queue.emit(id, { type: 'done' });
   })().catch(err => {
     if (!(err instanceof TaskRoutingError)) console.error('smartnotes failed', err);

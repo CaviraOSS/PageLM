@@ -1,12 +1,14 @@
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { allowed, get_session, read_body, reply, set_session } from '../../../modules/next/http.ts';
+import { generation_scope_schema } from '../../../modules/workspace/contracts.ts';
 import { add_card, delete_card, due_count, FlashcardError, import_cards, list_cards, review_card } from '../../../modules/study/flashcards.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 type context = { params: Promise<{ id?: string[] }> };
+const deck_meta_schema = z.object({ title: z.string().trim().min(1).max(120).optional(), description: z.string().max(2000).optional(), scope: generation_scope_schema.optional() }).strict();
 const error_reply = (err: unknown) => {
   if (err instanceof FlashcardError) return reply({ error: err.code }, err.status);
   throw err;
@@ -34,8 +36,10 @@ export async function POST(req: NextRequest, ctx: context) {
   try {
     if (review) return reply({ ok: true, review: review_card(session.token, review, body) });
     if (importing) {
-      const result = import_cards(session.token, body);
-      return reply({ ok: true, imported: result.imported, flashcards: result.flashcards });
+      const meta = body && typeof body === 'object' && !Array.isArray(body) && 'deck' in body && body.deck && typeof body.deck === 'object' && !Array.isArray(body.deck)
+        ? deck_meta_schema.parse(body.deck) : undefined;
+      const result = import_cards(session.token, meta ? { cards: (body as { cards: unknown }).cards } : body, meta ? { title: meta.title, description: meta.description, scope: meta.scope } : undefined);
+      return reply({ ok: true, imported: result.imported, flashcards: result.flashcards, ...(result.artifactId ? { artifactId: result.artifactId } : {}) });
     }
     return reply({ ok: true, flashcard: add_card(session.token, body) });
   } catch (err) { return error_reply(err); }
