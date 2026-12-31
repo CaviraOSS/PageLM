@@ -5,9 +5,85 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { open_db, owner_key } from '../db/sqlite.ts';
+import { open_workspace_db } from '../db/workspace-schema.ts';
+import { stored_citation_schema, type Citation, type StoredCitation } from '../workspace/contracts.ts';
+import { hydrate_citations } from '../workspace/evidence.ts';
 
 type kind = 'chat' | 'quiz' | 'flashcards' | 'smartnotes' | 'exams' | 'debate' | 'debate_analysis' | 'podcast' | 'transcriber' | 'companion' | 'upload' | 'planner_generation' | 'mindmap' | 'report' | 'video';
 type event = Record<string, unknown>;
+
+const strip_stored_citation = (entry: unknown): StoredCitation | null => {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+  const raw = entry as Record<string, unknown>;
+  const candidate = {
+    id: raw.id,
+    sourceId: raw.sourceId,
+    sourceRevision: raw.sourceRevision,
+    chunkId: raw.chunkId,
+    filename: raw.filename,
+    target: raw.target ?? null,
+    anchor: raw.anchor,
+  };
+  const checked = stored_citation_schema.safeParse(candidate);
+  return checked.success ? checked.data : null;
+};
+
+const event_has_citations = (item: event): boolean => {
+  if (Array.isArray(item.citations) && item.citations.length > 0) return true;
+  if (item.structured && typeof item.structured === 'object' && !Array.isArray(item.structured)) {
+    const nested = (item.structured as Record<string, unknown>).citations;
+    if (Array.isArray(nested) && nested.length > 0) return true;
+  }
+  return false;
+};
+
+const unavailable_citations = (rawList: readonly unknown[]): Citation[] =>
+  rawList
+    .map(strip_stored_citation)
+    .filter((item): item is StoredCitation => item !== null)
+    .map(item => ({ ...item, excerpt: null, available: false }));
+
+// Recheck citation availability against live owner-scoped chunks before replaying job frames.
+export const sanitize_replay_events = (
+  events: readonly event[],
+  owner: string,
+  chatsDbOverride?: string
+): event[] => {
+  if (!events.some(event_has_citations)) return events as event[];
+  let workspaceDb: DatabaseSync | undefined;
+  try {
+    workspaceDb = open_workspace_db(chatsDbOverride);
+  } catch {
+    workspaceDb = undefined;
+  }
+  try {
+    const hydrateList = (rawList: readonly unknown[]): Citation[] => {
+      const stored = rawList
+        .map(strip_stored_citation)
+        .filter((item): item is StoredCitation => item !== null);
+      if (!stored.length) return [];
+      if (!workspaceDb) return unavailable_citations(stored);
+      return hydrate_citations(workspaceDb, owner, stored);
+    };
+
+    return events.map(item => {
+      if (!event_has_citations(item)) return item;
+      const copy: event = { ...item };
+      if (Array.isArray(copy.citations)) {
+        copy.citations = hydrateList(copy.citations);
+      }
+      if (copy.structured && typeof copy.structured === 'object' && !Array.isArray(copy.structured)) {
+        const structured = copy.structured as Record<string, unknown>;
+        if (Array.isArray(structured.citations)) {
+          copy.structured = { ...structured, citations: hydrateList(structured.citations) };
+        }
+      }
+      return copy;
+    });
+  } finally {
+    workspaceDb?.close();
+  }
+};
 
 // PIDs are only meaningful within the same kernel boot and PID namespace.
 const process_scope = (() => {
@@ -160,13 +236,25 @@ export const realtime_jobs = () => {
     },
     get: (token: string, kind: kind, id: string) => {
       if (Date.now() - checked > 1000) recover();
-      const row = get.get(id, kind, owner_key(token), Date.now());
-      return row ? { active: !!row.active, subject: row.subject, events: JSON.parse(String(row.events)) as event[] } : null;
+      const owner = owner_key(token);
+      const row = get.get(id, kind, owner, Date.now());
+      if (!row) return null;
+      const rawEvents = JSON.parse(String(row.events)) as event[];
+      return {
+        active: !!row.active,
+        subject: row.subject,
+        events: sanitize_replay_events(rawEvents, owner),
+      };
     },
     watch: (token: string, kind: kind, id: string, revision: number) => {
       if (Date.now() - checked > 1000) recover();
-      const row = watch.get(revision, id, kind, owner_key(token), Date.now());
-      return row ? { active: !!row.active, revision: Number(row.revision), events: row.events === null ? null : JSON.parse(String(row.events)) as event[] } : null;
+      const owner = owner_key(token);
+      const row = watch.get(revision, id, kind, owner, Date.now());
+      if (!row) return null;
+      const events = row.events === null
+        ? null
+        : sanitize_replay_events(JSON.parse(String(row.events)) as event[], owner);
+      return { active: !!row.active, revision: Number(row.revision), events };
     },
     emit: (id: string, event: event) => append.run(JSON.stringify(event), id),
     finish: (id: string) => {
@@ -185,4 +273,3 @@ export const realtime_jobs = () => {
     close: () => { clearTimeout(timer); pending.clear(); db.close(); }
   };
 };
-
