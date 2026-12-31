@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
 import { open_db, owner_key } from '../db/sqlite.ts';
+import { with_workspace_attached_tx, require_owned_notebook } from '../workspace/db.ts';
+import { is_uuid, WorkspaceError } from '../workspace/contracts.ts';
 import { clear_memory, recall_memory, remember_memory } from './memory.ts';
 
 const text = (max: number) => z.string().trim().max(max);
@@ -42,8 +44,7 @@ export type learning_activity = { today: number; goal: number; streak: number; b
 
 const empty_preferences = (): learning_preferences => ({ goal: '', level: '', style: '', format: '', personalize: true, daily_goal: 20, updated: 0 });
 
-const db = () => {
-  const store = open_db('learning.sqlite');
+export const ensure_learning_schema = (store: DatabaseSync) => {
   store.exec(`
     create table if not exists learning_events (id text primary key, owner text not null, kind text not null, topic text not null, score integer, total integer, detail text, created integer not null);
     create index if not exists learning_events_owner on learning_events(owner, created);
@@ -56,6 +57,8 @@ const db = () => {
   return store;
 };
 
+const db = () => ensure_learning_schema(open_db('learning.sqlite'));
+
 const with_db = <t>(fn: (store: DatabaseSync) => t): t => {
   const store = db();
   try { return fn(store); } finally { store.close(); }
@@ -66,12 +69,31 @@ const event_text = (event: learning_event) => {
   return `Learning event: ${event.kind} on ${event.topic}${scored ? `, scored ${event.score}/${event.total}` : ''}${event.detail ? `. ${event.detail}` : ''}`;
 };
 
-export const record_event = async (token: string, raw: unknown) => {
+// eventId makes a retry of the same committed action idempotent instead of recording a duplicate.
+export type record_event_options = { notebookId?: string; eventId?: string };
+
+const event_insert_sql = (schema: string, idempotent: boolean) =>
+  `insert ${idempotent ? 'or ignore ' : ''}into ${schema}.learning_events (id, owner, kind, topic, score, total, detail, created) values (?, ?, ?, ?, ?, ?, ?, ?)`;
+const event_values = (owner: string, id: string, event: learning_event, created: number) =>
+  [id, owner, event.kind, event.topic, event.score ?? null, event.total ?? null, event.detail ?? null, created] as (string | number | null)[];
+
+// A scoped event and its notebook mapping commit together; the notebook must be owned and active.
+export const record_event = async (token: string, raw: unknown, options: record_event_options = {}) => {
   const event = event_input.parse(raw);
-  const owner = owner_key(token), id = randomUUID(), created = Date.now();
-  with_db(store => {
-    store.prepare('insert into learning_events (id, owner, kind, topic, score, total, detail, created) values (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, owner, event.kind, event.topic, event.score ?? null, event.total ?? null, event.detail ?? null, created);
+  const owner = owner_key(token), created = Date.now();
+  const idempotent = options.eventId !== undefined;
+  const id = idempotent && is_uuid(options.eventId) ? options.eventId : randomUUID();
+  const notebookId = options.notebookId;
+  if (notebookId !== undefined) {
+    if (!is_uuid(notebookId)) throw new WorkspaceError('not_found', 'notebook not found');
+    with_workspace_attached_tx({ learning: { initialize: ensure_learning_schema } }, (db, schemas) => {
+      require_owned_notebook(db, owner, notebookId, { requireActive: true });
+      db.prepare(event_insert_sql(schemas.learning as string, idempotent)).run(...event_values(owner, id, event, created));
+      db.prepare(`insert ${idempotent ? 'or ignore ' : ''}into notebook_progress (owner, event_id, notebook_id) values (?, ?, ?)`)
+        .run(owner, id, notebookId);
+    });
+  } else with_db(store => {
+    store.prepare(event_insert_sql('main', idempotent)).run(...event_values(owner, id, event, created));
   });
   try { await remember_memory(owner, event_text(event)); } catch {}
   return { id, ...event, created };
@@ -138,7 +160,7 @@ export const activity_summary = (
   return { today: counts.get(today) || 0, goal: daily_goal, streak, best_streak, days: activity_days };
 };
 
-const mastery_of = (rows: { topic: string; score: number | null; total: number | null }[]): mastery_entry[] => {
+export const mastery_of = (rows: { topic: string; score: number | null; total: number | null }[]): mastery_entry[] => {
   const by_topic = new Map<string, mastery_entry>();
   for (const row of rows) {
     if (row.score === null || row.total === null || Number(row.total) <= 0) continue;
@@ -207,11 +229,14 @@ export const learning_context = async (owner: string, query: string) => {
   return lines.join('\n');
 };
 
+// Clearing learning history also drops the owner's notebook progress mappings in the same transaction.
 export const clear_learning = async (token: string) => {
   const owner = owner_key(token);
-  with_db(store => {
-    store.prepare('delete from learning_events where owner = ?').run(owner);
-    store.prepare('delete from learning_prefs where owner = ?').run(owner);
+  with_workspace_attached_tx({ learning: { initialize: ensure_learning_schema } }, (db, schemas) => {
+    const target = schemas.learning as string;
+    db.prepare(`delete from ${target}.learning_events where owner = ?`).run(owner);
+    db.prepare(`delete from ${target}.learning_prefs where owner = ?`).run(owner);
+    db.prepare('delete from notebook_progress where owner = ?').run(owner);
   });
   try { await clear_memory(owner); } catch {}
   return true;

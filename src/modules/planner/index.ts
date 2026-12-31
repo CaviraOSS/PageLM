@@ -3,8 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { open_db, owner_key } from '../db/sqlite.ts';
 
-export const planner_db = () => {
-  const db = open_db('planner.sqlite');
+export const ensure_planner_schema = (db: DatabaseSync) => {
   db.exec(`pragma foreign_keys = on;
     create table if not exists tasks (id text primary key, owner text not null, due text not null, data text not null);
     create index if not exists tasks_owner_due on tasks(owner, due);
@@ -21,6 +20,8 @@ export const planner_db = () => {
     create table if not exists planner_notices (owner text not null, kind text not null, day text not null, at integer not null, primary key(owner, kind))`);
   return db;
 };
+
+export const planner_db = () => ensure_planner_schema(open_db('planner.sqlite'));
 
 export const planner_stats = (db: DatabaseSync, owner: string) => {
   const row = db.prepare(`select count(*) as total, sum(json_extract(data, '$.status') = 'done') as completed,
