@@ -1,3 +1,4 @@
+import { read_generation_evidence } from '../workspace/generation-evidence.ts';
 import { ZodError } from 'zod';
 import { study_model } from '../ai/route.ts';
 import { session_store } from '../auth/sessions.ts';
@@ -73,8 +74,11 @@ export const report_post = (req: Request) => guard(req, async (token, owner) => 
   const queue = realtime_jobs(), job = queue.create(token, 'report');
   if (!job) return json({ ok: false, error: 'report busy' }, 429);
   try {
-    const context = await learning_context(owner, input.topic);
-    const report = await generate_report(input, (prompt, topic, env, history, format, signal, validate) => study_model(prompt, topic, env, history, format, signal, validate), context);
+    const [context, evidence] = await Promise.all([
+      learning_context(owner, input.topic),
+      read_generation_evidence(owner, input.scope, input.topic, 'report', req.signal),
+    ]);
+    const report = await generate_report(input, (prompt, topic, env, history, format, signal, validate) => study_model(prompt + evidence.promptText, topic, env, history, format, signal, validate), context);
     const saved = save_report(owner, input.topic, input.kind, report, { scope: input.scope } satisfies report_save_meta);
     void record_event(token, { kind: 'report', topic: input.topic, detail: report.title }, { notebookId: saved.notebookId, eventId: saved.artifactId }).catch(() => {});
     return json({ ok: true, id: saved.id, artifactId: saved.artifactId, created: saved.created, report });
@@ -100,8 +104,11 @@ export const video_post = (req: Request) => guard(req, async (token, owner) => {
   const queue = realtime_jobs(), job = queue.create(token, 'video');
   if (!job) return json({ ok: false, error: 'video busy' }, 429);
   try {
-    const context = await learning_context(owner, input.topic);
-    const video = await generate_video(input, (prompt, topic, env, history, format, signal, validate) => study_model(prompt, topic, env, history, format, signal, validate), context);
+    const [context, evidence] = await Promise.all([
+      learning_context(owner, input.topic),
+      read_generation_evidence(owner, input.scope, input.topic, 'video', req.signal),
+    ]);
+    const video = await generate_video(input, (prompt, topic, env, history, format, signal, validate) => study_model(prompt + evidence.promptText, topic, env, history, format, signal, validate), context);
     const saved = save_video(owner, input.topic, video, { scope: input.scope } satisfies video_save_meta);
     void record_event(token, { kind: 'video', topic: input.topic, detail: video.title }, { notebookId: saved.notebookId, eventId: saved.artifactId }).catch(() => {});
     return json({ ok: true, id: saved.id, artifactId: saved.artifactId, created: saved.created, video });

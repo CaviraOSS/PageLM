@@ -1,4 +1,5 @@
 'use client';
+import type { SourceScope } from '../../_components/useSourceScope';
 import { Suspense } from 'react';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import { createToolState, downloadToolText, toolFilename, useTopicPrefill } from '../studio/tool-state';
@@ -13,14 +14,14 @@ function setTopic(topic: string) {
   if (!mindmap.read().busy) mindmap.update({ topic, moved: '' });
 }
 
-async function generate() {
+async function generate(scope?: SourceScope) {
   const current = mindmap.read();
   const topic = current.topic.trim();
   if (!topic || current.busy) return;
   mindmap.update({ topic, busy: true, error: '', moved: '' });
   try {
     const response = await fetch('/mindmap', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic }),
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic, scope }),
     });
     if (!response.ok) throw new Error(response.status === 429 ? 'Mind map generation is busy. Try again shortly.'
       : 'Could not create the mind map. Check your model settings.');

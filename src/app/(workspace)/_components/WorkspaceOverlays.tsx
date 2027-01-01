@@ -9,7 +9,7 @@ import type { useWorkspaceFont } from './useWorkspaceFont';
 import { shouldStartTour } from '../../../../scripts/studio-ui/tour-policy.mjs';
 
 export const routeLabels: Record<keyof typeof workspaceRoutes, string> = {
-  learn: 'Chat', history: 'Sessions', library: 'Sources', practice: 'Studio', cards: 'Flashcards',
+  learn: 'Chat', notebooks: 'Notebooks', history: 'Sessions', library: 'Sources', practice: 'Studio', cards: 'Flashcards',
   quiz: 'Practice quiz', notes: 'SmartNotes', report: 'Report', video: 'Video overview',
   learning: 'Learning profile', exam: 'ExamLab', planner: 'Homework planner', podcast: 'Podcast',
   mindmap: 'Mind map', debate: 'Debate', companion: 'Study companion', transcript: 'Voice transcribe', models: 'AI models',
@@ -119,7 +119,7 @@ function Appearance({ font }: { font: ReturnType<typeof useWorkspaceFont> }) {
 
 type SearchResult = { key: string; label: string; detail: string; destination: string; query?: URLSearchParams };
 function Search() {
-  const { chat, navigate } = useWorkspace();
+  const { chat, navigate, notebooks } = useWorkspace();
   const summaries = useSyncExternalStore(chat.subscribe, chat.getSummaries, chat.getServerSummaries);
   const [value, setValue] = useState('');
   const [active, setActive] = useState(0);
@@ -140,7 +140,8 @@ function Search() {
   const entries: SearchResult[] = [
     { key: 'home', label: 'Home', detail: 'Workspace', destination: 'learn' },
     ...Object.entries(routeLabels).filter(([key]) => key !== 'learn').map(([destination, label]) => ({ key: destination, destination, label, detail: 'Workspace' })),
-    ...summaries.map(item => ({ key: item.id, label: item.title, detail: 'Session', destination: `learn/${encodeURIComponent(item.id)}` })),
+    ...notebooks.map(item => ({ key: 'nb-' + item.id, label: item.title, detail: item.subject ? 'Notebook · ' + item.subject : 'Notebook', destination: 'notebooks/' + encodeURIComponent(item.id) })),
+    ...summaries.map(item => ({ key: item.id, label: item.title, detail: 'Session', destination: 'learn/' + encodeURIComponent(item.id) })),
     ...sources,
   ];
   const shown = entries.filter(entry => `${entry.label} ${entry.detail}`.toLowerCase().includes(value.trim().toLowerCase())).slice(0, 40);

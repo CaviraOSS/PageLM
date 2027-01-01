@@ -7,6 +7,7 @@ import Composer from './Composer';
 import LessonView, { lessonHeading } from './LessonView';
 import type { ChatSession } from './chat-store';
 import { lessonText } from './lesson-text';
+import { CitationList } from '../../_components/CitationLink';
 
 function shortHash(text: string) {
   let hash = 0;
@@ -176,6 +177,7 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
               : <article className="message assistant react-chat-answer" key={message.seq ?? `local-${index}`}>
                 <div className="assistant-id"><Mark size={21} />PageLM</div>
                 <div className="lesson"><LessonView raw={message.content} /></div>
+                {!!message.citations?.length && <CitationList citations={message.citations} />}
                 <AnswerActions raw={message.content} prompt={session.messages[index - 1]?.content ?? ''} />
               </article>)}
             {session.partial && <article className="message assistant react-chat-answer"><div className="assistant-id"><Mark size={21} />PageLM</div>

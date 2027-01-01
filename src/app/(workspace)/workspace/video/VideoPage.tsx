@@ -1,5 +1,7 @@
 'use client';
 
+import SourcePicker from '../../_components/SourcePicker';
+import { useSourceScope } from '../../_components/useSourceScope';
 import { useEffect, useState } from 'react';
 import type { video_document, video_summary } from '../../../../modules/study/video';
 import { Icon } from '../../_components/Icon';
@@ -68,6 +70,7 @@ function VideoStage({
 
 export default function VideoPage(workspace: StudioWorkspace) {
   const { ready, navigate } = workspace;
+  const { scope, picker } = useSourceScope();
   const state = useVideos(workspace);
   useTopicPrefill(state.setTopic);
   const { choice, current, error, operation, topic } = state;
@@ -118,7 +121,8 @@ export default function VideoPage(workspace: StudioWorkspace) {
   return (
     <ToolPage back={() => navigate('practice')} title="Video overview" description="Turn a topic into a narrated slide deck" actions={actions}>
       <div className="video-studio react-study-tool">
-        <form id="studioVideoForm" className="live-card-form studio-form" onSubmit={event => { event.preventDefault(); setPlayback(undefined); void state.generate(); }}>
+        <SourcePicker compact {...picker} disabled={!!operation} />
+        <form id="studioVideoForm" className="live-card-form studio-form" onSubmit={event => { event.preventDefault(); setPlayback(undefined); void state.generate(scope); }}>
           <label>Topic<input name="topic" maxLength={4000} value={topic} placeholder="e.g. Chemical bonding" required disabled={!ready || !!operation} onChange={event => state.setTopic(event.target.value)} /></label>
           <label>Style<select name="style" value={choice} disabled={!ready || !!operation} onChange={event => state.setChoice(event.target.value as Style)}>
             {Object.entries(styles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}

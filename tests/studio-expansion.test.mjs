@@ -52,7 +52,8 @@ test('Studio tools are wired through React without the workspace bridge', () => 
   assert.match(podcast, /data-react-podcast/);
   assert.match(podcast, /podcastTranscriptSearch/);
   assert.match(podcast, /podcastLibrarySearch/);
-  assert.match(podcast, /model.generate\(\)/);
+  assert.match(podcast, /model\.generate\(scope\)/);
+  assert.match(podcast, /<SourcePicker compact \{\.\.\.picker\}/);
   assert.match(podcast, /model.open\(file.id\)/);
   assert.match(podcast, /model.delete\(file.id\)/);
   assert.match(player, /WaveSurfer.create/);
@@ -64,7 +65,7 @@ test('Studio tools are wired through React without the workspace bridge', () => 
   const markmap = read(`${workspace}/mindmap/MarkmapView.tsx`);
   assert.match(markmap, /new Markmap\(/);
   assert.match(markmap, /\.destroy\(\)/);
-  assert.match(podcastModel, /fetch\('\/podcast',\s*\{\s*method: 'POST',[\s\S]*?body: JSON\.stringify\(\{ topic, style, length \}\)/);
+  assert.match(podcastModel, /fetch\('\/podcast',\s*\{\s*method: 'POST',[\s\S]*?body: JSON\.stringify\(\{ topic, style, length, scope \}\)/);
 });
 
 test('studio expansion styles cover responsive layouts and podcast artwork', () => {

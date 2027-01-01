@@ -1,5 +1,7 @@
-export type ChatMessage = { seq?: number; role: 'user' | 'assistant'; content: string };
-export type ChatEvent = { type?: string; seq?: number; text?: string; value?: string; answer?: string; error?: string; code?: string; reset?: boolean };
+import type { CitationItem } from '../../_components/workspace-api.ts';
+
+export type ChatMessage = { seq?: number; role: 'user' | 'assistant'; content: string; citations?: CitationItem[] };
+export type ChatEvent = { type?: string; seq?: number; text?: string; value?: string; answer?: string; error?: string; code?: string; reset?: boolean; citations?: CitationItem[] };
 export type ChatTurn = {
   messages: ChatMessage[];
   partial: string;
@@ -63,7 +65,7 @@ export function applyChatEvent<T extends ChatTurn>(state: T, item: ChatEvent): T
       const last = state.messages.at(-1);
       const messages: ChatMessage[] = last?.role === 'assistant' && last.content === item.answer
         ? state.messages
-        : [...state.messages, { role: 'assistant', content: item.answer }];
+        : [...state.messages, { role: 'assistant', content: item.answer, ...(Array.isArray(item.citations) ? { citations: item.citations } : {}) }];
       return { ...state, messages, partial: '', phase: '', received: true };
     }
     case 'error':

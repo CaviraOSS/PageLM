@@ -22,7 +22,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
 
 function WorkspaceChrome({ children }: { children: ReactNode }) {
   const { destination, navigate, layout, prefs, focus, lite, status, retry, setupRequired, setupComplete,
-    dialog, openDialog, closeDialog, contextOpen, setContextOpen, chat, ready, toast } = useWorkspace();
+    dialog, openDialog, closeDialog, contextOpen, setContextOpen, chat, ready, toast, activeNotebook } = useWorkspace();
   const font = useWorkspaceFont();
   const summaries = useSyncExternalStore(chat.subscribe, chat.getSummaries, chat.getServerSummaries);
   const [routeKey, encoded] = destination.split('/');
@@ -47,9 +47,11 @@ function WorkspaceChrome({ children }: { children: ReactNode }) {
   const current = summaries.find(session => session.id === active);
   const navigation: NavigationModel = {
     layout, layoutName: layouts.find(option => option[0] === layout)?.[1] ?? 'Workspace', route,
-    tab: ['learn', 'library', 'history', 'practice', 'cards', 'quiz', 'notes'].includes(route) ? route : 'practice',
+    tab: ['learn', 'notebooks', 'library', 'history', 'practice', 'cards', 'quiz', 'notes'].includes(route) ? route : 'practice',
     title: route === 'learn' ? current?.title ?? (sessionChat ? 'Session' : 'Home') : routeLabels[route],
     onHome: route === 'learn' && !sessionChat, active, contextOpen, sources: sourceCount,
+    activeNotebookTitle: activeNotebook?.title,
+    activeNotebookId: activeNotebook?.id,
     sessions: summaries.map(session => ({ id: session.id, title: session.title, when: new Date(session.at).toLocaleDateString() })),
     go: next => { closeSidebar(); navigate(next); },
     openSession: id => { closeSidebar(); navigate(`learn/${encodeURIComponent(id)}`); },

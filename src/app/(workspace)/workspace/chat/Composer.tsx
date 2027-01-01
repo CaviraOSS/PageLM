@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../../_components/Icon';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
+import SourcePicker from '../../_components/SourcePicker';
 import { useSettingsResource } from '../../_components/ProviderSettings';
 import type { ChatLength, ChatMode, ChatSession } from './chat-store';
 
@@ -37,7 +38,9 @@ export default function Composer({ id, established, session, onSubmitted }: {
   session: ChatSession;
   onSubmitted: (id: string) => void;
 }) {
-  const { chat, toast, openDialog, openStudio, ready } = useWorkspace();
+  const { chat, toast, openDialog, openStudio, ready, activeNotebookId } = useWorkspace();
+  const notebookId = established ? session.notebookId : activeNotebookId;
+  const sourceIds = notebookId ? session.sourceSelections?.[notebookId] ?? [] : [];
   const models = useSettingsResource<{ activeModel?: string }>(ready ? '/api/v1/models' : null, 'Could not load model settings.', true);
   const input = useRef<HTMLTextAreaElement>(null);
   const upload = useRef<HTMLInputElement>(null);
@@ -98,7 +101,7 @@ export default function Composer({ id, established, session, onSubmitted }: {
   async function send() {
     let memory = true;
     try { memory = localStorage.getItem('pagelm-access-memory') !== 'false'; } catch {}
-    const result = await chat.submit(id, mode, length, memory, web);
+    const result = await chat.submit(id, mode, length, memory, web, notebookId, sourceIds);
     if (result) onSubmitted(result);
   }
 
@@ -108,6 +111,9 @@ export default function Composer({ id, established, session, onSubmitted }: {
       onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true); } }}
       onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
       onDrop={event => { if (!event.dataTransfer.files.length) return; event.preventDefault(); setDragging(false); addFiles(event.dataTransfer.files); }}>
+      {notebookId && <SourcePicker compact notebookId={notebookId} lockedNotebook={established} disabled={blocked}
+        selectedSourceIds={sourceIds}
+        onSourcesChange={ids => chat.saveDraft(id, { sourceSelections: { ...chat.read(id).sourceSelections, [notebookId]: ids } })} />}
       {session.files.length > 0 && <ul className="chat-attachments" aria-label="Files to attach">
         {session.files.map((file, index) => <li key={`${index}-${file.name}`}>
           <span>{file.name}</span><button type="button" aria-label={`Remove ${file.name}`} disabled={blocked}
@@ -148,7 +154,7 @@ export default function Composer({ id, established, session, onSubmitted }: {
           ? <button type="button" className="chat-square chat-send" title={session.uploading ? 'Cancel upload' : 'Stop receiving answer'}
             aria-label={session.uploading ? 'Cancel upload' : 'Stop receiving answer'} onClick={() => chat.pause(id)}>■</button>
           : <button type="submit" id="sendButton" className="send chat-square chat-send" aria-label="Send message"
-            disabled={blocked || (!session.draft.trim() && !session.files.length)}><Icon name="send" size={18} /></button>}
+            disabled={blocked || (!session.draft.trim() && !session.files.length && !sourceIds.length)}><Icon name="send" size={18} /></button>}
       </div>
     </form>
   </div>;

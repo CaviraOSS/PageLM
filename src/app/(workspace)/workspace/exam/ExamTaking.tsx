@@ -61,7 +61,9 @@ export default function ExamTaking({
   onPrev,
   onRequestSubmit,
   onCancelSubmit,
-  onSubmit
+  onSubmit,
+  sectionRemainingSec,
+  onSelectSection
 }: {
   exam: Exam;
   answers: Record<number, AnswerValue>;
@@ -80,6 +82,8 @@ export default function ExamTaking({
   onRequestSubmit: () => void;
   onCancelSubmit: () => void;
   onSubmit: () => void;
+  sectionRemainingSec?: number | null;
+  onSelectSection?: (sectionId: string) => void;
 }) {
   const total = exam.questions.length;
   const totalPoints = exam.questions.reduce((sum, item) => sum + item.points, 0);
@@ -88,11 +92,24 @@ export default function ExamTaking({
   const answeredCount = exam.questions.filter(item => answeredQuestion(answers[item.id])).length;
   const flaggedCount = exam.questions.filter(item => flagged[item.id]).length;
   const progress = total ? Math.round((answeredCount / total) * 100) : 0;
+  const activeSection = question.sectionId && exam.sections
+    ? exam.sections.find(sec => sec.id === question.sectionId) ?? null
+    : null;
+  const sectionLocked = Boolean(activeSection?.locked);
+  const canAnswer = !activeSection || (!!activeSection.startedAt && !sectionLocked);
+  const sectionTimed = Boolean(activeSection?.durationSec && activeSection.durationSec > 0 && activeSection.deadline);
   const timed = exam.timeLimitSec > 0;
-  const warning = timed && remainingSec <= 60;
+  const displayedSec = sectionTimed && typeof sectionRemainingSec === 'number' ? sectionRemainingSec : remainingSec;
+  const showTimer = timed || sectionTimed;
+  const warning = showTimer && displayedSec <= 60;
   const isLast = safeIndex === total - 1;
   const current = answers[question.id];
   const unanswered = total - answeredCount;
+  const difficultyLabel = !exam.difficulty
+    ? 'Topics covered'
+    : exam.difficulty === 'adaptive'
+      ? 'Adaptive difficulty'
+      : exam.difficulty[0].toUpperCase() + exam.difficulty.slice(1) + ' difficulty';
 
   return (
     <div className={C.wrap}>
@@ -103,13 +120,13 @@ export default function ExamTaking({
             <h2 className={C.hudTitle}>{exam.title}</h2>
             <p className={C.sub}>
               {total} question{total === 1 ? '' : 's'} · {totalPoints} pt{totalPoints === 1 ? '' : 's'} ·{' '}
-              {exam.difficulty === 'adaptive' ? 'Adaptive difficulty' : `${exam.difficulty[0].toUpperCase()}${exam.difficulty.slice(1)} difficulty`}
+              {difficultyLabel}
             </p>
           </div>
           <div className={C.row}>
-            <span className={`${C.timer} ${warning ? C.timerWarn : ''}`} role="timer" aria-label={timed ? `Time remaining ${formatClock(remainingSec)}` : 'No time limit'}>
+            <span className={`${C.timer} ${warning ? C.timerWarn : ''}`} role="timer" aria-label={showTimer ? `Time remaining ${formatClock(displayedSec)}` : 'No time limit'}>
               <Icon name="clock" size={16} />
-              {timed ? formatClock(remainingSec) : 'Untimed'}
+              {showTimer ? formatClock(displayedSec) : 'Untimed'}
             </span>
             <button
               type="button"
@@ -157,6 +174,37 @@ export default function ExamTaking({
         </div>
       </div>
 
+      {exam.sections && exam.sections.length > 0 && (
+        <div className="exam-sections-bar" role="tablist" aria-label="Exam sections">
+          {exam.sections.map(sec => {
+            const isCurrentSec = activeSection?.id === sec.id;
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                role="tab"
+                aria-selected={isCurrentSec}
+                className={'sp-pill' + (isCurrentSec ? ' active' : '') + (sec.locked ? ' locked' : '')}
+                onClick={event => {
+                  stop(event);
+                  onSelectSection?.(sec.id);
+                }}
+              >
+                <span>{sec.title}</span>
+                {sec.locked && <span className="sp-tag sp-tag-warn">Locked</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {sectionLocked && (
+        <div className={C.errorBanner} role="status">
+          <Icon name="info" size={17} />
+          <span>Time for “{activeSection?.title}” has expired. Saved answers for this section are locked; you can still answer open sections or submit.</span>
+        </div>
+      )}
+
       {error && (
         <div className={C.errorBanner} role="alert">
           <Icon name="info" size={17} />
@@ -197,6 +245,7 @@ export default function ExamTaking({
                   type="button"
                   role="radio"
                   aria-checked={selected}
+                  disabled={!canAnswer}
                   className={`${C.option} ${selected ? C.optionSelected : ''}`}
                   onClick={event => {
                     stop(event);
@@ -222,6 +271,7 @@ export default function ExamTaking({
               maxLength={2000}
               placeholder="Type a concise answer…"
               autoComplete="off"
+              disabled={!canAnswer}
               onChange={event => {
                 event.stopPropagation();
                 event.nativeEvent.stopImmediatePropagation();
@@ -241,6 +291,7 @@ export default function ExamTaking({
               maxLength={4000}
               rows={5}
               placeholder="Write your explanation…"
+              disabled={!canAnswer}
               onChange={event => {
                 event.stopPropagation();
                 event.nativeEvent.stopImmediatePropagation();
@@ -269,7 +320,7 @@ export default function ExamTaking({
               <Icon name="left" size={15} />
               Previous
             </button>
-            {answeredQuestion(current) && (
+            {canAnswer && answeredQuestion(current) && (
               <button
                 type="button"
                 className={`${C.btn} ${C.btnGhost} ${C.btnSmall}`}

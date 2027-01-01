@@ -8,6 +8,10 @@ import { provider_summaries } from '../llm/models.ts';
 import { ProviderError } from '../llm/response.ts';
 import { TaskRoutingError } from '../llm/task-router.ts';
 import { open_db, owner_key } from '../db/sqlite.ts';
+import { WorkspaceError } from '../workspace/contracts.ts';
+import { with_workspace_db } from '../workspace/db.ts';
+import { read_generation_evidence } from '../workspace/generation-evidence.ts';
+import { find_artifact_by_payload, register_payload_adapter, save_artifact, type ArtifactScopeInput } from '../workspace/artifacts.ts';
 import { load_exam_presets, public_summary, record_id, type marking, type preset_catalog, type preset_record, type preset_summary } from './exam-presets.ts';
 
 export type question_type = 'mcq' | 'short' | 'free';
@@ -150,11 +154,13 @@ export const examlab_input = z.object({
   topic: z.string().trim().max(400).optional().default(''),
   material: z.string().trim().max(20000).optional().default(''),
   source: z.object({ chatId: z.uuid(), documentId: z.uuid() }).strict().optional(),
+  notebookId: z.uuid().optional(),
+  sourceIds: z.array(z.uuid()).min(1).max(8).optional(),
   questionCount: z.number().int().min(1).max(20),
   difficulty: z.enum(difficulties).default('medium'),
   timeLimitMin: z.number().int().min(0).max(180).default(15),
   types: z.array(z.enum(question_types)).min(1).max(3).refine(values => new Set(values).size === values.length)
-}).strict().refine(input => input.topic.length >= 2 || input.material.length >= 10 || !!input.source, {
+}).strict().refine(input => input.topic.length >= 2 || input.material.length >= 10 || !!input.source || !!(input.sourceIds && input.sourceIds.length), {
   message: 'topic or material required',
   path: ['topic']
 });
@@ -202,8 +208,7 @@ const grade_format = output_format(grade_response);
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
-const db = (): DatabaseSync => {
-  const store = open_db('examlab.sqlite');
+export const ensure_examlab_schema = (store: DatabaseSync): void => {
   store.exec(`
     create table if not exists exams (
       id text primary key,
@@ -232,8 +237,51 @@ const db = (): DatabaseSync => {
     create index if not exists attempts_owner on attempts(owner, submitted desc);
   `);
   if (!store.prepare(`pragma table_info(exams)`).all().some(column => String(column.name) === 'adjunct')) store.exec('alter table exams add column adjunct text');
+};
+
+const db = (): DatabaseSync => {
+  const store = open_db('examlab.sqlite');
+  ensure_examlab_schema(store);
   return store;
 };
+
+register_payload_adapter('exam', {
+  payloadDb: 'examlab',
+  editable: false,
+  open: db,
+  initialize: ensure_examlab_schema,
+  exists: (tx, schema, owner, payloadId) =>
+    !!tx.prepare(`SELECT 1 FROM ${schema}.exams WHERE id = ? AND owner = ?`).get(payloadId, owner),
+  remove: (tx, schema, owner, payloadId) => {
+    const hasAttempts = !!tx.prepare(`SELECT 1 FROM ${schema}.attempts WHERE exam_id = ? AND owner = ? LIMIT 1`).get(payloadId, owner);
+    if (hasAttempts) return false;
+    tx.prepare(`DELETE FROM ${schema}.exams WHERE id = ? AND owner = ?`).run(payloadId, owner);
+    return true;
+  },
+  readContent: (database, schema, row) => {
+    const examRow = database.prepare(
+      `SELECT id, title, topic, difficulty, time_limit_sec, types, questions, created, adjunct FROM ${schema}.exams WHERE id = ? AND owner = ?`
+    ).get(row.payloadId, row.owner);
+    if (!examRow) return null;
+    const questions = (() => { try { return JSON.parse(String(examRow.questions)) as exam_question[]; } catch { return []; } })();
+    const extra = examRow.adjunct ? (() => { try { return JSON.parse(String(examRow.adjunct)) as Partial<exam_record>; } catch { return {}; } })() : {};
+    const attempts = Number(database.prepare(`SELECT COUNT(*) AS n FROM ${schema}.attempts WHERE exam_id = ? AND owner = ?`).get(row.payloadId, row.owner)?.n || 0);
+    return {
+      examId: String(examRow.id),
+      title: String(examRow.title),
+      topic: String(examRow.topic),
+      difficulty: examRow.difficulty ? String(examRow.difficulty) : null,
+      timeLimitSec: Number(examRow.time_limit_sec),
+      types: (() => { try { return JSON.parse(String(examRow.types)) as question_type[]; } catch { return []; } })(),
+      questionCount: questions.length,
+      attempts,
+      preset: extra.preset ?? null,
+      syllabus: extra.syllabus ?? null,
+      durationSec: extra.durationSec ?? null,
+      marking: extra.marking ?? null,
+    };
+  },
+});
 
 export const provider_state = (env: Record<string, string | undefined> = process.env) => {
   const summaries = provider_summaries(env);
@@ -328,21 +376,47 @@ const adjunct = (record: exam_record) => JSON.stringify({
   sections: record.sections ?? null, startedAt: record.startedAt ?? null, sectionsState: record.sectionsState ?? null
 });
 
-const save_exam = (token: string, record: exam_record) => {
-  const store = db();
+const clean_catalog_text = (text: string, max: number, fallback: string) => {
+  const cleaned = text.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+  return cleaned || fallback;
+};
+
+const is_exam_tombstoned = (owner: string, examId: string): boolean =>
+  with_workspace_db(store => !!store.prepare(
+    "SELECT 1 FROM artifacts WHERE owner = ? AND kind = 'exam' AND payload_id = ? AND deleted IS NOT NULL LIMIT 1"
+  ).get(owner, examId));
+
+const save_exam = (token: string, record: exam_record, scope?: ArtifactScopeInput): string | null => {
+  const owner = owner_key(token);
+  const settings: Record<string, unknown> = {
+    questionCount: record.questions.length,
+    timeLimitSec: record.timeLimitSec,
+    types: record.types,
+    ...(record.difficulty ? { difficulty: record.difficulty } : {}),
+    ...(record.preset ? { presetId: record.preset.id, presetKind: record.preset.kind } : {}),
+  };
   try {
-    const owner = owner_key(token);
-    store.exec('begin immediate');
-    try {
-      const count = Number(store.prepare('select count(*) as n from exams where owner = ?').get(owner)?.n || 0);
-      if (count >= 200) { store.exec('rollback'); throw new ExamLabError('exam limit reached', 429); }
-      store.prepare('insert into exams (id, owner, title, topic, difficulty, time_limit_sec, types, questions, created, adjunct) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    const saved = save_artifact(owner, {
+      kind: 'exam',
+      payloadId: record.id,
+      title: clean_catalog_text(record.title, 120, 'Practice exam'),
+      topic: clean_catalog_text(record.topic, 200, 'General'),
+      settings,
+      scope: scope && (scope.notebookId || scope.sourceIds?.length) ? scope : undefined,
+    }, ({ tx, schema }) => {
+      const count = Number(tx.prepare(`SELECT COUNT(*) AS n FROM ${schema}.exams WHERE owner = ?`).get(owner)?.n || 0);
+      if (count >= 200) throw new ExamLabError('exam limit reached', 429);
+      tx.prepare(`INSERT INTO ${schema}.exams (id, owner, title, topic, difficulty, time_limit_sec, types, questions, created, adjunct) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
         record.id, owner, record.title, record.topic, record.difficulty ?? '', record.timeLimitSec,
         JSON.stringify(record.types), JSON.stringify(record.questions), record.createdAt, adjunct(record)
       );
-      store.exec('commit');
-    } catch (err) { if (store.isTransaction) store.exec('rollback'); throw err; }
-  } finally { store.close(); }
+    });
+    return saved.artifact.id;
+  } catch (err) {
+    if (err instanceof ExamLabError) throw err;
+    if (err instanceof WorkspaceError) throw new ExamLabError(err.code, err.status, err.message);
+    throw err;
+  }
 };
 
 const load_exam_record = (token: string, id: string): exam_record | null => {
@@ -409,6 +483,7 @@ export const public_exam = (record: exam_record, now = Date.now()): public_exam 
 };
 
 export const get_exam = (token: string, id: string, now = Date.now()) => {
+  if (is_exam_tombstoned(owner_key(token), id)) return null;
   const record = load_exam_record(token, id);
   return record ? public_exam(record, now) : null;
 };
@@ -444,6 +519,23 @@ export const generate_exam = async (
   }
   let topic = input.topic;
   let material = input.material;
+  const scope: ArtifactScopeInput | undefined = (input.notebookId || input.sourceIds?.length)
+    ? { notebookId: input.notebookId, sourceIds: input.sourceIds }
+    : undefined;
+  if (scope) {
+    try {
+      const evidence = await read_generation_evidence(owner_key(token), scope, topic || material || 'exam questions', 'exam');
+      if (evidence.promptText) {
+        material = [material, evidence.promptText].filter(Boolean).join('\n\n').slice(0, 20000);
+      }
+      if (!topic && evidence.firstFilename) {
+        topic = evidence.firstFilename.replace(/\.[a-z0-9]{1,5}$/i, '').replace(/[_-]+/g, ' ').trim().slice(0, 120) || 'Selected sources';
+      }
+    } catch (err) {
+      if (err instanceof WorkspaceError) throw new ExamLabError(err.code, err.status, err.message);
+      throw err;
+    }
+  }
   if (input.source) {
     const document = read_source_document(token, input.source);
     if (!document) throw new ExamLabError('source_not_found', 404, 'That source is no longer available.');
@@ -478,7 +570,7 @@ export const generate_exam = async (
     createdAt: options.now ?? Date.now(),
     questions: normalized.questions
   };
-  save_exam(token, record);
+  save_exam(token, record, scope);
   return public_exam(record);
 };
 
@@ -497,11 +589,27 @@ export const start_preset_exam = async (
   const catalog = options.catalog ?? await load_exam_presets({ log: false });
   const entry = catalog.presets.find(item => record_id(item.record) === parsed.data.presetId);
   if (!entry) throw new ExamLabError('preset_not_found', 404, 'This preset is no longer available.');
+  if (entry.record.kind === 'bank' && parsed.data.sourceIds?.length) {
+    throw new ExamLabError('invalid_preset_request', 400, 'Fixed-bank exams do not use notebook sources.');
+  }
+  const scope: ArtifactScopeInput | undefined = (parsed.data.notebookId || parsed.data.sourceIds?.length)
+    ? { notebookId: parsed.data.notebookId, sourceIds: parsed.data.sourceIds }
+    : undefined;
+  let sourceMaterial = '';
+  if (scope) {
+    try {
+      const evidence = await read_generation_evidence(owner_key(token), scope, public_summary(entry).title, 'exam');
+      sourceMaterial = evidence.promptText;
+    } catch (err) {
+      if (err instanceof WorkspaceError) throw new ExamLabError(err.code, err.status, err.message);
+      throw err;
+    }
+  }
   const now = options.now ?? Date.now();
   const record = entry.record.kind === 'bank'
     ? bank_record(entry.record, public_summary(entry), now)
-    : await generative_record(token, entry.record, public_summary(entry), options);
-  save_exam(token, record);
+    : await generative_record(token, entry.record, public_summary(entry), { ...options, material: sourceMaterial });
+  save_exam(token, record, scope);
   return public_exam(record, now);
 };
 
@@ -518,10 +626,10 @@ const bank_record = (bank: Extract<preset_record, { kind: 'bank' }>, summary: pr
 };
 
 type generative_group = { type: question_type; count: number; prompt: string; topic?: string; guidance?: string };
-const generate_section = async (ask: routed_ask, title: string, level: difficulty | null, scheme: marking | null, groups: generative_group[]) => {
+const generate_section = async (ask: routed_ask, title: string, level: difficulty | null, scheme: marking | null, groups: generative_group[], material = '') => {
   const questions: exam_question[] = [];
   for (const group of groups) {
-    const prompt = `${group.prompt.trim()}\n\n${build_prompt(group.topic || title, '', group.count, level ?? 'medium', [group.type], group.guidance || '')}`;
+    const prompt = `${group.prompt.trim()}\n\n${build_prompt(group.topic || title, material, group.count, level ?? 'medium', [group.type], group.guidance || '')}`;
     const parse = (raw: string) => normalize_exam(generated_exam.parse(parse_json_text(raw)), [group.type], group.count);
     const validate = (raw: string) => { try { parse(raw); return true; } catch { return false; } };
     let normalized: { title: string; questions: exam_question[] };
@@ -536,7 +644,7 @@ const generative_record = async (
   token: string,
   record: Exclude<preset_record, { kind: 'bank' }>,
   summary: preset_summary,
-  options: { ask?: routed_ask; now?: number }
+  options: { ask?: routed_ask; now?: number; material?: string }
 ): Promise<exam_record> => {
   if (!options.ask && !provider_state().available) {
     throw new ExamLabError('no_provider', 400, 'No AI provider is configured. Add an API key or local model in Settings → AI models, then try again.');
@@ -550,7 +658,7 @@ const generative_record = async (
       const generated = await generate_section(ask, section.title, null, null, [{
         type: section.gen.type, count: section.gen.count, prompt: section.gen.prompt, topic: section.gen.topic,
         guidance: [section.gen.difficulty ? `Difficulty: ${section.gen.difficulty}` : '', section.gen.style ? `Style: ${section.gen.style}` : ''].filter(Boolean).join(' ')
-      }]);
+      }], options.material || '');
       const ids = generated.map((question, index) => questions.length + index + 1);
       generated.forEach((question, index) => questions.push({ ...question, id: ids[index], sectionId: section.id }));
       sections.push({ id: section.id, title: section.title, durationSec: section.durationSec, marking: null, questionIds: ids });
@@ -562,7 +670,7 @@ const generative_record = async (
   const sections: exam_section[] = spec.sections.map(section => ({ id: section.id, title: section.title, durationSec: section.durationSec, marking: section.marking, questionIds: [] }));
   for (const section of spec.sections) {
     const generated = await generate_section(ask, section.title, section.difficulty ?? spec.difficulty, section.marking ?? spec.marking,
-      section.groups.map(group => ({ type: group.type, count: group.count, prompt: group.prompt, topic: group.topics?.join(', ') })));
+      section.groups.map(group => ({ type: group.type, count: group.count, prompt: group.prompt, topic: group.topics?.join(', ') })), options.material || '');
     const ids = generated.map((question, index) => questions.length + index + 1);
     sections.find(item => item.id === section.id)!.questionIds.push(...ids);
     generated.forEach((question, index) => questions.push({ ...question, id: ids[index], sectionId: section.id }));
@@ -580,6 +688,7 @@ const update_adjunct = (token: string, record: exam_record) => {
 };
 
 export const start_section = (token: string, exam_id: string, section_id: string, now = Date.now()): section_public => {
+  if (is_exam_tombstoned(owner_key(token), exam_id)) throw new ExamLabError('exam not found', 404);
   const record = load_exam_record(token, exam_id);
   if (!record) throw new ExamLabError('exam not found', 404);
   const section = record.sections?.find(item => item.id === section_id);
@@ -596,6 +705,7 @@ export const start_section = (token: string, exam_id: string, section_id: string
 const section_answers_input = z.object({ answers: submission_input.shape.answers }).strict();
 
 export const save_section_answers = (token: string, exam_id: string, section_id: string, raw: unknown, now = Date.now()): section_public => {
+  if (is_exam_tombstoned(owner_key(token), exam_id)) throw new ExamLabError('exam not found', 404);
   const record = load_exam_record(token, exam_id);
   if (!record) throw new ExamLabError('exam not found', 404);
   const section = record.sections?.find(item => item.id === section_id);
@@ -695,6 +805,7 @@ export const submit_exam = async (
 ): Promise<attempt_result> => {
   const parsed = submission_input.safeParse(raw_submission);
   if (!parsed.success) throw new ExamLabError('invalid submission', 400);
+  if (is_exam_tombstoned(owner_key(token), exam_id)) throw new ExamLabError('exam not found', 404);
   const record = load_exam_record(token, exam_id);
   if (!record) throw new ExamLabError('exam not found', 404);
   const now = options.now ?? Date.now();
@@ -820,7 +931,12 @@ export const submit_exam = async (
   if (options.record_activity !== false) {
     const rounded_total = Math.max(1, Math.round(total));
     const rounded_score = Math.min(rounded_total, Math.max(0, Math.round(earned)));
-    await record_event(token, { kind: 'exam', topic: record.title.slice(0, 200), score: rounded_score, total: rounded_total, detail: `ExamLab · ${percentage}%` }).catch(() => {});
+    const catalog = (() => { try { return find_artifact_by_payload(owner_key(token), 'exam', record.id); } catch { return null; } })();
+    await record_event(
+      token,
+      { kind: 'exam', topic: record.title.slice(0, 200), score: rounded_score, total: rounded_total, detail: `ExamLab · ${percentage}%` },
+      catalog ? { notebookId: catalog.notebookId, eventId: attempt.id } : { eventId: attempt.id }
+    ).catch(() => {});
   }
   return attempt;
 };

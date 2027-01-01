@@ -11,6 +11,12 @@ const glyphs: Record<string, ReactNode> = {
       <path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z" />
     </>
   ),
+  book: (
+    <>
+      <path d="M5 4h11a3 3 0 0 1 3 3v13H7a2 2 0 0 0-2 2V4Z" />
+      <path d="M5 19a2 2 0 0 1 2-2h12" />
+    </>
+  ),
   folder: (
     <>
       <path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />

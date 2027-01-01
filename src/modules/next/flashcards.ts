@@ -1,3 +1,4 @@
+import { read_generation_evidence } from '../workspace/generation-evidence.ts';
 import { generate_flashcards } from '../study/flashcard-generation.ts';
 import { import_cards, FlashcardError } from '../study/flashcards.ts';
 import { realtime_jobs } from '../realtime/jobs.ts';
@@ -13,8 +14,12 @@ export const start_flashcard_generation = (token: string, topic: string, scope?:
   if (!id) return null;
   void (async () => {
     queue.emit(id, { type: 'phase', value: 'generating' });
-    const context = await learning_context(owner_key(token), topic).catch(() => '');
-    const cards = await generate_flashcards(topic, undefined, context);
+    const owner = owner_key(token);
+    const [context, evidence] = await Promise.all([
+      learning_context(owner, topic).catch(() => ''),
+      read_generation_evidence(owner, scope, topic, 'flashcards'),
+    ]);
+    const cards = await generate_flashcards(topic, undefined, context, evidence.promptText);
     const result = import_cards(token, { cards }, { title: topic, topic: topic.slice(0, 200), scope, settings: { count: cards.length } });
     if (result.artifactId) void record_event(token, { kind: 'flashcard', topic, detail: String(result.imported) }, { notebookId: result.notebookId, eventId: result.artifactId }).catch(() => {});
     queue.emit(id, { type: 'flashcards', flashcards: result.flashcards, imported: result.imported, artifactId: result.artifactId });

@@ -21,6 +21,8 @@ export type NavigationModel = {
   contextOpen: boolean;
   sources: number;
   sessions: SessionSummary[];
+  activeNotebookTitle?: string;
+  activeNotebookId?: string;
   action: (name: string) => void;
   go: (name: string) => void;
   openSession: (id: string) => void;
@@ -169,6 +171,12 @@ function workspaceItems(model: NavigationModel): {
         model.route === 'history' || (model.route === 'learn' && !model.onHome),
     },
     {
+      route: 'notebooks',
+      label: 'Notebooks',
+      icon: 'book',
+      selected: model.route === 'notebooks',
+    },
+    {
       route: 'library',
       label: 'Sources',
       icon: 'folder',
@@ -178,7 +186,7 @@ function workspaceItems(model: NavigationModel): {
       route: 'practice',
       label: 'Studio',
       icon: 'studio',
-      selected: !['learn', 'history', 'library'].includes(model.route),
+      selected: !['learn', 'history', 'notebooks', 'library'].includes(model.route),
     },
   ];
 }
@@ -259,6 +267,7 @@ export function Rail({ model }: ModelProps) {
           <div className="rail-links [&:where(*,#tw-sheet-style)]:[display:flex] [&:where(*,#tw-sheet-style)]:[min-width:0px] [&:where(*,#tw-sheet-style)]:[flex-direction:column] [&:where(*,#tw-sheet-style)]:[gap:2px] [@media(max-height:600px)]:[&:where(*,#tw-sheet-style)]:[flex-shrink:0]">
             {(
               [
+                ['notebooks', 'Notebooks', 'book'],
                 ['library', 'Library', 'library'],
                 ['cards', 'Flashcards', 'card'],
                 ['quiz', 'Practice quiz', 'quiz'],
@@ -383,6 +392,17 @@ export function WorkspaceBar({ model }: ModelProps) {
       </div>
 
       <div className="bar-right [&:where(*,#tw-sheet-style)]:[display:flex] [&:where(*,#tw-sheet-style)]:[min-width:0px] [&:where(*,#tw-sheet-style)]:[align-items:center] [&:where(*,#tw-sheet-style)]:[gap:7px] [&:where(*,#tw-sheet-style)]:[flex-shrink:0] [@media(max-width:740px)]:[&:where(*,#tw-sheet-style)]:[gap:4px] [@media(max-width:365px)]:[&:where(*,#tw-sheet-style)]:[gap:3px] [.app.nav-workspace_&:where(*,#tw-sheet-style)]:[gap:7px] [@media(max-width:740px)]:[.app.nav-workspace_&:where(*,#tw-sheet-style)]:[gap:2px] [.app.nav-workspace_&:where(*,#tw-sheet-style)]:[flex-shrink:0] [@media(max-width:740px)]:[.app.nav-workspace_&:where(*,#tw-sheet-style)_.bar-source_span]:[display:none] [@media(max-width:740px)]:[.app.nav-workspace_&:where(*,#tw-sheet-style)_.bar-source_small]:[display:none] [&:where(*,#tw-sheet-amoled)]:[display:flex] [&:where(*,#tw-sheet-amoled)]:[align-items:center] [&:where(*,#tw-sheet-amoled)]:[gap:4px]">
+        <NavButton
+          model={model}
+          className={'notebook-bar-pill' + (model.route === 'notebooks' ? ' active' : '')}
+          route="notebooks"
+          title={model.activeNotebookTitle ? 'Active notebook: ' + model.activeNotebookTitle : 'Notebooks'}
+          ariaLabel={model.activeNotebookTitle ? 'Notebooks, active: ' + model.activeNotebookTitle : 'Notebooks'}
+        >
+          <Icon name="book" size={15} />
+          <span>{model.activeNotebookTitle || 'Notebooks'}</span>
+        </NavButton>
+
         <NavButton
           model={model}
           className="layout-trigger [&:where(*,#tw-sheet-style)]:[display:flex] [&:where(*,#tw-sheet-style)]:[min-height:35px] [&:where(*,#tw-sheet-style)]:[align-items:center] [&:where(*,#tw-sheet-style)]:[gap:7px] [&:where(*,#tw-sheet-style)]:[padding:8px_10px] [&:where(*,#tw-sheet-style)]:[border:0]! [&:where(*,#tw-sheet-style)]:[border-radius:7px] [&:where(*,#tw-sheet-style)]:[color:#e9e9ec] [&:where(*,#tw-sheet-style)]:[background:#17171c] [&:where(*,#tw-sheet-style)]:[font-size:12px] [&:where(*,#tw-sheet-style)]:[white-space:nowrap] [&:where(*,#tw-sheet-style):hover]:[background:#23232a] [&:where(*,#tw-sheet-style):hover]:[color:#fff] [&:where(*,#tw-sheet-style)>svg:last-child]:[color:#878787] [@media(max-width:740px)]:[&:where(*,#tw-sheet-style)]:[min-height:38px] [@media(max-width:740px)]:[&:where(*,#tw-sheet-style)]:[gap:4px] [@media(max-width:740px)]:[&:where(*,#tw-sheet-style)]:[padding:6px_7px] [@media(max-width:740px)]:[&:where(*,#tw-sheet-style)]:[font-size:11px] [@media(max-width:740px)]:[&:where(*,#tw-sheet-style)_svg:first-child]:[height:16px] [@media(max-width:740px)]:[&:where(*,#tw-sheet-style)_svg:first-child]:[width:16px] [@media(max-width:365px)]:[&:where(*,#tw-sheet-style)]:[gap:4px] [@media(max-width:365px)]:[&:where(*,#tw-sheet-style)]:[padding-inline:6px] [@media(max-width:365px)]:[&:where(*,#tw-sheet-style)_svg:first-child]:[display:none] [&:where(*,#tw-sheet-style)]:[border-color:#ffffff21] [&:where(*,#tw-sheet-style):hover]:[border-color:#ffffff40] [@media(max-width:740px)]:[.app.nav-workspace_&:where(*,#tw-sheet-style)]:[font-size:10px] [@media(max-width:740px)]:[.app.nav-workspace_&:where(*,#tw-sheet-style)]:[padding-inline:6px] [@media(max-width:740px)]:[.app.nav-workspace_&:where(*,#tw-sheet-style)]:[gap:4px] [@media(max-width:740px)]:[.app.nav-workspace_&:where(*,#tw-sheet-style)_svg:first-child]:[display:none] [@media(max-width:740px)]:[.app.nav-workspace_&:where(*,#tw-sheet-style)]:[display:none] [@media(max-width:1050px)]:[.app.nav-workspace_&:where(*,#tw-sheet-style)]:[display:none] [&:where(*,#tw-sheet-amoled)]:[display:inline-flex] [&:where(*,#tw-sheet-amoled)]:[min-height:34px] [&:where(*,#tw-sheet-amoled)]:[align-items:center] [&:where(*,#tw-sheet-amoled)]:[gap:7px] [&:where(*,#tw-sheet-amoled)]:[border-radius:10px] [&:where(*,#tw-sheet-amoled)]:[padding:6px_10px] [&:where(*,#tw-sheet-amoled)]:[background:#101013] [&:where(*,#tw-sheet-amoled)]:[border:1px_solid_#1d1d22] [&:where(*,#tw-sheet-amoled)]:[color:#c6c6cb] [&:where(*,#tw-sheet-amoled)]:[font-size:12px] [&:where(*,#tw-sheet-amoled):hover]:[background:#17171b] [&:where(*,#tw-sheet-amoled):hover]:[border-color:#2d2d34] [&:where(*,#tw-sheet-amoled):hover]:[color:#fff] [&:where(*,#tw-sheet-amoled)]:[-webkit-tap-highlight-color:transparent]"

@@ -172,6 +172,11 @@ test('foreign notebooks or sources, forbidden settings and citations for deleted
   assert.deepEqual(saved.citations.map(c => [c.sourceId, c.available, typeof c.excerpt]), [[live, true, 'string']], 'citations for deleted or foreign sources are never persisted');
   wdb.with_workspace_db(db => wdb.with_workspace_tx(db, tx => tx.prepare("UPDATE library_sources SET state = 'deleted', original = NULL, bytes = 0 WHERE owner = ? AND id = ?").run(owner, live)));
   assert.deepEqual(artifacts.get_artifact(owner, saved.id).citations.map(c => [c.sourceId, c.available, c.excerpt]), [[live, false, null]], 'a deleted source reads back unavailable without an excerpt');
+  const renamed = artifacts.patch_artifact(owner, saved.id, { title: 'Renamed map', revision: saved.revision });
+  assert.equal(renamed.citations.length, 1, 'metadata edits preserve original citations');
+  const edited = artifacts.patch_artifact(owner, saved.id, { content: { ...map_content(), summary: 'Edited map' }, revision: renamed.revision });
+  assert.deepEqual(edited.citations, [], 'edited content no longer carries generation citations');
+  assert.equal(edited.sources[0].id, live, 'generation source provenance is retained');
 });
 
 test('rename and edit rules: optimistic revisions, typed content edits, read-only kinds and notebook moves', () => {
@@ -186,13 +191,13 @@ test('rename and edit rules: optimistic revisions, typed content edits, read-onl
   assert.equal(error_code(() => artifacts.patch_artifact(owner, id, { revision: 2 })), 'bad_request', 'at least one field is required');
   assert.equal(error_code(() => artifacts.patch_artifact(other, id, { title: 'Theirs', revision: 2 })), 'not_found');
 
-  const edited = report_document('Edited');
+  const edited = { ...artifacts.get_artifact(owner, id).payload, title: 'Edited' };
   const patched = artifacts.patch_artifact(owner, id, { revision: 2, content: edited });
   assert.deepEqual([patched.payload.title, patched.revision, report.get_report(owner, saved.id).report.title], ['Edited', 3, 'Edited']);
   assert.equal(error_code(() => artifacts.patch_artifact(owner, id, { revision: 3, content: { title: 'x' } })), 'bad_request', 'report content is validated by Zod');
   const vid = video.save_video(owner, 'Osmosis', video_document()).artifactId;
   assert.equal(error_code(() => artifacts.patch_artifact(owner, vid, { revision: 1, content: { slides: 'nope' } })), 'bad_request');
-  assert.equal(artifacts.patch_artifact(owner, vid, { revision: 1, content: { ...video_document(), title: 'Renamed video' } }).payload.title, 'Renamed video');
+  assert.equal(artifacts.patch_artifact(owner, vid, { revision: 1, content: { ...artifacts.get_artifact(owner, vid).payload, title: 'Renamed video' } }).payload.title, 'Renamed video');
 
   const map = artifacts.save_artifact(owner, { kind: 'mindmap', payloadId: randomUUID(), title: 'Map', content: map_content() }).artifact;
   assert.equal(artifacts.patch_artifact(owner, map.id, { revision: 1, content: { ...map_content(), summary: 'Updated summary' } }).payload.summary, 'Updated summary');

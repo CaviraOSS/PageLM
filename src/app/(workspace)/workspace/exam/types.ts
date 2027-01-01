@@ -1,6 +1,65 @@
 export type QuestionType = 'mcq' | 'short' | 'free';
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'adaptive';
 export type Verdict = 'correct' | 'partial' | 'incorrect' | 'unanswered';
+export type PresetKind = 'bank' | 'legacy' | 'preset';
+
+export type MarkingScheme = {
+  correct: number;
+  incorrect: number;
+  blank: number;
+};
+
+export type PresetSectionSummary = {
+  id: string;
+  title: string;
+  durationSec: number | null;
+  questionCount: number;
+  types: QuestionType[];
+};
+
+export type PresetSummary = {
+  id: string;
+  title: string;
+  kind: PresetKind;
+  generative: boolean;
+  category: string;
+  description: string;
+  topics: string[];
+  questionCount: number;
+  difficulty: Difficulty | null;
+  durationSec: number | null;
+  sections: PresetSectionSummary[] | null;
+  marking: MarkingScheme | null;
+  difficultyDistribution?: { 1: number; 2: number; 3: number } | null;
+  accent?: string | null;
+  source?: 'shipped' | 'builtin' | 'local';
+};
+
+export type PresetDiagnosticSummary = {
+  count: number;
+  truncated: boolean;
+  codes: Record<string, number>;
+};
+
+export type PresetListResponse = {
+  ok: true;
+  presets: PresetSummary[];
+  total: number;
+  nextCursor: string | null;
+  categories: { category: string; count: number }[];
+  diagnostics: PresetDiagnosticSummary;
+};
+
+export type ExamSectionPublic = {
+  id: string;
+  title: string;
+  durationSec: number | null;
+  marking: MarkingScheme | null;
+  questionIds: number[];
+  startedAt: number | null;
+  deadline: number | null;
+  locked: boolean;
+};
 
 export type ExamQuestion = {
   id: number;
@@ -9,17 +68,24 @@ export type ExamQuestion = {
   question: string;
   options: string[];
   points: number;
+  sectionId?: string;
 };
 
 export type Exam = {
   id: string;
   title: string;
   topic: string;
-  difficulty: Difficulty;
+  difficulty: Difficulty | null;
   timeLimitSec: number;
   types: QuestionType[];
   createdAt: number;
   questions: ExamQuestion[];
+  preset?: PresetSummary;
+  syllabus?: string[] | null;
+  durationSec?: number | null;
+  marking?: MarkingScheme | null;
+  startedAt?: number | null;
+  sections?: ExamSectionPublic[];
 };
 
 export type AnswerValue = number | string;
@@ -43,6 +109,8 @@ export type GradedItem = {
   explanation: string;
   hint: string;
   gradedBy: 'objective' | 'ai' | 'rubric' | 'none';
+  sourceId?: string;
+  sectionId?: string;
 };
 
 export type Attempt = {
@@ -50,7 +118,7 @@ export type Attempt = {
   examId: string;
   title: string;
   topic: string;
-  difficulty: Difficulty;
+  difficulty: Difficulty | null;
   timeLimitSec: number;
   createdAt: number;
   submittedAt: number;

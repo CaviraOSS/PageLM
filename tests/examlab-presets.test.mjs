@@ -5,12 +5,13 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { dump } from 'js-yaml';
+import ts from 'typescript';
 
 const root = process.cwd();
 const staged = '/home/user/.capy/artifacts/captain-captain/handoffs/examlab-presets/seed/catalog.json';
 const staged_sha = '69889e225cb15f03a03dd9f0909754e59349dba4731bf3531d2787ca49edd197';
 const dir = mkdtempSync(join(tmpdir(), 'pagelm-exam-presets-'));
-let examlab, presets, exams, session_store, token, other_token;
+let examlab, presets, exams, notebooks, artifacts, owner_key, session_store, token, other_token;
 const expected_ids = 'sat-math sat-reading act-math gre-quant gre-verbal lsat-logic jee-physics jee-chemistry jee-math neet-biology neet-chemistry upsc-polity upsc-geography gate-cs cbse-science aws-cloud ap-physics ap-chemistry ap-biology ap-calculus world-history us-history ap-cs data-sql'.split(' ');
 const expected_categories = ['Civil Services', 'Engineering', 'Graduate', 'Humanities', 'Medical', 'Mathematics', 'Professional', 'School', 'Science', 'Technology', 'Test Prep'];
 
@@ -19,6 +20,9 @@ before(async () => {
   examlab = await import('../dist/modules/study/examlab.js');
   presets = await import('../dist/modules/study/exam-presets.js');
   exams = await import('../dist/modules/study/exams.js');
+  notebooks = await import('../dist/modules/workspace/notebooks.js');
+  artifacts = await import('../dist/modules/workspace/artifacts.js');
+  ({ owner_key } = await import('../dist/modules/db/sqlite.js'));
   ({ session_store } = await import('../dist/modules/auth/sessions.js'));
   token = session_store().create();
   other_token = session_store().create();
@@ -89,7 +93,10 @@ test('shipped bank matches the staged catalog exactly and is imported once', asy
   const walk = (folder) => readdirSync(join(root, folder), { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walk(join(folder, entry.name)) : [join(folder, entry.name)]);
   const catalog_hash = createHash('sha256').update(vendored).digest('hex');
   for (const file of walk('public')) assert.notEqual(createHash('sha256').update(readFileSync(join(root, file))).digest('hex'), catalog_hash, `${file} must not ship the catalog`);
-  for (const file of walk('src/app/(workspace)').filter(file => /\.(ts|tsx)$/.test(file))) assert.equal(/exam-presets|study\/examlab|presets\/catalog/.test(readFileSync(join(root, file), 'utf8')), false, `${file} must not import the server catalog`);
+  for (const file of walk('src/app/(workspace)').filter(file => /\.(ts|tsx)$/.test(file))) {
+    const imports = ts.preProcessFile(readFileSync(join(root, file), 'utf8'), true, true).importedFiles;
+    assert.equal(imports.some(({ fileName }) => /exam-presets|study\/examlab|presets\/catalog/.test(fileName)), false, `${file} must not import the server catalog`);
+  }
 });
 
 test('fixed-bank presets start, submit and review offline with no provider', async () => {
@@ -131,6 +138,37 @@ test('fixed-bank presets start, submit and review offline with no provider', asy
   await assert.rejects(examlab.start_preset_exam(token, { presetId: 'missing' }), err => err.code === 'preset_not_found' && err.status === 404);
   await assert.rejects(examlab.start_preset_exam(token, { presetId: 'sat-math', extra: true }), err => err.status === 400);
   await assert.rejects(examlab.start_preset_exam(token, { presetId: 'chemical-bonding' }), err => err.code === 'no_provider' && err.status === 400);
+  const owner = owner_key(token);
+  const artifact = artifacts.find_artifact_by_payload(owner, 'exam', started.id);
+  const removed = artifacts.delete_artifact(owner, artifact.id, { revision: artifact.revision });
+  assert.equal(removed.tombstoned, true);
+  assert.equal(examlab.get_exam(token, started.id), null);
+  assert.deepEqual(examlab.get_attempt(token, result.submitted.id), result.submitted);
+  await assert.rejects(examlab.submit_exam(token, started.id, { answers: {} }), { status: 404 });
+});
+
+test('custom exam grounds in selected notebook text and rejects another owner before generation', async () => {
+  const { create_upload_source } = await import('../dist/modules/workspace/sources.js');
+  const owner = owner_key(token);
+  const { notebook } = notebooks.create_notebook(owner, { title: 'Evidence fixture', subject: 'Physics' });
+  const source = await create_upload_source(owner, {
+    filename: 'wave-fixture.txt',
+    mime: 'text/plain',
+    data: Buffer.from('The synthetic aperture has a unique wave phase at the second slit.'),
+  }, { notebookId: notebook.id, instructions: 'Focus on the aperture.' });
+  const scope = { notebookId: notebook.id, sourceIds: [source.id] };
+  const input = { topic: 'Synthetic aperture', questionCount: 1, difficulty: 'easy', timeLimitMin: 0, types: ['mcq'], ...scope };
+  const ask = async (prompt, input) => {
+    assert.match(input, /unique wave phase/);
+    assert.match(input, /Focus on the aperture/);
+    return fake_ask()(prompt, input);
+  };
+  const exam = await examlab.generate_exam(token, input, { ask });
+  const artifact = artifacts.find_artifact_by_payload(owner, 'exam', exam.id);
+  assert.equal(artifact.notebookId, notebook.id);
+  assert.deepEqual(artifact.sources.map(item => item.id), [source.id]);
+  await assert.rejects(examlab.generate_exam(other_token, input, { ask: () => assert.fail('foreign source reached the model') }),
+    error => error.status === 404);
 });
 
 const structured = {
@@ -170,7 +208,14 @@ test('nested YAML and JSON presets round-trip with short/free types, marks and s
   assert.equal(record.sections[0].marking, null);
 
   const T = 1700000000000;
-  const started = await examlab.start_preset_exam(token, { presetId: 'waves', notebookId: '11111111-1111-4111-8111-111111111111' }, { ask: fake_ask(), now: T, catalog });
+  await assert.rejects(
+    examlab.start_preset_exam(token, { presetId: 'waves', notebookId: '11111111-1111-4111-8111-111111111111' }, { ask: fake_ask(), now: T, catalog }),
+    err => err.status === 404
+  );
+  const physicsNotebook = notebooks.create_notebook(owner_key(token), { title: 'Physics', subject: 'Physics' }).notebook;
+  const started = await examlab.start_preset_exam(token, { presetId: 'waves', notebookId: physicsNotebook.id }, { ask: fake_ask(), now: T, catalog });
+  const savedExamArtifact = artifacts.find_artifact_by_payload(owner_key(token), 'exam', started.id);
+  assert.ok(savedExamArtifact && savedExamArtifact.notebookId === physicsNotebook.id);
   assert.equal(started.timeLimitSec, 120);
   assert.deepEqual(started.types, ['mcq', 'short', 'free']);
   assert.deepEqual(started.questions.map(question => [question.type, question.sectionId, question.points]), [['mcq', 'core', 4], ['mcq', 'core', 4], ['short', 'open', 4], ['free', 'open', 4]]);

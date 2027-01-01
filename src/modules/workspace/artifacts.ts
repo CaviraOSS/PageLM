@@ -194,9 +194,9 @@ const to_summary = (artifact: Artifact): ArtifactSummary => {
   return { ...rest, citationCount: citations.length };
 };
 
-const artifact_payload = (db: DatabaseSync, row: OwnedArtifactRow, adapter: PayloadAdapter | null): { payload: unknown; downloadUrl: string | null } => {
+const artifact_payload = (db: DatabaseSync, row: OwnedArtifactRow, adapter: PayloadAdapter | null, schema = 'main'): { payload: unknown; downloadUrl: string | null } => {
   const downloadUrl = adapter?.downloadUrl?.(row.payloadId) ?? null;
-  if (adapter?.readContent) return { payload: adapter.readContent(db, 'main', row), downloadUrl };
+  if (adapter?.readContent) return { payload: adapter.readContent(db, schema, row), downloadUrl };
   return { payload: parse_json(row.payloadJson), downloadUrl };
 };
 
@@ -391,12 +391,16 @@ export const patch_artifact = (owner: string, id: string, input: ArtifactPatchIn
       if (!schema || !adapter.writeContent(tx, schema, owner, row.payloadId, content)) throw new WorkspaceError('not_found', 'artifact payload not found');
     }
     tx.prepare(
-      `UPDATE artifacts SET title = ?, description = ?, notebook_id = ?, payload_json = COALESCE(?, payload_json), revision = revision + 1, updated = ?
+      `UPDATE artifacts SET title = ?, description = ?, notebook_id = ?, payload_json = COALESCE(?, payload_json),
+       citations_json = CASE WHEN ? THEN '[]' ELSE citations_json END,
+       revision = revision + 1, updated = ?
        WHERE owner = ? AND id = ?`
-    ).run(title ?? row.title, description ?? row.description, input.notebookId ?? row.notebookId, payloadJson, Date.now(), owner, id);
+    ).run(title ?? row.title, description ?? row.description, input.notebookId ?? row.notebookId, payloadJson, Number(payloadJson !== null && payloadJson !== row.payloadJson), Date.now(), owner, id);
     const updated = get_owned_artifact_row(tx, owner, id);
     if (!updated) throw new Error('artifact row missing after update');
-    return { ...map_artifact_row(tx, updated), ...artifact_payload(content !== null && adapter.writeContent ? tx : adapter.payloadDb && adapter.open ? adapter.open() : tx, updated, adapter) };
+    const payload = schema ? artifact_payload(tx, updated, adapter, schema)
+      : artifact_payload(adapter.payloadDb && adapter.open ? adapter.open() : tx, updated, adapter);
+    return { ...map_artifact_row(tx, updated), ...payload };
   };
 
   if (content !== null && adapter.writeContent && adapter.payloadDb) {

@@ -2,6 +2,8 @@
 
 import { useState, type CSSProperties } from 'react';
 import { Icon } from '../../_components/Icon';
+import SavedArtifactsPanel from '../../_components/SavedArtifactsPanel';
+import { useWorkspace } from '../../_components/WorkspaceProvider';
 
 export type StudioModel = {
   title: string;
@@ -75,6 +77,7 @@ function PracticeTile({ model, route, icon, label, status, completed }: {
 }
 
 export default function StudioPage({ model }: { model: StudioModel }) {
+  const { activeNotebookId } = useWorkspace();
   const [query, setQuery] = useState(model.query);
   const [category, setCategory] = useState(model.category);
   const term = query.trim().toLowerCase();
@@ -142,6 +145,7 @@ export default function StudioPage({ model }: { model: StudioModel }) {
         </div>
 
         {!visible.length && <p id="studioToolEmpty" role="status" className="[&:where(*,#tw-sheet-studio)]:[padding:22px] [&:where(*,#tw-sheet-studio)]:[border:1px_dashed_#262b3b] [&:where(*,#tw-sheet-studio)]:[border-radius:14px] [&:where(*,#tw-sheet-studio)]:[background:#060608] [&:where(*,#tw-sheet-studio)]:[color:#9ea3b0]">No studio tools match {term ? '“' + query.trim() + '”.' : 'your search.'}</p>}
+        {activeNotebookId && <SavedArtifactsPanel key={activeNotebookId} notebookId={activeNotebookId} />}
       </div>
     </div>
   );

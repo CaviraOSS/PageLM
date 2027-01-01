@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { assert_sqlite_identifier } from '../db/sqlite.ts';
 import { ensure_planner_schema } from '../planner/index.ts';
-import { extract } from '../documents/extract.ts';
+import { extractDetailed } from '../documents/extract.ts';
 import {
   assert_owner,
   assert_owner_source_quota_in_tx,
@@ -115,10 +115,19 @@ export const sanitize_mime = (raw: unknown): string | null => {
   return /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/.test(mime) ? mime : null;
 };
 
-// Default extractor: the text-only pipeline as one page-less text segment. Track E supplies the page-aware one.
+// Default extractor: page-aware pipeline so PDFs get real 1-based physical page segments and chunks automatically.
 export const default_source_extractor: SourceExtractor = async (file, signal) => {
-  const text = await extract({ mime: file.mime, data: file.data }, signal);
-  return { text, segments: [{ segment: 1, page: null, label: null, text }], pageCount: null };
+  const result = await extractDetailed({ mime: file.mime, data: file.data }, signal);
+  return {
+    text: result.text,
+    pageCount: result.pageCount,
+    segments: result.segments.map(seg => ({
+      segment: seg.segment,
+      page: seg.page,
+      label: seg.label ?? null,
+      text: seg.text,
+    })),
+  };
 };
 
 export const extraction_failure = (err: unknown): WorkspaceError => {

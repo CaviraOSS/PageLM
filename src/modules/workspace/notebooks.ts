@@ -5,6 +5,7 @@ import {
   count_active_chats_using_source,
   cursor_where_desc_asc,
   ensure_default_notebook,
+  ensure_default_notebook_in_tx,
   get_owned_notebook,
   get_owned_notebook_source,
   link_source_to_notebook_in_tx,
@@ -97,7 +98,7 @@ export const create_notebook = (owner: string, raw: unknown, now = Date.now()): 
   if (!parsed.success) throw new WorkspaceError('bad_request', parsed.error.issues[0]?.message || 'invalid notebook');
   const id = randomUUID();
   return with_workspace_db(db => with_workspace_tx(db, tx => {
-    ensure_default_notebook(tx, safeOwner, now);
+    ensure_default_notebook_in_tx(tx, safeOwner, now);
     tx.prepare(
       `INSERT INTO notebooks (id, owner, title, subject, is_default, created, updated, archived)
        VALUES (?, ?, ?, ?, 0, ?, ?, NULL)`

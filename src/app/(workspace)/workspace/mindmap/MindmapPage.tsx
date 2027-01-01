@@ -1,5 +1,7 @@
 'use client';
 
+import SourcePicker from '../../_components/SourcePicker';
+import { useSourceScope, type SourceScope } from '../../_components/useSourceScope';
 import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
 import { EmptyState, LoadingState } from '../../_components/PracticeState';
@@ -20,13 +22,14 @@ export type MindmapModel = {
   moved: string;
   back: () => void;
   setTopic: (value: string) => void;
-  generate: () => void;
+  generate: (scope?: SourceScope) => void;
   select: (index: number) => void;
   copy: () => void;
   download: () => void;
 };
 
 export default function MindmapPage({ model }: { model: MindmapModel }) {
+  const { scope, picker } = useSourceScope();
   const { map, index } = model;
   const total = map?.branches.length || 0;
 
@@ -63,12 +66,13 @@ export default function MindmapPage({ model }: { model: MindmapModel }) {
         )
       }
     >
+      <SourcePicker compact {...picker} disabled={model.busy} />
       <form
         id="liveMapForm"
         className="inline-form [&:where(*,#tw-sheet-style)]:[margin:15px_0] [&:where(*,#tw-sheet-style)]:[display:flex] [&:where(*,#tw-sheet-style)]:[align-items:center] [&:where(*,#tw-sheet-style)]:[gap:8px] [&:where(*,#tw-sheet-style)_input]:[flex:1] [&:where(*,#tw-sheet-style)_input]:[min-width:0px] [&:where(*,#tw-sheet-style)_input]:[padding:12px] [&:where(*,#tw-sheet-style)_input]:[border:0]! [&:where(*,#tw-sheet-style)_input]:[background:#141414] [&:where(*,#tw-sheet-style)_input]:[border-radius:12px] [&:where(*,#tw-sheet-style)_select]:[padding:11px] [&:where(*,#tw-sheet-style)_select]:[border:0]! [&:where(*,#tw-sheet-style)_select]:[background:#0d0d0d] [&:where(*,#tw-sheet-style)_select]:[border-radius:9px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[min-height:40px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[width:100%] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[border-radius:10px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[padding:9px_12px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[border:1px_solid_#222228] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[background:#0c0c0f] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[color:#f1f1ef] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[font-size:13px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[outline:none] [&:where(*,#tw-sheet-amoled)_select]:[min-height:40px] [&:where(*,#tw-sheet-amoled)_select]:[width:auto] [&:where(*,#tw-sheet-amoled)_select]:[border-radius:10px] [&:where(*,#tw-sheet-amoled)_select]:[padding:9px_12px] [&:where(*,#tw-sheet-amoled)_select]:[border:1px_solid_#222228] [&:where(*,#tw-sheet-amoled)_select]:[background:#0c0c0f] [&:where(*,#tw-sheet-amoled)_select]:[color:#f1f1ef] [&:where(*,#tw-sheet-amoled)_select]:[font-size:13px] [&:where(*,#tw-sheet-amoled)_select]:[outline:none] [&:where(*,#tw-sheet-amoled)_textarea]:[min-height:92px] [&:where(*,#tw-sheet-amoled)_textarea]:[width:100%] [&:where(*,#tw-sheet-amoled)_textarea]:[border-radius:10px] [&:where(*,#tw-sheet-amoled)_textarea]:[padding:9px_12px] [&:where(*,#tw-sheet-amoled)_textarea]:[border:1px_solid_#222228] [&:where(*,#tw-sheet-amoled)_textarea]:[background:#0c0c0f] [&:where(*,#tw-sheet-amoled)_textarea]:[color:#f1f1ef] [&:where(*,#tw-sheet-amoled)_textarea]:[font-size:13px] [&:where(*,#tw-sheet-amoled)_textarea]:[outline:none] [&:where(*,#tw-sheet-amoled)_textarea]:[resize:vertical] [&:where(*,#tw-sheet-amoled)_textarea]:[line-height:1.55] [&:where(*,#tw-sheet-amoled)_input:focus]:[border-color:var(--am-focus)] [&:where(*,#tw-sheet-amoled)_input:focus]:[box-shadow:0_0_0_1px_#5f70ad33] [&:where(*,#tw-sheet-amoled)_select:focus]:[border-color:var(--am-focus)] [&:where(*,#tw-sheet-amoled)_select:focus]:[box-shadow:0_0_0_1px_#5f70ad33] [&:where(*,#tw-sheet-amoled)_textarea:focus]:[border-color:var(--am-focus)] [&:where(*,#tw-sheet-amoled)_textarea:focus]:[box-shadow:0_0_0_1px_#5f70ad33] [&:where(*,#tw-sheet-amoled)]:[display:flex] [&:where(*,#tw-sheet-amoled)]:[flex-wrap:wrap] [&:where(*,#tw-sheet-amoled)]:[align-items:center] [&:where(*,#tw-sheet-amoled)]:[gap:8px] [&:where(*,#tw-sheet-amoled)]:[padding:10px] [&:where(*,#tw-sheet-amoled)]:[border:1px_solid_#1b1b20] [&:where(*,#tw-sheet-amoled)]:[border-radius:14px] [&:where(*,#tw-sheet-amoled)]:[background:#08080a] [&:where(*,#tw-sheet-amoled)]:[margin-bottom:18px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox']):not([type='file'])]:[flex:1_1_240px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox']):not([type='file'])]:[width:auto] [&:where(*,#tw-sheet-amoled)_select]:[flex:1_1_240px] [&:where(*,#tw-sheet-amoled)_input[type='file']]:[flex:1_1_220px] [&:where(*,#tw-sheet-amoled)_input[type='file']]:[font-size:12px] [&:where(*,#tw-sheet-amoled)_input[type='file']]:[color:#a4a4ab]"
         onSubmit={event => {
           event.preventDefault();
-          model.generate();
+          model.generate(scope);
         }}
       >
         <input

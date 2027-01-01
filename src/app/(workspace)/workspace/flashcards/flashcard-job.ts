@@ -1,3 +1,4 @@
+import type { SourceScope } from '../../_components/useSourceScope';
 const pendingKey = 'pagelm.flashcards.pending';
 const initial = { topic: '', busy: false, error: '', notice: '', revision: 0 };
 let snapshot = initial;
@@ -82,12 +83,12 @@ export function resumeFlashcardJob() {
   } catch { remember(); }
 }
 
-export async function generateFlashcards(raw: string) {
+export async function generateFlashcards(raw: string, scope?: SourceScope) {
   const topic = raw.trim().slice(0, 4000);
   if (!topic || snapshot.busy) return;
   update({ topic, busy: true, error: '', notice: '' });
   try {
-    const response = await fetch('/flashcards/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic }) });
+    const response = await fetch('/flashcards/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic, scope }) });
     if (!response.ok) throw new Error(response.status === 429 ? 'Another flashcard deck is already being generated. Wait for it to finish.' : 'Could not start flashcard generation.');
     const data = await response.json();
     const url = new URL(data.stream, location.origin);

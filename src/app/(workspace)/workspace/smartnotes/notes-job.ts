@@ -1,3 +1,4 @@
+import type { SourceScope } from '../../_components/useSourceScope';
 import type { NoteInput } from './notes-settings';
 
 const initial = { busy: false, status: '', error: '', file: '' };
@@ -104,7 +105,7 @@ export function resumeNotesJob() {
   follow({ id: pending.id, book: pending.book });
 }
 
-export async function startNotesJob(input: NoteInput) {
+export async function startNotesJob(input: NoteInput & { scope?: SourceScope }) {
   if (state.busy) return;
   const book = input.guide?.detail === 'in-depth';
   publish({ ...initial, busy: true, status: initialStatus(book) });

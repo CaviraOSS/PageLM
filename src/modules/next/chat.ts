@@ -554,7 +554,13 @@ export const start_chat = (
       if (!structured) throw new Error('invalid structured answer');
       flush_tokens();
       if (structured.flashcards?.length) {
-        try { import_cards(token, { cards: structured.flashcards }); } catch {}
+        try {
+          import_cards(token, { cards: structured.flashcards }, {
+            title: (structured.title || q).replace(/[<>]/g, '').trim().slice(0, 120) || 'Flashcard deck',
+            topic: q.replace(/[<>]/g, '').trim().slice(0, 200),
+            scope: { notebookId: result.notebookId },
+          });
+        } catch {}
       }
       const content = JSON.stringify(structured);
       const saved = save_answer(owner, id, content, resolvedCitations, result.scopedSourceIds);

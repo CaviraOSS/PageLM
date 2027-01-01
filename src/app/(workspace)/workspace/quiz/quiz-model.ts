@@ -1,3 +1,4 @@
+import type { SourceScope } from '../../_components/useSourceScope';
 import { createToolState, toolSocketUrl } from '../studio/tool-state';
 import type { QuizModel } from './QuizPage';
 
@@ -13,14 +14,14 @@ export function setQuizTopic(topic: string) {
   if (!quiz.read().busy) quiz.update({ topic, moved: '' });
 }
 
-export async function generateQuiz() {
+export async function generateQuiz(scope?: SourceScope) {
   const current = quiz.read();
   const topic = current.topic.trim().slice(0, 4000);
   if (!topic || current.busy) return;
   quiz.update({ topic, busy: true, error: '', moved: '' });
   try {
     const response = await fetch('/quiz', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic }),
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic, scope }),
     });
     if (!response.ok) throw new Error('Could not start the quiz.');
     const url = toolSocketUrl('/ws/quiz', 'quizId', await response.json());

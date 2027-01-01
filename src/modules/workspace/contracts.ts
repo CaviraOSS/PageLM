@@ -475,9 +475,10 @@ export const patch_artifact_input_schema = z.object({
   title: safe_single_line(WORKSPACE_LIMITS.TITLE_MAX).optional(),
   description: safe_multi_line(WORKSPACE_LIMITS.DESCRIPTION_MAX, 0).optional(),
   notebookId: uuid_schema.optional(),
+  content: z.unknown().optional(),
   revision: positive_int_schema,
 }).strict().superRefine((value, ctx) => {
-  if (value.title === undefined && value.description === undefined && value.notebookId === undefined) {
+  if (value.title === undefined && value.description === undefined && value.notebookId === undefined && value.content === undefined) {
     ctx.addIssue({ code: 'custom', message: 'at least one mutable field must be provided' });
   }
 });

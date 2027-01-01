@@ -1,5 +1,7 @@
 'use client';
 
+import SourcePicker from '../../_components/SourcePicker';
+import { useSourceScope } from '../../_components/useSourceScope';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from 'react';
 import { Icon } from '../../_components/Icon';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
@@ -137,6 +139,7 @@ type Attachment = { path: string; label: string };
 
 export default function SmartNotesPage() {
   const { ready, navigate, toast } = useWorkspace();
+  const { scope, picker } = useSourceScope();
   const job = useSyncExternalStore(notesJob.subscribe, notesJob.getSnapshot, notesJob.getServerSnapshot);
   const [input, setInput] = useState(draft);
   const [notes, setNotes] = useState('');
@@ -205,7 +208,7 @@ export default function SmartNotesPage() {
     const source = input.mode === 'topic' ? { topic: input.topic.trim() } : input.mode === 'notes'
       ? { notes: notes.trim() } : { filePath: attachments.some(item => item.path === input.attachment) ? input.attachment : '' };
     if (!Object.values(source)[0]) { toast('Choose material for your notes first.'); return; }
-    void startNotesJob(noteInput(source, appearance, input.illustrations, guide, catalog.selected?.id ?? ''));
+    void startNotesJob({ ...noteInput(source, appearance, input.illustrations, guide, catalog.selected?.id ?? ''), scope });
   }
 
   function exportText() {
@@ -233,6 +236,7 @@ export default function SmartNotesPage() {
         <form className="sn-form" onSubmit={generate}>
           <section className="sn-panel" aria-labelledby="notesSourceHeading">
             <h2 id="notesSourceHeading">Source material</h2>
+            <SourcePicker compact {...picker} disabled={disabled} />
             <fieldset disabled={disabled}>
               <legend className="sr-only">Start with</legend>
               <div className="sn-segment">

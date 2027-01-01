@@ -2,6 +2,7 @@
 // namespace. Fuck around with this mapping and every bookmark on earth breaks.
 export const workspaceRoutes = {
   learn: 'chat',
+  notebooks: 'notebooks',
   history: 'sessions',
   library: 'sources',
   practice: 'studio',
@@ -24,11 +25,17 @@ export const workspaceRoutes = {
 export type WorkspaceRoute = keyof typeof workspaceRoutes;
 
 export function workspacePath(destination: string): string {
-  const [route, session] = destination.split('/');
+  const [route, rest] = destination.split('/');
 
   // Chat lives at the root because of course it does. Blame history, not me.
   if (route === 'learn') {
-    return session ? '/workspace/chat/' + session : '/';
+    return rest ? '/workspace/chat/' + rest : '/';
+  }
+  if (route === 'notebooks') {
+    return rest ? '/workspace/notebooks/' + rest : '/workspace/notebooks';
+  }
+  if (route === 'library') {
+    return rest ? '/workspace/sources/' + rest : '/workspace/sources';
   }
 
   const slug = workspaceRoutes[route as WorkspaceRoute];
@@ -45,13 +52,16 @@ export function workspaceDestination(pathname: string, hash = ''): string {
     }
   }
 
-  const [, namespace, slug, session] = pathname.split('/');
+  const [, namespace, slug, sub] = pathname.split('/');
   if (namespace !== 'workspace') return 'learn';
 
   const entry = Object.entries(workspaceRoutes).find(
     ([, value]) => value === slug,
   );
-  return entry
-    ? entry[0] + (entry[0] === 'learn' && session ? '/' + session : '')
-    : 'learn';
+  if (!entry) return 'learn';
+  const [route] = entry;
+  if ((route === 'learn' || route === 'notebooks' || route === 'library') && sub) {
+    return route + '/' + sub;
+  }
+  return route;
 }

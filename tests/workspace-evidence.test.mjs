@@ -614,6 +614,19 @@ test('end-to-end chat citations, evidence endpoint owner isolation, notebook/sou
     const cookieB = (await fetch(`${appUrl}/chats`)).headers.get('set-cookie').split(';')[0];
     assert.notEqual(cookieA, cookieB);
 
+    const libraryCookie = (await fetch(`${appUrl}/chats`)).headers.get('set-cookie').split(';')[0];
+    const libraryUpload = new FormData();
+    libraryUpload.append('file', new Blob([await build_synthetic_pdf()], { type: 'application/pdf' }), 'library-pages.pdf');
+    const libraryResponse = await fetch(`${appUrl}/api/v1/sources`, { method: 'POST', headers: { cookie: libraryCookie }, body: libraryUpload });
+    assert.equal(libraryResponse.status, 201);
+    const { source: libraryPdf } = await libraryResponse.json();
+    assert.equal(libraryPdf.pageCount, 4);
+    const secondPage = await fetch(`${appUrl}/api/v1/sources/${libraryPdf.id}/evidence?page=2`, { headers: { cookie: libraryCookie } });
+    assert.equal(secondPage.status, 200);
+    const libraryEvidence = await secondPage.json();
+    assert.deepEqual(libraryEvidence.anchor, { kind: 'page', page: 2 });
+    assert.match(libraryEvidence.excerpt, /Unique page two evidence/);
+
     // 1. Upload 4-page synthetic PDF to /chat and stream the answer.
     const pdfBytes = await build_synthetic_pdf();
     const form = new FormData();
@@ -727,6 +740,32 @@ test('end-to-end chat citations, evidence endpoint owner isolation, notebook/sou
     });
     assert.equal(nbRes.status, 201);
     const { notebook: bioNb } = await nbRes.json();
+
+    const artifactHeaders = { cookie: cookieA, 'content-type': 'application/json' };
+    const createArtifact = await fetch(`${appUrl}/api/v1/artifacts`, {
+      method: 'POST',
+      headers: artifactHeaders,
+      body: JSON.stringify({
+        kind: 'mindmap', title: 'Cell overview', scope: { notebookId: bioNb.id },
+        content: {
+          topic: 'Cell', summary: 'Cell structure',
+          branches: ['Nucleus', 'Cytosol', 'Membrane'].map(title => ({ title, description: `Review the ${title}.` })),
+        },
+      }),
+    });
+    assert.equal(createArtifact.status, 200);
+    const { artifact: original } = await createArtifact.json();
+    const patchArtifact = (body, revision) => fetch(`${appUrl}/api/v1/artifacts/${original.id}`, {
+      method: 'PATCH',
+      headers: { ...artifactHeaders, 'if-match': `"${revision}"` },
+      body: JSON.stringify(body),
+    });
+    assert.equal((await patchArtifact(null, original.revision)).status, 400);
+    assert.equal((await patchArtifact({}, original.revision)).status, 400);
+    const rename = await patchArtifact({ title: 'Reviewed cell overview' }, original.revision);
+    assert.equal(rename.status, 200);
+    assert.equal((await rename.json()).artifact.title, 'Reviewed cell overview');
+    assert.equal((await patchArtifact({ title: 'Stale rename' }, original.revision)).status, 409);
 
     // Link existing PDF source to Cell Biology notebook with custom instructions.
     const linkRes = await fetch(`${appUrl}/api/v1/notebooks/${bioNb.id}/sources/${pdfSourceId}`, {

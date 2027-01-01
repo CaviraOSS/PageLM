@@ -1,5 +1,6 @@
 'use client';
 
+import type { SourceScope } from '../../_components/useSourceScope';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useEffectEvent, useState, useSyncExternalStore, type ReactNode } from 'react';
 
@@ -131,14 +132,14 @@ export function createStudioArtifacts<T, Choice extends string, Row extends Summ
       return () => controller.abort();
     }, [ready, state.revision]);
 
-    async function generate() {
+    async function generate(scope?: SourceScope) {
       const { topic: draft, choice, operation } = store.get();
       const topic = draft.trim();
       if (!ready || operation || !topic) return;
       const fallback = `Could not generate the ${label}. Check your model settings.`;
       store.update({ operation: { type: 'generate' }, error: '' });
       try {
-        const payload = await toolRequest<Record<string, unknown>>(path, fallback, jsonRequest({ topic, [choiceField]: choice }));
+        const payload = await toolRequest<Record<string, unknown>>(path, fallback, jsonRequest({ topic, [choiceField]: choice, scope }));
         const current = readAsset(payload, topic, choice);
         store.update({ current, ...(store.get().topic === draft ? { topic: '' } : {}) });
         toast(`${title} ready.`);

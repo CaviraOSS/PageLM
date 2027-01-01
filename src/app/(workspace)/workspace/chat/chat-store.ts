@@ -2,7 +2,7 @@ import { applyChatEvent, chatIdPattern, chatSocketUrl, type ChatEvent, type Chat
 
 export type ChatMode = 'Chat' | 'Explain' | 'Summarize';
 export type ChatLength = 'Short' | 'Medium' | 'Detailed';
-export type ChatSummary = { id: string; title: string; at: number };
+export type ChatSummary = { id: string; title: string; at: number; notebookId?: string };
 export type ChatDocument = { id: string; filename: string };
 type ChatResponse = {
   chat: ChatSummary;
@@ -22,6 +22,8 @@ export type ChatSession = ChatTurn & {
   suspended: boolean;
   draft: string;
   files: File[];
+  notebookId?: string;
+  sourceSelections?: Record<string, string[]>;
   scroll: number | null;
 };
 const empty: ChatSession = {
@@ -29,7 +31,7 @@ const empty: ChatSession = {
   documents: [], title: 'New chat', before: null, loading: false, loaded: false, historyLoading: false,
   uploading: false, suspended: false, draft: '', files: [], scroll: null,
 };
-type Draft = Pick<ChatSession, 'draft' | 'files'>;
+type Draft = Pick<ChatSession, 'draft' | 'files' | 'sourceSelections'>;
 const activeKey = 'pagelm-access-chat-jobs';
 const currentDraftKey = 'pagelm-access-current-draft';
 
@@ -125,8 +127,11 @@ export function createChatStore() {
 
   function saveDraft(id: string, patch: Partial<Draft>) {
     update(id, patch);
-    const { draft, files } = read(id);
-    draftTransaction('readwrite', store => { if (draft || files.length) store.put({ draft, files }, id); else store.delete(id); });
+    const { draft, files, sourceSelections } = read(id);
+    draftTransaction('readwrite', store => {
+      if (draft || files.length || Object.values(sourceSelections ?? {}).some(ids => ids.length)) store.put({ draft, files, sourceSelections }, id);
+      else store.delete(id);
+    });
   }
 
   async function refresh() {
@@ -205,7 +210,7 @@ export function createChatStore() {
       if (!response.ok) throw new Error(sessionError(response.status));
       const data = await response.json() as ChatResponse;
       if (stale() || sockets.has(id)) return;
-      update(id, { title: data.chat.title, messages: data.messages, documents: data.documents, before: data.before, loaded: true });
+      update(id, { title: data.chat.title, notebookId: data.chat.notebookId, messages: data.messages, documents: data.documents, before: data.before, loaded: true });
       const previous = data.messages.at(-1);
       const stream = data.stream ?? (previous?.role === 'user' ? restoreActive(id) : undefined);
       if (stream) watch(id, stream);
@@ -242,34 +247,35 @@ export function createChatStore() {
     } finally { update(id, { historyLoading: false }); }
   }
 
-  async function submit(id: string, mode: ChatMode, length: ChatLength, memory: boolean, web: boolean) {
+  async function submit(id: string, mode: ChatMode, length: ChatLength, memory: boolean, web: boolean, notebookId?: string, sourceIds?: string[]) {
     const state = read(id);
     const existing = chatIdPattern.test(id);
-    if (state.pending || deleting.has(id) || (existing && !state.loaded) || (!state.draft.trim() && !state.files.length)) return;
+    if (state.pending || deleting.has(id) || (existing && !state.loaded) || (!state.draft.trim() && !state.files.length && !sourceIds?.length)) return;
     const controller = new AbortController();
     uploads.set(id, controller);
     const q = state.draft.trim() || 'Review the attached material';
-    const options = { q, mode, length, memory, web, ...(existing ? { chatId: id } : {}) };
+    const options = { q, mode, length, memory, web, ...(existing ? { chatId: id } : {}),
+      ...(notebookId ? { notebookId } : {}), ...(sourceIds?.length ? { sourceIds } : {}) };
     update(id, { pending: true, uploading: true, error: '', suspended: false, phase: state.files.length ? 'Reading your files…' : 'Starting answer…' });
     try {
       await connect();
       const form = new FormData();
-      for (const [key, value] of Object.entries(options)) form.set(key, String(value));
+      for (const [key, value] of Object.entries(options)) form.set(key, Array.isArray(value) ? JSON.stringify(value) : String(value));
       for (const file of state.files) form.append('files', file);
       const signal = controller.signal;
       const request: RequestInit = state.files.length
         ? { method: 'POST', body: form, signal }
         : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(options), signal };
       const response = await fetch('/chat', request);
-      const data = await response.json() as { chatId: string; documents: ChatDocument[]; stream: string; error?: string };
+      const data = await response.json() as { chatId: string; notebookId?: string; documents: ChatDocument[]; stream: string; error?: string };
       if (!response.ok) throw new Error(requestError(data));
       if (!chatIdPattern.test(data.chatId) || (existing && data.chatId !== id)) throw new Error('Invalid session response.');
       chatSocketUrl(data.stream, data.chatId, location.origin);
-      saveDraft(id, { draft: '', files: [] });
+      saveDraft(id, { draft: '', files: [], sourceSelections: {} });
       update(id, { pending: false, uploading: false, phase: '' });
       update(data.chatId, {
         messages: [...state.messages, { role: 'user', content: q }], documents: data.documents,
-        title: existing ? state.title : q.slice(0, 68), loaded: true,
+        title: existing ? state.title : q.slice(0, 68), notebookId: data.notebookId, loaded: true,
         loading: false, before: state.before, suspended: false,
       });
       watch(data.chatId, data.stream);

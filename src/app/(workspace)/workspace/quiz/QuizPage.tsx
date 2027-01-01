@@ -1,5 +1,7 @@
 'use client';
 
+import SourcePicker from '../../_components/SourcePicker';
+import { useSourceScope, type SourceScope } from '../../_components/useSourceScope';
 import type { CSSProperties } from 'react';
 import { Icon } from '../../_components/Icon';
 import { EmptyState, LoadingState, PracticeProgress } from '../../_components/PracticeState';
@@ -26,7 +28,7 @@ export type QuizModel = {
   moved: string;
   back: () => void;
   setTopic: (topic: string) => void;
-  generate: () => void;
+  generate: (scope?: SourceScope) => void;
   pick: (option: number) => void;
   action: (action: string) => void;
   again: () => void;
@@ -62,6 +64,7 @@ function Action({
 }
 
 export default function QuizPage({ model }: { model: QuizModel }) {
+  const { scope, picker } = useSourceScope();
   const item = model.items[model.index];
 
   // Backend stores the correct option as 1-based; zero-based indexes are ours.
@@ -95,12 +98,13 @@ export default function QuizPage({ model }: { model: QuizModel }) {
             </div>
           </div>
 
+          <SourcePicker compact {...picker} disabled={model.busy} />
           <form
             id="liveQuizForm"
             className="inline-form card-generator [&:where(*,#tw-sheet-style)]:[margin:15px_0] [&:where(*,#tw-sheet-style)]:[display:flex] [&:where(*,#tw-sheet-style)]:[align-items:center] [&:where(*,#tw-sheet-style)]:[gap:8px] [&:where(*,#tw-sheet-style)_input]:[flex:1] [&:where(*,#tw-sheet-style)_input]:[min-width:0px] [&:where(*,#tw-sheet-style)_input]:[padding:12px] [&:where(*,#tw-sheet-style)_input]:[border:0]! [&:where(*,#tw-sheet-style)_input]:[background:#141414] [&:where(*,#tw-sheet-style)_input]:[border-radius:12px] [&:where(*,#tw-sheet-style)_select]:[padding:11px] [&:where(*,#tw-sheet-style)_select]:[border:0]! [&:where(*,#tw-sheet-style)_select]:[background:#0d0d0d] [&:where(*,#tw-sheet-style)_select]:[border-radius:9px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[min-height:40px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[width:100%] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[border-radius:10px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[padding:9px_12px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[border:1px_solid_#222228] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[background:#0c0c0f] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[color:#f1f1ef] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[font-size:13px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox'])]:[outline:none] [&:where(*,#tw-sheet-amoled)_select]:[min-height:40px] [&:where(*,#tw-sheet-amoled)_select]:[width:auto] [&:where(*,#tw-sheet-amoled)_select]:[border-radius:10px] [&:where(*,#tw-sheet-amoled)_select]:[padding:9px_12px] [&:where(*,#tw-sheet-amoled)_select]:[border:1px_solid_#222228] [&:where(*,#tw-sheet-amoled)_select]:[background:#0c0c0f] [&:where(*,#tw-sheet-amoled)_select]:[color:#f1f1ef] [&:where(*,#tw-sheet-amoled)_select]:[font-size:13px] [&:where(*,#tw-sheet-amoled)_select]:[outline:none] [&:where(*,#tw-sheet-amoled)_textarea]:[min-height:92px] [&:where(*,#tw-sheet-amoled)_textarea]:[width:100%] [&:where(*,#tw-sheet-amoled)_textarea]:[border-radius:10px] [&:where(*,#tw-sheet-amoled)_textarea]:[padding:9px_12px] [&:where(*,#tw-sheet-amoled)_textarea]:[border:1px_solid_#222228] [&:where(*,#tw-sheet-amoled)_textarea]:[background:#0c0c0f] [&:where(*,#tw-sheet-amoled)_textarea]:[color:#f1f1ef] [&:where(*,#tw-sheet-amoled)_textarea]:[font-size:13px] [&:where(*,#tw-sheet-amoled)_textarea]:[outline:none] [&:where(*,#tw-sheet-amoled)_textarea]:[resize:vertical] [&:where(*,#tw-sheet-amoled)_textarea]:[line-height:1.55] [&:where(*,#tw-sheet-amoled)_input:focus]:[border-color:var(--am-focus)] [&:where(*,#tw-sheet-amoled)_input:focus]:[box-shadow:0_0_0_1px_#5f70ad33] [&:where(*,#tw-sheet-amoled)_select:focus]:[border-color:var(--am-focus)] [&:where(*,#tw-sheet-amoled)_select:focus]:[box-shadow:0_0_0_1px_#5f70ad33] [&:where(*,#tw-sheet-amoled)_textarea:focus]:[border-color:var(--am-focus)] [&:where(*,#tw-sheet-amoled)_textarea:focus]:[box-shadow:0_0_0_1px_#5f70ad33] [&:where(*,#tw-sheet-amoled)]:[display:flex] [&:where(*,#tw-sheet-amoled)]:[flex-wrap:wrap] [&:where(*,#tw-sheet-amoled)]:[align-items:center] [&:where(*,#tw-sheet-amoled)]:[gap:8px] [&:where(*,#tw-sheet-amoled)]:[padding:10px] [&:where(*,#tw-sheet-amoled)]:[border:1px_solid_#1b1b20] [&:where(*,#tw-sheet-amoled)]:[border-radius:14px] [&:where(*,#tw-sheet-amoled)]:[background:#08080a] [&:where(*,#tw-sheet-amoled)]:[margin-bottom:18px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox']):not([type='file'])]:[flex:1_1_240px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox']):not([type='file'])]:[width:auto] [&:where(*,#tw-sheet-amoled)_select]:[flex:1_1_240px] [&:where(*,#tw-sheet-amoled)_input[type='file']]:[flex:1_1_220px] [&:where(*,#tw-sheet-amoled)_input[type='file']]:[font-size:12px] [&:where(*,#tw-sheet-amoled)_input[type='file']]:[color:#a4a4ab] [.practice-shell_&:where(*,#tw-sheet-style)]:[border-color:rgba(255,255,255,.10)] [.practice-shell_&:where(*,#tw-sheet-style)]:[background:linear-gradient(155deg,rgba(255,255,255,.038),rgba(255,255,255,.012)_48%,rgba(255,255,255,.005)),#050506] [.practice-shell_&:where(*,#tw-sheet-style)]:[box-shadow:inset_0_1px_0_rgba(255,255,255,.06),0_14px_36px_rgba(0,0,0,.34)] [.practice-shell_&:where(*,#tw-sheet-style)]:[backdrop-filter:blur(22px)_saturate(1.12)] [.practice-shell_&:where(*,#tw-sheet-style)]:[-webkit-backdrop-filter:blur(22px)_saturate(1.12)] [.practice-shell_&:where(*,#tw-sheet-style):focus-within]:[border-color:var(--focus-ring)] [.practice-shell_&:where(*,#tw-sheet-style):focus-within]:[box-shadow:0_20px_48px_-30px_#000] [.page-scroll_.practice-shell_&:where(*,#tw-sheet-style)]:[background:rgba(5,5,5,.98)] [.page-scroll_.practice-shell_&:where(*,#tw-sheet-style)]:[border-color:#ffffff2d] [.page-scroll_.practice-shell_&:where(*,#tw-sheet-style)]:[box-shadow:none] [.page-scroll_.practice-shell_&:where(*,#tw-sheet-style)]:[backdrop-filter:none] [.page-scroll_.practice-shell_&:where(*,#tw-sheet-style)]:[-webkit-backdrop-filter:none] [.page-scroll_.practice-shell_&:where(*,#tw-sheet-style):focus-within]:[border-color:var(--focus-ring)] [.page-scroll_.practice-shell_&:where(*,#tw-sheet-style):focus-within]:[box-shadow:none] [.practice-shell_&:where(*,#tw-sheet-style)]:[border:0]! [.practice-shell_&:where(*,#tw-sheet-style):focus-within]:[background:#131318]"
             onSubmit={event => {
               event.preventDefault();
-              model.generate();
+              model.generate(scope);
             }}
           >
             <input

@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { EventEmitter } from 'node:events';
+import { fileURLToPath } from 'node:url';
 import next from 'next';
 import next_env from '@next/env';
 import { WebSocketServer } from 'ws';
@@ -15,6 +16,7 @@ const dev = process.argv.includes('--dev');
 next_env.loadEnvConfig(process.cwd(), dev);
 const port = Number(process.env.APP_PORT || 3000);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('invalid port');
+globalThis.__pagelm_extract_worker = fileURLToPath(new URL('./dist/modules/documents/extract_worker.js', import.meta.url));
 // Next installs its own upgrade listener; keep it off the public server.
 const app = next({ dev, hostname: '127.0.0.1', port, httpServer: new EventEmitter() });
 await app.prepare();

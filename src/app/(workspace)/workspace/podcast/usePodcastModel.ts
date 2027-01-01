@@ -1,3 +1,4 @@
+import type { SourceScope } from '../../_components/useSourceScope';
 import { useEffect } from 'react';
 import type { useWorkspace } from '../../_components/WorkspaceProvider';
 import { createToolState, downloadToolText, toolFilename, toolIdPattern, toolSocketUrl, useTopicPrefill } from '../studio/tool-state';
@@ -143,7 +144,7 @@ async function open(id: string) {
   }
 }
 
-async function generate() {
+async function generate(scope?: SourceScope) {
   const state = podcast.read();
   const topic = state.topic.trim();
   const { style, length } = state;
@@ -153,7 +154,7 @@ async function generate() {
     error: '', status: 'Preparing your script…', progress: 0, transcriptQuery: '' });
   try {
     const response = await fetch('/podcast', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic, style, length }),
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic, style, length, scope }),
     });
     if (!response.ok) throw new Error(response.status === 409 ? storageFull
       : response.status === 429 ? 'Podcast generation is busy. Try again shortly.' : 'Could not start the podcast.');

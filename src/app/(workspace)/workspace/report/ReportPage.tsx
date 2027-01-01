@@ -1,5 +1,7 @@
 'use client';
 
+import SourcePicker from '../../_components/SourcePicker';
+import { useSourceScope } from '../../_components/useSourceScope';
 import type { report_document, report_input_type, report_summary } from '../../../../modules/study/report';
 import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
@@ -79,6 +81,7 @@ function ReportSheet({ report, topic, kind }: { report: report_document; topic: 
 
 export default function ReportPage(workspace: StudioWorkspace) {
   const { ready, navigate } = workspace;
+  const { scope, picker } = useSourceScope();
   const state = useReports(workspace);
   useTopicPrefill(state.setTopic);
   const { choice, current, error, operation, topic } = state;
@@ -95,7 +98,8 @@ export default function ReportPage(workspace: StudioWorkspace) {
   return (
     <ToolPage back={() => navigate('practice')} title="Report" description="Turn a topic into a structured briefing, study guide, FAQ or timeline" actions={actions}>
       <div className="report-studio react-study-tool">
-        <form id="studioReportForm" className="live-card-form studio-form" onSubmit={event => { event.preventDefault(); void state.generate(); }}>
+        <SourcePicker compact {...picker} disabled={!!operation} />
+        <form id="studioReportForm" className="live-card-form studio-form" onSubmit={event => { event.preventDefault(); void state.generate(scope); }}>
           <label>Topic<input name="topic" maxLength={4000} value={topic} placeholder="e.g. Chemical bonding" required disabled={!ready || !!operation} onChange={event => state.setTopic(event.target.value)} /></label>
           <label>Format<select name="kind" value={choice} disabled={!ready || !!operation} onChange={event => state.setChoice(event.target.value as Kind)}>
             {Object.entries(kinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}

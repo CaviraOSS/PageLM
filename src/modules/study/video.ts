@@ -49,9 +49,9 @@ register_payload_adapter('video', {
   initialize: init_video_schema,
   exists: (tx, schema, owner, id) => !!tx.prepare(`select 1 from ${schema}.videos where id = ? and owner = ?`).get(id, owner),
   remove: (tx, schema, owner, id) => Number(tx.prepare(`delete from ${schema}.videos where id = ? and owner = ?`).run(id, owner).changes) > 0,
-  readContent: (db, _schema, record) => {
-    const row = db.prepare('select video, created from videos where id = ? and owner = ?').get(record.payloadId, record.owner);
-    return row ? { ...parse(String(row.video)), created: Number(row.created) } : null;
+  readContent: (db, schema, record) => {
+    const row = db.prepare(`select video from ${schema}.videos where id = ? and owner = ?`).get(record.payloadId, record.owner);
+    return row ? parse(String(row.video)) : null;
   },
   writeContent: (tx, schema, owner, id, content) => {
     const validated = video_schema.parse(content);

@@ -65,6 +65,7 @@
     "node-edge-tts": "^1.2.12",
     "pdf-lib": "^1.17.1",
     "pdf-parse": "^2.4.5",
+    "pdfjs-dist": "5.4.296",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "ws": "^8.23.2",

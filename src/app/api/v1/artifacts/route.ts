@@ -9,6 +9,7 @@ import '../../../../modules/study/video.ts';
 import '../../../../modules/study/smartnotes.ts';
 import '../../../../modules/audio/podcast.ts';
 import '../../../../modules/study/flashcards.ts';
+import '../../../../modules/study/examlab.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

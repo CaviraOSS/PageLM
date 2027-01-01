@@ -1,6 +1,7 @@
 import { build } from 'esbuild';
 import { compile } from 'tailwindcss';
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdirSync } from 'node:fs';
+import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 
@@ -157,8 +158,13 @@ await Promise.all([
 
 // Public workspace styles are not fingerprinted by Next.
 // A deterministic build revision prevents stale CSS from mixing with new markup.
+await mkdir(join(output, 'vendor'), { recursive: true });
+await copyFile(resolve('node_modules/pdfjs-dist/build/pdf.worker.min.mjs'), join(output, 'vendor/pdf.worker.min.mjs'));
+
 const assets = [join(output,'fonts.css'), ...sheets.filter(sheet=>sheet.output.startsWith(output+'/')).map(sheet=>sheet.output)].sort();
 const revision = createHash('sha256');
 for (const entry of assets) revision.update(entry).update(await readFile(entry));
-await writeFile('src/app/(workspace)/_runtime/assets.generated.ts',
+const generatedAssetsPath = 'src/app/(workspace)/_runtime/assets.generated.ts';
+mkdirSync(dirname(generatedAssetsPath), { recursive: true });
+await writeFile(generatedAssetsPath,
   'export const workspace_asset_version = ' + JSON.stringify(revision.digest('hex').slice(0,16)) + ';\n');

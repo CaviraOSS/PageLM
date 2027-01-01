@@ -1,5 +1,7 @@
 'use client';
 
+import SourcePicker from '../../_components/SourcePicker';
+import { useSourceScope } from '../../_components/useSourceScope';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Icon } from '../../_components/Icon';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
@@ -18,6 +20,7 @@ const json = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'cont
 
 export default function FlashcardsPage() {
   const { navigate, toast, ready, dialog } = useWorkspace();
+  const { scope, picker } = useSourceScope();
   const generation = useSyncExternalStore(flashcardJob.subscribe, flashcardJob.getSnapshot, flashcardJob.getServerSnapshot);
   const [cards, setCards] = useState(emptyDeck);
   const [reviewed, setReviewed] = useState<Record<string, Rating>>({});
@@ -207,7 +210,8 @@ export default function FlashcardsPage() {
       <section className="study-page flashcards-shell" aria-labelledby="flashcardsTitle">
         <button type="button" className="study-back" onClick={() => navigate('learn')}><Icon name="left" size={16} /> Back to chat</button>
         <header className="study-head"><div><span className="study-kicker">Study tools</span><h1 id="flashcardsTitle">Flashcards</h1><p>Active recall</p></div></header>
-        <form className="study-row card-generator" onSubmit={event => { event.preventDefault(); if (ready) void generateFlashcards(generation.topic); }}>
+        <SourcePicker compact {...picker} disabled={!ready || generation.busy} />
+        <form className="study-row card-generator" onSubmit={event => { event.preventDefault(); if (ready) void generateFlashcards(generation.topic, scope); }}>
           <input name="topic" aria-label="Flashcard topic" placeholder="Topic or question to turn into flashcards" maxLength={4000} value={generation.topic} required disabled={!ready || generation.busy} onChange={event => setFlashcardTopic(event.target.value)} />
           <button className="action primary" type="submit" disabled={!ready || generation.busy}>{generation.busy ? 'Generating…' : 'Generate 10+ cards'}</button>
         </form>

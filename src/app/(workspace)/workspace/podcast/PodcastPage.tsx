@@ -1,5 +1,7 @@
 'use client';
 
+import SourcePicker from '../../_components/SourcePicker';
+import { useSourceScope, type SourceScope } from '../../_components/useSourceScope';
 import {
   useCallback,
   useEffect,
@@ -77,7 +79,7 @@ export type PodcastModel = {
   savedLoaded: boolean;
   more: boolean;
   back: () => void;
-  generate: () => void;
+  generate: (scope?: SourceScope) => void;
   open: (id: string) => void;
   delete: (id: string) => void;
   load: (more: boolean) => void;
@@ -187,6 +189,7 @@ function PodcastSculpture() {
 }
 
 function CreateEpisode({ model }: { model: PodcastModel }) {
+  const { scope, picker } = useSourceScope();
   const disabled = model.busy || !!model.opening;
   const [speech, setSpeech] = useState<{ label: string; expressiveTags: boolean } | null>(null);
 
@@ -225,12 +228,13 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
         <PodcastSculpture />
       </div>
 
+      <SourcePicker compact {...picker} disabled={model.busy} />
       <form
         id="livePodcastForm"
         className="pod-create pod-composer"
         onSubmit={event => {
           event.preventDefault();
-          model.generate();
+          model.generate(scope);
         }}
       >
         <label className="pod-topic">
@@ -317,7 +321,7 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
           className="pod-generate"
           type="button"
           disabled={disabled || !model.topic.trim()}
-          onClick={() => model.generate()}
+          onClick={() => model.generate(scope)}
         >
           {model.busy ? 'Generating…' : 'Create podcast'}
         </button>

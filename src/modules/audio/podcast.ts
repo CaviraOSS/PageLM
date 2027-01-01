@@ -1,3 +1,4 @@
+import { read_generation_evidence } from '../workspace/generation-evidence.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { study_model, parse_json_text } from '../ai/route.ts';
@@ -389,8 +390,10 @@ export const start_podcast = (token: string, topic: string, options: { style?: p
     const key = provider === 'openai' ? process.env.OPENAI_API_KEY : provider === 'openrouter' ? process.env.OPENROUTER_API_KEY : provider === 'eleven' ? process.env.ELEVEN_API_KEY || process.env.ELEVENLABS_API_KEY : provider === 'voxcpm' ? process.env.VOXCPM_API_KEY : '';
     if (provider !== 'google' && provider !== 'edge' && provider !== 'speechsdk' && provider !== 'gradium' && !key) throw new Error('missing credentials');
     const dialect = podcast_tag_dialect(provider);
+    const owner = owner_key(token);
+    const evidence = await read_generation_evidence(owner, options.scope, topic, 'podcast');
     const prompt = `write a natural educational two-speaker podcast. Return JSON only: title, summary, segments of {spk: A or B, md: spoken text}. Use 8 to 16 alternating segments. Format: ${style.replace('-', ' ')}. ${style_guides[style]} ${length_targets[length]} Keep each segment concise and speakable. ${podcast_tag_prompt(dialect)}`;
-    const raw = await study_model(prompt, topic, process.env, [], format, undefined, value => { try { script.parse(parse_json_text(value)); return true; } catch { return false; } });
+    const raw = await study_model(prompt + evidence.promptText, topic, process.env, [], format, undefined, value => { try { script.parse(parse_json_text(value)); return true; } catch { return false; } });
     const parsed = script.parse(parse_json_text(raw));
     const currentDialect = podcast_tag_dialect(provider);
     const data = script.parse({ ...parsed, segments: parsed.segments.map(turn => ({ ...turn, md: clean_podcast_turn(turn.md, currentDialect === dialect ? dialect : 'plain') })) });
@@ -406,7 +409,6 @@ export const start_podcast = (token: string, topic: string, options: { style?: p
     const timing = gradiumOutput.timings?.starts ?? (starts.length === data.segments.length ? starts : undefined);
     const wordTimings = gradiumOutput.timings?.wordTimings;
     if (provider === 'speechsdk') progress(data.segments.length - 1);
-    const owner = owner_key(token);
     const { artifact } = save_artifact(owner, {
       kind: 'podcast', payloadId: id, title: data.title, description: data.summary.slice(0, 2000), topic,
       settings: { style, length, ttsProvider: provider }, scope: options.scope

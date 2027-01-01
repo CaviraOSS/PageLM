@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname, useRouter } from 'next/navigation';
 import { workspaceDestination, workspacePath } from './routes';
 import { createChatStore } from '../workspace/chat/chat-store';
+import { apiRequest, type NotebookSummary } from './workspace-api';
 
 export const layouts = [
   ['workspace', 'Workspace', 'Floating sidebar and bottom composer'],
@@ -31,6 +32,7 @@ export type Preferences = {
   loader: typeof chatLoaders[number][0];
 };
 const prefsKey = 'pagelm-access-prefs';
+const activeNotebookKey = 'pagelm-active-notebook';
 const defaultPreferences: Preferences = {
   layout: 'workspace', material: 'dither', intensity: 80, color: 'blue',
   motion: true, focus: false, performance: 'auto', loader: '04',
@@ -60,6 +62,12 @@ type Workspace = {
   chat: ReturnType<typeof createChatStore>;
   contextOpen: boolean;
   setContextOpen: (value: boolean) => void;
+  notebooks: NotebookSummary[];
+  notebooksLoading: boolean;
+  activeNotebookId: string;
+  activeNotebook: NotebookSummary | null;
+  setActiveNotebookId: (id: string) => void;
+  refreshNotebooks: () => Promise<NotebookSummary[]>;
 };
 
 const Context = createContext<Workspace | null>(null);
@@ -84,7 +92,46 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Workspace['status']>('loading');
   const [setupRequired, setSetupRequired] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [notebooks, setNotebooks] = useState<NotebookSummary[]>([]);
+  const [notebooksLoading, setNotebooksLoading] = useState(false);
+  const [activeNotebookId, setActiveNotebookState] = useState('');
   const clearToast = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const setActiveNotebookId = useCallback((id: string) => {
+    setActiveNotebookState(id);
+    try {
+      if (id) localStorage.setItem(activeNotebookKey, id);
+      else localStorage.removeItem(activeNotebookKey);
+    } catch {}
+  }, []);
+
+  const refreshNotebooks = useCallback(async () => {
+    setNotebooksLoading(true);
+    try {
+      const data = await apiRequest<{ ok: true; items: NotebookSummary[] }>('/api/v1/notebooks?limit=100');
+      const items = Array.isArray(data.items) ? data.items : [];
+      setNotebooks(items);
+      setActiveNotebookState(current => {
+        let saved = current;
+        if (!saved) {
+          try { saved = localStorage.getItem(activeNotebookKey) ?? ''; } catch {}
+        }
+        const match = items.find(item => item.id === saved && !item.archivedAt);
+        if (match) return match.id;
+        const fallback = items.find(item => item.isDefault) ?? items[0];
+        if (fallback) {
+          try { localStorage.setItem(activeNotebookKey, fallback.id); } catch {}
+          return fallback.id;
+        }
+        return '';
+      });
+      return items;
+    } catch {
+      return [];
+    } finally {
+      setNotebooksLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     let saved: Partial<Preferences> | null = null;
@@ -116,7 +163,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       chat.restoreDraftKey();
       setSetupRequired(required);
       setStatus('ready');
-      if (!required) chat.restoreJobs(controller.signal);
+      if (!required) {
+        chat.restoreJobs(controller.signal);
+        void refreshNotebooks();
+      }
     }).catch(() => { if (!controller.signal.aborted) setStatus('error'); });
     return () => controller.abort();
   }, [chat, revision]);
@@ -159,17 +209,26 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     clearToast.current = setTimeout(() => setNotification(''), 2700);
   }, []);
   const closeDialog = useCallback(() => setDialog(null), []);
-  const setupComplete = useCallback(() => setSetupRequired(false), []);
+  const setupComplete = useCallback(() => {
+    setSetupRequired(false);
+    void refreshNotebooks();
+  }, [refreshNotebooks]);
   const retry = useCallback(() => { setStatus('loading'); setRevision(value => value + 1); }, []);
   const setFocus = useCallback((value: boolean) => setPreferences({ focus: value }), [setPreferences]);
   const openStudio = useCallback((topic: string) => { setStudioTopic(topic.slice(0, 300)); setDialog('chat-studio'); }, []);
+  const activeNotebook = useMemo(
+    () => notebooks.find(item => item.id === activeNotebookId) ?? notebooks.find(item => item.isDefault) ?? notebooks[0] ?? null,
+    [notebooks, activeNotebookId],
+  );
   const lite = prefs.performance === 'lite' || (prefs.performance === 'auto' && autoLite);
   const value = useMemo<Workspace>(() => ({
     prefs, layout: prefs.layout, navigate, openDialog: setDialog, openStudio, studioTopic, closeDialog, toast, dialog, notification, chat,
     status, retry, destination, setupRequired, setupComplete, setPreferences, lite,
     ready: status === 'ready' && !setupRequired,
     focus: prefs.focus, setFocus, contextOpen, setContextOpen,
+    notebooks, notebooksLoading, activeNotebookId, activeNotebook, setActiveNotebookId, refreshNotebooks,
   }), [prefs, navigate, openStudio, studioTopic, closeDialog, toast, dialog, notification, chat, status, retry, destination,
-    setupRequired, setupComplete, setPreferences, lite, setFocus, contextOpen]);
+    setupRequired, setupComplete, setPreferences, lite, setFocus, contextOpen,
+    notebooks, notebooksLoading, activeNotebookId, activeNotebook, setActiveNotebookId, refreshNotebooks]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
