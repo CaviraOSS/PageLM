@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
-import { Paperclip, Mic, MicOff, X } from 'lucide-react';
+import { Cpu, Paperclip, Mic, MicOff, X } from 'lucide-react';
 import { Icon } from '../../_components/Icon';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import SourcePicker from '../../_components/SourcePicker';
@@ -25,7 +25,6 @@ import {
   DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
   DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger,
 } from './_beui/components/motion/dropdown-menu';
-import { Tooltip } from './_beui/components/motion/tooltip';
 
 const modelsUrl = '/api/v1/models';
 const studioCommands = SLASH_COMMAND_ITEMS.map(({ cmd, desc }) => ({ value: cmd.slice(1), label: cmd.slice(1), description: desc }));
@@ -51,6 +50,30 @@ function ChoiceMenu<T extends string>({ label, value, values, onChange, disabled
       </DropdownMenuRadioGroup>
     </DropdownMenuSubContent>
   </DropdownMenuSub>;
+}
+
+function ModelChoices({ provider, activeModel, onChange, onBrowse }: {
+  provider?: string;
+  activeModel: string;
+  onChange: (model: string) => void;
+  onBrowse: () => void;
+}) {
+  const catalog = useSettingsResource<{ models: { id: string; name?: string }[] }>(
+    provider ? `${modelsUrl}?provider=${encodeURIComponent(provider)}` : null, 'Could not load models.', true,
+  );
+  const choices = [...(catalog.data?.models ?? [])];
+  if (activeModel && !choices.some(option => option.id === activeModel)) choices.unshift({ id: activeModel });
+  return <>
+    <DropdownMenuRadioGroup value={activeModel} onValueChange={onChange}>
+      {choices.map(({ id, name }) => <DropdownMenuRadioItem key={id} value={id} textValue={name || id} closeOnSelect>
+        <span className="min-w-0 truncate">{name || id}</span>
+      </DropdownMenuRadioItem>)}
+    </DropdownMenuRadioGroup>
+    {catalog.loading && <DropdownMenuLabel>Loading models…</DropdownMenuLabel>}
+    {catalog.error && <DropdownMenuLabel>{catalog.error}</DropdownMenuLabel>}
+    {choices.length > 0 && <DropdownMenuSeparator />}
+    <DropdownMenuItem onSelect={onBrowse}>Browse providers…</DropdownMenuItem>
+  </>;
 }
 
 const types: Record<string, string> = {
@@ -135,21 +158,18 @@ export default function Composer({
   const models = useSettingsResource<{ activeModel?: string; activeProvider?: string }>(ready ? modelsUrl : null, 'Could not load model settings.', true);
   const provider = models.data?.activeProvider;
   const activeModel = models.data?.activeModel ?? '';
-  const [loadCatalog, setLoadCatalog] = useState(false);
-  const catalog = useSettingsResource<{ models: { id: string; name?: string }[] }>(
-    loadCatalog && provider ? `${modelsUrl}?provider=${encodeURIComponent(provider)}` : null, 'Could not load models.', true,
-  );
   const [changingModel, setChangingModel] = useState(false);
   const modelPending = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const upload = useRef<HTMLInputElement>(null);
   const drawer = useRef<HTMLDivElement>(null);
+  const closeSources = useRef<HTMLButtonElement>(null);
   const recognition = useRef<Recognition | null>(null);
   const [canDictate, setCanDictate] = useState(false);
   const [listening, setListening] = useState(false);
   const [controls, updateControls] = useChatControls();
   const [dragging, setDragging] = useState(false);
-  const [activeDrawer, setActiveDrawer] = useState<'prompts' | 'tutors' | 'compare' | null>(null);
+  const [activeDrawer, setActiveDrawer] = useState<'prompts' | 'tutors' | 'compare' | 'sources' | null>(null);
   const [compareModels, setCompareModels] = useState<ChatCompareModelOption[]>([]);
 
   const blocked = session.pending || (established && !session.loaded);
@@ -201,8 +221,19 @@ export default function Composer({
   }, [chat, id, toast]);
 
   useLayoutEffect(() => {
-    if (activeDrawer) drawer.current?.querySelector<HTMLButtonElement>('button[aria-label^="Close"]')?.focus({ preventScroll: true });
+    const close = activeDrawer === 'sources' ? closeSources.current : drawer.current?.querySelector<HTMLButtonElement>('button[aria-label^="Close"]');
+    if (activeDrawer) close?.focus({ preventScroll: true });
   }, [activeDrawer]);
+
+  function toggleDictation() {
+    if (listening) {
+      recognition.current?.abort();
+      setListening(false);
+      input.current?.focus({ preventScroll: true });
+    } else {
+      try { recognition.current?.start(); } catch { toast('Could not start dictation.'); }
+    }
+  }
 
   async function switchModel(model: string) {
     if (!provider || model === activeModel || modelPending.current) return;
@@ -286,7 +317,7 @@ export default function Composer({
     : comparing ? `Ask ${compareModels.length} models side-by-side…`
     : controls.socratic ? 'What would you like to work through?'
     : isTemporary ? 'Message PageLM in temporary chat…'
-    : established ? 'Ask a follow-up…' : 'Ask PageLM a question…';
+    : established ? 'Ask a follow-up…' : 'Ask about a topic or a source…';
 
   function closeDrawer() {
     setActiveDrawer(null);
@@ -294,19 +325,18 @@ export default function Composer({
   }
 
   const actions = [{ value: 'attach', label: 'Attach files', description: 'PDF, DOCX, TXT or Markdown', icon: <Paperclip className="size-4" />, disabled: blocked }];
-  const modelChoices = (catalog.data?.models ?? []).map(({ id, name }) => ({ value: id, label: name || id }));
-  if (activeModel && !modelChoices.some(option => option.value === activeModel)) modelChoices.unshift({ value: activeModel, label: activeModel });
-  const activeOptions: { icon: ReactNode; label: string }[] = [];
-  if (isTemporary) activeOptions.push({ icon: <TemporaryGlyph />, label: 'Temporary chat' });
-  if (researching) activeOptions.push({ icon: <ResearchGlyph />, label: 'Deep Research' });
-  if (comparing) activeOptions.push({ icon: <CompareGlyph />, label: `Comparing ${compareModels.length} models` });
-  if (controls.socratic) activeOptions.push({ icon: <SocraticGlyph />, label: 'Socratic' });
-  if (activeTutor) activeOptions.push({ icon: <Icon name="learn" size={15} />, label: activeTutor.name });
-  if (session.artifactKind) activeOptions.push({ icon: <Icon name="file" size={15} />, label: formatLabels[session.artifactKind] });
-  if (listening) activeOptions.push({ icon: <Mic size={15} />, label: 'Listening…' });
+  const activeOptions = [
+    isTemporary && 'Temporary chat',
+    researching && 'Deep Research',
+    comparing && `Comparing ${compareModels.length} models`,
+    controls.socratic && 'Socratic',
+    activeTutor?.name,
+    session.artifactKind && formatLabels[session.artifactKind],
+  ].filter(Boolean).join(' · ');
+  const sourcesOpen = activeDrawer === 'sources';
 
   return <div className="react-composer-zone">
-    {activeDrawer && <div ref={drawer}>
+    {activeDrawer && !sourcesOpen && <div ref={drawer}>
     {activeDrawer === 'prompts' && (
       <PromptLibraryDrawer
         currentDraft={session.draft}
@@ -339,12 +369,29 @@ export default function Composer({
 
     </div>}
     <div className="pagelm-beui">
+      {notebookId && <section className="composer-source-panel" hidden={!sourcesOpen}
+        onKeyDown={event => {
+          if (event.key === 'Escape' && !event.defaultPrevented) {
+            event.preventDefault();
+            closeDrawer();
+          }
+        }}>
+        <header>
+          <h2>Notebook sources</h2>
+          <button type="button" ref={closeSources} aria-label="Close notebook sources" onClick={closeDrawer}><X size={18} /></button>
+        </header>
+        <SourcePicker embeddedOpen={sourcesOpen} label="Notebook sources" notebookId={notebookId} lockedNotebook={established}
+          disabled={blocked} selectedSourceIds={sourceIds}
+          onSourcesChange={ids => chat.saveDraft(id, { sourceSelections: { ...chat.read(id).sourceSelections, [notebookId]: ids } })} />
+      </section>}
       <MotionConfig reducedMotion={lite || !prefs.motion ? 'always' : 'user'}>
         <PromptInput className={`react-composer${dragging ? ' dragging' : ''}`}
           inputRef={input} id="prompt" maxLength={10000} value={session.draft} placeholder={placeholder}
+          minRows={established ? 1 : 2} maxRows={6}
           readOnly={blocked || changingModel}
           aria-label="Message PageLM" aria-describedby="composer-shortcuts"
-          labels={{ addToPrompt: 'Add to prompt', chooseModel: 'Choose model', send: 'Send message', stop: stopLabel }}
+          labels={{ addToPrompt: 'Prompt tools', send: 'Send message', stop: stopLabel }}
+          actionText="Tools" sendText={established ? undefined : 'Send'} stopText={established ? undefined : 'Stop'}
           onValueChange={draft => chat.saveDraft(id, { draft })}
           hasContext={!!(session.quotes.length || session.files.length || sourceIds.length)}
           loading={session.pending} onSubmit={send} onStop={() => chat.pause(id)}
@@ -359,14 +406,24 @@ export default function Composer({
             },
           }}
           commands={/^\s*\/[\w-]*$/.test(session.draft) ? studioCommands : undefined}
-          model={activeModel} models={modelChoices} onModelMenuOpen={() => setLoadCatalog(true)} onModelChange={switchModel}
-          modelMenuFooter={<>
-            {modelChoices.length > 0 && <DropdownMenuSeparator />}
-            {catalog.loading && <DropdownMenuLabel>Loading models…</DropdownMenuLabel>}
-            <DropdownMenuItem onSelect={() => openDialog('model')}>Browse providers…</DropdownMenuItem>
-          </>}
           actions={actions} onAction={() => upload.current?.click()}
           actionMenu={<>
+            {notebookId && <DropdownMenuItem onSelect={() => setActiveDrawer('sources')} disabled={blocked}>
+              <Icon name="book" size={16} /> Notebook sources
+            </DropdownMenuItem>}
+            {canDictate && <DropdownMenuItem disabled={blocked} onSelect={toggleDictation}>
+              {listening ? <MicOff size={16} /> : <Mic size={16} />} {listening ? 'Stop dictation' : 'Dictate message'}
+            </DropdownMenuItem>}
+            <DropdownMenuSeparator />
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger textValue="Model" disabled={changingModel}>
+                <Cpu size={16} />
+                <span className="min-w-0 truncate">{activeModel ? `Model: ${activeModel}` : 'Choose model'}</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                <ModelChoices provider={provider} activeModel={activeModel} onChange={switchModel} onBrowse={() => openDialog('model')} />
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger><Icon name="settings" size={16} /> Answer options</DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
@@ -419,25 +476,17 @@ export default function Composer({
             </DropdownMenuCheckboxItem>
             <DropdownMenuItem onSelect={() => openDialog('memory')}><Icon name="brain" size={16} /> LongMemory settings</DropdownMenuItem>
           </>}
-          leadingAction={canDictate && <Tooltip content={listening ? 'Stop dictation' : 'Dictate message'} side="top">
-            <Button variant="ghost" size="icon" disabled={blocked} data-prompt-dictate
-              aria-label={listening ? 'Stop dictation' : 'Dictate message'} aria-pressed={listening} onClick={() => {
-                if (listening) { recognition.current?.abort(); setListening(false); }
-                else try { recognition.current?.start(); } catch { toast('Could not start dictation.'); }
-              }}>
-              {listening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
-            </Button>
-          </Tooltip>}
           beforePrompt={<>
             <input ref={upload} type="file" multiple hidden accept=".txt,.md,.pdf,.docx"
               onChange={event => { if (event.target.files) addFiles(event.target.files); event.target.value = ''; }} />
             <span id="composer-shortcuts" className="chat-sr">Enter sends. Shift+Enter starts a new line. Type slash for Studio commands.</span>
-            {notebookId && <SourcePicker compact notebookId={notebookId} lockedNotebook={established} disabled={blocked}
-              selectedSourceIds={sourceIds}
-              onSourcesChange={ids => chat.saveDraft(id, { sourceSelections: { ...chat.read(id).sourceSelections, [notebookId]: ids } })} />}
-            {activeOptions.length > 0 && <ul className="composer-active-options" aria-label="Active options" aria-live="polite">
-              {activeOptions.map(({ icon, label }, index) => <li key={index}>{icon}{label}</li>)}
-            </ul>}
+            {(activeOptions || listening || (sourceIds.length > 0 && !sourcesOpen)) && <div className="composer-context">
+              {activeOptions && <span className="composer-mode" role="status">{activeOptions}</span>}
+              {sourceIds.length > 0 && !sourcesOpen && <button type="button" onClick={() => setActiveDrawer('sources')} disabled={blocked}>
+                <Icon name="book" size={14} /> {sourceIds.length} {sourceIds.length === 1 ? 'source selected' : 'sources selected'}
+              </button>}
+              {listening && <button type="button" onClick={toggleDictation}><MicOff size={14} /> Stop dictation</button>}
+            </div>}
             {session.quotes.length > 0 && <ul className="chat-quotes-list" aria-label="Quoted passages">
               {session.quotes.map(quote => <li key={quote.id} className="chat-quote-chip">
                 <span className="chat-quote-text">“{quote.text}”</span>

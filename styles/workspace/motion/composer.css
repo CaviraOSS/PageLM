@@ -38,24 +38,111 @@
 
 .react-composer-zone {
   flex: none;
-  width: min(100%, 836px);
+  width: min(780px, calc(100% - 48px));
   margin-inline: auto;
-  padding: 8px clamp(12px, 2.6vw, 28px) max(12px, env(safe-area-inset-bottom));
+  padding: 12px 0 max(20px, env(safe-area-inset-bottom));
 }
 
 .pagelm-beui :where(button, [role="menu"], input, textarea) { font-family: inherit; }
 .pagelm-beui :where(button, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]) { touch-action: manipulation; }
-.pagelm-beui .react-composer { --border: #292929; }
+.pagelm-beui .react-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 10px;
+  border: 1px solid #303035;
+  border-radius: 18px;
+  background: #151515;
+  box-shadow: none;
+  transition: border-color 140ms ease;
+}
 .pagelm-beui .react-composer.dragging { border-color: #8196bd; }
-.pagelm-beui .react-composer:has(#prompt:focus-visible) { border-color: #535965; }
+.pagelm-beui .react-composer:has(#prompt:focus-visible) { border-color: #686a74; }
 .pagelm-beui .react-composer #prompt {
   --focus-ring: transparent;
   --am-focus: transparent;
   border: 0;
   outline: none;
   box-shadow: none;
+  padding: 0 4px;
+  font-size: 15px;
+  line-height: 24px;
 }
-.pagelm-beui .react-composer #prompt::placeholder { color: var(--muted-foreground); opacity: 1; }
+.pagelm-beui .react-composer #prompt::placeholder { color: #9d9da8; opacity: 1; }
+
+.pagelm-beui .react-composer [data-prompt-toolbar] { margin-top: 0; gap: 4px; }
+.pagelm-beui .react-composer [data-prompt-actions] {
+  width: auto;
+  padding-inline: 9px;
+  gap: 6px;
+  color: #b6b6c2;
+  font-size: 13px;
+}
+.pagelm-beui .react-composer [data-prompt-actions]:hover,
+.pagelm-beui .react-composer [data-prompt-actions][data-state="open"] { background: #222226; color: #f4f4f6; }
+.pagelm-beui .react-composer [data-prompt-send] {
+  border: 0;
+  background: #f4f4ef;
+  color: #171719;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.pagelm-beui .react-composer [data-prompt-send]:not(:disabled):hover { background: #deded7; }
+.pagelm-beui .react-composer [data-prompt-send]:disabled { background: transparent; color: #81818c; }
+
+.react-chat-home .react-composer-zone { width: 100%; margin: 0; padding: 0; }
+.react-chat-home .react-composer { padding: 18px 18px 12px; }
+.react-chat-home .react-composer #prompt { padding-top: 2px; font-size: 17px; line-height: 26px; }
+.react-chat-home .react-composer [data-prompt-send] {
+  width: auto;
+  height: 36px;
+  padding-inline: 13px;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.composer-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 0 4px 3px;
+  color: #b6b6c2;
+  font-size: 12px;
+  line-height: 20px;
+}
+.composer-context button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #cbd4f1;
+  font-size: inherit;
+}
+.composer-context button:hover { color: #f0f2fb; }
+.composer-mode { overflow-wrap: anywhere; }
+
+.composer-source-panel {
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border: 1px solid #303035;
+  border-radius: 16px;
+  background: #19191c;
+  color: #e9e9ec;
+}
+.composer-source-panel[hidden] { display: none; }
+.composer-source-panel > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.composer-source-panel > header h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.composer-source-panel > header button {
+  display: grid; place-items: center; width: 34px; height: 34px; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: #c2c2cc;
+}
+.composer-source-panel > header button:hover { background: #29292e; color: #f4f4f6; }
+.composer-source-panel .source-picker { min-width: 0; }
+.composer-source-panel .source-picker-panel { border: 0; border-radius: 0; padding: 0; background: transparent; }
 
 .react-composer .source-picker-toggle {
   min-height: 28px;
@@ -68,40 +155,50 @@
 
 .react-composer .source-picker-nb { overflow: hidden; text-overflow: ellipsis; }
 .react-composer .source-picker-count { flex: none; }
-.react-composer :is(.chat-attachments, .composer-active-options) {
+.react-composer .chat-attachments {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px 8px;
-  margin: 0;
-  padding: 4px 8px;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 0 2px 6px;
   list-style: none;
-  color: #b3b3bc;
+  color: #d2d2dc;
   font-size: 12px;
 }
-
-.react-composer .composer-active-options li { display: inline-flex; align-items: center; gap: 4px; }
 .react-composer .chat-attachments li {
   display: flex;
   align-items: center;
   gap: 6px;
   max-width: 100%;
   min-width: 0;
-  padding-inline: 6px 2px;
-  background: #202020;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  padding-inline: 8px 2px;
+  border: 1px solid #35353b;
+  border-radius: 6px;
+  background: #1c1c20;
 }
-
+.react-composer .chat-attachments li > svg { color: #b8b8c5; }
 .react-composer .chat-attachments span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .react-composer .chat-attachments svg { flex: none; }
 
+:is(.perf-lite, .optical-still) .pagelm-beui .react-composer,
+:is(.perf-lite, .optical-still) .pagelm-beui .react-composer [data-prompt-send] { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pagelm-beui .react-composer,
+  .pagelm-beui .react-composer [data-prompt-send] { transition: none; }
+}
+
 @media (max-width: 600px) {
-  .react-composer-zone { padding-block: 6px max(8px, env(safe-area-inset-bottom)); }
+  .react-composer-zone { width: calc(100% - 24px); padding-block: 8px max(12px, env(safe-area-inset-bottom)); }
+  .react-chat-home .react-composer { padding: 14px 14px 10px; }
   .pagelm-beui .react-composer #prompt { font-size: 16px; }
+  .react-chat-home .react-composer #prompt { font-size: 17px; }
+  .composer-source-panel { padding: 12px; }
 }
 
 @media (pointer: coarse) {
-  .pagelm-beui .react-composer :is([data-prompt-actions], [data-prompt-model], [data-prompt-send], [data-prompt-dictate]) { min-height: 40px; }
-  .pagelm-beui .react-composer :is([data-prompt-actions], [data-prompt-send], [data-prompt-dictate]) { min-width: 40px; }
-  .pagelm-beui .react-composer [data-prompt-send] + svg { width: 48px; height: 48px; }
+  .pagelm-beui .react-composer :is([data-prompt-actions], [data-prompt-send]) { min-height: 44px; }
+  .pagelm-beui .react-composer [data-prompt-send] { min-width: 44px; }
+  .pagelm-beui .react-composer [data-prompt-send] + svg { width: 52px; height: 52px; }
+  .react-composer .chat-attachments li > :last-child { min-width: 32px; min-height: 32px; }
+  .composer-context button { min-height: 32px; }
 }

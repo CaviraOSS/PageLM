@@ -20,6 +20,7 @@ export type SourcePickerProps = {
   onSourcesChange: (sourceIds: string[]) => void;
   lockedNotebook?: boolean;
   compact?: boolean;
+  embeddedOpen?: boolean;
   disabled?: boolean;
   label?: string;
   autoOpen?: boolean;
@@ -39,6 +40,7 @@ export default function SourcePicker({
   onSourcesChange,
   lockedNotebook = false,
   compact = false,
+  embeddedOpen,
   disabled = false,
   label = 'Notebook & sources',
   autoOpen = false,
@@ -53,7 +55,8 @@ export default function SourcePicker({
   const resolvedNotebookId = notebookId || activeNotebookId;
   const activeNotebooks = notebooks.filter(nb => !nb.archivedAt);
 
-  const [open, setOpen] = useState(!compact || autoOpen);
+  const [expanded, setOpen] = useState(!compact || autoOpen);
+  const open = embeddedOpen ?? expanded;
   const [sourcePage, setSourcePage] = useState<{
     notebookId: string;
     notebook?: NotebookRecord;
@@ -285,7 +288,7 @@ export default function SourcePicker({
 
   return (
     <div className={"source-picker" + (compact ? " source-picker-compact" : "")} data-source-picker="">
-      <div className="source-picker-bar">
+      {embeddedOpen === undefined && <div className="source-picker-bar">
         <button
           type="button"
           className="source-picker-toggle"
@@ -322,7 +325,7 @@ export default function SourcePicker({
             ))}
           </div>
         )}
-      </div>
+      </div>}
 
       {notice && (
         <div className="source-picker-notice" role="status" data-source-picker-notice="">

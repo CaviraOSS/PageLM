@@ -119,6 +119,7 @@ export interface PromptInputProps extends Omit<
   /** Called with the action's value when an add menu item is chosen. */
   onAction?: (action: string) => void;
   actionMenu?: ReactNode;
+  actionText?: string;
   /** Slash commands. Typing `/` at the start of a word lists them above the input. Hidden when empty. */
   commands?: PromptCommand[];
   /** Called with the command's value when a slash command is picked. */
@@ -129,6 +130,8 @@ export interface PromptInputProps extends Omit<
   loading?: boolean;
   /** Called when the stop button is pressed while loading. */
   onStop?: () => void;
+  sendText?: string;
+  stopText?: string;
   hasContext?: boolean;
   /** Height of the empty input, in text rows. Default: 2 */
   minRows?: number;
@@ -158,11 +161,14 @@ export function PromptInput({
   actions = [],
   onAction,
   actionMenu,
+  actionText,
   commands = NO_COMMANDS,
   onCommand,
   onSubmit,
   loading = false,
   onStop,
+  sendText,
+  stopText,
   hasContext = false,
   minRows = 2,
   maxRows = 8,
@@ -326,6 +332,7 @@ export function PromptInput({
     >
       <div
         ref={measurementRef}
+        data-prompt-measure
         aria-hidden="true"
         className="pointer-events-none invisible absolute inset-x-2 top-0 whitespace-pre-wrap px-2 text-sm leading-6 [overflow-wrap:break-word]"
       >
@@ -352,6 +359,7 @@ export function PromptInput({
             transition={LIST_IN}
             style={{ transformOrigin: "bottom left" }}
             className="absolute inset-x-0 bottom-full z-20 mb-2"
+            data-prompt-commands
           >
             <ClipResizeFrame edge="top" contentClassName="p-2">
               <div
@@ -438,7 +446,7 @@ export function PromptInput({
         className="scrollbar-hide block w-full resize-none overflow-y-auto bg-transparent px-2 pt-1.5 text-sm leading-6 text-foreground outline-none placeholder:text-muted-foreground/55"
       />
 
-      <div className="mt-1 flex min-h-8 items-center gap-1">
+      <div className="mt-1 flex min-h-8 items-center gap-1" data-prompt-toolbar>
         {actions.length || actionMenu ? (
           // The library menu: arrow keys and typeahead, a highlight that
           // glides between rows, and no animation when the keyboard opens it.
@@ -450,6 +458,7 @@ export function PromptInput({
                 disabled={disabled || loading}
                 aria-label={t("addToPrompt")}
                 data-prompt-actions
+                label={actionText}
               />
             </Tooltip>
             <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-72">
@@ -554,6 +563,7 @@ export function PromptInput({
               !loading && !canSubmit && "bg-foreground/[0.06] text-muted-foreground disabled:opacity-100",
             )}
           >
+            {loading ? stopText : sendText}
             <AnimatePresence initial={false} mode="popLayout">
               <motion.span
                 key={loading ? "stop" : "send"}
@@ -619,8 +629,9 @@ export function PromptInput({
 function AddButton({
   open,
   reduce,
+  label,
   ...props
-}: ComponentProps<typeof Button> & { open: boolean; reduce: boolean }) {
+}: ComponentProps<typeof Button> & { open: boolean; reduce: boolean; label?: string }) {
   return (
     <DropdownMenuTrigger disabled={props.disabled}>
       <Button
@@ -638,6 +649,7 @@ function AddButton({
         >
           <Plus className="size-4" />
         </motion.span>
+        {label}
       </Button>
     </DropdownMenuTrigger>
   );

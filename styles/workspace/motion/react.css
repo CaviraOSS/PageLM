@@ -35,56 +35,95 @@
   .react-chat-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .react-chat-scroll { flex: 1; overflow: auto; scrollbar-width: thin; min-block-size: 0; }
   .react-chat-welcome {
-    width: min(840px, calc(100% - 64px));
-    margin: clamp(36px, 10vh, 112px) auto 36px;
+    width: min(780px, calc(100% - 48px));
+    margin: clamp(28px, 9vh, 88px) auto 32px;
     min-width: 0;
   }
-  .react-chat-eyebrow { display: flex; align-items: center; gap: 10px; color: #b7b8c4; font-size: 12px; letter-spacing: .055em; }
   .react-chat-welcome h1 {
-    font-size: clamp(35px, 5.4vw, 74px);
+    margin: 0 0 16px;
+    color: #f1f1f4;
+    font-size: clamp(26px, 3vw, 34px);
     font-weight: 600;
-    line-height: 1.04;
-    letter-spacing: -.055em;
-    max-width: 14ch;
-    margin: 18px 0 15px;
-    text-wrap: balance;
+    line-height: 1.16;
+    letter-spacing: -.035em;
   }
-  .react-chat-welcome > p { color: var(--chat-quiet); line-height: 1.6; max-width: 53ch; margin: 0; }
-  .react-chat-quick { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 24px; }
-  .react-chat-quick > button, .chat-link {
+  .react-chat-starters {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin-top: 14px;
+    color: #b0b0bc;
+    font-size: 13px;
+  }
+  .react-chat-example { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; min-width: 0; }
+  .react-chat-example > span { color: #9e9eaa; }
+  .chat-link {
     display: inline-flex;
     gap: 6px;
     align-items: center;
     min-height: 36px;
-    border: 1px solid #26262b;
-    border-radius: 9px;
-    background: #111114;
-    padding: 6px 10px;
+    border: 0;
+    padding: 6px 0;
     color: #dedee6;
     font-size: 13px;
     overflow-wrap: anywhere;
   }
-  .react-chat-quick > button:hover, .chat-link:hover { background: #1c1c22; }
-  .react-chat-recent { margin-top: clamp(28px, 7vh, 64px); }
-  .react-chat-recent > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .react-chat-recent h2 { font-size: 16px; font-weight: 600; margin: 0; }
-  .react-chat-recent > p { font-size: 13px; color: var(--chat-quiet); }
-  .react-chat-recent ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 8px; list-style: none; padding: 0; }
+  .chat-link:hover { color: #fff; }
+  .react-chat-example button,
+  .react-chat-shortcuts summary,
+  .react-chat-shortcuts > div > button,
+  .react-chat-recent a,
+  .react-chat-recent > div > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #d8d8e3;
+    font: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .react-chat-example button:hover,
+  .react-chat-shortcuts summary:hover,
+  .react-chat-shortcuts > div > button:hover,
+  .react-chat-recent a:hover,
+  .react-chat-recent > div > button:hover { color: #fff; }
+  .react-chat-shortcuts summary { list-style: none; color: #b6b6c3; }
+  .react-chat-shortcuts summary::-webkit-details-marker { display: none; }
+  .react-chat-shortcuts summary svg { transition: transform 140ms ease; }
+  .react-chat-shortcuts[open] summary svg { transform: rotate(180deg); }
+  .react-chat-shortcuts > div { display: flex; flex-wrap: wrap; gap: 2px 18px; padding-top: 5px; }
+  .react-chat-shortcuts > div > button { gap: 6px; color: #c6c6d1; }
+  .react-chat-recent { margin-top: 36px; }
+  .react-chat-recent > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .react-chat-recent h2 { font-size: 14px; font-weight: 600; margin: 0; }
+  .react-chat-recent ul { display: grid; list-style: none; padding: 0; margin: 7px 0 0; }
   .react-chat-recent li { min-width: 0; }
   .react-chat-recent li button {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 10px;
-    min-height: 50px;
+    min-height: 46px;
     width: 100%;
     text-align: start;
-    background: #0e0e11;
-    border: 1px solid #24242b;
-    border-radius: 10px;
-    padding: 8px 10px;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    padding: 6px 4px;
+    color: #d4d4de;
   }
+  .react-chat-recent li button:hover { background: #131316; color: #fff; }
   .react-chat-recent li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .react-chat-recent li button svg { color: #8f8f9c; }
+  :is(.perf-lite, .optical-still) .react-chat-shortcuts summary svg { transition: none; }
+  @media (prefers-reduced-motion: reduce) { .react-chat-shortcuts summary svg { transition: none; } }
   .react-chat-transcript { width: min(780px, calc(100% - 48px)); margin-inline: auto; padding: 28px 0 30px; }
   .react-chat-transcript > * + * { margin-top: 24px; }
   .react-chat-user { display: flex; justify-content: flex-end; }
@@ -249,7 +288,8 @@
     .react-chat-context { position: absolute; inset: 0 0 0 auto; width: min(320px, 92%); z-index: 16; box-shadow: -12px 0 40px #000a; }
   }
   @media (max-width: 600px) {
-    .react-chat-welcome { width: calc(100% - 32px); margin-block: 28px 20px; }
+    .react-chat-welcome { width: calc(100% - 24px); margin-block: 26px 20px; }
+    .react-chat-shortcuts summary, .react-chat-example button, .chat-link { min-height: 44px; }
     .react-chat-transcript { width: calc(100% - 24px); padding-top: 18px; }
     .react-chat-recent { margin-top: 24px; }
     .chat-square { min-width: 33px; }

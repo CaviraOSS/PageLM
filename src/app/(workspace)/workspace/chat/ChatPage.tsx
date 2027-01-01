@@ -276,7 +276,7 @@ type SelectionAnchor = {
 };
 
 export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
-  const { chat, contextOpen, destination, layout, navigate, openDialog, prefs, ready, toast, activeNotebookId } = useWorkspace();
+  const { chat, contextOpen, destination, navigate, openDialog, prefs, ready, toast, activeNotebookId } = useWorkspace();
   const draftKey = useSyncExternalStore(chat.subscribe, chat.getDraftKey, chat.getServerDraftKey);
   const key = sessionId || draftKey;
   const session = useSyncExternalStore(chat.subscribe, () => chat.read(key), chat.getServerSession);
@@ -581,6 +581,34 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
     branchesBySeq.set(link.parentSeq, list);
   }
 
+  const composer = <Composer
+    key={key}
+    id={key}
+    established={established}
+    session={session}
+    canvasOpen={canvasOpen}
+    voiceOpen={voiceOpen}
+    activeTutor={activeTutor}
+    onTutorChanged={setActiveTutor}
+    onToggleCanvas={() => setCanvasOpen((v) => !v)}
+    onToggleVoice={() => setVoiceOpen((v) => !v)}
+    onExitTemporary={() => void exitTemporary()}
+    onSubmitted={id => {
+      following.current = true;
+      if (!sessionId && chat.getDraftKey() === key && currentDestination.current === originalDestination && ['/', '/workspace/chat'].includes(location.pathname)) {
+        navigate(`learn/${encodeURIComponent(id)}`);
+      }
+    }}
+  />;
+  const progress = session.phase && !session.partial && <div className="react-chat-state chat-loader" data-chat-loader={loader} role="status">
+    <span className="chat-loader-mark" aria-hidden="true" /><span>{session.phase}</span>
+  </div>;
+
+  function insertHomePrompt(draft: string) {
+    chat.saveDraft(key, { draft });
+    document.getElementById('prompt')?.focus();
+  }
+
   return <div className={`react-chat ${established ? 'react-chat-session' : 'react-chat-home'}${canvasOpen ? ' react-chat-with-canvas' : ''}${contextOpen ? ' react-chat-with-context' : ''}`}>
     <section className="react-chat-main" aria-label={established ? 'Conversation' : 'New conversation'}>
       {established
@@ -762,32 +790,42 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
                 : <button type="button" className="chat-link" onClick={() => openDialog('models')}>AI models</button>}</div>}
           </div>
         </div>
-        : <div className="react-chat-scroll" ref={scroll} id="workspaceHomeScroll">
+        : <div className="react-chat-scroll" id="workspaceHomeScroll">
           <section className="react-chat-welcome">
-            <div className="react-chat-eyebrow"><Mark size={24} /> Your learning workspace</div>
-            <h1>{layout === 'workspace' ? 'What would you like to learn today?' : 'Ask a question.'}</h1>
-            <p>Explore a topic, run multi-step Deep Research, compare models side-by-side, build interactive widgets, or collaborate in AI Canvas.</p>
-            <div className="react-chat-quick">
-              <button type="button" onClick={() => { chat.saveDraft(key, { draft: 'Explain ionic and covalent bonds' }); document.getElementById('prompt')?.focus(); }}><Icon name="learn" size={18} />Try a sample question</button>
-              <button type="button" onClick={() => {
-                const current = readStoredChatControls();
-                writeStoredChatControls({ ...current, deepResearch: true });
-                chat.saveDraft(key, { draft: 'Compare glycolysis and oxidative phosphorylation energy yields and verify ATP math' });
-                document.getElementById('prompt')?.focus();
-              }}><Icon name="globe" size={18} />Deep Research</button>
-              <button type="button" onClick={() => setCanvasOpen(true)}><CanvasActionGlyph size={17} />Open AI Canvas</button>
-              <button type="button" onClick={() => setVoiceOpen(true)}><Icon name="audio" size={18} />Voice Tutor</button>
-              <button type="button" onClick={() => navigate('cards')}><Icon name="card" size={18} />Flashcards</button>
-              <button type="button" onClick={() => navigate('quiz')}><Icon name="quiz" size={18} />Practice quiz</button>
+            <h1>Start with a question</h1>
+            {composer}
+            {progress}
+            {session.pending && !!session.liveResearchSteps?.length && <LiveResearchStepsCard steps={session.liveResearchSteps} />}
+            {session.error && <div className="react-chat-error" role="alert">{session.error}</div>}
+            <div className="react-chat-starters">
+              <div className="react-chat-example">
+                <span>Try an example</span>
+                <button type="button" onClick={() => insertHomePrompt('Explain ionic and covalent bonds')}>
+                  Explain ionic and covalent bonds
+                  <Icon name="right" size={14} />
+                </button>
+              </div>
+              <details className="react-chat-shortcuts">
+                <summary>Study shortcuts <Icon name="down" size={14} /></summary>
+                <div>
+                  <button type="button" onClick={() => {
+                    const current = readStoredChatControls();
+                    writeStoredChatControls({ ...current, deepResearch: true });
+                    insertHomePrompt('Compare glycolysis and oxidative phosphorylation energy yields and verify ATP math');
+                  }}><Icon name="globe" size={16} />Deep Research</button>
+                  <button type="button" onClick={() => setCanvasOpen(true)}><CanvasActionGlyph size={16} />AI Canvas</button>
+                  <button type="button" onClick={() => setVoiceOpen(true)}><Icon name="audio" size={16} />Voice Tutor</button>
+                  <button type="button" onClick={() => navigate('cards')}><Icon name="card" size={16} />Flashcards</button>
+                  <button type="button" onClick={() => navigate('quiz')}><Icon name="quiz" size={16} />Practice quiz</button>
+                </div>
+              </details>
             </div>
-            <section className="react-chat-recent">
-              <div><h2>Continue learning</h2><button type="button" className="chat-link" onClick={() => navigate('history')}>All sessions <Icon name="right" size={14} /></button></div>
-              {summaries.length
-                ? <ul>{summaries.slice(0, 4).map(item => <li key={item.id}><button type="button" onClick={() => navigate(`learn/${encodeURIComponent(item.id)}`)}>
-                  <Icon name="history" size={21} /><span>{item.title}</span><Icon name="chevron" size={15} />
-                </button></li>)}</ul>
-                : <p>Your recent study sessions will appear here.</p>}
-            </section>
+            {summaries.length > 0 && <section className="react-chat-recent">
+              <div><h2>Recent sessions</h2><button type="button" onClick={() => navigate('history')}>All sessions <Icon name="right" size={14} /></button></div>
+              <ul>{summaries.slice(0, 4).map(item => <li key={item.id}><button type="button" onClick={() => navigate(`learn/${encodeURIComponent(item.id)}`)}>
+                <Icon name="history" size={16} /><span>{item.title}</span><Icon name="right" size={14} />
+              </button></li>)}</ul>
+            </section>}
           </section>
         </div>}
 
@@ -862,16 +900,7 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
         </div>
       )}
 
-      {!established && session.pending && session.liveResearchSteps && session.liveResearchSteps.length > 0 && (
-        <div className="chat-home-research-wrap">
-          <LiveResearchStepsCard steps={session.liveResearchSteps} />
-        </div>
-      )}
-
-      {session.phase && !session.partial && <div className="react-chat-state chat-loader" data-chat-loader={loader} role="status">
-        <span className="chat-loader-mark" aria-hidden="true" /><span>{session.phase}</span>
-      </div>}
-      {!established && session.error && <div className="react-chat-error" role="alert">{session.error}</div>}
+      {established && progress}
 
       {voiceOpen && (
         <VoiceTutorPanel
@@ -892,25 +921,7 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
         />
       )}
 
-      <Composer
-        key={key}
-        id={key}
-        established={established}
-        session={session}
-        canvasOpen={canvasOpen}
-        voiceOpen={voiceOpen}
-        activeTutor={activeTutor}
-        onTutorChanged={setActiveTutor}
-        onToggleCanvas={() => setCanvasOpen((v) => !v)}
-        onToggleVoice={() => setVoiceOpen((v) => !v)}
-        onExitTemporary={() => void exitTemporary()}
-        onSubmitted={id => {
-          following.current = true;
-          if (!sessionId && chat.getDraftKey() === key && currentDestination.current === originalDestination && ['/', '/workspace/chat'].includes(location.pathname)) {
-            navigate(`learn/${encodeURIComponent(id)}`);
-          }
-        }}
-      />
+      {established && composer}
     </section>
 
     {canvasOpen && (
