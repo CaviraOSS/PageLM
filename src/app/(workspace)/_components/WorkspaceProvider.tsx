@@ -33,10 +33,16 @@ export type Preferences = {
   loader: typeof chatLoaders[number][0];
 };
 const prefsKey = 'pagelm-access-prefs';
+const prefsDefaultsKey = 'pagelm-prefs-defaults-v2';
 const activeNotebookKey = 'pagelm-active-notebook';
+// Fresh installs: the textured Dither background, warm amber accent, motion on.
+// Existing saved preferences are preserved via the prefsDefaultsKey sentinel.
 const defaultPreferences: Preferences = {
-  layout: 'workspace', material: 'dither-amoled', intensity: 80, color: 'blue',
+  layout: 'workspace', material: 'dither', intensity: 80, color: 'amber',
   motion: true, focus: false, performance: 'auto', loader: '04',
+};
+const legacyDefaultPreferences: Preferences = {
+  ...defaultPreferences, material: 'dither-amoled', color: 'blue',
 };
 export type DialogName = 'appearance' | 'layout' | 'search' | 'model' | 'models' | 'instructions' | 'usage' | 'cost' | 'tour' | 'chat-studio' | 'memory';
 type Workspace = {
@@ -137,18 +143,32 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let saved: Partial<Preferences> | null = null;
     try { saved = JSON.parse(localStorage.getItem(prefsKey) ?? 'null'); } catch {}
+    let defaults = defaultPreferences;
+    let migrate = false;
     if (saved) {
+      let seen = false;
+      try { seen = localStorage.getItem(prefsDefaultsKey) === 'done'; } catch {}
+      if (!seen) {
+        defaults = legacyDefaultPreferences;
+        migrate = true;
+      }
       const { layout, material, intensity, color, motion, focus, performance, loader } = saved;
-      setPrefs({
-        layout: layouts.some(option => option[0] === layout) ? layout! : defaultPreferences.layout,
-        material: material === 'dither' ? material : defaultPreferences.material,
-        intensity: typeof intensity === 'number' && Number.isFinite(intensity) ? Math.max(0, Math.min(100, intensity)) : defaultPreferences.intensity,
-        color: color && Object.hasOwn(workspaceColors, color) ? color : defaultPreferences.color,
-        motion: motion !== false, focus: focus === true,
+      const next: Preferences = {
+        layout: layouts.some(option => option[0] === layout) ? layout! : defaults.layout,
+        material: material === 'dither' || material === 'dither-amoled' ? material : defaults.material,
+        intensity: typeof intensity === 'number' && Number.isFinite(intensity) ? Math.max(0, Math.min(100, intensity)) : defaults.intensity,
+        color: color && Object.hasOwn(workspaceColors, color) ? color : defaults.color,
+        motion: typeof motion === 'boolean' ? motion : defaults.motion,
+        focus: typeof focus === 'boolean' ? focus : defaults.focus,
         performance: performance === 'lite' || performance === 'full' ? performance : 'auto',
-        loader: chatLoaders.some(option => option[0] === loader) ? loader! : defaultPreferences.loader,
-      });
+        loader: chatLoaders.some(option => option[0] === loader) ? loader! : defaults.loader,
+      };
+      setPrefs(next);
+      if (migrate) {
+        try { localStorage.setItem(prefsKey, JSON.stringify({ ...saved, ...next, workspaceLayoutSeen: true })); } catch {}
+      }
     }
+    try { localStorage.setItem(prefsDefaultsKey, 'done'); } catch {}
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const sync = () => setAutoLite(reduced.matches || (navigator.hardwareConcurrency || 8) <= 4
       || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory || 8) <= 4);

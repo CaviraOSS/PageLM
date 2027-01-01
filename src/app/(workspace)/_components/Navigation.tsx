@@ -8,6 +8,7 @@ import { SharedLayoutBg } from './ui-kit/components/motion/shared-layout-bg';
 import { Dock, DockItem, DockSeparator } from './ui-kit/components/motion/dock';
 import { Tooltip } from './ui-kit/components/motion/tooltip';
 import { SPRING_LAYOUT } from './ui-kit/lib/ease';
+import { HamburgerMenu } from './ui-kit/components/wensity/animated-hamburger-menu';
 
 export type SessionSummary = {
   id: string;
@@ -25,6 +26,7 @@ export type NavigationModel = {
   onHome: boolean;
   active: string;
   contextOpen: boolean;
+  sidebarOpen?: boolean;
   sources: number;
   sessions: SessionSummary[];
   activeNotebookTitle?: string;
@@ -347,13 +349,19 @@ export function WorkspaceBar({ model }: ModelProps) {
   return (
     <>
       <div className="pui-bar-left">
-        <IconAction
-          model={model}
-          action="sidebar-toggle"
-          label={workspace ? 'Toggle navigation' : 'Open navigation'}
-          icon="panel"
-          side="bottom"
-          className={'pui-icon-btn mobile-menu workspace-toggle' + (workspace ? '' : ' desktop-expand')}
+        <HamburgerMenu
+          variant="squeeze"
+          open={!!model.sidebarOpen}
+          onOpenChange={() => model.action('sidebar-toggle')}
+          size={18}
+          duration={280}
+          rounded
+          className={'pui-icon-btn pui-hamburger mobile-menu workspace-toggle' + (workspace ? '' : ' desktop-expand')}
+          style={{ width: 36, height: 36 }}
+          aria-label={workspace ? 'Toggle navigation' : 'Open navigation'}
+          aria-controls="rail"
+          title={workspace ? 'Toggle navigation' : 'Open navigation'}
+          data-action="sidebar-toggle"
         />
         <span className="pui-bar-title">{model.title}</span>
       </div>

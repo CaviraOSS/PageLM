@@ -240,22 +240,27 @@
   dialog.react-workspace-dialog::backdrop { background: #0009; }
   .react-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 13px; }
   .react-dialog-head h2 { font-size: 21px; margin: 0; }
-  .react-layout-choices, .react-material-choices, .react-appearance-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .react-layout-choices button, .react-material-choices button, .react-settings-tabs button {
-    border: 1px solid #2a2a2f; background: #151518; color: #dedee4; border-radius: 8px; padding: 8px;
-  }
-  .react-layout-choices button { text-align: start; }
-  .react-layout-choices small { display: block; color: var(--chat-quiet); margin-top: 3px; font-size: 11px; }
-  .react-layout-choices button[aria-pressed="true"], .react-material-choices button[aria-pressed="true"],
+  .react-layout-choices, .react-appearance-controls { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; flex-direction: row !important; gap: 8px; }
+  .react-layout-choices { align-items: stretch; }
+  .react-layout-card { padding: 10px 12px; gap: 0; border-color: #252525; border-radius: 12px; background: #080808; align-self: stretch; }
+  .react-layout-card[data-selected] { border-color: rgb(var(--optical-rgb, 87 131 255) / .7); background: #101010; }
+  .react-layout-card label { align-items: flex-start; gap: 10px; min-width: 0; }
+  .react-layout-card label > span:last-child > span:first-child { font-size: 13px; font-weight: 600; line-height: 1.25; color: #f5f5f5; }
+  .react-layout-card label > span:last-child > span:last-child { display: block; margin-top: 3px; font-size: 11.5px; line-height: 1.35; color: #858585; }
+  .react-appearance-controls { align-items: start; gap: 10px; }
+  .react-appearance-field { display: grid; gap: 6px; min-width: 0; font-size: 13px; }
+  .react-appearance-label { font-size: 12px; color: #b5b5b5; }
+  .react-appearance-accent, .react-appearance-intensity { grid-column: 1 / -1; }
+  .react-accent-picker { margin: 0; min-width: 0; }
+  .react-accent-picker > div { padding: 2px; }
+  .react-settings-tabs button { border: 1px solid #2a2a2f; background: #151518; color: #dedee4; border-radius: 8px; padding: 8px; }
   .react-settings-tabs button[aria-current="page"] { border-color: #647398; background: #1a2234; }
   .react-appearance { display: grid; gap: 13px; }
   .react-appearance h3 { margin: 0 0 5px; font-size: 14px; }
   .react-material-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .react-material-choices button { padding: 4px; text-transform: capitalize; font-size: 11px; }
   .react-material-choices canvas { display: block; width: 100%; height: 32px; border-radius: 4px; margin-bottom: 3px; }
-  .react-appearance-controls label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 5px; font-size: 13px; min-width: 0; }
-  .react-appearance-controls input[type="range"] { width: 100%; min-width: 0; }
-  .react-appearance-controls select { background: #18181e; border: 1px solid #292931; border-radius: 6px; padding: 4px; max-width: 100%; }
+  .react-appearance-controls label { font-size: 13px; min-width: 0; }
   .react-font-settings p { font-size: 12px; color: var(--chat-quiet); margin: 0 0 6px; }
   .react-font-settings input { max-width: 100%; }
   .react-settings-tabs { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 13px; }

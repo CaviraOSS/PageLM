@@ -13,7 +13,7 @@ PageLM changes, kept to the boundaries:
 - Modal and palette scrims are `bg-black/70 backdrop-blur-md` instead of a pale tint.
 - Helper `lib/` files are the registry ones, unmodified.
 
-Only beUI (MIT) source is vendored here. OrbUI, OriginKit and Wensity did not establish a public-repo redistribution grant, so none of their source or SVGs were copied.
+beUI, Bencho free blocks, Wensity UI free components and OrbUI free components are vendored here under their MIT grants (see `LICENSE`, `LICENSE-bencho`, `LICENSE-wensity`, `LICENSE-orbui`). OrbUI Pro, Wensity Pro/Pro icons, Bencho Pro and OriginKit remain excluded; no Wensity or beUI icons are committed.
 
 ## Setup page additions (PAGE-53)
 
@@ -35,5 +35,17 @@ OrbUI, OriginKit and Wensity remain unavailable for public-repo redistribution (
 - `components/bencho/slide-confirm.tsx` — Bencho MIT block (`https://bencho.dev/blocks/slide-confirm`), added `onConfirm`/label/hold props; final slide-to-complete action. MIT notice in `LICENSE-bencho`.
 - `components/bencho/checklist.tsx` — Bencho MIT block (`https://bencho.dev/blocks/checklist`), added `tasks` prop; local-first check.
 - Shared rule fix: `.pagelm-ui` now defines `--tw-border-style: solid` because the workspace build does not include Tailwind Preflight, so beUI `border`/`border-*` utilities render.
+
+Full manifest: `docs/frontend-component-sources.md`.
+
+
+## Shell and settings wave (PAGE-57)
+
+- `components/wensity/animated-hamburger-menu.tsx` — Wensity UI free registry (`https://ui.wensity.com/r/animated-hamburger-menu.json`), MIT. Mobile sidebar toggle in `Navigation.tsx`.
+- `components/wensity/switch.tsx`, `select.tsx`, `input.tsx`, `text-area.tsx`, `button.tsx`, `alert.tsx`, `badge.tsx`, `empty-state.tsx`, `spinner.tsx` — Wensity UI free registry, MIT. Appearance, provider settings, instructions/usage tools, loading/error/empty states. Needs `@base-ui/react` and `@tabler/icons-react` (MIT); no Wensity icons shipped.
+- `components/orbui/status-pill.tsx`, `text-shimmer.tsx`, `lib/orbui/motion.tsx`, `lib/orbui/cn.ts`, `lib/stagger.ts` — OrbUI free MIT components (`https://orbui.dev/r/status-pill.json`). Loading indicator in Settings and the workspace shell. Upstream `orb-press` key typo fixed to `orbPress`.
+- `components/motion/bottom-sheet.tsx` — beUI MIT (`https://beui.dev/r/bottom-sheet.json`). Mobile settings dialog; portal wrapped in `.pagelm-ui` for the AMOLED token scope.
+- `components/motion/range-slider.tsx`, `lib/hooks/use-slider.ts`, `lib/sounds/tick.ts` — beUI MIT (`https://beui.dev/r/range-slider.json`). Edge tint control in Appearance.
+- Wensity token CSS and its component rules live at the end of `styles/workspace/motion/ui-kit.css`, remapped to the AMOLED palette.
 
 Full manifest: `docs/frontend-component-sources.md`.

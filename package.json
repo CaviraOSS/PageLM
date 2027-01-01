@@ -54,6 +54,7 @@
   },
   "dependencies": {
     "@applemusic-like-lyrics/react": "^0.7.2",
+    "@base-ui/react": "^1.10.0",
     "@floating-ui/dom": "^1.8.1",
     "@google-cloud/speech": "^8.3.0",
     "@google-cloud/text-to-speech": "^7.3.0",

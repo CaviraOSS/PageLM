@@ -15,6 +15,13 @@ import { MorphingModal } from './ui-kit/components/motion/morphing-modal';
 import { Tabs, TabsList, TabsTrigger } from './ui-kit/components/motion/tabs';
 import { AnimatedToastStack } from './ui-kit/components/motion/animated-toast-stack';
 import { useAnimatedToastStack } from './ui-kit/components/motion/animated-toast-stack/use-animated-toast-stack';
+import { Card } from './ui-kit/components/motion/card';
+import { RadioGroup, RadioGroupItem } from './ui-kit/components/motion/radio';
+import { RangeSlider } from './ui-kit/components/motion/range-slider';
+import { ColorSelector, ColorSelectorItem, ColorSelectorLabel, ColorSelectorList } from './ui-kit/components/motion/color-selector';
+import { Select } from './ui-kit/components/wensity/select';
+import { Switch } from './ui-kit/components/wensity/switch';
+import { BottomSheet } from './ui-kit/components/motion/bottom-sheet';
 
 export const studioLabRouteLabels: Record<keyof typeof studioLabRoutes, string> = {
   simulations: 'Simulations Lab',
@@ -69,12 +76,12 @@ const tourKey = 'pagelm.workspace-tour.v1';
 
 function LayoutSettings() {
   const { layout, setPreferences, closeDialog, dialog } = useWorkspace();
-  return <div className="react-layout-choices">
-    {layouts.map(([key, label, description]) => <button key={key} type="button" aria-pressed={key === layout}
-      onClick={() => { setPreferences({ layout: key }); if (dialog === 'layout') closeDialog(); }}>
-      <strong>{label}</strong><small>{description}</small>
-    </button>)}
-  </div>;
+  return <RadioGroup value={layout} aria-label="Navigation layout" className="react-layout-choices"
+    onValueChange={value => { setPreferences({ layout: value as typeof layout }); if (dialog === 'layout') closeDialog(); }}>
+    {layouts.map(([key, label, description]) => <Card key={key} interactive selected={key === layout} className="react-layout-card">
+      <RadioGroupItem value={key} label={label} description={description} />
+    </Card>)}
+  </RadioGroup>;
 }
 
 function Appearance({ font }: { font: ReturnType<typeof useWorkspaceFont> }) {
@@ -83,18 +90,30 @@ function Appearance({ font }: { font: ReturnType<typeof useWorkspaceFont> }) {
     <section><h3>Navigation layout</h3><LayoutSettings /></section>
     <BackgroundSettings />
     <section className="react-appearance-controls">
-      <label>Accent color<select value={prefs.color} onChange={event => setPreferences({ color: event.target.value as Preferences['color'] })}>
-        {Object.keys(workspaceColors).map(color => <option key={color} value={color}>{color[0].toUpperCase() + color.slice(1)}</option>)}
-      </select></label>
-      <label>Edge tint · {prefs.intensity}%<input type="range" min="0" max="100" value={prefs.intensity} onChange={event => setPreferences({ intensity: Number(event.target.value) })} /></label>
-      <label>Performance<select value={prefs.performance} onChange={event => setPreferences({ performance: event.target.value as Preferences['performance'] })}>
-        <option value="auto">Auto</option><option value="full">Full</option><option value="lite">Lite</option>
-      </select></label>
-      <label>Answer loader<select value={prefs.loader} onChange={event => setPreferences({ loader: event.target.value as Preferences['loader'] })}>
-        {chatLoaders.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select></label>
-      <label><input type="checkbox" checked={prefs.motion} onChange={event => setPreferences({ motion: event.target.checked })} /> Interface motion</label>
-      <label><input type="checkbox" checked={prefs.focus} onChange={event => setPreferences({ focus: event.target.checked })} /> Focus blackout</label>
+      <div className="react-appearance-field react-appearance-accent">
+        <span className="react-appearance-label">Accent color</span>
+        <ColorSelector value={prefs.color} name="pagelm-accent"
+          onValueChange={value => setPreferences({ color: value as Preferences['color'] })} className="react-accent-picker">
+          <ColorSelectorLabel className="sr-only">Accent color</ColorSelectorLabel>
+          <ColorSelectorList>
+            {Object.entries(workspaceColors).map(([color, rgb]) => <ColorSelectorItem key={color} value={color}
+              color={`rgb(${rgb.join(' ')})`} label={color[0].toUpperCase() + color.slice(1)} />)}
+          </ColorSelectorList>
+        </ColorSelector>
+      </div>
+      <div className="react-appearance-field react-appearance-intensity">
+        <span className="react-appearance-label">Edge tint · {prefs.intensity}%</span>
+        <RangeSlider value={prefs.intensity} min={0} max={100} step={1} showTicks={false} aria-label="Edge tint intensity"
+          formatValueText={value => `${value}%`} onValueChange={value => setPreferences({ intensity: value })} />
+      </div>
+      <Select label="Performance" value={prefs.performance} selectSize="sm"
+        options={[{ value: 'auto', label: 'Auto' }, { value: 'full', label: 'Full' }, { value: 'lite', label: 'Lite' }]}
+        onValueChange={value => setPreferences({ performance: value as Preferences['performance'] })} />
+      <Select label="Answer loader" value={prefs.loader} selectSize="sm"
+        options={chatLoaders.map(([value, label]) => ({ value, label }))}
+        onValueChange={value => setPreferences({ loader: value as Preferences['loader'] })} />
+      <Switch label="Interface motion" checked={prefs.motion} onCheckedChange={motion => setPreferences({ motion })} switchSize="sm" />
+      <Switch label="Focus blackout" checked={prefs.focus} onCheckedChange={focus => setPreferences({ focus })} switchSize="sm" />
     </section>
     <section className="react-font-settings"><h3>Workspace font</h3>
       <p>{font.name ? `${font.name} · ${font.saved ? 'saved locally' : 'this session'}` : 'OPSans if installed; Inter fallback'}</p>
@@ -225,10 +244,10 @@ function MemorySettings() {
   const [busy, setBusy] = useState(false);
   return <div className="react-appearance">
     <p>LongMemory remembers questions from this session so answers can draw on relevant past questions.</p>
-    <label><input type="checkbox" checked={enabled} data-initial-focus onChange={event => {
-      setEnabled(event.target.checked);
-      try { localStorage.setItem('pagelm-access-memory', String(event.target.checked)); } catch {}
-    }} /> Remember questions</label>
+    <Switch label="Remember questions" checked={enabled} data-initial-focus onCheckedChange={checked => {
+      setEnabled(checked);
+      try { localStorage.setItem('pagelm-access-memory', String(checked)); } catch {}
+    }} />
     <button type="button" className="chat-link" disabled={busy} onClick={async () => {
       if (chat.hasPending()) return toast('Wait for your active chat to finish before clearing memory.');
       if (!confirm('Clear all remembered questions for this session?')) return;
@@ -245,7 +264,7 @@ function MemorySettings() {
 
 function SettingsTabs({ name }: { name: DialogName }) {
   const { openDialog } = useWorkspace();
-  return <Tabs value={name} variant="segment" onValueChange={value => openDialog(value as DialogName)} className="pui-settings-tabs">
+  return <Tabs value={name} variant="segment" onValueChange={value => openDialog(value as DialogName)} className="react-settings-tabs pui-settings-tabs" data-workspace-dialog={`workspace-dialog-${name}`}>
     <TabsList>
       {settingsTabs.map(([key, label]) => <TabsTrigger key={key} value={key}>{label}</TabsTrigger>)}
     </TabsList>
@@ -283,6 +302,14 @@ export default function WorkspaceOverlays({ font, renderSettings }: {
     if (dialog === 'tour') try { localStorage.setItem(tourKey, 'done'); } catch {}
   }, [dialog]);
 
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const media = matchMedia('(max-width: 740px)');
+    const sync = () => setNarrow(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
   const settingsActive = dialog !== null && settingsTabs.some(([key]) => key === dialog);
   const body = dialog === null || dialog === 'search' ? null
     : dialog === 'appearance' ? <Appearance font={font} />
@@ -303,24 +330,44 @@ export default function WorkspaceOverlays({ font, renderSettings }: {
         open={dialog === 'search'}
         onOpenChange={open => open ? openDialog('search') : closeDialog()}
       />
-      <MorphingModal
-        viewId={dialog === 'search' ? null : dialog}
-        onClose={closeDialog}
-        placement="center"
-        ariaLabel={dialog && dialog !== 'search' ? titles[dialog] : undefined}
-        className="pui-dialog flex max-h-[min(88dvh,860px)] max-w-[min(760px,calc(100vw-24px))] flex-col rounded-[22px] border-white/10 bg-[#050507]"
-      >
-        <div className="pui-dialog-body">
-          <header className="pui-dialog-head">
-            <h2>{dialog && dialog !== 'search' ? titles[dialog] : ''}</h2>
-            <button type="button" className="pui-icon-btn" aria-label="Close dialog" onClick={closeDialog}>
-              <Icon name="close" size={18} />
-            </button>
-          </header>
-          {settingsActive && dialog && <SettingsTabs name={dialog} />}
-          <div className="pui-dialog-scroll">{body}</div>
-        </div>
-      </MorphingModal>
+      {narrow && dialog !== null && dialog !== 'search' ? (
+        <BottomSheet
+          open
+          onOpenChange={open => { if (!open) closeDialog(); }}
+          snapPoints={[0.9]}
+          className="pui-sheet bg-[#050507]"
+        >
+          <div className="pui-dialog-body" data-workspace-dialog={`workspace-dialog-${dialog}`}>
+            <header className="pui-dialog-head">
+              <h2>{titles[dialog]}</h2>
+              <button type="button" className="pui-icon-btn" aria-label="Close dialog" onClick={closeDialog}>
+                <Icon name="close" size={18} />
+              </button>
+            </header>
+            {settingsActive && <SettingsTabs name={dialog} />}
+            <div className="pui-dialog-scroll">{body}</div>
+          </div>
+        </BottomSheet>
+      ) : (
+        <MorphingModal
+          viewId={dialog === 'search' ? null : dialog}
+          onClose={closeDialog}
+          placement="center"
+          ariaLabel={dialog && dialog !== 'search' ? titles[dialog] : undefined}
+          className="pui-dialog flex max-h-[min(88dvh,860px)] max-w-[min(760px,calc(100vw-24px))] flex-col rounded-[22px] border-white/10 bg-[#050507]"
+        >
+          <div className="pui-dialog-body" data-workspace-dialog={dialog ? `workspace-dialog-${dialog}` : undefined}>
+            <header className="pui-dialog-head">
+              <h2>{dialog && dialog !== 'search' ? titles[dialog] : ''}</h2>
+              <button type="button" className="pui-icon-btn" aria-label="Close dialog" onClick={closeDialog}>
+                <Icon name="close" size={18} />
+              </button>
+            </header>
+            {settingsActive && dialog && <SettingsTabs name={dialog} />}
+            <div className="pui-dialog-scroll">{body}</div>
+          </div>
+        </MorphingModal>
+      )}
       <Toasts />
     </div>
   </MotionConfig>;

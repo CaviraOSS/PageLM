@@ -75,30 +75,32 @@
 }
 
 .choices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  flex-direction: row !important;
   gap: 8px;
 }
 
-.choices button {
+.choiceCard {
   min-width: 0;
-  display: grid;
   align-content: start;
   gap: 5px;
   padding: 7px;
-  border: 1px solid rgb(255 255 255 / .08);
+  border-color: rgb(255 255 255 / .08);
   border-radius: 12px;
-  text-align: start;
-  background: #050507;
-  transition: border-color .16s ease, transform .16s ease, background .16s ease;
+  background: #080808;
 }
 
-.choices button:hover { border-color: rgb(255 255 255 / .18); }
+.choiceCard:hover { border-color: rgb(255 255 255 / .18); }
 
-.choices button[aria-pressed="true"] {
+.choiceCard[data-selected] {
   border-color: rgb(var(--optical-rgb, 87, 131, 255) / .6);
   background: #0a0a0f;
 }
+
+.choices label { gap: 5px; min-width: 0; }
+.choices label > span:last-child > span:first-child { font-size: 13px; font-weight: 600; color: #f5f5f5; }
+.choices label > span:last-child > span:last-child { color: #858585; font-size: 12px; line-height: 1.4; }
 
 .choiceLabel {
   display: flex;
@@ -146,7 +148,7 @@
 .actions button[aria-disabled="true"] { opacity: .65; cursor: wait; }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  :global(.workspace-surface:not(.optical-still, .perf-lite)) .choices button:hover .swatch {
+  :global(.workspace-surface:not(.optical-still, .perf-lite)) .choices:hover .swatch {
     transform: translateY(-1px);
   }
 }

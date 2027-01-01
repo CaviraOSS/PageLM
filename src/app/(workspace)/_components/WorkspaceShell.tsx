@@ -19,6 +19,10 @@ import NativeShellBridge from './NativeShellBridge';
 import { PwaRuntimeController } from './PwaInstallBanner';
 import DitherLayer from './DitherLayer';
 import { platform } from '../../../modules/platform';
+import { StatusPill } from './ui-kit/components/orbui/status-pill';
+import { Spinner } from './ui-kit/components/wensity/spinner';
+import { Alert } from './ui-kit/components/wensity/alert';
+import { Button } from './ui-kit/components/wensity/button';
 
 const asset_url = (path: string) => path + '?v=' + workspace_asset_version;
 
@@ -61,15 +65,15 @@ function WorkspaceChrome({ children }: { children: ReactNode }) {
     layout, layoutName: layouts.find(option => option[0] === layout)?.[1] ?? 'Workspace', route,
     tab: ['learn', 'notebooks', 'library', 'history', 'practice', 'cards', 'quiz', 'notes', 'collab'].includes(route) ? route : 'practice',
     title: route === 'learn' ? current?.title ?? (sessionChat ? 'Session' : 'Home') : (routeLabels as Record<string, string>)[route] ?? 'Studio',
-    onHome: route === 'learn' && !sessionChat, active, contextOpen, sources: sourceCount,
+    onHome: route === 'learn' && !sessionChat, active, contextOpen, sidebarOpen, sources: sourceCount,
     activeNotebookTitle: activeNotebook?.title,
     activeNotebookId: activeNotebook?.id,
     sessions: summaries.map(session => ({ id: session.id, title: session.title, when: new Date(session.at).toLocaleDateString() })),
     go: next => { closeSidebar(); navigate(next); },
     openSession: id => { closeSidebar(); navigate(`learn/${encodeURIComponent(id)}`); },
     action: name => {
-      if (name === 'settings') { setSettingsProvider(undefined); openDialog('appearance'); }
-      else if (name === 'layout' || name === 'search') openDialog(name);
+      if (name === 'settings') { closeSidebar(); setSettingsProvider(undefined); openDialog('appearance'); }
+      else if (name === 'layout' || name === 'search') { closeSidebar(); openDialog(name); }
       else if (name === 'context-toggle') setContextOpen(!contextOpen);
       else if (name === 'sidebar-toggle') {
         if (drawer) setSidebar(sidebarOpen ? '' : `${layout}/${destination}`);
@@ -192,8 +196,10 @@ function WorkspaceChrome({ children }: { children: ReactNode }) {
             )}
             {gated ? <SetupPage onComplete={setupComplete} onNativeComplete={() => setNativeSetup('complete')} /> : status === 'ready' ? <FocusTimerProvider ready={ready} toast={toast}>{children}</FocusTimerProvider> :
               <section className="react-workspace-status" role={status === 'error' ? 'alert' : 'status'}>
-                <p>{status === 'error' ? 'The workspace could not load.' : 'Loading workspace…'}</p>
-                {status === 'error' && <button type="button" className="chat-link" onClick={retry}>Retry</button>}
+                {status === 'error'
+                  ? <Alert variant="error" title="The workspace could not load."
+                      action={<Button type="button" variant="default" size="sm" onClick={retry}>Retry</Button>} />
+                  : <StatusPill size="md" active label="Loading workspace" icon={<Spinner variant="ring" size="sm" tone="neutral" />} />}
               </section>}
           </main>
           {!gated && (

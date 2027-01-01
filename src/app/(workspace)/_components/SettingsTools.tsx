@@ -4,10 +4,14 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { custom_instruction_state, instruction_template } from '../../../modules/llm/instructions';
 import type { usage_summary_data as UsageSummary } from '../../../modules/llm/usage';
 import {
-  jsonPost, settingsButton, settingsHeading, settingsInput, settingsNote, settingsPanel, settingsPrimary,
+  jsonPost, settingsHeading, settingsNote, settingsPanel,
   settingsRequest, settingsRow, settingsStack, SettingsError, SettingsLoading, useSettingsResource,
 } from './ProviderSettings';
 import { useWorkspace } from './WorkspaceProvider';
+import { Button } from './ui-kit/components/wensity/button';
+import { Input } from './ui-kit/components/wensity/input';
+import { Switch } from './ui-kit/components/wensity/switch';
+import { Textarea } from './ui-kit/components/wensity/text-area';
 
 type SettingsSection = 'instructions' | 'usage' | 'cost';
 type Instructions = { settings: custom_instruction_state; templates: instruction_template[] };
@@ -73,24 +77,24 @@ function InstructionsSettings() {
     {resource.data && current && <>
       {!!resource.data.templates.length && <section className={settingsPanel} aria-label="Instruction templates">
         <h3 className={settingsHeading}>Templates</h3>
-        <div className={grid}>{resource.data.templates.map(template => <button className={`${settingsButton} [&:where(*,#tw-sheet-style)]:[flex-direction:column] [&:where(*,#tw-sheet-style)]:[align-items:flex-start]! [&:where(*,#tw-sheet-style)]:[justify-content:flex-start]! [&:where(*,#tw-sheet-style)]:[text-align:left]`} key={template.id} type="button" disabled={busy} aria-pressed={template.text.trim() === current.text.trim()} onClick={() => {
+        <div className={grid}>{resource.data.templates.map(template => <Button className="[&:where(*,#tw-sheet-style)]:[flex-direction:column] [&:where(*,#tw-sheet-style)]:[align-items:flex-start]! [&:where(*,#tw-sheet-style)]:[justify-content:flex-start]! [&:where(*,#tw-sheet-style)]:[height:auto] [&:where(*,#tw-sheet-style)]:[padding-block:10px] [&:where(*,#tw-sheet-style)]:[text-align:left] [&:where(*,#tw-sheet-style)]:[white-space:normal]" variant={template.text.trim() === current.text.trim() ? 'default' : 'outline'} size="sm" key={template.id} type="button" disabled={busy} aria-pressed={template.text.trim() === current.text.trim()} onClick={() => {
           edit({ enabled: true, text: template.text });
           editor.current?.focus({ preventScroll: true });
         }}>
           <strong>{template.title}</strong><span className={settingsNote}>{template.description}</span>
-        </button>)}</div>
+        </Button>)}</div>
       </section>}
       <form className={settingsPanel} onSubmit={event => { event.preventDefault(); void save(current); }}>
         <div className={settingsRow}>
           <h3 className={settingsHeading}>Custom instructions</h3>
-          <label className={settingsRow}><input type="checkbox" checked={current.enabled} disabled={busy} onChange={event => edit({ enabled: event.target.checked, text: current.text })} /> Enabled</label>
+          <Switch label="Enabled" switchSize="sm" checked={current.enabled} disabled={busy} onCheckedChange={enabled => edit({ enabled, text: current.text })} />
         </div>
-        <textarea ref={editor} className={`${settingsInput} [&:where(*,#tw-sheet-style)]:[resize:vertical]`} rows={7} maxLength={maxInstructions} disabled={busy} value={current.text} aria-label="Custom instructions" placeholder="Example: Start each explanation with an everyday example." onChange={event => edit({ enabled: current.enabled, text: event.target.value })} />
+        <Textarea ref={editor} variant="filled" resize="vertical" rows={7} maxLength={maxInstructions} disabled={busy} value={current.text} aria-label="Custom instructions" placeholder="Example: Start each explanation with an everyday example." onChange={event => edit({ enabled: current.enabled, text: event.target.value })} />
         <p className={settingsNote}>{tokens.format(current.text.length)} / {tokens.format(maxInstructions)} characters</p>
         <SettingsError error={error} />
         <div className={settingsRow}>
-          <button type="submit" className={settingsPrimary} disabled={busy}>{busy ? 'Saving…' : 'Save instructions'}</button>
-          <button type="button" className={settingsButton} disabled={busy} onClick={() => void save({ enabled: false, text: '' })}>Clear instructions</button>
+          <Button type="submit" variant="default" size="sm" disabled={busy}>{busy ? 'Saving…' : 'Save instructions'}</Button>
+          <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void save({ enabled: false, text: '' })}>Clear instructions</Button>
         </div>
         {resource.data.settings.updated > 0 && <p className={settingsNote}>Last saved {date(resource.data.settings.updated)}</p>}
       </form>
@@ -145,12 +149,12 @@ function PriceForm({ title, description, rates, target, custom, busy, update }: 
   return <form className={`${settingsStack} [&:where(*,#tw-sheet-style)]:[padding-block:10px] [&:where(*,#tw-sheet-style)]:[border-top:1px_solid_#28282d]`} onSubmit={submit}>
     <div><strong>{title}</strong>{description && <p className={settingsNote}>{description}</p>}</div>
     <div className={grid}>
-      <label className={fieldStyle}>Input (USD)<input className={settingsInput} type="number" name="input_per_million" required min={0} max={10000} step="any" key={`input-${rates.input_per_million}`} defaultValue={rates.input_per_million} disabled={busy} /></label>
-      <label className={fieldStyle}>Output (USD)<input className={settingsInput} type="number" name="output_per_million" required min={0} max={10000} step="any" key={`output-${rates.output_per_million}`} defaultValue={rates.output_per_million} disabled={busy} /></label>
+      <div className={fieldStyle}><Input label="Input (USD)" inputSize="sm" type="number" name="input_per_million" required min={0} max={10000} step="any" key={`input-${rates.input_per_million}`} defaultValue={rates.input_per_million} disabled={busy} /></div>
+      <div className={fieldStyle}><Input label="Output (USD)" inputSize="sm" type="number" name="output_per_million" required min={0} max={10000} step="any" key={`output-${rates.output_per_million}`} defaultValue={rates.output_per_million} disabled={busy} /></div>
     </div>
     <div className={settingsRow}>
-      <button type="submit" className={settingsButton} disabled={busy}>Save rate</button>
-      {custom && <button type="button" className={settingsButton} disabled={busy} onClick={() => update({ ...target, reset: true })}>Reset rate</button>}
+      <Button type="submit" variant="outline" size="sm" disabled={busy}>Save rate</Button>
+      {custom && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => update({ ...target, reset: true })}>Reset rate</Button>}
     </div>
   </form>;
 }
@@ -189,7 +193,7 @@ function UsageSettings({ cost }: { cost: boolean }) {
     {data && <>
       <div className={settingsRow}>
         <span className={settingsNote}>Updated {date(data.generated_at)}</span>
-        <button type="button" className={settingsButton} disabled={busy} onClick={resource.refresh}>Refresh</button>
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={resource.refresh}>Refresh</Button>
       </div>
       {cost ? <>
         <section className={settingsPanel} aria-label="Estimated total">

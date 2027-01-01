@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { setup_providers, discover_setup_models } from '../../../modules/llm/setup';
 import type { list_models, provider_summaries } from '../../../modules/llm/models';
 import type { tts_settings } from '../../../modules/audio/tts_settings';
@@ -8,6 +8,16 @@ import type { audio_catalog, audio_provider_summaries } from '../../../modules/a
 import type { tasks_overview, task_view } from '../../../modules/llm/task-router';
 import { Icon } from './Icon';
 import { useWorkspace } from './WorkspaceProvider';
+import { Card } from './ui-kit/components/motion/card';
+import { Tabs, TabsList, TabsTrigger } from './ui-kit/components/motion/tabs';
+import { Input } from './ui-kit/components/wensity/input';
+import { Switch } from './ui-kit/components/wensity/switch';
+import { Button } from './ui-kit/components/wensity/button';
+import { Alert } from './ui-kit/components/wensity/alert';
+import { Badge } from './ui-kit/components/wensity/badge';
+import { EmptyState } from './ui-kit/components/wensity/empty-state';
+import { Spinner } from './ui-kit/components/wensity/spinner';
+import { StatusPill } from './ui-kit/components/orbui/status-pill';
 
 type TextProvider = ReturnType<typeof setup_providers>[number];
 type SpeechSettings = ReturnType<typeof tts_settings>;
@@ -87,19 +97,16 @@ export function useSettingsResource<T>(url: string | null, fallback: string, ref
 }
 
 export function SettingsLoading({ children }: { children: ReactNode }) {
-  return <div className={`inline-loading ${settingsRow} ${settingsNote}`} role="status">
-    <span aria-hidden="true" className="pixel-loader [&:where(*,#tw-sheet-style)]:[display:inline-grid] [&:where(*,#tw-sheet-style)]:[grid-template-columns:repeat(5,3px)] [&:where(*,#tw-sheet-style)]:[gap:3px] [&:where(*,#tw-sheet-style)]:[--pixel-base:#4a4a4e] [&:where(*,#tw-sheet-style)]:[--pixel-peak:#eee] [&:where(*,#tw-sheet-style)_i]:[width:3px] [&:where(*,#tw-sheet-style)_i]:[height:3px] [&:where(*,#tw-sheet-style)_i]:[background:var(--pixel-base)] [&:where(*,#tw-sheet-style)_i]:[animation:pixel-loader_1.5s_linear_infinite] [&:where(*,#tw-sheet-style)_i]:[animation-delay:calc(var(--i)*.05s)] [@media(prefers-reduced-motion:reduce)]:[&:where(*,#tw-sheet-style)_i]:[animation:none]">
-      {Array.from({ length: 15 }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties} />)}
-    </span>
-    {children}
+  const label = typeof children === 'string' ? children : 'Loading';
+  return <div className={`inline-loading pixel-loader ${settingsRow}`} role="status">
+    <StatusPill size="sm" active label={label} className="pui-settings-loading"
+      icon={<Spinner size="sm" variant="ring" tone="neutral" />} />
   </div>;
 }
 
 export function SettingsError({ error, retry }: { error?: string; retry?: () => void }) {
-  return error ? <div className={settingsRow}>
-    <p className={errorStyle} role="alert">{error}</p>
-    {retry && <button type="button" className={settingsButton} onClick={retry}>Retry</button>}
-  </div> : null;
+  return error ? <Alert variant="error" density="compact" title={<span className={errorStyle}>{error}</span>}
+    action={retry ? <Button type="button" variant="outline" size="sm" onClick={retry}>Retry</Button> : undefined} /> : null;
 }
 
 function ProviderBadge({ provider }: { provider: ProviderMark }) {
@@ -114,10 +121,9 @@ function ProviderBadge({ provider }: { provider: ProviderMark }) {
 }
 
 function SearchField({ label, value, change, initialFocus }: { label: string; value: string; change: (value: string) => void; initialFocus?: boolean }) {
-  return <label className={`setup-provider-search ${settingsRow}`}>
-    <Icon name="search" size={15} />
-    <input className={`setup-provider-filter ${settingsInput} [&:where(*,#tw-sheet-style)]:[flex:1]`} type="search" aria-label={label} placeholder={label} autoComplete="off" value={value} onChange={event => change(event.target.value)} data-initial-focus={initialFocus || undefined} />
-  </label>;
+  return <Input className="setup-provider-search" inputClassName="setup-provider-filter" inputSize="sm" type="search"
+    aria-label={label} placeholder={label} autoComplete="off" value={value} onChange={event => change(event.target.value)}
+    leftIcon={<Icon name="search" size={15} />} data-initial-focus={initialFocus || undefined} />;
 }
 
 function ProviderChoices({ providers, selected, select, catalogId }: {
@@ -133,17 +139,23 @@ function ProviderChoices({ providers, selected, select, catalogId }: {
     </div>
     <SearchField label="Search providers" value={search} change={setSearch} />
     <div className={`setup-provider-grid ${settingsGrid} ${scrollList}`} role="radiogroup" aria-label="Providers">
-      {visible.map(provider => <label key={provider.id} className="setup-provider [&:where(*,#tw-sheet-style)]:[display:flex] [&:where(*,#tw-sheet-style)]:[position:relative] [&:where(*,#tw-sheet-style)]:[align-items:center] [&:where(*,#tw-sheet-style)]:[gap:8px] [&:where(*,#tw-sheet-style)]:[min-width:0] [&:where(*,#tw-sheet-style)]:[padding:8px] [&:where(*,#tw-sheet-style)]:[border:1px_solid_#2d2d33] [&:where(*,#tw-sheet-style)]:[border-radius:10px] [&:where(*,#tw-sheet-style)]:[cursor:pointer] [&:where(*,#tw-sheet-style):has(:checked)]:[background:#212537] [&:where(*,#tw-sheet-style):has(:checked)]:[border-color:#64749d] [&:where(*,#tw-sheet-style):focus-within]:[outline:2px_solid_#a9c2ff]">
-        <input type="radio" className="[&:where(*,#tw-sheet-style)]:[position:absolute] [&:where(*,#tw-sheet-style)]:[width:1px] [&:where(*,#tw-sheet-style)]:[height:1px] [&:where(*,#tw-sheet-style)]:[opacity:0]" name={name} checked={provider.id === selected} onChange={() => select(provider.id)} />
-        <ProviderBadge provider={provider} />
-        <span className="[&:where(*,#tw-sheet-style)]:[flex:1] [&:where(*,#tw-sheet-style)]:[min-width:0]">
-          <strong>{provider.label}</strong><br />
-          <span className={settingsNote}>{provider.description}{provider.configured ? ' · Ready' : ' · Needs setup'}</span>
-        </span>
-        {provider.id === selected && <span className="setup-provider-check"><Icon name="check" size={14} /></span>}
-      </label>)}
+      {visible.map(provider => <Card key={provider.id} interactive selected={provider.id === selected}
+        className="setup-provider-card [&:where(*,#tw-sheet-style)]:[padding:0] [&:where(*,#tw-sheet-style)]:[gap:0]">
+        <label className="setup-provider [&:where(*,#tw-sheet-style)]:[display:flex] [&:where(*,#tw-sheet-style)]:[position:relative] [&:where(*,#tw-sheet-style)]:[align-items:center] [&:where(*,#tw-sheet-style)]:[gap:8px] [&:where(*,#tw-sheet-style)]:[min-width:0] [&:where(*,#tw-sheet-style)]:[padding:8px] [&:where(*,#tw-sheet-style)]:[cursor:pointer]">
+          <input type="radio" className="[&:where(*,#tw-sheet-style)]:[position:absolute] [&:where(*,#tw-sheet-style)]:[width:1px] [&:where(*,#tw-sheet-style)]:[height:1px] [&:where(*,#tw-sheet-style)]:[opacity:0]" name={name} checked={provider.id === selected} onChange={() => select(provider.id)} />
+          <ProviderBadge provider={provider} />
+          <span className="[&:where(*,#tw-sheet-style)]:[flex:1] [&:where(*,#tw-sheet-style)]:[min-width:0]">
+            <strong>{provider.label}</strong><br />
+            <span className={settingsNote}>{provider.description}</span>
+          </span>
+          <Badge variant={provider.configured ? 'success' : 'neutral'} size="sm" radius="pill">
+            {provider.configured ? 'Ready' : 'Needs setup'}
+          </Badge>
+          {provider.id === selected && <span className="setup-provider-check"><Icon name="check" size={14} /></span>}
+        </label>
+      </Card>)}
     </div>
-    {!visible.length && <p className={settingsNote}>No providers match your search.</p>}
+    {!visible.length && <EmptyState title="No providers match your search." description="Try a different provider name or clear the search." className="setup-empty-state" />}
   </section>;
 }
 
@@ -206,29 +218,39 @@ function SwitchModelList({ provider, onSelect, filter = '', manage = false, enab
   return <section className={manage ? settingsPanel : settingsStack} aria-label="Available models">
     {manage && <div className={settingsRow}>
       <h3 className={settingsHeading}>Available models</h3>
-      <button type="button" className={settingsButton} disabled={!enabled || busy || resource.loading} onClick={resource.refresh}>Refresh models</button>
+      <Button type="button" variant="outline" size="sm" disabled={!enabled || busy || resource.loading} onClick={resource.refresh}>Refresh models</Button>
     </div>}
     {resource.loading && <SettingsLoading>Fetching models…</SettingsLoading>}
     <SettingsError error={resource.error} retry={resource.refresh} />
     <SettingsError error={error} />
     {data?.remoteError && <p className={settingsNote} role="status">Live discovery is unavailable. Showing configured models.</p>}
-    {!enabled ? <p className={settingsNote}>Connect this provider to see its models.</p>
-      : !resource.loading && !resource.error && rows.length === 0 ? <p className={settingsNote}>{filter ? 'No models match your search.' : 'No models available.'}</p> : null}
+    {!enabled ? <EmptyState title="Connect this provider to see its models." className="setup-empty-state" />
+      : !resource.loading && !resource.error && rows.length === 0 ? <EmptyState
+        title={filter ? 'No models match your search.' : 'No models available.'}
+        description={filter ? 'Try another name or clear the filter.' : 'Refresh the list or add a model ID manually.'}
+        className="setup-empty-state" /> : null}
     {rows.length > 0 && <div className={`setup-model-list ${settingsStack} ${scrollList}`}>
       {rows.map(item => {
         const active = audio ? (item.mode === 'tts' ? data.activeTts : data.activeStt) === item.id : data?.activeModel === item.id && data.activeProvider;
-        return <div className={settingsRow} key={item.id}>
-          <button type="button" className={`${settingsButton} [&:where(*,#tw-sheet-style)]:[flex:1] [&:where(*,#tw-sheet-style)]:[justify-content:space-between] [&:where(*,#tw-sheet-style)]:[overflow-wrap:anywhere]`} disabled={busy} aria-pressed={active} onClick={() => { if (!active) void change('select', item.id); else onSelect?.(); }}>
+        return <div className={`${settingsRow} setup-model-row`} key={item.id}>
+          <Button type="button" variant={active ? 'default' : 'outline'} size="sm" disabled={busy} aria-pressed={active}
+            className="setup-model-pick [&:where(*,#tw-sheet-style)]:[flex:1] [&:where(*,#tw-sheet-style)]:[justify-content:space-between] [&:where(*,#tw-sheet-style)]:[overflow-wrap:anywhere]"
+            onClick={() => { if (!active) void change('select', item.id); else onSelect?.(); }}>
             <span>{item.name || item.id}{item.name && item.name !== item.id && <small className={settingsNote}> · {item.id}</small>}</span>
-            <span className={settingsNote}>{audio ? (item.mode === 'tts' ? 'Podcast' : 'Transcription') : item.source}{active ? ' · Active' : ''}</span>
-          </button>
-          {manage && !audio && item.source === 'manual' && <button type="button" className={settingsButton} disabled={busy} aria-label={`Remove ${item.id}`} onClick={() => void change('remove', item.id)}>Remove</button>}
+            <Badge variant={active ? 'success' : 'neutral'} size="sm" radius="pill">
+              {audio ? (item.mode === 'tts' ? 'Podcast' : 'Transcription') : item.source}{active ? ' · Active' : ''}
+            </Badge>
+          </Button>
+          {manage && !audio && item.source === 'manual' && <Button type="button" variant="ghost" size="sm" disabled={busy} aria-label={`Remove ${item.id}`} onClick={() => void change('remove', item.id)}>Remove</Button>}
         </div>;
       })}
     </div>}
-    {manage && enabled && provider !== 'elevenlabs' && provider !== 'gradium' && <form className={settingsRow} onSubmit={event => { event.preventDefault(); void change('add', manual); }}>
-      <input type="text" name="model" aria-label="Manual model ID" placeholder="Enter a model ID" required maxLength={200} className={`${settingsInput} [&:where(*,#tw-sheet-style)]:[flex:1]`} disabled={busy} value={manual} onChange={event => setManual(event.target.value)} />
-      <button className={settingsButton} disabled={busy || !manual.trim()} type="submit">Add model</button>
+    {manage && enabled && provider !== 'elevenlabs' && provider !== 'gradium' && <form className={`${settingsRow} setup-manual-model`} onSubmit={event => { event.preventDefault(); void change('add', manual); }}>
+      <div className="[&:where(*,#tw-sheet-style)]:[flex:1] [&:where(*,#tw-sheet-style)]:[min-width:0]">
+        <Input type="text" name="model" aria-label="Manual model ID" placeholder="Manual model ID" required maxLength={200}
+          inputSize="sm" disabled={busy} value={manual} onChange={event => setManual(event.target.value)} />
+      </div>
+      <Button variant="outline" size="sm" disabled={busy || !manual.trim()} type="submit">Add model</Button>
     </form>}
   </section>;
 }
@@ -287,12 +309,10 @@ function SpeechConnection({ provider, active, transcription, onSaved }: {
     const options = /VOICE_[AB]$/.test(field.key) ? catalog?.voices : field.key === 'ELEVEN_TTS_MODEL' || field.key === 'ELEVEN_STT_MODEL'
       ? catalog?.models.filter(item => item.mode === (field.key === 'ELEVEN_TTS_MODEL' ? 'tts' : 'stt')) : undefined;
     const list = options?.length ? `${prefix}-${field.key}` : undefined;
-    return <label key={field.key} className={settingsField}>
-      {field.label}
-      <input className={settingsInput} name={field.key} type={field.secret ? 'password' : 'text'} autoComplete={field.secret ? 'new-password' : 'off'} maxLength={field.max ?? 1000} list={list} defaultValue={field.secret ? '' : provider.values[field.key] ?? ''} placeholder={field.secret && provider.values[`${field.key}Set`] ? 'Saved — leave blank to keep' : field.placeholder} onChange={field.secret ? () => setCatalog(undefined) : undefined} />
+    return <div key={field.key} className={settingsField}>
+      <Input label={field.label} inputSize="sm" name={field.key} type={field.secret ? 'password' : 'text'} autoComplete={field.secret ? 'new-password' : 'off'} maxLength={field.max ?? 1000} list={list} defaultValue={field.secret ? '' : provider.values[field.key] ?? ''} placeholder={field.secret && provider.values[`${field.key}Set`] ? 'Saved — leave blank to keep' : field.placeholder} hint={field.hint} disabled={!!busy} onChange={field.secret ? () => setCatalog(undefined) : undefined} />
       {list && <datalist id={list}>{options?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</datalist>}
-      {field.hint && <span className={settingsNote}>{field.hint}</span>}
-    </label>;
+    </div>;
   }
 
   return <form ref={form} className={settingsPanel} autoComplete="off" onSubmit={event => { event.preventDefault(); void submit(false); }}>
@@ -303,11 +323,11 @@ function SpeechConnection({ provider, active, transcription, onSaved }: {
         <summary>Advanced options</summary>
         <div className={`setup-field-grid ${fieldGrid}`}>{provider.fields.filter(field => isAdvanced(field.key)).map(renderField)}</div>
       </details>}
-      <label className={settingsRow}><input type="checkbox" name="activate" defaultChecked={active === provider.id} /> Set as podcast provider on save</label>
-      {dual && <label className={settingsRow}><input type="checkbox" name="transcription" defaultChecked={transcription === (provider.id === 'eleven' ? 'elevenlabs' : provider.id)} /> Set as transcription provider on save</label>}
+      <Switch name="activate" switchSize="sm" defaultChecked={active === provider.id} disabled={!!busy} label="Set as podcast provider on save" />
+      {dual && <Switch name="transcription" switchSize="sm" disabled={!!busy} defaultChecked={transcription === (provider.id === 'eleven' ? 'elevenlabs' : provider.id)} label="Set as transcription provider on save" />}
       <div className={settingsRow}>
-        {dual && <button type="button" className={settingsButton} onClick={() => void submit(true)}>Fetch models and voices</button>}
-        <button type="submit" className={settingsPrimary}>Save connection</button>
+        {dual && <Button type="button" variant="outline" size="sm" disabled={!!busy} onClick={() => void submit(true)}>Fetch models and voices</Button>}
+        <Button type="submit" variant="default" size="sm" disabled={!!busy}>Save connection</Button>
       </div>
     </fieldset>
     {busy && <SettingsLoading>{busy === 'saving' ? 'Saving connection…' : 'Fetching models and voices…'}</SettingsLoading>}
@@ -348,7 +368,7 @@ function TaskModels() {
   return <section className={settingsPanel} aria-label="Task models">
     <div className={settingsRow}>
       <h3 className={settingsHeading}>Task models</h3>
-      <button type="button" className={settingsButton} disabled={resource.loading || busy} onClick={resource.refresh}>Refresh recommendations</button>
+      <Button type="button" variant="outline" size="sm" disabled={resource.loading || busy} onClick={resource.refresh}>Refresh recommendations</Button>
     </div>
     <p className={settingsNote}>Auto chooses a connected model for each study task and falls back if it fails. Chat uses the model selected in the composer.</p>
     {resource.loading && <SettingsLoading>Finding suitable models…</SettingsLoading>}
@@ -365,17 +385,18 @@ function TaskModels() {
             <p className={settingsNote}>{task.preference ? 'Preferred' : 'Auto'} · {model ? `${model.providerLabel} / ${model.model}` : 'No compatible model'}</p>
             {model && <p className={settingsNote}>{model.reason}{model.coolingDown ? ' · Cooling down after recent failures' : ''}</p>}
           </div>
-          <button type="button" className={settingsButton} aria-expanded={open} aria-label={`Change ${task.label} model`} disabled={busy || resource.loading} onClick={() => { setEditing(open ? '' : task.id); setFilter(''); }}>Change</button>
+          <Button type="button" variant="outline" size="sm" aria-expanded={open} aria-label={`Change ${task.label} model`} disabled={busy || resource.loading} onClick={() => { setEditing(open ? '' : task.id); setFilter(''); }}>Change</Button>
         </div>
         {open && <div className={settingsStack}>
           <SearchField label={`Search ${task.label} models`} value={filter} change={setFilter} />
-          <button type="button" className={settingsButton} disabled={busy || resource.loading} aria-pressed={!task.preference} onClick={() => void choose(task)}>Auto (recommended)</button>
+          <Button type="button" variant={!task.preference ? 'default' : 'outline'} size="sm" disabled={busy || resource.loading} aria-pressed={!task.preference} onClick={() => void choose(task)}>Auto (recommended)</Button>
           <div className={`${settingsStack} ${scrollList}`}>
-            {task.choices.flatMap(group => group.models.filter(item => `${group.label} ${item.model} ${item.reason}`.toLowerCase().includes(query)).map(item => (
-              <button key={`${group.provider}/${item.model}`} className={settingsButton} type="button" disabled={busy || resource.loading} aria-pressed={task.preference?.provider === item.provider && task.preference?.model === item.model} onClick={() => void choose(task, { provider: item.provider, model: item.model })}>
+            {task.choices.flatMap(group => group.models.filter(item => `${group.label} ${item.model} ${item.reason}`.toLowerCase().includes(query)).map(item => {
+              const picked = task.preference?.provider === item.provider && task.preference?.model === item.model;
+              return <Button key={`${group.provider}/${item.model}`} variant={picked ? 'default' : 'outline'} size="sm" type="button" disabled={busy || resource.loading} aria-pressed={picked} onClick={() => void choose(task, { provider: item.provider, model: item.model })}>
                 {group.label} · {item.model}{item.recommended ? ' · Recommended' : ''}
-              </button>
-            )))}
+              </Button>;
+            }))}
           </div>
         </div>}
       </div>;
@@ -413,10 +434,15 @@ export function ProviderSettings({ initialProvider, onComplete, setup = false, c
     <SettingsError error={providers.error} retry={providers.refresh} />
     <SettingsError error={speech.error} retry={speech.refresh} />
     <SettingsError error={summary.error} retry={summary.refresh} />
-    {options.length ? <ProviderChoices catalogId={catalogId} providers={options} selected={entry?.id ?? ''} select={id => { setSelected(id); setMode('text'); }} /> : setup && onComplete ? <div><button type="button" className={settingsButton} onClick={onComplete}>Skip for now</button></div> : null}
-    {entry?.audio && entry.text && <div className={`settings-provider-modes ${settingsRow}`} role="group" aria-label="Provider capabilities">
-      <button type="button" className={settingsButton} aria-pressed={!showAudio} onClick={() => setMode('text')}>Chat &amp; models</button>
-      <button type="button" className={settingsButton} aria-pressed={showAudio} onClick={() => setMode('audio')}>Podcast audio</button>
+    {options.length ? <ProviderChoices catalogId={catalogId} providers={options} selected={entry?.id ?? ''} select={id => { setSelected(id); setMode('text'); }} /> : setup && onComplete ? <div><Button type="button" variant="ghost" size="sm" onClick={onComplete}>Skip for now</Button></div> : null}
+    {entry?.audio && entry.text && <div className="settings-provider-modes" role="group" aria-label="Provider capabilities">
+      <Tabs value={showAudio ? 'audio' : 'text'} variant="segment" className="react-settings-tabs"
+        onValueChange={value => setMode(value === 'audio' ? 'audio' : 'text')}>
+        <TabsList>
+          <TabsTrigger value="text">Chat &amp; models</TabsTrigger>
+          <TabsTrigger value="audio">Podcast audio</TabsTrigger>
+        </TabsList>
+      </Tabs>
     </div>}
     {showAudio && entry.audio && speech.data ? <>
       <SpeechConnection key={entry.id} provider={entry.audio} active={speech.data.active} transcription={speech.data.transcription} onSaved={data => {
@@ -451,17 +477,19 @@ export function ModelPicker({ onSelect, onManage }: { onSelect?: () => void; onM
       const expanded = open === provider.id;
       const providerMatches = `${provider.label} ${provider.id}`.toLowerCase().includes(query);
       return <section className={settingsStack} key={provider.id}>
-        <button type="button" className={`${settingsButton} [&:where(*,#tw-sheet-style)]:[justify-content:flex-start]`} aria-expanded={expanded} onClick={() => setSelected(expanded ? '' : provider.id)}>
+        <Button type="button" variant={expanded ? 'default' : 'outline'} size="sm" className="[&:where(*,#tw-sheet-style)]:[justify-content:flex-start] [&:where(*,#tw-sheet-style)]:[min-height:44px]" aria-expanded={expanded} onClick={() => setSelected(expanded ? '' : provider.id)}>
           <ProviderBadge provider={provider} /><strong>{provider.label}</strong>
-          <span className={settingsNote}>{provider.selected ? `Active · ${resource.data?.activeModel ?? 'Default'}` : provider.configured ? 'Ready' : 'Needs setup'}</span>
-        </button>
+          <Badge variant={provider.selected ? 'success' : provider.configured ? 'neutral' : 'warning'} size="sm" radius="pill">
+            {provider.selected ? `Active · ${resource.data?.activeModel ?? 'Default'}` : provider.configured ? 'Ready' : 'Needs setup'}
+          </Badge>
+        </Button>
         {expanded && (provider.configured
           ? <SwitchModelList key={provider.id} provider={provider.id} filter={providerMatches ? '' : filter} onSelect={onSelect ?? closeDialog} />
-          : <div className={settingsRow}><p className={settingsNote}>Connect this provider to use its models.</p><button type="button" className={settingsButton} onClick={() => manage(provider.id)}>Connect in Settings</button></div>)}
+          : <div className={settingsRow}><p className={settingsNote}>Connect this provider to use its models.</p><Button type="button" variant="outline" size="sm" onClick={() => manage(provider.id)}>Connect in Settings</Button></div>)}
       </section>;
     })}
-    {!visible.length && !resource.loading && !resource.error && <p className={settingsNote}>No providers match your search.</p>}
-    <div><button type="button" className={settingsButton} onClick={() => manage(open)}>Manage providers</button></div>
+    {!visible.length && !resource.loading && !resource.error && <EmptyState title="No providers match your search." description="Try a different provider name or clear the search." className="setup-empty-state" />}
+    <div><Button type="button" variant="outline" size="sm" onClick={() => manage(open)}>Manage providers</Button></div>
   </div>;
 }
 
@@ -522,33 +550,30 @@ function ConnectionForm({ provider, activeModel, setup, onSaved, onComplete }: {
     </div>
     <fieldset className={`${settingsStack} [&:where(*,#tw-sheet-style)]:[padding:0] [&:where(*,#tw-sheet-style)]:[margin:0] [&:where(*,#tw-sheet-style)]:[border:0]`} disabled={!!busy}>
       <div className={`setup-field-grid ${fieldGrid}`}>
-        {provider.apiKeyEnv && <label className={settingsField}>
-          API key
-          <input ref={secret} className={settingsInput} type="password" name="apiKey" autoComplete="new-password" required={provider.keyRequired && !provider.configured} maxLength={2000} placeholder={provider.configured ? 'Saved — leave blank to keep' : `Enter ${provider.apiKeyEnv}`} onChange={() => setCatalog(undefined)} />
-        </label>}
-        {provider.baseUrlEnv && <label className={settingsField}>
-          Base URL
-          <input className={settingsInput} name="baseUrl" type="url" defaultValue={provider.baseUrl} placeholder="Use provider default" onChange={() => setCatalog(undefined)} />
-          <span className={settingsNote}>Leave blank to use the provider’s default endpoint.</span>
-        </label>}
+        {provider.apiKeyEnv && <div className={settingsField}>
+          <Input ref={secret} label="API key" inputSize="sm" type="password" name="apiKey" autoComplete="new-password" required={provider.keyRequired && !provider.configured} maxLength={2000} placeholder={provider.configured ? 'Saved — leave blank to keep' : `Enter ${provider.apiKeyEnv}`} disabled={!!busy} onChange={() => setCatalog(undefined)} />
+        </div>}
+        {provider.baseUrlEnv && <div className={settingsField}>
+          <Input label="Base URL" inputSize="sm" name="baseUrl" type="url" defaultValue={provider.baseUrl} placeholder="Use provider default" hint="Leave blank to use the provider’s default endpoint." disabled={!!busy} onChange={() => setCatalog(undefined)} />
+        </div>}
       </div>
       <div className={settingsGrid}>
-        <label className={settingsField}>
-          Model ID
-          <input className={settingsInput} name="model" required maxLength={200} value={selectedModel} onChange={event => setModel(event.target.value)} placeholder="Enter a model ID" />
-        </label>
-        <button type="button" className={`${settingsButton} [&:where(*,#tw-sheet-style)]:[align-self:end] [&:where(*,#tw-sheet-style)]:[justify-self:start]`} onClick={() => void submit(true)}>Fetch models</button>
+        <div className={settingsField}>
+          <Input label="Model ID" inputSize="sm" name="model" required maxLength={200} value={selectedModel} disabled={!!busy} onChange={event => setModel(event.target.value)} placeholder="Enter a model ID" />
+        </div>
+        <Button type="button" variant="outline" size="sm" disabled={!!busy} className="[&:where(*,#tw-sheet-style)]:[align-self:end] [&:where(*,#tw-sheet-style)]:[justify-self:start]" onClick={() => void submit(true)}>Fetch models</Button>
       </div>
       {catalog?.models.length ? <div className={`setup-model-list ${settingsStack} ${scrollList}`} aria-label="Discovered models">
-        {catalog.models.map(item => <button type="button" key={item.id} className={settingsButton} aria-pressed={item.id === selectedModel} onClick={() => setModel(item.id)}>
-          <span>{item.name || item.id}</span><span className={settingsNote}>{item.name && item.name !== item.id ? `${item.id} · ` : ''}{item.source}</span>
-          {item.id === selectedModel && <Icon name="check" size={15} />}
-        </button>)}
+        {catalog.models.map(item => <Button type="button" key={item.id} variant={item.id === selectedModel ? 'default' : 'outline'} size="sm" aria-pressed={item.id === selectedModel} disabled={!!busy}
+          className="setup-discovered-model [&:where(*,#tw-sheet-style)]:[justify-content:space-between] [&:where(*,#tw-sheet-style)]:[overflow-wrap:anywhere]" onClick={() => setModel(item.id)}>
+          <span>{item.name || item.id}</span>
+          <Badge variant={item.id === selectedModel ? 'success' : 'neutral'} size="sm" radius="pill">{item.name && item.name !== item.id ? `${item.id} · ` : ''}{item.source}</Badge>
+        </Button>)}
       </div> : null}
       {catalog?.remoteError ? <p className={settingsNote} role="status">Could not fetch the live list. You can still enter a model ID manually.</p> : catalog && !catalog.models.length ? <p className={settingsNote} role="status">No models were returned. Enter a model ID manually.</p> : null}
       <div className={settingsRow}>
-        <button type="submit" className={settingsPrimary}>{setup ? 'Save and continue' : 'Save connection'}</button>
-        {onComplete && <button type="button" className={settingsButton} onClick={onComplete}>Skip for now</button>}
+        <Button type="submit" variant="default" size="sm" disabled={!!busy}>{setup ? 'Save and continue' : 'Save connection'}</Button>
+        {onComplete && <Button type="button" variant="ghost" size="sm" onClick={onComplete}>Skip for now</Button>}
       </div>
     </fieldset>
     {busy && <SettingsLoading>{busy === 'saving' ? 'Saving connection…' : 'Fetching models…'}</SettingsLoading>}
