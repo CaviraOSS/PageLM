@@ -1,10 +1,46 @@
 import type { CitationItem } from '../../_components/workspace-api.ts';
 import type { ChatFormatArtifactKind } from '../../../../modules/workspace/contracts.ts';
+import type { ClaimVerificationReport } from '../../../../modules/ai/claim-verifier.ts';
+import type { DeepResearchTrace } from '../../../../modules/ai/deep-research.ts';
+import type { ChainedToolResult } from '../../../../modules/ai/tool-chaining.ts';
+
+export type ChatExtendedArtifactKind = ChatFormatArtifactKind | 'widget';
 
 export type ChatArtifactReference = {
-  kind: ChatFormatArtifactKind;
+  kind: ChatExtendedArtifactKind;
   id?: string;
   ephemeralChatId?: string;
+};
+
+export type ChatTutorBadge = {
+  id: string;
+  name: string;
+  subject: string;
+  monogram: string;
+};
+
+export type ChatComparisonCandidateView = {
+  candidateId: string;
+  provider: string;
+  providerLabel: string;
+  model: string;
+  content: string;
+  citations: CitationItem[];
+  verification?: ClaimVerificationReport;
+  durationMs: number;
+  error?: string;
+};
+
+export type ChatModelComparisonView = {
+  selectedCandidateId: string;
+  candidates: ChatComparisonCandidateView[];
+};
+
+export type LiveResearchStep = {
+  step: string;
+  label: string;
+  detail: string;
+  subQuestions?: Array<{ id: string; question: string; status?: string }>;
 };
 
 export type ChatMessage = {
@@ -13,6 +49,11 @@ export type ChatMessage = {
   content: string;
   citations?: CitationItem[];
   artifact?: ChatArtifactReference;
+  verification?: ClaimVerificationReport;
+  researchTrace?: DeepResearchTrace;
+  comparison?: ChatModelComparisonView;
+  tutor?: ChatTutorBadge;
+  toolChain?: ChainedToolResult;
 };
 
 export type ChatEvent = {
@@ -26,6 +67,15 @@ export type ChatEvent = {
   reset?: boolean;
   citations?: CitationItem[];
   artifact?: unknown;
+  verification?: ClaimVerificationReport;
+  researchTrace?: DeepResearchTrace;
+  comparison?: ChatModelComparisonView;
+  tutor?: ChatTutorBadge;
+  toolChain?: ChainedToolResult;
+  step?: string;
+  label?: string;
+  detail?: string;
+  subQuestions?: Array<{ id: string; question: string; status?: string }>;
 };
 
 export type ChatTurn = {
@@ -35,13 +85,14 @@ export type ChatTurn = {
   error: string;
   received: boolean;
   pending: boolean;
+  liveResearchSteps?: LiveResearchStep[];
 };
 
 export const chatIdPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
 export function chatArtifactRef(value: unknown): ChatArtifactReference | undefined {
   if (!value || typeof value !== 'object' || !('kind' in value)) return;
-  if (value.kind !== 'chart' && value.kind !== 'table' && value.kind !== 'diagram') return;
+  if (value.kind !== 'chart' && value.kind !== 'table' && value.kind !== 'diagram' && value.kind !== 'widget') return;
   const id = 'id' in value && typeof value.id === 'string' && chatIdPattern.test(value.id) ? value.id : undefined;
   const ephemeralChatId = 'ephemeralChatId' in value && typeof value.ephemeralChatId === 'string' && chatIdPattern.test(value.ephemeralChatId)
     ? value.ephemeralChatId
@@ -79,9 +130,31 @@ function chatError({ error, code }: ChatEvent) {
 export function applyChatEvent(state: ChatTurn, item: ChatEvent): ChatTurn {
   switch (item.type) {
     case 'phase': {
-      const phase = item.value === 'researching' ? 'Searching the web…' : item.value === 'upload_start'
-        ? 'Reading your files…' : item.value === 'generating' || item.value === 'upload_done' ? 'Generating answer…' : '';
-      return phase && !state.partial && !state.received ? { ...state, phase } : state;
+      const knownPhase = item.value === 'researching'
+        ? 'Searching the web…'
+        : item.value === 'upload_start'
+          ? 'Reading your files…'
+          : item.value === 'generating' || item.value === 'upload_done'
+            ? 'Generating answer…'
+            : typeof item.value === 'string' && item.value.length <= 120
+              ? item.value
+              : '';
+      return knownPhase && !state.partial && !state.received ? { ...state, phase: knownPhase } : state;
+    }
+    case 'research_step': {
+      if (state.received || typeof item.step !== 'string' || typeof item.label !== 'string') return state;
+      const existing = state.liveResearchSteps ?? [];
+      const nextStep: LiveResearchStep = {
+        step: item.step,
+        label: item.label,
+        detail: typeof item.detail === 'string' ? item.detail : '',
+        ...(Array.isArray(item.subQuestions) ? { subQuestions: item.subQuestions } : {}),
+      };
+      const idx = existing.findIndex((s) => s.step === nextStep.step);
+      const liveResearchSteps = idx >= 0
+        ? existing.map((s, i) => (i === idx ? nextStep : s))
+        : [...existing, nextStep];
+      return { ...state, phase: item.label, liveResearchSteps };
     }
     case 'user': {
       if (!Number.isSafeInteger(item.seq) || typeof item.text !== 'string'
@@ -104,18 +177,33 @@ export function applyChatEvent(state: ChatTurn, item: ChatEvent): ChatTurn {
       const artifact = chatArtifactRef(item.artifact);
       const duplicate = seq !== undefined ? state.messages.some(message => message.seq === seq)
         : last?.role === 'assistant' && last.content === item.answer;
-      const messages: ChatMessage[] = duplicate
-        ? state.messages
-        : [...state.messages, {
-          role: 'assistant', content: item.answer, ...(seq === undefined ? {} : { seq }),
-          ...(Array.isArray(item.citations) ? { citations: item.citations } : {}), ...(artifact ? { artifact } : {}),
-        }];
-      return { ...state, messages, partial: '', phase: '', received: true };
+      const nextMsg: ChatMessage = {
+        role: 'assistant',
+        content: item.answer,
+        ...(seq === undefined ? {} : { seq }),
+        ...(Array.isArray(item.citations) ? { citations: item.citations } : {}),
+        ...(artifact ? { artifact } : {}),
+        ...(item.verification ? { verification: item.verification } : {}),
+        ...(item.researchTrace ? { researchTrace: item.researchTrace } : {}),
+        ...(item.comparison ? { comparison: item.comparison } : {}),
+        ...(item.tutor ? { tutor: item.tutor } : {}),
+        ...(item.toolChain ? { toolChain: item.toolChain } : {}),
+      };
+      const messages: ChatMessage[] = duplicate ? state.messages : [...state.messages, nextMsg];
+      const cleanedState = { ...state };
+      if ('liveResearchSteps' in cleanedState) delete cleanedState.liveResearchSteps;
+      return { ...cleanedState, messages, partial: '', phase: '', received: true };
     }
-    case 'error':
-      return { ...state, error: chatError(item), partial: '', phase: '', pending: false };
-    case 'done':
-      return { ...state, phase: '', pending: false };
+    case 'error': {
+      const cleanedState = { ...state };
+      if ('liveResearchSteps' in cleanedState) delete cleanedState.liveResearchSteps;
+      return { ...cleanedState, error: chatError(item), partial: '', phase: '', pending: false };
+    }
+    case 'done': {
+      const cleanedState = { ...state };
+      if ('liveResearchSteps' in cleanedState) delete cleanedState.liveResearchSteps;
+      return { ...cleanedState, phase: '', pending: false };
+    }
     default:
       return state;
   }

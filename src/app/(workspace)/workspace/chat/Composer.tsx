@@ -5,9 +5,17 @@ import { Icon } from '../../_components/Icon';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import SourcePicker from '../../_components/SourcePicker';
 import { useSettingsResource } from '../../_components/ProviderSettings';
+import { apiRequest } from '../../_components/workspace-api';
 import { readStoredChatControls, useChatControls } from './chat-preferences';
-import type { ChatAcademicLevel, ChatMode, ChatSession } from './chat-store';
-import type { ChatFormatArtifactKind } from '../../../../modules/workspace/contracts';
+import type { ChatAcademicLevel, ChatCompareModelOption, ChatMode, ChatSession } from './chat-store';
+import type { ChatExtendedArtifactKind } from './chat-protocol';
+import type { CustomTutorPersona } from '../../../../modules/ai/custom-tutors';
+import {
+  CompareModelPicker,
+  CustomTutorDrawer,
+  PromptLibraryDrawer,
+  SlashCommandBar,
+} from './ChatP2Panels';
 
 const types: Record<string, string> = {
   txt: 'text/plain', md: 'text/markdown', pdf: 'application/pdf',
@@ -38,16 +46,49 @@ function TemporaryGlyph() {
   </svg>;
 }
 
+function ResearchGlyph() {
+  return <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.8-3.8M8.5 11h5M11 8.5v5" />
+  </svg>;
+}
+
+function CompareGlyph() {
+  return <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="4" width="8" height="16" rx="1.8" />
+    <rect x="13" y="4" width="8" height="16" rx="1.8" />
+  </svg>;
+}
+
+function CanvasGlyph() {
+  return <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="4" width="18" height="16" rx="2.2" />
+    <path d="M12 4v16M15.5 9h3M15.5 13h3" />
+  </svg>;
+}
+
 export default function Composer({
   id,
   established,
   session,
+  canvasOpen,
+  voiceOpen,
+  activeTutor,
+  onTutorChanged,
+  onToggleCanvas,
+  onToggleVoice,
   onSubmitted,
   onExitTemporary,
 }: {
   id: string;
   established: boolean;
   session: ChatSession;
+  canvasOpen?: boolean;
+  voiceOpen?: boolean;
+  activeTutor?: CustomTutorPersona | null;
+  onTutorChanged?: (tutor: CustomTutorPersona | null) => void;
+  onToggleCanvas?: () => void;
+  onToggleVoice?: () => void;
   onSubmitted: (id: string) => void;
   onExitTemporary?: () => void;
 }) {
@@ -62,8 +103,27 @@ export default function Composer({
   const [listening, setListening] = useState(false);
   const [controls, updateControls] = useChatControls();
   const [dragging, setDragging] = useState(false);
+  const [activeDrawer, setActiveDrawer] = useState<'prompts' | 'tutors' | 'compare' | null>(null);
+  const [compareModels, setCompareModels] = useState<ChatCompareModelOption[]>([]);
+
   const blocked = session.pending || (established && !session.loaded);
   const isTemporary = !!session.temporary;
+
+  // Hydrate selected tutor metadata when tutorId is stored in preferences
+  useEffect(() => {
+    if (!ready || !controls.tutorId || activeTutor?.id === controls.tutorId) return;
+    let cancelled = false;
+    void apiRequest<{ ok: boolean; tutors: CustomTutorPersona[] }>('/api/v1/tutors')
+      .then((res) => {
+        if (cancelled) return;
+        const match = res.tutors.find((t) => t.id === controls.tutorId) ?? null;
+        onTutorChanged?.(match);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, controls.tutorId, activeTutor?.id, onTutorChanged]);
 
   useEffect(() => {
     const browser = window as typeof window & {
@@ -129,6 +189,12 @@ export default function Composer({
   }
 
   async function send() {
+    if (compareModels.length === 1) {
+      toast('Pick at least 2 models for side-by-side compare, or clear Compare mode.');
+      setActiveDrawer('compare');
+      return;
+    }
+    setActiveDrawer(null);
     const latest = readStoredChatControls();
     const result = await chat.submit(
       id,
@@ -141,6 +207,9 @@ export default function Composer({
       {
         level: controls.level,
         socratic: controls.socratic,
+        deepResearch: controls.deepResearch,
+        compareModels: compareModels.length >= 2 ? compareModels : undefined,
+        tutorId: controls.tutorId || undefined,
         temporary: isTemporary,
       }
     );
@@ -149,14 +218,48 @@ export default function Composer({
 
   const placeholder = session.quotes.length
     ? 'Add your question or annotation for the quoted passage…'
-    : controls.socratic
-      ? 'Work through a topic step by step with Socratic guidance…'
-      : isTemporary
-        ? 'Ask in temporary chat (not saved to history or LongMemory)…'
-        : 'Ask anything or add a source…';
+    : controls.deepResearch
+      ? 'Ask a complex research question (decomposes, retrieves notebook + web citations & verifies claims)…'
+      : compareModels.length >= 2
+        ? `Ask ${compareModels.length} models side-by-side…`
+        : controls.socratic
+          ? 'Work through a topic step by step with Socratic guidance…'
+          : isTemporary
+            ? 'Ask in temporary chat (not saved to history or LongMemory)…'
+            : 'Ask anything, type /flashcards /quiz /mindmap /smartnotes /planner, or add a source…';
 
   return <div className="composer-zone react-composer-zone">
-    <form className={`composer react-composer${dragging ? ' dragging' : ''}${isTemporary ? ' is-temporary' : ''}${controls.socratic ? ' is-socratic' : ''}`}
+    {activeDrawer === 'prompts' && (
+      <PromptLibraryDrawer
+        currentDraft={session.draft}
+        onInsertPrompt={(text) => {
+          chat.saveDraft(id, { draft: text.slice(0, 10000) });
+          requestAnimationFrame(() => input.current?.focus());
+        }}
+        onClose={() => setActiveDrawer(null)}
+      />
+    )}
+    {activeDrawer === 'tutors' && (
+      <CustomTutorDrawer
+        activeTutorId={controls.tutorId}
+        selectedSourceIds={sourceIds}
+        onSelectTutor={(tutor) => {
+          updateControls({ tutorId: tutor?.id ?? '' });
+          onTutorChanged?.(tutor);
+          toast(tutor ? `Activated Custom Tutor: ${tutor.name}` : 'Switched back to default PageLM tutor.');
+        }}
+        onClose={() => setActiveDrawer(null)}
+      />
+    )}
+    {activeDrawer === 'compare' && (
+      <CompareModelPicker
+        selected={compareModels}
+        onChange={setCompareModels}
+        onClose={() => setActiveDrawer(null)}
+      />
+    )}
+
+    <form className={`composer react-composer${dragging ? ' dragging' : ''}${isTemporary ? ' is-temporary' : ''}${controls.socratic ? ' is-socratic' : ''}${controls.deepResearch ? ' is-deep-research' : ''}`}
       onSubmit={event => { event.preventDefault(); void send(); }}
       onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true); } }}
       onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
@@ -165,10 +268,27 @@ export default function Composer({
         selectedSourceIds={sourceIds}
         onSourcesChange={ids => chat.saveDraft(id, { sourceSelections: { ...chat.read(id).sourceSelections, [notebookId]: ids } })} />}
 
-      {(controls.socratic || isTemporary) && <div className="chat-composer-status" role="status">
-        {controls.socratic && <span className="chat-status-chip is-socratic"><SocraticGlyph /> Socratic tutor: guides with hints & questions</span>}
-        {isTemporary && <span className="chat-status-chip is-temp"><TemporaryGlyph /> Temporary chat: skips LongMemory & history</span>}
-      </div>}
+      {(controls.socratic || isTemporary || controls.deepResearch || compareModels.length >= 2 || activeTutor) && (
+        <div className="chat-composer-status" role="status">
+          {activeTutor && (
+            <span className="chat-status-chip is-tutor">
+              <strong>{activeTutor.monogram}</strong> {activeTutor.name} ({activeTutor.subject})
+            </span>
+          )}
+          {controls.deepResearch && (
+            <span className="chat-status-chip is-research">
+              <ResearchGlyph /> Deep Research: multi-step plan + claim & math verifier
+            </span>
+          )}
+          {compareModels.length >= 2 && (
+            <span className="chat-status-chip is-compare">
+              <CompareGlyph /> Comparing {compareModels.map((m) => m.model).join(' vs ')}
+            </span>
+          )}
+          {controls.socratic && <span className="chat-status-chip is-socratic"><SocraticGlyph /> Socratic tutor: guides with hints & questions</span>}
+          {isTemporary && <span className="chat-status-chip is-temp"><TemporaryGlyph /> Temporary chat: skips LongMemory & history</span>}
+        </div>
+      )}
 
       {session.quotes.length > 0 && <ul className="chat-quotes-list" aria-label="Quoted passages">
         {session.quotes.map(quote => <li key={quote.id} className="chat-quote-chip">
@@ -189,6 +309,14 @@ export default function Composer({
             onClick={() => chat.saveDraft(id, { files: session.files.filter((_, position) => position !== index) })}>×</button>
         </li>)}
       </ul>}
+
+      <SlashCommandBar
+        draft={session.draft}
+        onPickCommand={(cmd) => {
+          chat.saveDraft(id, { draft: cmd });
+          requestAnimationFrame(() => input.current?.focus());
+        }}
+      />
 
       <label className="chat-sr" htmlFor="prompt">Message PageLM</label>
       <textarea ref={input} id="prompt" rows={1} maxLength={10000} value={session.draft}
@@ -214,18 +342,39 @@ export default function Composer({
           <select aria-label="Academic level" title="Academic level" value={controls.level} onChange={event => updateControls({ level: event.target.value as ChatAcademicLevel })}>
             <option value="High School">High School</option><option value="Undergraduate">Undergraduate</option><option value="Advanced">Advanced</option>
           </select>
-          <select aria-label="Answer format" title="Choose a lesson, editable diagram, bar chart, or table" disabled={blocked} value={session.artifactKind ?? ''}
+          <select aria-label="Answer format" title="Choose a lesson, interactive widget, editable diagram, bar chart, or table" disabled={blocked} value={session.artifactKind ?? ''}
             onChange={event => {
               const value = event.target.value;
-              const nextKind: ChatFormatArtifactKind | undefined =
-                value === 'chart' || value === 'table' || value === 'diagram' ? value : undefined;
+              const nextKind: ChatExtendedArtifactKind | undefined =
+                value === 'chart' || value === 'table' || value === 'diagram' || value === 'widget' ? value : undefined;
               chat.saveDraft(id, { artifactKind: nextKind });
             }}>
             <option value="">Lesson</option>
+            <option value="widget">Interactive widget</option>
             <option value="diagram">Diagram</option>
             <option value="chart">Bar chart</option>
             <option value="table">Table</option>
           </select>
+          <button
+            type="button"
+            className="chat-pill-toggle"
+            aria-pressed={controls.deepResearch}
+            aria-label="Deep Research mode"
+            title="Multi-step research planner with notebook + web retrieval, gap check, and claim verification"
+            onClick={() => updateControls({ deepResearch: !controls.deepResearch })}
+          >
+            <ResearchGlyph /><span>Deep Research</span>
+          </button>
+          <button
+            type="button"
+            className="chat-pill-toggle"
+            aria-pressed={compareModels.length >= 2 || activeDrawer === 'compare'}
+            aria-label="Compare multiple models side by side"
+            title="Compare 2–3 configured models side-by-side"
+            onClick={() => setActiveDrawer((d) => (d === 'compare' ? null : 'compare'))}
+          >
+            <CompareGlyph /><span>{compareModels.length >= 2 ? `Compare (${compareModels.length})` : 'Compare'}</span>
+          </button>
           <button
             type="button"
             className="chat-pill-toggle"
@@ -235,6 +384,26 @@ export default function Composer({
             onClick={() => updateControls({ socratic: !controls.socratic })}
           >
             <SocraticGlyph /><span>Socratic</span>
+          </button>
+          <button
+            type="button"
+            className="chat-pill-toggle"
+            aria-pressed={Boolean(controls.tutorId) || activeDrawer === 'tutors'}
+            aria-label="Subject Custom Tutors"
+            title="Select or create a subject-specific Custom Tutor persona"
+            onClick={() => setActiveDrawer((d) => (d === 'tutors' ? null : 'tutors'))}
+          >
+            <span>{activeTutor ? `${activeTutor.monogram} · ${activeTutor.name}` : 'Tutors'}</span>
+          </button>
+          <button
+            type="button"
+            className="chat-pill-toggle"
+            aria-pressed={activeDrawer === 'prompts'}
+            aria-label="Prompt Library"
+            title="Browse reusable parameterized study prompts"
+            onClick={() => setActiveDrawer((d) => (d === 'prompts' ? null : 'prompts'))}
+          >
+            <Icon name="book" size={14} /><span>Prompts</span>
           </button>
           <button
             type="button"
@@ -251,6 +420,30 @@ export default function Composer({
           </button>
         </div>
         <div className="react-composer-tools">
+          {onToggleVoice && (
+            <button
+              type="button"
+              className="chat-pill-toggle"
+              aria-pressed={!!voiceOpen}
+              aria-label="Real-time Voice Tutor"
+              title="Hands-free conversational Voice Tutor with live transcript and barge-in"
+              onClick={onToggleVoice}
+            >
+              <Icon name="audio" size={15} /><span>Voice</span>
+            </button>
+          )}
+          {onToggleCanvas && (
+            <button
+              type="button"
+              className="chat-pill-toggle"
+              aria-pressed={!!canvasOpen}
+              aria-label="Toggle AI Canvas editor"
+              title="Open split-pane AI Canvas collaborative document editor"
+              onClick={onToggleCanvas}
+            >
+              <CanvasGlyph /><span>Canvas</span>
+            </button>
+          )}
           <button type="button" className="chat-square" aria-label="LongMemory settings" title={isTemporary ? 'LongMemory is skipped in temporary chat' : 'LongMemory settings'} onClick={() => openDialog('memory')}><Icon name="brain" size={17} /></button>
           <button type="button" className="chat-square" aria-pressed={controls.web} aria-label="Search the web" title="Search the web" onClick={() => updateControls({ web: !controls.web })}><Icon name="globe" size={17} /></button>
           <button type="button" className="chat-square" aria-label="Studio shortcuts" title="Studio shortcuts" onClick={() => openStudio(session.draft.trim() || session.messages.findLast(message => message.role === 'user')?.content || '')}><Icon name="studio" size={17} /></button>

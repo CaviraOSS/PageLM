@@ -5,8 +5,11 @@ import {
   delete_chat,
   get_chat,
   get_ephemeral_artifact,
+  get_widget_artifact,
   list_chats,
   patch_ephemeral_artifact,
+  patch_widget_artifact,
+  select_comparison_candidate,
 } from '../../../modules/next/chat.ts';
 import { allowed, get_session, read_body, reply, set_session } from '../../../modules/next/http.ts';
 import { realtime_jobs } from '../../../modules/realtime/jobs.ts';
@@ -21,6 +24,11 @@ const branch_body_schema = z.object({
   uptoSeq: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional(),
 }).strict();
 
+const select_model_schema = z.object({
+  seq: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+  candidateId: z.string().trim().min(1).max(64),
+}).strict();
+
 const patch_ephemeral_artifact_schema = z.object({
   title: z.string().trim().min(1).max(120).optional(),
   content: z.unknown().optional(),
@@ -30,6 +38,14 @@ const patch_ephemeral_artifact_schema = z.object({
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id?: string[] }> }) {
   if (!allowed(req)) return reply({ error: 'forbidden' }, 403);
   const id = (await ctx.params).id || [];
+  if (id.length === 2 && id[0] === 'widgets' && z.uuid().safeParse(id[1]).success) {
+    const session = get_session(req);
+    if (!session) return reply({ ok: false, code: 'unauthorized', error: 'unauthorized' }, 401);
+    const widget = get_widget_artifact(session.token, id[1]);
+    return widget
+      ? reply({ ok: true, artifact: widget })
+      : reply({ ok: false, code: 'not_found', error: 'widget not found' }, 404);
+  }
   if (id.length === 3 && id[1] === 'artifacts' && z.uuid().safeParse(id[0]).success && z.uuid().safeParse(id[2]).success) {
     const session = get_session(req);
     if (!session) return reply({ ok: false, code: 'unauthorized', error: 'unauthorized' }, 401);
@@ -73,6 +89,19 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id?: string
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id?: string[] }> }) {
   if (!allowed(req)) return reply({ error: 'forbidden' }, 403);
   const id = (await ctx.params).id || [];
+  if (id.length === 2 && id[1] === 'select-model' && z.uuid().safeParse(id[0]).success) {
+    const session = get_session(req);
+    if (!session) return reply({ ok: false, code: 'unauthorized', error: 'unauthorized' }, 401);
+    let body: unknown;
+    try { body = await read_body(req); } catch { return reply({ ok: false, code: 'bad_request', error: 'invalid request' }, 400); }
+    const parsed = select_model_schema.safeParse(body);
+    if (!parsed.success) return reply({ ok: false, code: 'bad_request', error: 'invalid request' }, 400);
+    const updated = select_comparison_candidate(session.token, id[0], parsed.data.seq, parsed.data.candidateId);
+    if ('error' in updated) {
+      return reply({ ok: false, code: updated.error, error: updated.message }, updated.status);
+    }
+    return reply(updated);
+  }
   if (id.length !== 2 || id[1] !== 'branch' || !z.uuid().safeParse(id[0]).success) {
     return reply({ error: 'not found' }, 404);
   }
@@ -105,7 +134,9 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id?: strin
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id?: string[] }> }) {
   if (!allowed(req)) return reply({ ok: false, code: 'forbidden', error: 'forbidden' }, 403);
   const id = (await ctx.params).id || [];
-  if (id.length !== 3 || id[1] !== 'artifacts' || !z.uuid().safeParse(id[0]).success || !z.uuid().safeParse(id[2]).success) {
+  const isPersistentWidget = id.length === 2 && id[0] === 'widgets' && z.uuid().safeParse(id[1]).success;
+  const isEphemeralArtifact = id.length === 3 && id[1] === 'artifacts' && z.uuid().safeParse(id[0]).success && z.uuid().safeParse(id[2]).success;
+  if (!isPersistentWidget && !isEphemeralArtifact) {
     return reply({ ok: false, code: 'not_found', error: 'not found' }, 404);
   }
   const session = get_session(req);
@@ -119,11 +150,17 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id?: stri
   if (ifMatch && headerRev === null) return reply({ ok: false, code: 'bad_request', error: 'invalid If-Match revision' }, 400);
   const revision = headerRev ?? parsed.data.revision;
   if (!revision) return reply({ ok: false, code: 'bad_request', error: 'revision is required' }, 400);
-  const updated = patch_ephemeral_artifact(session.token, id[0], id[2], {
-    title: parsed.data.title,
-    content: parsed.data.content,
-    revision,
-  });
+  const updated = isPersistentWidget
+    ? patch_widget_artifact(session.token, id[1], {
+        title: parsed.data.title,
+        content: parsed.data.content,
+        revision,
+      })
+    : patch_ephemeral_artifact(session.token, id[0], id[2], {
+        title: parsed.data.title,
+        content: parsed.data.content,
+        revision,
+      });
   if ('error' in updated) {
     return reply({ ok: false, code: updated.error, error: updated.message }, updated.status);
   }

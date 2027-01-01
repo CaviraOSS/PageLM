@@ -1,5 +1,18 @@
-import { applyChatEvent, chatIdPattern, chatSocketUrl, type ChatEvent, type ChatMessage, type ChatTurn } from './chat-protocol.ts';
-import type { ChatFormatArtifactKind } from '../../../../modules/workspace/contracts.ts';
+import {
+  applyChatEvent,
+  chatIdPattern,
+  chatSocketUrl,
+  type ChatComparisonCandidateView,
+  type ChatEvent,
+  type ChatExtendedArtifactKind,
+  type ChatMessage,
+  type ChatModelComparisonView,
+  type ChatTurn,
+  type ChatTutorBadge,
+} from './chat-protocol.ts';
+import type { ClaimVerificationReport } from '../../../../modules/ai/claim-verifier.ts';
+import type { ChainedToolResult } from '../../../../modules/ai/tool-chaining.ts';
+import type { CitationItem } from '../../_components/workspace-api.ts';
 
 export type ChatMode = 'Chat' | 'Explain' | 'Summarize';
 export type ChatLength = 'Concise' | 'Balanced' | 'Detailed' | 'Short' | 'Medium';
@@ -21,10 +34,18 @@ export type ChatBranchLink = {
   preview: string;
   createdAt: number;
 };
+export type ChatCompareModelOption = {
+  provider: string;
+  model: string;
+};
+
 export type ChatSubmitControls = {
   level?: ChatAcademicLevel;
   socratic?: boolean;
   temporary?: boolean;
+  deepResearch?: boolean;
+  compareModels?: ChatCompareModelOption[];
+  tutorId?: string;
   promptOverride?: string;
 };
 export type ChatSummary = {
@@ -58,7 +79,8 @@ export type ChatSession = ChatTurn & {
   quotes: ChatQuote[];
   notebookId?: string;
   sourceSelections?: Record<string, string[]>;
-  artifactKind?: ChatFormatArtifactKind;
+  artifactKind?: ChatExtendedArtifactKind;
+  compareModels?: ChatCompareModelOption[];
   temporary?: boolean;
   branchOf?: ChatBranchOrigin;
   branches?: ChatBranchLink[];
@@ -368,6 +390,9 @@ export function createChatStore() {
       ...(state.artifactKind ? { artifactKind: state.artifactKind } : {}),
       ...(controls?.level ? { level: controls.level } : {}),
       ...(controls?.socratic ? { socratic: true } : {}),
+      ...(controls?.deepResearch && !state.artifactKind && !(controls?.compareModels?.length) ? { deepResearch: true } : {}),
+      ...(controls?.compareModels && controls.compareModels.length >= 2 && !state.artifactKind ? { compareModels: controls.compareModels.slice(0, 3) } : {}),
+      ...(controls?.tutorId ? { tutorId: controls.tutorId } : {}),
       ...(isTemporary ? { temporary: true } : {}),
     };
 
@@ -387,6 +412,9 @@ export function createChatStore() {
         const headerControls: Record<string, unknown> = {
           ...(controls?.level ? { level: controls.level } : {}),
           ...(controls?.socratic ? { socratic: true } : {}),
+          ...(controls?.deepResearch && !state.artifactKind && !(controls?.compareModels?.length) ? { deepResearch: true } : {}),
+          ...(controls?.compareModels && controls.compareModels.length >= 2 && !state.artifactKind ? { compareModels: controls.compareModels.slice(0, 3) } : {}),
+          ...(controls?.tutorId ? { tutorId: controls.tutorId } : {}),
           ...(isTemporary ? { temporary: true } : {}),
         };
         request = {
@@ -521,9 +549,101 @@ export function createChatStore() {
     } catch {}
   }
 
+  async function selectComparisonCandidate(id: string, seq: number, candidateId: string) {
+    if (!chatIdPattern.test(id)) throw new Error('Invalid session.');
+    const response = await fetch(`/chats/${encodeURIComponent(id)}/select-model`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ seq, candidateId }),
+    });
+    const data = await response.json().catch(() => ({})) as {
+      ok?: boolean;
+      content?: string;
+      citations?: CitationItem[];
+      verification?: ClaimVerificationReport;
+      comparison?: ChatModelComparisonView;
+      error?: string;
+    };
+    if (!response.ok || !data.ok || !data.content || !data.comparison) {
+      throw new Error(data.error || 'Could not select model response.');
+    }
+    const curr = read(id);
+    const messages = curr.messages.map((msg) =>
+      msg.seq === seq && msg.role === 'assistant'
+        ? {
+            ...msg,
+            content: data.content!,
+            ...(data.citations ? { citations: data.citations } : { citations: [] }),
+            ...(data.verification ? { verification: data.verification } : {}),
+            comparison: data.comparison,
+          }
+        : msg,
+    );
+    update(id, { messages });
+  }
+
+  function recordChainedAction(id: string, seq: number | undefined, chained: ChainedToolResult) {
+    const curr = read(id);
+    if (!curr.messages.length) return;
+    const messages = curr.messages.map((msg, idx) => {
+      const matches = seq !== undefined
+        ? msg.seq === seq && msg.role === 'assistant'
+        : idx === curr.messages.length - 1 && msg.role === 'assistant';
+      return matches ? { ...msg, toolChain: chained } : msg;
+    });
+    update(id, { messages });
+  }
+
+  function appendVoiceTurn(
+    draftOrChatId: string,
+    payload: {
+      chatId: string;
+      notebookId?: string;
+      temporary?: boolean;
+      userText: string;
+      userSeq: number;
+      assistantSeq: number;
+      answer: string;
+      citations?: CitationItem[];
+      verification?: ClaimVerificationReport;
+      tutor?: ChatTutorBadge;
+    },
+  ) {
+    const curr = read(payload.chatId).loaded ? read(payload.chatId) : read(draftOrChatId);
+    const userMsg: ChatMessage = { seq: payload.userSeq, role: 'user', content: payload.userText };
+    const assistantMsg: ChatMessage = {
+      seq: payload.assistantSeq,
+      role: 'assistant',
+      content: payload.answer,
+      ...(payload.citations?.length ? { citations: payload.citations } : {}),
+      ...(payload.verification ? { verification: payload.verification } : {}),
+      ...(payload.tutor ? { tutor: payload.tutor } : {}),
+    };
+    const existingSeqs = new Set(curr.messages.map((m) => m.seq).filter(Boolean));
+    const nextMessages = [
+      ...curr.messages,
+      ...(existingSeqs.has(payload.userSeq) ? [] : [userMsg]),
+      ...(existingSeqs.has(payload.assistantSeq) ? [] : [assistantMsg]),
+    ];
+    update(payload.chatId, {
+      ...curr,
+      title: curr.loaded ? curr.title : payload.userText.slice(0, 68) || 'Voice Tutor Session',
+      notebookId: payload.notebookId ?? curr.notebookId,
+      temporary: payload.temporary === true || !!curr.temporary,
+      loaded: true,
+      loading: false,
+      pending: false,
+      partial: '',
+      phase: '',
+      messages: nextMessages,
+    });
+    if (!payload.temporary) void refresh().catch(() => {});
+  }
+
   return {
     read, refresh, connect, load, loadEarlier, submit, saveDraft, restoreDraft,
     addQuote, removeQuote, branchConversation, clearTemporary,
+    selectComparisonCandidate, recordChainedAction, appendVoiceTurn,
     hasPending: () => [...entries.values()].some(item => item.pending),
     getDraftKey: () => draftKey,
     getServerDraftKey: () => '',

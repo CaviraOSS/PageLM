@@ -3,20 +3,30 @@ import { join } from 'node:path';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { extractDetailed } from '../../modules/documents/extract.ts';
-import { start_chat, type ChatUploadFile } from '../../modules/next/chat.ts';
+import { CHAT_EXTENDED_ARTIFACT_KINDS, start_chat, type ChatUploadFile } from '../../modules/next/chat.ts';
 import { allowed, get_session, read_body, reply } from '../../modules/next/http.ts';
 import { realtime_jobs } from '../../modules/realtime/jobs.ts';
 import { parse_upload } from '../../modules/documents/upload.ts';
 import { CHAT_ACADEMIC_LEVELS, CHAT_MODES, CHAT_RESPONSE_LENGTHS } from '../../modules/ai/chat-controls.ts';
-import { CHAT_FORMAT_ARTIFACT_KINDS, uuid_schema, WORKSPACE_LIMITS } from '../../modules/workspace/contracts.ts';
+import { uuid_schema, WORKSPACE_LIMITS } from '../../modules/workspace/contracts.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+const compare_model_item = z.object({
+  provider: z.string().trim().min(1).max(60),
+  model: z.string().trim().min(1).max(160),
+}).strict();
+
+const tutor_id_schema = z.string().trim().min(1).max(80).regex(/^[a-zA-Z0-9_-]+$/);
 
 const extra_controls_schema = z.object({
   level: z.enum(CHAT_ACADEMIC_LEVELS).optional(),
   socratic: z.boolean().optional(),
   temporary: z.boolean().optional(),
+  deepResearch: z.boolean().optional(),
+  compareModels: z.array(compare_model_item).min(2).max(3).optional(),
+  tutorId: tutor_id_schema.optional(),
 }).strict();
 
 const input = z.object({
@@ -34,7 +44,10 @@ const input = z.object({
   temporary: z.boolean().optional(),
   memory: z.boolean().optional(),
   web: z.boolean().optional(),
-  artifactKind: z.enum(CHAT_FORMAT_ARTIFACT_KINDS).optional(),
+  artifactKind: z.enum(CHAT_EXTENDED_ARTIFACT_KINDS).optional(),
+  deepResearch: z.boolean().optional(),
+  compareModels: z.array(compare_model_item).min(2).max(3).optional(),
+  tutorId: tutor_id_schema.optional(),
 }).strict();
 
 let jobs: ReturnType<typeof realtime_jobs> | undefined;
@@ -42,7 +55,7 @@ let jobs: ReturnType<typeof realtime_jobs> | undefined;
 function readHeaderControls(req: NextRequest): z.infer<typeof extra_controls_schema> | false {
   const raw = req.headers.get('x-pagelm-chat-controls');
   if (!raw) return {};
-  if (raw.length > 1024) return false;
+  if (raw.length > 2048) return false;
   try {
     const parsed = extra_controls_schema.safeParse(JSON.parse(raw));
     return parsed.success ? parsed.data : false;

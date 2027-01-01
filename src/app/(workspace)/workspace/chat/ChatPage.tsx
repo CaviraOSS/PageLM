@@ -3,16 +3,30 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Icon, Mark } from '../../_components/Icon';
 import { chatLoaders, useWorkspace } from '../../_components/WorkspaceProvider';
+import { apiRequest } from '../../_components/workspace-api';
 import Composer from './Composer';
 import ChatArtifact from './ChatArtifact';
+import CanvasPane, { type CanvasOpenSeed } from './CanvasPane';
+import VoiceTutorPanel from './VoiceTutorPanel';
+import {
+  ChainedActionCard,
+  DeepResearchTraceCard,
+  LiveResearchStepsCard,
+  ModelComparisonGrid,
+  VerificationBadge,
+} from './ChatP2Panels';
 import LessonView, { lessonHeading } from './LessonView';
-import { readStoredChatControls } from './chat-preferences';
+import { readStoredChatControls, writeStoredChatControls } from './chat-preferences';
 import type { ChatBranchLink, ChatSession } from './chat-store';
+import type { CustomTutorPersona } from '../../../../modules/ai/custom-tutors';
+import type { ChainedToolResult } from '../../../../modules/ai/tool-chaining';
 import { lessonText } from './lesson-text';
 import { CitationList } from '../../_components/CitationLink';
 import './chat-upgrades.css';
 
 const pendingTempCleanups = new Map<string, ReturnType<typeof setTimeout>>();
+
+type ChainTargetTool = 'flashcards' | 'quiz' | 'mindmap' | 'smartnotes' | 'planner';
 
 function shortHash(text: string) {
   let hash = 0;
@@ -33,6 +47,13 @@ function BranchGlyph({ size = 14 }: { size?: number }) {
 function QuoteGlyph({ size = 14 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M10 8H5v6h4l-1.5 4H10l1.5-4V8Zm9 0h-5v6h4l-1.5 4H19l1.5-4V8Z" />
+  </svg>;
+}
+
+function CanvasActionGlyph({ size = 14 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="4" width="18" height="16" rx="2.2" />
+    <path d="M12 4v16M15.5 9h3M15.5 13h3" />
   </svg>;
 }
 
@@ -66,18 +87,25 @@ function AnswerActions({
   seq,
   canBranch,
   branching,
+  chainingTool,
   onBranch,
+  onOpenInCanvas,
+  onChainTool,
 }: {
   raw: string;
   prompt: string;
   seq?: number;
   canBranch: boolean;
   branching: boolean;
+  chainingTool: ChainTargetTool | null;
   onBranch: (seq?: number) => void;
+  onOpenInCanvas: (raw: string, title: string) => void;
+  onChainTool: (tool: ChainTargetTool, raw: string, prompt: string, seq?: number) => void;
 }) {
   const { toast, navigate, openStudio } = useWorkspace();
   const [feedback, setFeedback] = useState('');
   const [speaking, setSpeaking] = useState(false);
+  const [chainMenuOpen, setChainMenuOpen] = useState(false);
   const speech = useRef<SpeechSynthesisUtterance | null>(null);
   const feedbackKey = `pagelm-amoled-feedback-${shortHash(raw)}`;
   useEffect(() => {
@@ -105,9 +133,18 @@ function AnswerActions({
     window.speechSynthesis.speak(utterance);
   }
 
+  const derivedTitle = (lessonHeading(raw) || prompt || 'Study Notes').slice(0, 160);
+
   return <div className="msg-actions react-chat-actions">
     <button type="button" onClick={() => void navigator.clipboard.writeText(lessonText(raw)).then(() => toast('Copied answer.'), () => toast('Could not copy the answer.'))}><Icon name="copy" size={15} />Copy</button>
     <button type="button" onClick={speak}><Icon name={speaking ? 'pause' : 'audio'} size={15} />{speaking ? 'Stop reading' : 'Read aloud'}</button>
+    <button
+      type="button"
+      title="Open this answer in the side-by-side AI Canvas editor"
+      onClick={() => onOpenInCanvas(raw, derivedTitle)}
+    >
+      <CanvasActionGlyph size={14} />Open in Canvas
+    </button>
     <button type="button" onClick={() => {
       try {
         const current = JSON.parse(localStorage.getItem('pagelm-access-notes') ?? '""');
@@ -123,11 +160,46 @@ function AnswerActions({
     >
       <BranchGlyph size={14} />{branching ? 'Branching…' : 'Branch from here'}
     </button>}
+    <button
+      type="button"
+      aria-expanded={chainMenuOpen}
+      onClick={() => setChainMenuOpen((v) => !v)}
+      title="Generate a saved Studio artifact or Planner study block directly from this verified answer"
+    >
+      <Icon name="studio" size={15} />
+      {chainingTool ? `Chaining ${chainingTool}…` : 'Chain to Studio'}
+    </button>
     <button type="button" onClick={() => openStudio(lessonHeading(raw) || prompt)}><Icon name="studio" size={15} />Studio shortcuts</button>
     {([['cards', 'card', 'Flashcards'], ['quiz', 'quiz', 'Quiz'], ['mindmap', 'map', 'Mind map'], ['podcast', 'audio', 'Podcast']] as const).map(([route, icon, label]) =>
       <button key={route} type="button" onClick={() => navigate(route, new URLSearchParams({ topic: (lessonHeading(raw) || prompt).slice(0, 300) }))}><Icon name={icon} size={15} />{label}</button>)}
     <button type="button" aria-pressed={feedback === 'up'} onClick={() => rate('up')}>Helpful</button>
     <button type="button" aria-pressed={feedback === 'down'} onClick={() => rate('down')}>Not helpful</button>
+
+    {chainMenuOpen && (
+      <div className="chat-chain-inline-bar" role="group" aria-label="Generate Studio artifact from this response">
+        <span className="chat-chain-inline-label">Create from this answer:</span>
+        {([
+          ['flashcards', 'Flashcards'],
+          ['quiz', 'Practice Quiz'],
+          ['mindmap', 'Mind Map'],
+          ['smartnotes', 'SmartNotes'],
+          ['planner', 'Smart Planner task'],
+        ] as const).map(([tool, label]) => (
+          <button
+            key={tool}
+            type="button"
+            className="chat-chain-inline-btn"
+            disabled={chainingTool !== null}
+            onClick={() => {
+              setChainMenuOpen(false);
+              onChainTool(tool, raw, prompt, seq);
+            }}
+          >
+            {chainingTool === tool ? 'Creating…' : `+ ${label}`}
+          </button>
+        ))}
+      </div>
+    )}
   </div>;
 }
 
@@ -212,6 +284,15 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
   const [inlineOpen, setInlineOpen] = useState(false);
   const [inlinePrompt, setInlinePrompt] = useState('');
 
+  // P2 workspace states
+  const [canvasOpen, setCanvasOpen] = useState(false);
+  const [canvasSeed, setCanvasSeed] = useState<CanvasOpenSeed | null>(null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [activeTutor, setActiveTutor] = useState<CustomTutorPersona | null>(null);
+  const [selectingCandidateId, setSelectingCandidateId] = useState<string | null>(null);
+  const [chainingState, setChainingState] = useState<{ seqKey: string; tool: ChainTargetTool } | null>(null);
+  const [localChainedCards, setLocalChainedCards] = useState<Record<string, ChainedToolResult>>({});
+
   useEffect(() => {
     if (!ready) return;
     const controller = new AbortController();
@@ -254,7 +335,7 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
       node.scrollTop = session.scroll ?? node.scrollHeight;
       following.current = node.scrollHeight - node.scrollTop - node.clientHeight < 160;
     } else if (following.current && !session.historyLoading) node.scrollTop = node.scrollHeight;
-  }, [sessionId, session.loaded, session.scroll, session.messages, session.partial, session.historyLoading, session.phase]);
+  }, [sessionId, session.loaded, session.scroll, session.messages, session.partial, session.historyLoading, session.phase, session.liveResearchSteps]);
 
   const dismissSelection = useCallback((clearDomSelection = false) => {
     setSelection(null);
@@ -281,7 +362,7 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
     const common = range.commonAncestorContainer;
     const hostElement = common.nodeType === Node.ELEMENT_NODE ? (common as Element) : common.parentElement;
     const lessonContainer = hostElement?.closest?.('[data-assistant-lesson="true"]');
-    if (!lessonContainer || hostElement?.closest?.('input, textarea, button, select, .chat-data-editor')) {
+    if (!lessonContainer || hostElement?.closest?.('input, textarea, button, select, .chat-data-editor, .chat-widget-shell')) {
       setSelection(null);
       return;
     }
@@ -366,6 +447,70 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
     document.getElementById('prompt')?.focus();
   }
 
+  function handleSendSelectionToCanvas() {
+    if (!selection) return;
+    setCanvasSeed({
+      nonce: Date.now(),
+      title: selection.text.slice(0, 72),
+      lessonRaw: selection.text,
+    });
+    setCanvasOpen(true);
+    dismissSelection(true);
+    toast('Opened selection in AI Canvas.');
+  }
+
+  function handleOpenInCanvas(lessonRaw: string, title?: string) {
+    setCanvasSeed({
+      nonce: Date.now(),
+      title: title || (lessonHeading(lessonRaw) || 'AI Canvas Document').slice(0, 120),
+      lessonRaw,
+    });
+    setCanvasOpen(true);
+  }
+
+  async function handleSelectComparison(seq: number | undefined, candidateId: string) {
+    if (!sessionId || seq === undefined || selectingCandidateId) return;
+    setSelectingCandidateId(candidateId);
+    try {
+      await chat.selectComparisonCandidate(sessionId, seq, candidateId);
+      toast('Saved preferred model response.');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not save model preference.');
+    } finally {
+      setSelectingCandidateId(null);
+    }
+  }
+
+  async function handleChainTool(tool: ChainTargetTool, raw: string, prompt: string, seq?: number) {
+    const seqKey = String(seq ?? shortHash(raw));
+    setChainingState({ seqKey, tool });
+    try {
+      const notebookId = sessionId ? session.notebookId : activeNotebookId;
+      const sourceIds = notebookId ? session.sourceSelections?.[notebookId] ?? [] : [];
+      const topic = (lessonHeading(raw) || prompt || 'Study Session').slice(0, 220);
+      const res = await apiRequest<{ ok: boolean; chained: ChainedToolResult }>('/chat/chain', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tool,
+          ...(sessionId ? { chatId: sessionId } : {}),
+          ...(seq !== undefined ? { seq } : {}),
+          topicOrPrompt: topic,
+          ...(notebookId ? { notebookId } : {}),
+          ...(sourceIds.length ? { sourceIds } : {}),
+        }),
+      });
+      if (res.chained) {
+        setLocalChainedCards((prev) => ({ ...prev, [seqKey]: res.chained }));
+        toast(res.chained.summary);
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not chain Studio tool.');
+    } finally {
+      setChainingState(null);
+    }
+  }
+
   async function handleInlineFollowUp(event: FormEvent) {
     event.preventDefault();
     if (!selection || session.pending) return;
@@ -388,6 +533,8 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
       {
         level: controls.level,
         socratic: controls.socratic,
+        deepResearch: controls.deepResearch,
+        tutorId: controls.tutorId || undefined,
         temporary: !!session.temporary,
         promptOverride,
       }
@@ -413,6 +560,9 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
   const originalDestination = destination;
   const loader = chatLoaders.find(([value]) => value === prefs.loader)?.[0] ?? '04';
   const canBranch = established && session.loaded && !session.pending && branchingSeq === null;
+  const notebookId = established ? session.notebookId : activeNotebookId;
+  const sourceIds = notebookId ? session.sourceSelections?.[notebookId] ?? [] : [];
+
   const branchesBySeq = new Map<number, ChatBranchLink[]>();
   for (const link of session.branches ?? []) {
     const list = branchesBySeq.get(link.parentSeq) ?? [];
@@ -420,7 +570,7 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
     branchesBySeq.set(link.parentSeq, list);
   }
 
-  return <div className={`react-chat ${established ? 'react-chat-session' : 'react-chat-home'} ${contextOpen ? 'react-chat-with-context' : ''}`}>
+  return <div className={`react-chat ${established ? 'react-chat-session' : 'react-chat-home'}${canvasOpen ? ' react-chat-with-canvas' : ''}${contextOpen ? ' react-chat-with-context' : ''}`}>
     <section className="react-chat-main" aria-label={established ? 'Conversation' : 'New conversation'}>
       {established
         ? <div
@@ -498,6 +648,9 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
             {!!session.before && <button type="button" className="chat-link" disabled={session.historyLoading} onClick={() => void earlier()}>{session.historyLoading ? 'Loading earlier messages…' : 'Load earlier messages'}</button>}
             {session.messages.map((message, index) => {
               const checkpointBranches = message.seq !== undefined ? (branchesBySeq.get(message.seq) ?? []) : [];
+              const seqKey = String(message.seq ?? shortHash(message.content));
+              const chainedAction = localChainedCards[seqKey] ?? message.toolChain;
+              const isComparison = Boolean(message.comparison && message.comparison.candidates.length >= 2);
               return message.role === 'user'
                 ? <div className="message user react-chat-user-wrap" key={message.seq ?? `local-${index}`}>
                     <div className="react-chat-user"><div className="user-text">{message.content}</div></div>
@@ -521,16 +674,45 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
                     )}
                   </div>
                 : <article className="message assistant react-chat-answer" key={message.seq ?? `local-${index}`}>
-                    <div className="assistant-id"><Mark size={21} />PageLM</div>
-                    <div
-                      className="lesson"
-                      data-assistant-lesson="true"
-                      data-message-seq={message.seq !== undefined ? String(message.seq) : undefined}
-                    >
-                      <LessonView raw={message.content} />
+                    <div className="assistant-id">
+                      <Mark size={21} />
+                      <span>PageLM</span>
+                      {message.tutor && (
+                        <span className="chat-msg-tutor-badge" title={`Subject: ${message.tutor.subject}`}>
+                          <strong>{message.tutor.monogram}</strong> · {message.tutor.name}
+                        </span>
+                      )}
+                      {message.verification && <VerificationBadge report={message.verification} />}
                     </div>
+
+                    {message.researchTrace && <DeepResearchTraceCard trace={message.researchTrace} />}
+
+                    {isComparison && message.comparison ? (
+                      <ModelComparisonGrid
+                        comparison={message.comparison}
+                        seq={message.seq}
+                        selecting={selectingCandidateId !== null || session.pending}
+                        onSelectCandidate={(candidateId) => void handleSelectComparison(message.seq, candidateId)}
+                        onOpenInCanvas={(rawText) => handleOpenInCanvas(rawText)}
+                      />
+                    ) : (
+                      <div
+                        className="lesson"
+                        data-assistant-lesson="true"
+                        data-message-seq={message.seq !== undefined ? String(message.seq) : undefined}
+                      >
+                        <LessonView raw={message.content} />
+                      </div>
+                    )}
+
                     {!!message.citations?.length && <CitationList citations={message.citations} />}
                     {message.artifact && <ChatArtifact reference={message.artifact} />}
+                    {chainedAction && (
+                      <ChainedActionCard
+                        chained={chainedAction}
+                        onOpenRoute={(route, params) => navigate(route, params)}
+                      />
+                    )}
                     <CheckpointBranches
                       branches={checkpointBranches}
                       onOpenBranch={targetId => navigate(`learn/${encodeURIComponent(targetId)}`)}
@@ -541,10 +723,18 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
                       seq={message.seq}
                       canBranch={canBranch}
                       branching={branchingSeq === message.seq}
+                      chainingTool={chainingState?.seqKey === seqKey ? chainingState.tool : null}
                       onBranch={seq => void handleBranch(seq)}
+                      onOpenInCanvas={handleOpenInCanvas}
+                      onChainTool={(tool, rawContent, promptText, targetSeq) => void handleChainTool(tool, rawContent, promptText, targetSeq)}
                     />
                   </article>;
             })}
+
+            {session.pending && session.liveResearchSteps && session.liveResearchSteps.length > 0 && (
+              <LiveResearchStepsCard steps={session.liveResearchSteps} />
+            )}
+
             {session.partial && <article className="message assistant react-chat-answer"><div className="assistant-id"><Mark size={21} />PageLM</div>
               <div className="lesson streaming-lesson"><LessonView raw={session.partial} streaming /></div></article>}
             {session.suspended && <p className="react-chat-state">Answer updates paused. The server may still be working. <button type="button" className="chat-link" onClick={() => void chat.load(sessionId, request.current?.signal, true)}>Reconnect</button></p>}
@@ -557,9 +747,17 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
           <section className="react-chat-welcome">
             <div className="react-chat-eyebrow"><Mark size={24} /> Your learning workspace</div>
             <h1>{layout === 'workspace' ? 'What would you like to learn today?' : 'Ask a question.'}</h1>
-            <p>Explore a topic, work through a problem, or bring your own study material.</p>
+            <p>Explore a topic, run multi-step Deep Research, compare models side-by-side, build interactive widgets, or collaborate in AI Canvas.</p>
             <div className="react-chat-quick">
               <button type="button" onClick={() => { chat.saveDraft(key, { draft: 'Explain ionic and covalent bonds' }); document.getElementById('prompt')?.focus(); }}><Icon name="learn" size={18} />Try a sample question</button>
+              <button type="button" onClick={() => {
+                const current = readStoredChatControls();
+                writeStoredChatControls({ ...current, deepResearch: true });
+                chat.saveDraft(key, { draft: 'Compare glycolysis and oxidative phosphorylation energy yields and verify ATP math' });
+                document.getElementById('prompt')?.focus();
+              }}><Icon name="globe" size={18} />Deep Research</button>
+              <button type="button" onClick={() => setCanvasOpen(true)}><CanvasActionGlyph size={17} />Open AI Canvas</button>
+              <button type="button" onClick={() => setVoiceOpen(true)}><Icon name="audio" size={18} />Voice Tutor</button>
               <button type="button" onClick={() => navigate('cards')}><Icon name="card" size={18} />Flashcards</button>
               <button type="button" onClick={() => navigate('quiz')}><Icon name="quiz" size={18} />Practice quiz</button>
             </div>
@@ -603,6 +801,15 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
                 <QuoteGlyph size={14} />
                 <span>Quote in composer</span>
               </button>
+              <button
+                type="button"
+                className="chat-selection-btn"
+                onMouseDown={e => e.preventDefault()}
+                onClick={handleSendSelectionToCanvas}
+              >
+                <CanvasActionGlyph size={14} />
+                <span>Send to Canvas</span>
+              </button>
             </div>
           ) : (
             <form className="chat-selection-form" onSubmit={e => void handleInlineFollowUp(e)}>
@@ -636,15 +843,47 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
         </div>
       )}
 
+      {!established && session.pending && session.liveResearchSteps && session.liveResearchSteps.length > 0 && (
+        <div className="chat-home-research-wrap">
+          <LiveResearchStepsCard steps={session.liveResearchSteps} />
+        </div>
+      )}
+
       {session.phase && !session.partial && <div className="react-chat-state chat-loader" data-chat-loader={loader} role="status">
         <span className="chat-loader-mark" aria-hidden="true" /><span>{session.phase}</span>
       </div>}
       {!established && session.error && <div className="react-chat-error" role="alert">{session.error}</div>}
+
+      {voiceOpen && (
+        <VoiceTutorPanel
+          sessionKey={key}
+          establishedChatId={sessionId || undefined}
+          notebookId={notebookId}
+          sourceIds={sourceIds}
+          temporary={!!session.temporary}
+          activeTutorName={activeTutor?.name}
+          onSessionEstablished={(newChatId) => {
+            if (!sessionId) {
+              navigate(`learn/${encodeURIComponent(newChatId)}`);
+            } else {
+              void chat.load(newChatId, request.current?.signal, true);
+            }
+          }}
+          onClose={() => setVoiceOpen(false)}
+        />
+      )}
+
       <Composer
         key={key}
         id={key}
         established={established}
         session={session}
+        canvasOpen={canvasOpen}
+        voiceOpen={voiceOpen}
+        activeTutor={activeTutor}
+        onTutorChanged={setActiveTutor}
+        onToggleCanvas={() => setCanvasOpen((v) => !v)}
+        onToggleVoice={() => setVoiceOpen((v) => !v)}
         onExitTemporary={() => void exitTemporary()}
         onSubmitted={id => {
           following.current = true;
@@ -654,6 +893,20 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
         }}
       />
     </section>
+
+    {canvasOpen && (
+      <CanvasPane
+        chatId={sessionId || undefined}
+        notebookId={notebookId || undefined}
+        sourceIds={sourceIds}
+        seed={canvasSeed}
+        onClose={() => {
+          setCanvasOpen(false);
+          setCanvasSeed(null);
+        }}
+      />
+    )}
+
     {contextOpen && <ContextPanel id={sessionId} session={session} />}
   </div>;
 }

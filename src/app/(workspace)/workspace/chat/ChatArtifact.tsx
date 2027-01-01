@@ -6,21 +6,31 @@ import { CitationList } from '../../_components/CitationLink';
 import { Icon } from '../../_components/Icon';
 import { ApiClientError, apiRequest, jsonInit, type ArtifactDetailItem } from '../../_components/workspace-api';
 import { CHAT_DATA_LIMITS, chat_artifact_title } from '../../../../modules/workspace/chat-artifacts';
-import { parse_diagram_artifact, type ChatFormatArtifactKind, type DiagramArtifactData } from '../../../../modules/workspace/contracts';
-import { chatArtifactRef, type ChatArtifactReference } from './chat-protocol';
+import { parse_diagram_artifact, type DiagramArtifactData } from '../../../../modules/workspace/contracts';
+import { parse_widget_artifact, type WidgetArtifactData } from './p2-client-helpers';
+import { chatArtifactRef, type ChatArtifactReference, type ChatExtendedArtifactKind } from './chat-protocol';
 import { DiagramEditor, DiagramView } from './DiagramView';
+import { WidgetEditor, WidgetView } from './WidgetView';
 
 type Row = { key: number; cells: string[] };
 type Grid = { columns: string[]; rows: Row[] };
-type ParsedArtifactContent = ChatData | { kind: 'diagram'; data: DiagramArtifactData };
+type ParsedArtifactContent =
+  | ChatData
+  | { kind: 'diagram'; data: DiagramArtifactData }
+  | { kind: 'widget'; data: WidgetArtifactData };
 
-function kindLabel(kind: ChatFormatArtifactKind) {
+function kindLabel(kind: ChatExtendedArtifactKind) {
+  if (kind === 'widget') return 'Interactive widget';
   if (kind === 'diagram') return 'Diagram';
   return kind === 'chart' ? 'Bar chart' : 'Table';
 }
 
-function parseArtifactPayload(kind: ChatFormatArtifactKind, detail: ArtifactDetailItem | null): ParsedArtifactContent | null {
+function parseArtifactPayload(kind: ChatExtendedArtifactKind, detail: ArtifactDetailItem | null): ParsedArtifactContent | null {
   if (!detail) return null;
+  if (kind === 'widget') {
+    const widget = parse_widget_artifact(detail.payload);
+    return widget ? { kind: 'widget', data: widget } : null;
+  }
   if (kind === 'diagram') {
     if (detail.kind !== 'mindmap') return null;
     const diagram = parse_diagram_artifact(detail.payload);
@@ -123,7 +133,7 @@ function AttachedArtifact({
   ephemeralChatId,
 }: {
   id: string;
-  kind: ChatFormatArtifactKind;
+  kind: ChatExtendedArtifactKind;
   ephemeralChatId?: string;
 }) {
   const headingId = useId();
@@ -139,7 +149,9 @@ function AttachedArtifact({
   const [status, setStatus] = useState('');
   const endpoint = ephemeralChatId
     ? `/chats/${encodeURIComponent(ephemeralChatId)}/artifacts/${encodeURIComponent(id)}`
-    : `/api/v1/artifacts/${encodeURIComponent(id)}`;
+    : kind === 'widget'
+      ? `/chats/widgets/${encodeURIComponent(id)}`
+      : `/api/v1/artifacts/${encodeURIComponent(id)}`;
   const label = kindLabel(kind);
   const content = useMemo(() => parseArtifactPayload(kind, detail), [detail, kind]);
 
@@ -214,18 +226,22 @@ function AttachedArtifact({
         <h3 id={headingId}>{detail.title}</h3>
       </div>
       {!editing && !detail.notebookArchived && <button type="button" className="chat-link" ref={editButton} onClick={() => { setEditing(true); setStatus(''); }}>
-        <Icon name="edit" size={15} /> {kind === 'diagram' ? 'Edit diagram' : 'Edit data'}
+        <Icon name="edit" size={15} /> {kind === 'diagram' ? 'Edit diagram' : kind === 'widget' ? 'Edit widget' : 'Edit data'}
       </button>}
     </header>
     {editing ? <>
-      {detail.citations.length > 0 && <p className="chat-data-note">Changing the {kind === 'diagram' ? 'diagram' : 'data'} removes this artifact’s citations, but keeps the answer’s citations.</p>}
+      {detail.citations.length > 0 && <p className="chat-data-note">Changing the {kind === 'diagram' ? 'diagram' : kind === 'widget' ? 'widget' : 'data'} removes this artifact’s citations, but keeps the answer’s citations.</p>}
       {content.kind === 'diagram'
         ? <DiagramEditor data={content.data} initialTitle={detail.title} stale={stale} saving={saving} onCancel={stale ? reload : closeEditor} onSave={save} />
-        : <ArtifactEditor content={content} detail={detail} stale={stale} saving={saving} onCancel={stale ? reload : closeEditor} onSave={save} />}
+        : content.kind === 'widget'
+          ? <WidgetEditor data={content.data} initialTitle={detail.title} stale={stale} saving={saving} onCancel={stale ? reload : closeEditor} onSave={save} />
+          : <ArtifactEditor content={content} detail={detail} stale={stale} saving={saving} onCancel={stale ? reload : closeEditor} onSave={save} />}
     </>
       : content.kind === 'diagram'
         ? <DiagramView title={detail.title} data={content.data} />
-        : <ChatDataView title={detail.title} content={content} />}
+        : content.kind === 'widget'
+          ? <WidgetView title={detail.title} data={content.data} />
+          : <ChatDataView title={detail.title} content={content} />}
     {error && <div className="chat-data-error">
       <p role="alert">{error}</p>
       {stale && <button type="button" className="chat-link" onClick={reload}>Discard edits and reload</button>}
@@ -240,7 +256,7 @@ export default function ChatArtifact({ reference }: { reference: ChatArtifactRef
   const artifact = chatArtifactRef(reference);
   if (!artifact) return null;
   if (!artifact.id) {
-    const name = artifact.kind === 'diagram' ? 'diagram' : artifact.kind === 'chart' ? 'bar chart' : 'table';
+    const name = artifact.kind === 'widget' ? 'interactive widget' : artifact.kind === 'diagram' ? 'diagram' : artifact.kind === 'chart' ? 'bar chart' : 'table';
     return <p className="chat-data-note" role="status">No {name} is available for this answer.</p>;
   }
   return <AttachedArtifact key={artifact.id} id={artifact.id} kind={artifact.kind} ephemeralChatId={artifact.ephemeralChatId} />;
