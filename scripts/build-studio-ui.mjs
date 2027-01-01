@@ -1,8 +1,10 @@
 import { build } from 'esbuild';
 import { compile } from 'tailwindcss';
+import { Scanner } from '@tailwindcss/oxide';
+import postcss from 'postcss';
 import { mkdirSync } from 'node:fs';
 import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 
 const source = resolve('styles/workspace');
@@ -102,6 +104,33 @@ const compile_sheet = async (id, source_id = id) => {
   return compiler.build([...candidates_by_sheet.get(id)]);
 };
 
+const compile_composer = async () => {
+  const composer_dir = resolve('src/app/(workspace)/workspace/chat');
+  const paths = source_files.filter(path => path.startsWith(join(composer_dir, '_beui') + sep) || path === join(composer_dir, 'Composer.tsx'));
+  const scanner = new Scanner({ sources: [] });
+  const candidates = scanner.scanFiles(await Promise.all(paths.map(async path => ({
+    content: await readFile(path, 'utf8'),
+    extension: path.split('.').at(-1)
+  }))));
+  const composer = await readFile(join(source, 'motion', 'composer.css'), 'utf8');
+  const compiler = await compile([
+    '@import "tailwindcss/theme.css" layer(theme);',
+    '@import "tailwindcss/utilities.css";',
+    composer
+  ].join('\n'), { loadStylesheet });
+  const sheet = postcss.parse(compiler.build(candidates));
+  sheet.walkRules(rule => {
+    for (let parent = rule.parent; parent && parent.type !== 'root'; parent = parent.parent) {
+      if (parent.type === 'rule' || /keyframes$/.test(parent.name ?? '')) return;
+    }
+    if (rule.selector.includes('.pagelm-beui') || rule.selector.includes('.react-composer')) return;
+    rule.selectors = rule.selectors.map(selector =>
+      selector === ':root' || selector === ':host' ? '.pagelm-beui' : `:where(.pagelm-beui) ${selector}`
+    );
+  });
+  return sheet.toString();
+};
+
 const widget_css = await compile_sheet('widget');
 
 await mkdir(output, { recursive: true });
@@ -119,7 +148,7 @@ await Promise.all([
     const css = sheet.bundle_only ? widget_css : await compile_sheet(sheet.id, sheet.source);
     if (!sheet.bundle_only) {
       await mkdir(dirname(sheet.output), { recursive: true });
-      await writeFile(sheet.output, css);
+      await writeFile(sheet.output, sheet.id === 'react' ? `${css}\n${await compile_composer()}` : css);
     }
   }),
   build({

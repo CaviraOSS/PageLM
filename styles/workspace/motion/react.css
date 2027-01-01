@@ -161,43 +161,15 @@
   .react-chat-actions { display: flex; flex-wrap: wrap; gap: 4px 9px; margin-top: 10px; }
   .react-chat-actions button { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; border: 0; background: none; color: #b6b6c4; font-size: 12px; }
   .react-chat-actions button[aria-pressed="true"] { color: #d6e1ff; }
-  .react-composer-zone { width: 100%; padding: 9px clamp(12px, 3vw, 28px) max(14px, env(safe-area-inset-bottom)); }
-  .react-composer {
-    width: min(100%, 820px);
-    margin-inline: auto;
-    padding: 9px 10px 8px;
-    display: grid;
-    gap: 8px;
-    border: 1px solid #2d2d34;
-    background: #101013;
-    border-radius: 15px;
-  }
-  .react-composer.dragging { outline: 2px solid var(--chat-accent); }
-  .react-composer textarea {
-    display: block; max-height: 160px; min-height: 35px; width: 100%; resize: none; background: transparent; border: 0;
-    padding: 6px 3px; line-height: 1.4; border-radius: 4px; font-size: 16px; overflow-wrap: anywhere;
-  }
-  .react-composer-controls { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-  :is(.react-composer-options, .react-composer-tools) { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
-  .react-composer-tools { flex: 1 1 auto; }
-  .react-composer-controls :is(select, .chat-model-trigger), .chat-square {
+  .chat-square {
     background: #19191e; border: 1px solid #2b2b31; color: #e2e2e8; border-radius: 8px;
     min-height: 34px; max-width: 100%; font-size: 12px;
   }
-  .react-composer-controls select { padding-inline: 6px; }
-  .react-composer-controls .chat-model-trigger {
-    margin-inline-start: auto; padding-inline: 8px;
-    max-width: min(150px, 42%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
   .chat-square { min-width: 34px; display: inline-grid; place-items: center; padding: 0 4px; }
   .chat-square[aria-pressed="true"] { color: var(--chat-accent); background: #1b2334; border-color: #303e56; }
-  .react-composer-controls .chat-send { background: #29354d; border: 1px solid #465978; color: #edf1ff; }
-  .react-composer-controls .chat-send:disabled { background: #15161a; border-color: #292a30; color: #898994; }
-  .chat-attachments, .chat-documents { list-style: none; padding: 0; margin: 0; }
-  .chat-attachments { display: flex; gap: 6px; flex-wrap: wrap; }
-  .chat-attachments li, .chat-documents li { display: flex; align-items: center; min-width: 0; gap: 6px; padding: 3px 7px; background: #1b1b20; border-radius: 5px; }
-  .chat-attachments span, .chat-documents span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chat-attachments button { border: 0; background: none; }
+  .chat-documents { list-style: none; padding: 0; margin: 0; }
+  .chat-documents li { display: flex; align-items: center; min-width: 0; gap: 6px; padding: 3px 7px; background: #1b1b20; border-radius: 5px; }
+  .chat-documents span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chat-documents li { margin-bottom: 6px; }
   .chat-documents svg, .chat-documents button { flex: none; }
   .chat-documents button { margin-inline-start: auto; }
@@ -280,11 +252,6 @@
     .react-chat-welcome { width: calc(100% - 32px); margin-block: 28px 20px; }
     .react-chat-transcript { width: calc(100% - 24px); padding-top: 18px; }
     .react-chat-recent { margin-top: 24px; }
-    .react-composer { padding: 7px; }
-    .react-composer-zone { padding-block: 6px; }
-    .react-composer-controls { gap: 4px; }
-    :is(.react-composer-options, .react-composer-tools) { width: 100%; gap: 4px; }
-    .react-composer-options select { flex: 1 1 0; min-width: 0; }
     .chat-square { min-width: 33px; }
   }
 
@@ -684,6 +651,3 @@
 }
 button.sp-link { color: #c1d0ff; font-size: 12.5px; text-decoration: underline; text-underline-offset: .2em; }
 button.sp-link:hover { color: #dce5ff; }
-@media (max-width: 600px) {
-  .react-composer-options select { padding-inline-end: 19px; font-size: 13px; }
-}

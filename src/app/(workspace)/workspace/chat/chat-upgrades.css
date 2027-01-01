@@ -1,38 +1,5 @@
 /* Pure-black AMOLED Chat Upgrades: Diagrams, Tutoring/Response Controls, Branching & Inline Selection */
 
-.react-composer.is-temporary {
-  border-color: #3f3628;
-}
-
-.react-composer.is-socratic {
-  border-color: #2f3b54;
-}
-
-.chat-composer-status {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.chat-status-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border-radius: 7px;
-  font-size: 11.5px;
-  line-height: 1.35;
-  border: 1px solid #2b3244;
-  background: #121621;
-  color: #cad6f7;
-}
-
-.chat-status-chip.is-temp {
-  border-color: #483b27;
-  background: #17130d;
-  color: #ebd0a7;
-}
-
 .chat-quotes-list {
   list-style: none;
   margin: 0;
@@ -81,10 +48,6 @@
   background: #1c202b;
 }
 
-.react-composer-options {
-  flex-wrap: wrap;
-}
-
 .chat-pill-toggle {
   display: inline-flex;
   align-items: center;
@@ -108,12 +71,6 @@
   background: #182132;
   border-color: #3b4f74;
   color: #d6e2ff;
-}
-
-.chat-pill-toggle.chat-pill-temp[aria-pressed="true"] {
-  background: #201a11;
-  border-color: #5b482c;
-  color: #f2d7ad;
 }
 
 /* Temporary Chat & Branch Lineage Banners */
@@ -509,33 +466,6 @@
 /* ==========================================================================
    P2 Complete AI Chat Expansion — Pure-Black AMOLED Surfaces (Zero Gradients)
    ========================================================================== */
-
-.react-composer.is-deep-research {
-  border-color: #2c435a;
-}
-
-.chat-status-chip.is-research {
-  border-color: #2e4b64;
-  background: #0e1720;
-  color: #c2e3ff;
-}
-
-.chat-status-chip.is-compare {
-  border-color: #3a3558;
-  background: #131120;
-  color: #d9d1ff;
-}
-
-.chat-status-chip.is-tutor {
-  border-color: #2c4b3f;
-  background: #0e1814;
-  color: #c1eedb;
-}
-
-.chat-status-chip.is-tutor strong {
-  color: #8ee5bf;
-  font-weight: 700;
-}
 
 .chat-msg-tutor-badge {
   display: inline-flex;
@@ -1977,36 +1907,6 @@
   color: #eef4ff;
 }
 
-.chat-slash-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  padding: 4px 0;
-}
-
-.chat-slash-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 3px 9px;
-  border-radius: 7px;
-  border: 1px solid #2d364b;
-  background: #111622;
-  color: #dce6fd;
-  font-size: 12px;
-}
-
-.chat-slash-item:hover {
-  background: #192236;
-  border-color: #445780;
-}
-
-.chat-slash-item span {
-  color: #9ca7c2;
-  font-size: 11px;
-}
-
 /* Exact AMOLED Component Class Coverage for CanvasPane, VoiceTutorPanel, WidgetView & ChatP2Panels */
 .chat-btn-primary {
   display: inline-flex;
@@ -2443,13 +2343,6 @@
   font-size: 12px;
   color: #cfd6e8;
   white-space: pre-wrap;
-}
-
-.chat-slash-menu {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  padding: 4px 0;
 }
 
 .chat-canvas-textarea {

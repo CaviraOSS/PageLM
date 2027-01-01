@@ -1010,7 +1010,7 @@ export function CustomTutorDrawer({
 }
 
 // ---------------------------------------------------------------------------
-// 8. Slash Command Studio Tool Chaining Bar in Composer
+// 8. Slash Command Studio Tools
 // ---------------------------------------------------------------------------
 
 export const SLASH_COMMAND_ITEMS: ReadonlyArray<{ cmd: string; tool: ChatChainTool; desc: string }> = [
@@ -1020,34 +1020,3 @@ export const SLASH_COMMAND_ITEMS: ReadonlyArray<{ cmd: string; tool: ChatChainTo
   { cmd: '/smartnotes', tool: 'smartnotes', desc: 'Create an editable SmartNotes block guide & PDF' },
   { cmd: '/planner', tool: 'planner', desc: 'Schedule an actionable Smart Planner study task' },
 ];
-
-export function SlashCommandBar({
-  draft,
-  onPickCommand,
-}: {
-  draft: string;
-  onPickCommand: (cmd: string) => void;
-}) {
-  const trimmed = draft.trimStart();
-  if (!trimmed.startsWith('/')) return null;
-  const firstToken = trimmed.split(/\s+/)[0].toLowerCase();
-  if (trimmed.includes(' ') && SLASH_COMMAND_ITEMS.some((i) => i.cmd === firstToken)) return null;
-  const matches = SLASH_COMMAND_ITEMS.filter((item) => item.cmd.startsWith(firstToken));
-  if (!matches.length) return null;
-
-  return (
-    <div className="chat-slash-menu" role="listbox" aria-label="Studio slash commands">
-      {matches.map((item) => (
-        <button
-          key={item.cmd}
-          type="button"
-          className="chat-slash-item"
-          onClick={() => onPickCommand(`${item.cmd} `)}
-        >
-          <code>{item.cmd}</code>
-          <span>{item.desc}</span>
-        </button>
-      ))}
-    </div>
-  );
-}

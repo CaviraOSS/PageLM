@@ -1,21 +1,57 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { MotionConfig } from 'motion/react';
+import { Paperclip, Mic, MicOff, X } from 'lucide-react';
 import { Icon } from '../../_components/Icon';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import SourcePicker from '../../_components/SourcePicker';
-import { useSettingsResource } from '../../_components/ProviderSettings';
+import { jsonPost, modelSettingsChanged, settingsRequest, useSettingsResource } from '../../_components/ProviderSettings';
 import { apiRequest } from '../../_components/workspace-api';
 import { readStoredChatControls, useChatControls } from './chat-preferences';
-import type { ChatAcademicLevel, ChatCompareModelOption, ChatMode, ChatSession } from './chat-store';
+import type { ChatCompareModelOption, ChatSession } from './chat-store';
 import type { ChatExtendedArtifactKind } from './chat-protocol';
 import type { CustomTutorPersona } from '../../../../modules/ai/custom-tutors';
 import {
   CompareModelPicker,
   CustomTutorDrawer,
   PromptLibraryDrawer,
-  SlashCommandBar,
+  SLASH_COMMAND_ITEMS,
 } from './ChatP2Panels';
+
+import { PromptInput } from './_beui/components/agents/prompt-input';
+import { Button } from './_beui/components/motion/button';
+import {
+  DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
+  DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger,
+} from './_beui/components/motion/dropdown-menu';
+import { Tooltip } from './_beui/components/motion/tooltip';
+
+const modelsUrl = '/api/v1/models';
+const studioCommands = SLASH_COMMAND_ITEMS.map(({ cmd, desc }) => ({ value: cmd.slice(1), label: cmd.slice(1), description: desc }));
+const formatLabels: Record<ChatExtendedArtifactKind | '', string> = {
+  '': 'Lesson', widget: 'Interactive widget', diagram: 'Diagram', chart: 'Bar chart', table: 'Table',
+};
+
+function ChoiceMenu<T extends string>({ label, value, values, onChange, disabled }: {
+  label: string;
+  value: T;
+  values: readonly T[];
+  onChange: (value: T) => void;
+  disabled?: boolean;
+}) {
+  return <DropdownMenuSub>
+    <DropdownMenuSubTrigger disabled={disabled}>{label}</DropdownMenuSubTrigger>
+    <DropdownMenuSubContent>
+      <DropdownMenuRadioGroup value={value} onValueChange={next => {
+        const choice = values.find(option => option === next);
+        if (choice !== undefined) onChange(choice);
+      }}>
+        {values.map(option => <DropdownMenuRadioItem key={option} value={option} closeOnSelect>{option}</DropdownMenuRadioItem>)}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuSubContent>
+  </DropdownMenuSub>;
+}
 
 const types: Record<string, string> = {
   txt: 'text/plain', md: 'text/markdown', pdf: 'application/pdf',
@@ -26,6 +62,7 @@ type Recognition = {
   start: () => void;
   abort: () => void;
   onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onstart: (() => void) | null;
   onend: (() => void) | null;
   onerror: (() => void) | null;
 };
@@ -92,12 +129,21 @@ export default function Composer({
   onSubmitted: (id: string) => void;
   onExitTemporary?: () => void;
 }) {
-  const { chat, toast, openDialog, openStudio, navigate, ready, activeNotebookId } = useWorkspace();
+  const { chat, toast, openDialog, openStudio, navigate, ready, activeNotebookId, lite, prefs } = useWorkspace();
   const notebookId = established ? session.notebookId : activeNotebookId;
   const sourceIds = notebookId ? session.sourceSelections?.[notebookId] ?? [] : [];
-  const models = useSettingsResource<{ activeModel?: string }>(ready ? '/api/v1/models' : null, 'Could not load model settings.', true);
+  const models = useSettingsResource<{ activeModel?: string; activeProvider?: string }>(ready ? modelsUrl : null, 'Could not load model settings.', true);
+  const provider = models.data?.activeProvider;
+  const activeModel = models.data?.activeModel ?? '';
+  const [loadCatalog, setLoadCatalog] = useState(false);
+  const catalog = useSettingsResource<{ models: { id: string; name?: string }[] }>(
+    loadCatalog && provider ? `${modelsUrl}?provider=${encodeURIComponent(provider)}` : null, 'Could not load models.', true,
+  );
+  const [changingModel, setChangingModel] = useState(false);
+  const modelPending = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const upload = useRef<HTMLInputElement>(null);
+  const drawer = useRef<HTMLDivElement>(null);
   const recognition = useRef<Recognition | null>(null);
   const [canDictate, setCanDictate] = useState(false);
   const [listening, setListening] = useState(false);
@@ -108,6 +154,9 @@ export default function Composer({
 
   const blocked = session.pending || (established && !session.loaded);
   const isTemporary = !!session.temporary;
+  const comparing = compareModels.length >= 2 && !session.artifactKind;
+  const researching = controls.deepResearch && !session.artifactKind && !comparing;
+  const stopLabel = session.uploading ? (session.files.length ? 'Cancel upload' : 'Cancel request') : 'Stop receiving answer';
 
   // Hydrate selected tutor metadata when tutorId is stored in preferences
   useEffect(() => {
@@ -141,21 +190,36 @@ export default function Composer({
       if (text) chat.saveDraft(id, { draft: [existing, text].filter(Boolean).join(' ').slice(0, 10000) });
       input.current?.focus();
     };
+    instance.onstart = () => setListening(true);
     instance.onend = () => setListening(false);
     instance.onerror = () => { setListening(false); toast('Dictation is unavailable. Check microphone permissions.'); };
     return () => {
       recognition.current = null;
-      instance.onend = instance.onerror = instance.onresult = null;
+      instance.onstart = instance.onend = instance.onerror = instance.onresult = null;
       instance.abort();
     };
   }, [chat, id, toast]);
 
   useLayoutEffect(() => {
-    const element = input.current;
-    if (!element) return;
-    element.style.height = 'auto';
-    element.style.height = `${Math.min(element.scrollHeight, 160)}px`;
-  }, [session.draft]);
+    if (activeDrawer) drawer.current?.querySelector<HTMLButtonElement>('button[aria-label^="Close"]')?.focus({ preventScroll: true });
+  }, [activeDrawer]);
+
+  async function switchModel(model: string) {
+    if (!provider || model === activeModel || modelPending.current) return;
+    modelPending.current = true;
+    setChangingModel(true);
+    try {
+      await settingsRequest(modelsUrl, 'Could not select that model.', jsonPost({ provider, model }));
+      models.replace({ activeProvider: provider, activeModel: model });
+      window.dispatchEvent(new Event(modelSettingsChanged));
+      toast('Active model updated.');
+    } catch (error) {
+      toast((error as Error).message);
+    } finally {
+      modelPending.current = false;
+      setChangingModel(false);
+    }
+  }
 
   function addFiles(selected: FileList) {
     const { files } = chat.read(id);
@@ -189,6 +253,7 @@ export default function Composer({
   }
 
   async function send() {
+    if (modelPending.current) return;
     if (compareModels.length === 1) {
       toast('Pick at least 2 models for side-by-side compare, or clear Compare mode.');
       setActiveDrawer('compare');
@@ -216,19 +281,32 @@ export default function Composer({
     if (result) onSubmitted(result);
   }
 
-  const placeholder = session.quotes.length
-    ? 'Add your question or annotation for the quoted passage…'
-    : controls.deepResearch
-      ? 'Ask a complex research question (decomposes, retrieves notebook + web citations & verifies claims)…'
-      : compareModels.length >= 2
-        ? `Ask ${compareModels.length} models side-by-side…`
-        : controls.socratic
-          ? 'Work through a topic step by step with Socratic guidance…'
-          : isTemporary
-            ? 'Ask in temporary chat (not saved to history or LongMemory)…'
-            : 'Ask anything, type /flashcards /quiz /mindmap /smartnotes /planner, or add a source…';
+  const placeholder = session.quotes.length ? 'Ask about the quoted passage…'
+    : researching ? 'What would you like to research?'
+    : comparing ? `Ask ${compareModels.length} models side-by-side…`
+    : controls.socratic ? 'What would you like to work through?'
+    : isTemporary ? 'Message PageLM in temporary chat…'
+    : established ? 'Ask a follow-up…' : 'Ask PageLM a question…';
 
-  return <div className="composer-zone react-composer-zone">
+  function closeDrawer() {
+    setActiveDrawer(null);
+    input.current?.focus({ preventScroll: true });
+  }
+
+  const actions = [{ value: 'attach', label: 'Attach files', description: 'PDF, DOCX, TXT or Markdown', icon: <Paperclip className="size-4" />, disabled: blocked }];
+  const modelChoices = (catalog.data?.models ?? []).map(({ id, name }) => ({ value: id, label: name || id }));
+  if (activeModel && !modelChoices.some(option => option.value === activeModel)) modelChoices.unshift({ value: activeModel, label: activeModel });
+  const activeOptions: { icon: ReactNode; label: string }[] = [];
+  if (isTemporary) activeOptions.push({ icon: <TemporaryGlyph />, label: 'Temporary chat' });
+  if (researching) activeOptions.push({ icon: <ResearchGlyph />, label: 'Deep Research' });
+  if (comparing) activeOptions.push({ icon: <CompareGlyph />, label: `Comparing ${compareModels.length} models` });
+  if (controls.socratic) activeOptions.push({ icon: <SocraticGlyph />, label: 'Socratic' });
+  if (activeTutor) activeOptions.push({ icon: <Icon name="learn" size={15} />, label: activeTutor.name });
+  if (session.artifactKind) activeOptions.push({ icon: <Icon name="file" size={15} />, label: formatLabels[session.artifactKind] });
+  if (listening) activeOptions.push({ icon: <Mic size={15} />, label: 'Listening…' });
+
+  return <div className="react-composer-zone">
+    {activeDrawer && <div ref={drawer}>
     {activeDrawer === 'prompts' && (
       <PromptLibraryDrawer
         currentDraft={session.draft}
@@ -236,7 +314,7 @@ export default function Composer({
           chat.saveDraft(id, { draft: text.slice(0, 10000) });
           requestAnimationFrame(() => input.current?.focus());
         }}
-        onClose={() => setActiveDrawer(null)}
+        onClose={closeDrawer}
       />
     )}
     {activeDrawer === 'tutors' && (
@@ -248,219 +326,137 @@ export default function Composer({
           onTutorChanged?.(tutor);
           toast(tutor ? `Activated Custom Tutor: ${tutor.name}` : 'Switched back to default PageLM tutor.');
         }}
-        onClose={() => setActiveDrawer(null)}
+        onClose={closeDrawer}
       />
     )}
     {activeDrawer === 'compare' && (
       <CompareModelPicker
         selected={compareModels}
         onChange={setCompareModels}
-        onClose={() => setActiveDrawer(null)}
+        onClose={closeDrawer}
       />
     )}
 
-    <form className={`composer react-composer${dragging ? ' dragging' : ''}${isTemporary ? ' is-temporary' : ''}${controls.socratic ? ' is-socratic' : ''}${controls.deepResearch ? ' is-deep-research' : ''}`}
-      onSubmit={event => { event.preventDefault(); void send(); }}
-      onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true); } }}
-      onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
-      onDrop={event => { if (!event.dataTransfer.files.length) return; event.preventDefault(); setDragging(false); addFiles(event.dataTransfer.files); }}>
-      {notebookId && <SourcePicker compact notebookId={notebookId} lockedNotebook={established} disabled={blocked}
-        selectedSourceIds={sourceIds}
-        onSourcesChange={ids => chat.saveDraft(id, { sourceSelections: { ...chat.read(id).sourceSelections, [notebookId]: ids } })} />}
-
-      {(controls.socratic || isTemporary || controls.deepResearch || compareModels.length >= 2 || activeTutor) && (
-        <div className="chat-composer-status" role="status">
-          {activeTutor && (
-            <span className="chat-status-chip is-tutor">
-              <strong>{activeTutor.monogram}</strong> {activeTutor.name} ({activeTutor.subject})
-            </span>
-          )}
-          {controls.deepResearch && (
-            <span className="chat-status-chip is-research">
-              <ResearchGlyph /> Deep Research: multi-step plan + claim & math verifier
-            </span>
-          )}
-          {compareModels.length >= 2 && (
-            <span className="chat-status-chip is-compare">
-              <CompareGlyph /> Comparing {compareModels.map((m) => m.model).join(' vs ')}
-            </span>
-          )}
-          {controls.socratic && <span className="chat-status-chip is-socratic"><SocraticGlyph /> Socratic tutor: guides with hints & questions</span>}
-          {isTemporary && <span className="chat-status-chip is-temp"><TemporaryGlyph /> Temporary chat: skips LongMemory & history</span>}
-        </div>
-      )}
-
-      {session.quotes.length > 0 && <ul className="chat-quotes-list" aria-label="Quoted passages">
-        {session.quotes.map(quote => <li key={quote.id} className="chat-quote-chip">
-          <span className="chat-quote-text">“{quote.text}”</span>
-          <button
-            type="button"
-            className="chat-quote-remove"
-            aria-label="Remove quoted passage"
-            disabled={blocked}
-            onClick={() => chat.removeQuote(id, quote.id)}
-          >×</button>
-        </li>)}
-      </ul>}
-
-      {session.files.length > 0 && <ul className="chat-attachments" aria-label="Files to attach">
-        {session.files.map((file, index) => <li key={`${index}-${file.name}`}>
-          <span>{file.name}</span><button type="button" aria-label={`Remove ${file.name}`} disabled={blocked}
-            onClick={() => chat.saveDraft(id, { files: session.files.filter((_, position) => position !== index) })}>×</button>
-        </li>)}
-      </ul>}
-
-      <SlashCommandBar
-        draft={session.draft}
-        onPickCommand={(cmd) => {
-          chat.saveDraft(id, { draft: cmd });
-          requestAnimationFrame(() => input.current?.focus());
-        }}
-      />
-
-      <label className="chat-sr" htmlFor="prompt">Message PageLM</label>
-      <textarea ref={input} id="prompt" rows={1} maxLength={10000} value={session.draft}
-        placeholder={placeholder} disabled={blocked}
-        onChange={event => chat.saveDraft(id, { draft: event.target.value })}
-        onKeyDown={event => {
-          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            void send();
-          }
-        }} />
-      <div className="react-composer-controls">
-        <input ref={upload} type="file" multiple hidden accept=".txt,.md,.pdf,.docx"
-          onChange={event => { if (event.target.files) addFiles(event.target.files); event.target.value = ''; }} />
-        <div className="react-composer-options">
-          <button type="button" className="chat-square" aria-label="Attach files" title="Attach files" disabled={blocked} onClick={() => upload.current?.click()}><Icon name="plus" size={18} /></button>
-          <select aria-label="Answer mode" title="Response mode" value={controls.mode} onChange={event => updateControls({ mode: event.target.value as ChatMode })}>
-            <option value="Chat">Chat</option><option value="Explain">Explain</option><option value="Summarize">Summarize</option>
-          </select>
-          <select aria-label="Answer length" title="Response length" value={controls.length} onChange={event => updateControls({ length: event.target.value as 'Concise' | 'Balanced' | 'Detailed' })}>
-            <option value="Concise">Concise</option><option value="Balanced">Balanced</option><option value="Detailed">Detailed</option>
-          </select>
-          <select aria-label="Academic level" title="Academic level" value={controls.level} onChange={event => updateControls({ level: event.target.value as ChatAcademicLevel })}>
-            <option value="High School">High School</option><option value="Undergraduate">Undergraduate</option><option value="Advanced">Advanced</option>
-          </select>
-          <select aria-label="Answer format" title="Choose a lesson, interactive widget, editable diagram, bar chart, or table" disabled={blocked} value={session.artifactKind ?? ''}
-            onChange={event => {
-              const value = event.target.value;
-              const nextKind: ChatExtendedArtifactKind | undefined =
-                value === 'chart' || value === 'table' || value === 'diagram' || value === 'widget' ? value : undefined;
-              chat.saveDraft(id, { artifactKind: nextKind });
-            }}>
-            <option value="">Lesson</option>
-            <option value="widget">Interactive widget</option>
-            <option value="diagram">Diagram</option>
-            <option value="chart">Bar chart</option>
-            <option value="table">Table</option>
-          </select>
-          <button
-            type="button"
-            className="chat-pill-toggle"
-            aria-pressed={controls.deepResearch}
-            aria-label="Deep Research mode"
-            title="Multi-step research planner with notebook + web retrieval, gap check, and claim verification"
-            onClick={() => updateControls({ deepResearch: !controls.deepResearch })}
-          >
-            <ResearchGlyph /><span>Deep Research</span>
-          </button>
-          <button
-            type="button"
-            className="chat-pill-toggle"
-            aria-pressed={compareModels.length >= 2 || activeDrawer === 'compare'}
-            aria-label="Compare multiple models side by side"
-            title="Compare 2–3 configured models side-by-side"
-            onClick={() => setActiveDrawer((d) => (d === 'compare' ? null : 'compare'))}
-          >
-            <CompareGlyph /><span>{compareModels.length >= 2 ? `Compare (${compareModels.length})` : 'Compare'}</span>
-          </button>
-          <button
-            type="button"
-            className="chat-pill-toggle"
-            aria-pressed={controls.socratic}
-            aria-label="Socratic tutoring mode"
-            title="Guide with targeted questions and hints instead of giving the final answer immediately"
-            onClick={() => updateControls({ socratic: !controls.socratic })}
-          >
-            <SocraticGlyph /><span>Socratic</span>
-          </button>
-          <button
-            type="button"
-            className="chat-pill-toggle"
-            aria-pressed={Boolean(controls.tutorId) || activeDrawer === 'tutors'}
-            aria-label="Subject Custom Tutors"
-            title="Select or create a subject-specific Custom Tutor persona"
-            onClick={() => setActiveDrawer((d) => (d === 'tutors' ? null : 'tutors'))}
-          >
-            <span>{activeTutor ? `${activeTutor.monogram} · ${activeTutor.name}` : 'Tutors'}</span>
-          </button>
-          <button
-            type="button"
-            className="chat-pill-toggle"
-            aria-pressed={activeDrawer === 'prompts'}
-            aria-label="Prompt Library"
-            title="Browse reusable parameterized study prompts"
-            onClick={() => setActiveDrawer((d) => (d === 'prompts' ? null : 'prompts'))}
-          >
-            <Icon name="book" size={14} /><span>Prompts</span>
-          </button>
-          <button
-            type="button"
-            className="chat-pill-toggle chat-pill-temp"
-            aria-pressed={isTemporary}
-            aria-label="Temporary chat"
-            title={established && !isTemporary
-              ? 'Start a new temporary chat (skips LongMemory and clears when closed)'
-              : 'Temporary chat: skips LongMemory capture and clears from history when closed'}
-            disabled={blocked}
-            onClick={toggleTemporary}
-          >
-            <TemporaryGlyph /><span>{established && isTemporary ? 'End temp' : 'Temporary'}</span>
-          </button>
-        </div>
-        <div className="react-composer-tools">
-          {onToggleVoice && (
-            <button
-              type="button"
-              className="chat-pill-toggle"
-              aria-pressed={!!voiceOpen}
-              aria-label="Real-time Voice Tutor"
-              title="Hands-free conversational Voice Tutor with live transcript and barge-in"
-              onClick={onToggleVoice}
-            >
-              <Icon name="audio" size={15} /><span>Voice</span>
-            </button>
-          )}
-          {onToggleCanvas && (
-            <button
-              type="button"
-              className="chat-pill-toggle"
-              aria-pressed={!!canvasOpen}
-              aria-label="Toggle AI Canvas editor"
-              title="Open split-pane AI Canvas collaborative document editor"
-              onClick={onToggleCanvas}
-            >
-              <CanvasGlyph /><span>Canvas</span>
-            </button>
-          )}
-          <button type="button" className="chat-square" aria-label="LongMemory settings" title={isTemporary ? 'LongMemory is skipped in temporary chat' : 'LongMemory settings'} onClick={() => openDialog('memory')}><Icon name="brain" size={17} /></button>
-          <button type="button" className="chat-square" aria-pressed={controls.web} aria-label="Search the web" title="Search the web" onClick={() => updateControls({ web: !controls.web })}><Icon name="globe" size={17} /></button>
-          <button type="button" className="chat-square" aria-label="Studio shortcuts" title="Studio shortcuts" onClick={() => openStudio(session.draft.trim() || session.messages.findLast(message => message.role === 'user')?.content || '')}><Icon name="studio" size={17} /></button>
-          <button type="button" className="chat-model-trigger" title={models.data?.activeModel || 'Switch model'}
-            aria-label="Switch model" onClick={() => openDialog('model')}>{models.data?.activeModel || 'Model'}</button>
-          {canDictate && <button type="button" className="chat-square chat-dictation" aria-label={listening ? 'Stop dictation' : 'Dictate message'}
-            aria-pressed={listening} disabled={blocked} onClick={() => {
-              if (listening) { recognition.current?.abort(); setListening(false); }
-              else try { recognition.current?.start(); setListening(true); } catch { toast('Could not start dictation.'); }
-            }}><Icon name="mic" size={18} /></button>}
-          {session.pending
-            ? <button type="button" className="chat-square chat-send" title={session.uploading ? 'Cancel upload' : 'Stop receiving answer'}
-              aria-label={session.uploading ? 'Cancel upload' : 'Stop receiving answer'} onClick={() => chat.pause(id)}>■</button>
-            : <button type="submit" id="sendButton" className="send chat-square chat-send" aria-label="Send message"
-              disabled={blocked || (!session.draft.trim() && !session.quotes.length && !session.files.length && !sourceIds.length)}><Icon name="send" size={18} /></button>}
-        </div>
-      </div>
-    </form>
+    </div>}
+    <div className="pagelm-beui">
+      <MotionConfig reducedMotion={lite || !prefs.motion ? 'always' : 'user'}>
+        <PromptInput className={`react-composer${dragging ? ' dragging' : ''}`}
+          inputRef={input} id="prompt" maxLength={10000} value={session.draft} placeholder={placeholder}
+          readOnly={blocked || changingModel}
+          aria-label="Message PageLM" aria-describedby="composer-shortcuts"
+          labels={{ addToPrompt: 'Add to prompt', chooseModel: 'Choose model', send: 'Send message', stop: stopLabel }}
+          onValueChange={draft => chat.saveDraft(id, { draft })}
+          hasContext={!!(session.quotes.length || session.files.length || sourceIds.length)}
+          loading={session.pending} onSubmit={send} onStop={() => chat.pause(id)}
+          formProps={{
+            onDragOver: event => {
+              if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(!blocked); }
+            },
+            onDragLeave: event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); },
+            onDrop: event => {
+              if (!event.dataTransfer.files.length) return;
+              event.preventDefault(); setDragging(false); addFiles(event.dataTransfer.files);
+            },
+          }}
+          commands={/^\s*\/[\w-]*$/.test(session.draft) ? studioCommands : undefined}
+          model={activeModel} models={modelChoices} onModelMenuOpen={() => setLoadCatalog(true)} onModelChange={switchModel}
+          modelMenuFooter={<>
+            {modelChoices.length > 0 && <DropdownMenuSeparator />}
+            {catalog.loading && <DropdownMenuLabel>Loading models…</DropdownMenuLabel>}
+            <DropdownMenuItem onSelect={() => openDialog('model')}>Browse providers…</DropdownMenuItem>
+          </>}
+          actions={actions} onAction={() => upload.current?.click()}
+          actionMenu={<>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger><Icon name="settings" size={16} /> Answer options</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                <ChoiceMenu label={`Mode: ${controls.mode}`} value={controls.mode} values={['Chat', 'Explain', 'Summarize']}
+                  onChange={mode => updateControls({ mode })} />
+                <ChoiceMenu label={`Length: ${controls.length}`} value={controls.length} values={['Concise', 'Balanced', 'Detailed']}
+                  onChange={length => updateControls({ length })} />
+                <ChoiceMenu label={`Level: ${controls.level}`} value={controls.level} values={['High School', 'Undergraduate', 'Advanced']}
+                  onChange={level => updateControls({ level })} />
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger disabled={blocked}>Format: {formatLabels[session.artifactKind ?? '']}</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuRadioGroup value={session.artifactKind ?? ''}
+                      onValueChange={value => chat.saveDraft(id, { artifactKind: value ? value as ChatExtendedArtifactKind : undefined })}>
+                      {Object.entries(formatLabels).map(([value, label]) => <DropdownMenuRadioItem key={value} value={value} closeOnSelect>{label}</DropdownMenuRadioItem>)}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuCheckboxItem checked={controls.web} onCheckedChange={web => updateControls({ web })}>
+              <Icon name="globe" size={16} /> Search the web
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem checked={controls.deepResearch} onCheckedChange={deepResearch => updateControls({ deepResearch })}>
+              <ResearchGlyph /> Deep Research
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuItem onSelect={() => setActiveDrawer('compare')}><CompareGlyph /> Compare models</DropdownMenuItem>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger><SocraticGlyph /> Study tools</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                <DropdownMenuCheckboxItem checked={controls.socratic} onCheckedChange={socratic => updateControls({ socratic })}>
+                  <SocraticGlyph /> Socratic tutor
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuItem onSelect={() => setActiveDrawer('tutors')}><Icon name="learn" size={16} /> Custom tutors</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setActiveDrawer('prompts')}><Icon name="notes" size={16} /> Prompt library</DropdownMenuItem>
+                {onToggleVoice && <DropdownMenuCheckboxItem checked={!!voiceOpen} onCheckedChange={onToggleVoice} closeOnSelect>
+                  <Icon name="audio" size={16} /> Voice Tutor
+                </DropdownMenuCheckboxItem>}
+                {onToggleCanvas && <DropdownMenuCheckboxItem checked={!!canvasOpen} onCheckedChange={onToggleCanvas} closeOnSelect>
+                  <CanvasGlyph /> AI Canvas
+                </DropdownMenuCheckboxItem>}
+                <DropdownMenuItem onSelect={() => openStudio(session.draft.trim() || session.messages.findLast(message => message.role === 'user')?.content || '')}>
+                  <Icon name="studio" size={16} /> Studio shortcuts
+                </DropdownMenuItem>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSeparator />
+            <DropdownMenuCheckboxItem checked={isTemporary} disabled={blocked} onCheckedChange={toggleTemporary} closeOnSelect>
+              <TemporaryGlyph /> {established && isTemporary ? 'End temporary chat' : 'Temporary chat'}
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuItem onSelect={() => openDialog('memory')}><Icon name="brain" size={16} /> LongMemory settings</DropdownMenuItem>
+          </>}
+          leadingAction={canDictate && <Tooltip content={listening ? 'Stop dictation' : 'Dictate message'} side="top">
+            <Button variant="ghost" size="icon" disabled={blocked} data-prompt-dictate
+              aria-label={listening ? 'Stop dictation' : 'Dictate message'} aria-pressed={listening} onClick={() => {
+                if (listening) { recognition.current?.abort(); setListening(false); }
+                else try { recognition.current?.start(); } catch { toast('Could not start dictation.'); }
+              }}>
+              {listening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
+            </Button>
+          </Tooltip>}
+          beforePrompt={<>
+            <input ref={upload} type="file" multiple hidden accept=".txt,.md,.pdf,.docx"
+              onChange={event => { if (event.target.files) addFiles(event.target.files); event.target.value = ''; }} />
+            <span id="composer-shortcuts" className="chat-sr">Enter sends. Shift+Enter starts a new line. Type slash for Studio commands.</span>
+            {notebookId && <SourcePicker compact notebookId={notebookId} lockedNotebook={established} disabled={blocked}
+              selectedSourceIds={sourceIds}
+              onSourcesChange={ids => chat.saveDraft(id, { sourceSelections: { ...chat.read(id).sourceSelections, [notebookId]: ids } })} />}
+            {activeOptions.length > 0 && <ul className="composer-active-options" aria-label="Active options" aria-live="polite">
+              {activeOptions.map(({ icon, label }, index) => <li key={index}>{icon}{label}</li>)}
+            </ul>}
+            {session.quotes.length > 0 && <ul className="chat-quotes-list" aria-label="Quoted passages">
+              {session.quotes.map(quote => <li key={quote.id} className="chat-quote-chip">
+                <span className="chat-quote-text">“{quote.text}”</span>
+                <button type="button" className="chat-quote-remove" aria-label="Remove quoted passage" disabled={blocked}
+                  onClick={() => chat.removeQuote(id, quote.id)}><X size={15} /></button>
+              </li>)}
+            </ul>}
+            {session.files.length > 0 && <ul className="chat-attachments" aria-label="Files to attach">
+              {session.files.map((file, index) => <li key={`${index}-${file.name}`}>
+                <Paperclip size={14} aria-hidden="true" /><span title={file.name}>{file.name}</span>
+                <Button size="icon" variant="ghost" className="size-7" aria-label={`Remove ${file.name}`} disabled={blocked}
+                  onClick={() => chat.saveDraft(id, { files: session.files.filter((_, position) => position !== index) })}>
+                  <X className="size-3.5" />
+                </Button>
+              </li>)}
+            </ul>}
+          </>}
+        />
+      </MotionConfig>
+    </div>
   </div>;
 }
