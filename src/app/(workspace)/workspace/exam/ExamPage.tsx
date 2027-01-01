@@ -6,22 +6,29 @@ import { Icon } from '../../_components/Icon';
 import SourcePicker from '../../_components/SourcePicker';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import PresetBrowser from './PresetBrowser';
+import AdaptivePanel from './AdaptivePanel';
 import MistakeNotebook from './MistakeNotebook';
 import ExamResults from './ExamResults';
 import ExamTaking, { ExamGrading } from './ExamTaking';
+import PrintSheet, { print_questions_from_exam } from './PrintSheet';
+import { PerformancePanels, formatSeconds } from './AnalyticsPanels';
 import { STYLES as C } from './styles';
 import type {
   AnswerValue,
   Attempt,
   AttemptSummary,
+  ConfidenceLevel,
   Difficulty,
   Exam,
   ExamSectionPublic,
   ExamModel,
+  HistoryAnalytics,
+  HistoryFocus,
   QuestionType
 } from './types';
 
 const ACTIVE_KEY = 'pagelm.examlab.active.v1';
+const CONFIDENCE_KEY = 'pagelm.examlab.confidence.v1';
 const DIFFICULTIES: { value: Difficulty; label: string }[] = [
   { value: 'easy', label: 'Easy' },
   { value: 'medium', label: 'Medium' },
@@ -32,8 +39,11 @@ const TIME_OPTIONS = [0, 5, 10, 15, 20, 30, 45, 60];
 const TYPE_OPTIONS: { value: QuestionType; label: string }[] = [
   { value: 'mcq', label: 'Multiple choice' },
   { value: 'short', label: 'Short answer' },
-  { value: 'free', label: 'Free response' }
+  { value: 'free', label: 'Free response' },
+  { value: 'numerical', label: 'Numerical' },
+  { value: 'assertion', label: 'Assertion-reason' }
 ];
+const ADAPTIVE_DEFAULT_TYPES: QuestionType[] = ['mcq', 'numerical', 'assertion'];
 
 type ApiError = Error & { code?: string; status?: number };
 
@@ -79,7 +89,7 @@ function scoreTone(percentage: number) {
 export default function ExamPage({ model }: { model: ExamModel }) {
   const { activeNotebookId, ready } = useWorkspace();
   const [stage, setStage] = useState<'setup' | 'taking' | 'grading' | 'results'>('setup');
-  const [mode, setMode] = useState<'presets' | 'create' | 'mistakes'>('presets');
+  const [mode, setMode] = useState<'presets' | 'create' | 'adaptive' | 'mistakes'>('presets');
 
   const [topic, setTopic] = useState('');
   const [material, setMaterial] = useState('');
@@ -95,6 +105,15 @@ export default function ExamPage({ model }: { model: ExamModel }) {
   const [generating, setGenerating] = useState(false);
   const [setupError, setSetupError] = useState('');
   const [setupErrorCode, setSetupErrorCode] = useState('');
+
+  const [adaptiveCount, setAdaptiveCount] = useState(8);
+  const [adaptiveTopic, setAdaptiveTopic] = useState('');
+  const [adaptiveTime, setAdaptiveTime] = useState(15);
+  const [adaptiveTypes, setAdaptiveTypes] = useState<QuestionType[]>(ADAPTIVE_DEFAULT_TYPES);
+  const [adaptiveSource, setAdaptiveSource] = useState<'bank' | 'ai'>('bank');
+  const [startingAdaptive, setStartingAdaptive] = useState(false);
+  const [adaptiveError, setAdaptiveError] = useState('');
+  const [adaptiveErrorCode, setAdaptiveErrorCode] = useState('');
 
   const [exam, setExam] = useState<Exam | null>(null);
   const [answers, setAnswers] = useState<Record<number, AnswerValue>>({});
@@ -113,11 +132,23 @@ export default function ExamPage({ model }: { model: ExamModel }) {
   const [clock, setClock] = useState(0);
   const activeSection = exam?.sections?.find(section => section.id === exam.questions[index]?.sectionId);
 
+  const [confidenceOn, setConfidenceOn] = useState(false);
+  const [confidence, setConfidence] = useState<Record<number, ConfidenceLevel>>({});
+  const [hintsShown, setHintsShown] = useState<Record<number, number>>({});
+  const [timings, setTimings] = useState<Record<number, number>>({});
+  const [questionElapsed, setQuestionElapsed] = useState(0);
+  const [printPaper, setPrintPaper] = useState(false);
+  const timingsRef = useRef<Record<number, number>>({});
+  const activeQuestionRef = useRef<number | null>(null);
+  const activeSinceRef = useRef(0);
+
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [resultsBusy, setResultsBusy] = useState(false);
   const [resultsError, setResultsError] = useState('');
 
   const [history, setHistory] = useState<AttemptSummary[]>([]);
+  const [historyAnalytics, setHistoryAnalytics] = useState<HistoryAnalytics | null>(null);
+  const [historyFocus, setHistoryFocus] = useState<HistoryFocus | null>(null);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState('');
   const [openingId, setOpeningId] = useState('');
@@ -127,8 +158,10 @@ export default function ExamPage({ model }: { model: ExamModel }) {
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true);
     try {
-      const data = await request<{ ok: true; attempts: AttemptSummary[] }>('/exams/history');
+      const data = await request<{ ok: true; attempts: AttemptSummary[]; analytics?: HistoryAnalytics; focus?: HistoryFocus }>('/exams/history');
       setHistory(Array.isArray(data.attempts) ? data.attempts : []);
+      setHistoryAnalytics(data.analytics ?? null);
+      setHistoryFocus(data.focus ?? null);
       setHistoryError('');
     } catch (err) {
       setHistoryError(err instanceof Error ? err.message : 'Could not load your exam history.');
@@ -140,12 +173,18 @@ export default function ExamPage({ model }: { model: ExamModel }) {
   useEffect(() => {
     void loadHistory();
     try {
+      if (window.localStorage.getItem(CONFIDENCE_KEY) === '1') setConfidenceOn(true);
+    } catch { /* storage unavailable */ }
+    try {
       const raw = window.localStorage.getItem(ACTIVE_KEY);
       if (!raw) return;
       const saved = JSON.parse(raw) as {
         exam?: Exam;
         answers?: Record<number, AnswerValue>;
         flagged?: Record<number, boolean>;
+        confidence?: Record<number, ConfidenceLevel>;
+        hintsShown?: Record<number, number>;
+        timings?: Record<number, number>;
         index?: number;
         startedAt?: number;
         endsAt?: number;
@@ -159,9 +198,14 @@ export default function ExamPage({ model }: { model: ExamModel }) {
       restoredExamId.current = saved.exam.id;
       const ends = Number(saved.endsAt) || 0;
       const left = ends ? Math.max(0, Math.ceil((ends - Date.now()) / 1000)) : 0;
+      const restoredTimings = saved.timings && typeof saved.timings === 'object' ? saved.timings : {};
+      timingsRef.current = { ...restoredTimings };
       setExam(saved.exam);
       setAnswers(saved.answers && typeof saved.answers === 'object' ? saved.answers : {});
       setFlagged(saved.flagged && typeof saved.flagged === 'object' ? saved.flagged : {});
+      setConfidence(saved.confidence && typeof saved.confidence === 'object' ? saved.confidence : {});
+      setHintsShown(saved.hintsShown && typeof saved.hintsShown === 'object' ? saved.hintsShown : {});
+      setTimings({ ...restoredTimings });
       setIndex(Math.min(Math.max(0, Number(saved.index) || 0), saved.exam.questions.length - 1));
       setStartedAt(Number(saved.startedAt) || Date.now());
       setEndsAt(ends);
@@ -176,14 +220,27 @@ export default function ExamPage({ model }: { model: ExamModel }) {
   useEffect(() => {
     if (stage !== 'taking' || !exam) return;
     try {
-      window.localStorage.setItem(ACTIVE_KEY, JSON.stringify({ exam, answers, flagged, index, startedAt, endsAt }));
+      window.localStorage.setItem(ACTIVE_KEY, JSON.stringify({ exam, answers, flagged, confidence, hintsShown, timings, index, startedAt, endsAt }));
     } catch { /* storage unavailable */ }
-  }, [stage, exam, answers, flagged, index, startedAt, endsAt]);
+  }, [stage, exam, answers, flagged, confidence, hintsShown, timings, index, startedAt, endsAt]);
 
   useEffect(() => {
     const scroller = document.querySelector('.page-scroll');
     if (scroller) scroller.scrollTop = 0;
   }, [stage, index]);
+
+  const flushQuestionTime = useCallback(() => {
+    const id = activeQuestionRef.current;
+    const since = activeSinceRef.current;
+    if (id === null || !since) return;
+    const now = Date.now();
+    const delta = Math.max(0, (now - since) / 1000);
+    activeSinceRef.current = now;
+    if (delta <= 0) return;
+    const next = { ...timingsRef.current, [id]: Math.round(((timingsRef.current[id] ?? 0) + delta) * 10) / 10 };
+    timingsRef.current = next;
+    setTimings(next);
+  }, []);
 
   const finishExam = useCallback(async (auto: boolean) => {
     if (!exam || inFlightRef.current) return;
@@ -191,6 +248,8 @@ export default function ExamPage({ model }: { model: ExamModel }) {
     setSubmitting(true);
     setConfirmSubmit(false);
     setTakingError('');
+    flushQuestionTime();
+    const finalTimings = { ...timingsRef.current };
     setStage('grading');
     setAutoSubmit(auto);
     try {
@@ -199,8 +258,10 @@ export default function ExamPage({ model }: { model: ExamModel }) {
       const data = await request<{ ok: true; attempt: Attempt }>(`/exams/${exam.id}/submit`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ answers, durationSec, autoSubmitted: auto })
+        body: JSON.stringify({ answers, durationSec, autoSubmitted: auto, confidence, timings: finalTimings })
       });
+      activeQuestionRef.current = null;
+      activeSinceRef.current = 0;
       setAttempt(data.attempt);
       setResultsError('');
       setStage('results');
@@ -215,12 +276,60 @@ export default function ExamPage({ model }: { model: ExamModel }) {
       setStage('taking');
       setTakingError(err instanceof Error ? err.message : 'Could not submit the exam. Try again.');
       setRemainingSec(endsAt ? Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)) : 0);
+      if (activeQuestionRef.current !== null) activeSinceRef.current = Date.now();
       if (!auto) autoSubmitRef.current = false;
     } finally {
       inFlightRef.current = false;
       setSubmitting(false);
     }
-  }, [exam, startedAt, answers, endsAt, loadHistory]);
+  }, [exam, startedAt, answers, endsAt, confidence, flushQuestionTime, loadHistory]);
+
+  useEffect(() => {
+    if (stage !== 'taking' || !exam) {
+      if (stage !== 'grading') {
+        activeQuestionRef.current = null;
+        activeSinceRef.current = 0;
+      }
+      return;
+    }
+    const id = exam.questions[index]?.id ?? null;
+    if (id === activeQuestionRef.current) return;
+    flushQuestionTime();
+    activeQuestionRef.current = id;
+    activeSinceRef.current = id !== null ? Date.now() : 0;
+    setQuestionElapsed(id !== null ? Math.round(timingsRef.current[id] ?? 0) : 0);
+  }, [stage, exam, index, flushQuestionTime]);
+
+  useEffect(() => {
+    if (stage !== 'taking' || !exam) return;
+    const tick = () => {
+      const id = activeQuestionRef.current;
+      if (id === null) {
+        setQuestionElapsed(0);
+        return;
+      }
+      const base = timingsRef.current[id] ?? 0;
+      const live = activeSinceRef.current ? Math.max(0, (Date.now() - activeSinceRef.current) / 1000) : 0;
+      setQuestionElapsed(Math.round((base + live) * 10) / 10);
+    };
+    tick();
+    const interval = window.setInterval(tick, 1000);
+    return () => window.clearInterval(interval);
+  }, [stage, exam]);
+
+  useEffect(() => {
+    if (stage !== 'taking' || !exam) return;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        flushQuestionTime();
+        activeSinceRef.current = 0;
+      } else if (activeQuestionRef.current !== null && !activeSinceRef.current) {
+        activeSinceRef.current = Date.now();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [stage, exam, flushQuestionTime]);
 
   useEffect(() => {
     if (stage !== 'taking' || !exam || (!endsAt && !exam.sections?.length)) return;
@@ -245,9 +354,17 @@ export default function ExamPage({ model }: { model: ExamModel }) {
   const beginExam = useCallback((data: Exam) => {
     const started = data.startedAt ?? Date.now();
     const ends = data.timeLimitSec > 0 && (!data.sections?.length || data.startedAt) ? started + data.timeLimitSec * 1000 : 0;
+    timingsRef.current = {};
+    activeQuestionRef.current = null;
+    activeSinceRef.current = 0;
     setExam(data);
     setAnswers({});
     setFlagged({});
+    setConfidence({});
+    setHintsShown({});
+    setTimings({});
+    setQuestionElapsed(0);
+    setPrintPaper(false);
     setIndex(0);
     setStartedAt(started);
     setEndsAt(ends);
@@ -317,6 +434,70 @@ export default function ExamPage({ model }: { model: ExamModel }) {
     }
   };
 
+  const toggleConfidence = () => {
+    setConfidenceOn(current => {
+      const next = !current;
+      try { window.localStorage.setItem(CONFIDENCE_KEY, next ? '1' : '0'); } catch { /* storage unavailable */ }
+      return next;
+    });
+  };
+
+  const changeConfidence = (id: number, level: ConfidenceLevel | undefined) => {
+    setConfidence(current => {
+      const next = { ...current };
+      if (level === undefined) delete next[id];
+      else next[id] = level;
+      return next;
+    });
+  };
+
+  const revealHint = (id: number) => {
+    if (!exam) return;
+    const question = exam.questions.find(item => item.id === id);
+    const total = question?.hints?.length ?? 0;
+    if (!total) return;
+    setHintsShown(current => ({ ...current, [id]: Math.min(total, (current[id] ?? 0) + 1) }));
+  };
+
+  const startAdaptive = async (event?: FormEvent) => {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      event.nativeEvent.stopImmediatePropagation();
+    }
+    if (startingAdaptive) return;
+    setAdaptiveError('');
+    setAdaptiveErrorCode('');
+    const count = Math.min(20, Math.max(1, Math.round(Number(adaptiveCount) || 8)));
+    setAdaptiveCount(count);
+    const payload: Record<string, unknown> = {
+      questionCount: count,
+      topic: adaptiveTopic.trim(),
+      timeLimitMin: adaptiveTime,
+      source: adaptiveSource,
+      types: adaptiveTypes.length ? adaptiveTypes : ['mcq']
+    };
+    if (adaptiveSource === 'ai') {
+      if (scopeId) payload.notebookId = scopeId;
+      if (sourceIds.length) payload.sourceIds = sourceIds;
+    }
+    setStartingAdaptive(true);
+    try {
+      const data = await request<{ ok: true; exam: Exam }>('/exams/adaptive', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      beginExam(data.exam);
+    } catch (err) {
+      const apiError = err as ApiError;
+      setAdaptiveErrorCode(apiError.code || '');
+      setAdaptiveError(apiError.message || 'Could not start the adaptive exam.');
+    } finally {
+      setStartingAdaptive(false);
+    }
+  };
+
   const generate = async (event?: FormEvent) => {
     if (event) {
       event.preventDefault();
@@ -371,6 +552,16 @@ export default function ExamPage({ model }: { model: ExamModel }) {
 
   const toggleType = (value: QuestionType) => {
     setTypes(current => {
+      if (current.includes(value)) {
+        if (current.length === 1) return current;
+        return current.filter(item => item !== value);
+      }
+      return [...current, value];
+    });
+  };
+
+  const toggleAdaptiveType = (value: QuestionType) => {
+    setAdaptiveTypes(current => {
       if (current.includes(value)) {
         if (current.length === 1) return current;
         return current.filter(item => item !== value);
@@ -470,11 +661,39 @@ export default function ExamPage({ model }: { model: ExamModel }) {
       {stage === 'setup' && (
         <div className={C.wrap}>
           <div className={C.segmentGroup} role="group" aria-label="ExamLab mode">
-            <button type="button" className={`${C.segment} ${mode === 'presets' ? C.segmentActive : ''}`} aria-pressed={mode === 'presets'} disabled={generating} data-exam-mode="presets" onClick={() => setMode('presets')}>Presets</button>
+            <button type="button" className={`${C.segment} ${mode === 'presets' ? C.segmentActive : ''}`} aria-pressed={mode === 'presets'} disabled={generating || startingAdaptive} data-exam-mode="presets" onClick={() => setMode('presets')}>Presets</button>
             <button type="button" className={`${C.segment} ${mode === 'create' ? C.segmentActive : ''}`} aria-pressed={mode === 'create'} data-exam-mode="create" onClick={() => setMode('create')}>Create</button>
-            <button type="button" className={`${C.segment} ${mode === 'mistakes' ? C.segmentActive : ''}`} aria-pressed={mode === 'mistakes'} disabled={generating} data-exam-mode="mistakes" onClick={() => setMode('mistakes')}>Mistakes</button>
+            <button type="button" className={`${C.segment} ${mode === 'adaptive' ? C.segmentActive : ''}`} aria-pressed={mode === 'adaptive'} disabled={generating || startingAdaptive} data-exam-mode="adaptive" onClick={() => setMode('adaptive')}>Adaptive</button>
+            <button type="button" className={`${C.segment} ${mode === 'mistakes' ? C.segmentActive : ''}`} aria-pressed={mode === 'mistakes'} disabled={generating || startingAdaptive} data-exam-mode="mistakes" onClick={() => setMode('mistakes')}>Mistakes</button>
           </div>
-          {mode === 'presets' ? <PresetBrowser onStart={beginExam} onOpenModels={model.openModels} /> : mode === 'mistakes' ? <MistakeNotebook onStart={beginExam} onOpenModels={model.openModels} /> : <form className={C.card} onSubmit={generate}>
+          {mode === 'presets' ? <PresetBrowser onStart={beginExam} onOpenModels={model.openModels} /> : mode === 'adaptive' ? (
+            <AdaptivePanel
+              focus={historyFocus}
+              count={adaptiveCount}
+              onCount={setAdaptiveCount}
+              topic={adaptiveTopic}
+              onTopic={setAdaptiveTopic}
+              timeLimitMin={adaptiveTime}
+              onTimeLimit={setAdaptiveTime}
+              types={adaptiveTypes}
+              onToggleType={toggleAdaptiveType}
+              source={adaptiveSource}
+              onSource={source => {
+                setAdaptiveSource(source);
+                setAdaptiveError('');
+                setAdaptiveErrorCode('');
+              }}
+              busy={startingAdaptive}
+              error={adaptiveError}
+              errorCode={adaptiveErrorCode}
+              onSubmit={startAdaptive}
+              onOpenModels={model.openModels}
+              notebookId={scopeId}
+              onNotebookChange={setNotebookId}
+              sourceIds={sourceIds}
+              onSourcesChange={ids => setSourceSelection({ notebookId: scopeId, ids })}
+            />
+          ) : mode === 'mistakes' ? <MistakeNotebook onStart={beginExam} onOpenModels={model.openModels} /> : <form className={C.card} onSubmit={generate}>
             <p className={C.eyebrow}>New exam</p>
             <h2 className={C.heading}>Build your exam</h2>
             <p className={C.sub}>
@@ -667,6 +886,27 @@ export default function ExamPage({ model }: { model: ExamModel }) {
             </div>
           </form>}
 
+          {historyAnalytics && historyAnalytics.attempts > 0 && (
+            <section className={C.card} aria-labelledby="exam-analytics-title">
+              <div className={C.headingRow}>
+                <div>
+                  <p className={C.eyebrow}>Performance analytics</p>
+                  <h2 id="exam-analytics-title" className={C.heading}>Speed, accuracy & calibration across history</h2>
+                  <p className={C.sub}>
+                    {historyAnalytics.attempts} saved attempt{historyAnalytics.attempts === 1 ? '' : 's'} · {historyAnalytics.questions} question{historyAnalytics.questions === 1 ? '' : 's'} analysed
+                    {historyAnalytics.avgSecPerQuestion !== null ? ` · ${formatSeconds(historyAnalytics.avgSecPerQuestion)} per question on average` : ''}
+                  </p>
+                </div>
+                {historyAnalytics.avgSecPerQuestion !== null && (
+                  <span className={C.pill}>{formatSeconds(historyAnalytics.avgSecPerQuestion)} / question</span>
+                )}
+              </div>
+              <div className={`[&:where(*,#tw-sheet-practice)]:[display:flex] [&:where(*,#tw-sheet-practice)]:[flex-direction:column] [&:where(*,#tw-sheet-practice)]:[gap:14px] [&:where(*,#tw-sheet-practice)]:[margin-top:16px]`}>
+                <PerformancePanels analytics={historyAnalytics} compact />
+              </div>
+            </section>
+          )}
+
           <section className={C.card} aria-labelledby="exam-history-title">
             <div className={C.headingRow}>
               <div>
@@ -716,6 +956,12 @@ export default function ExamPage({ model }: { model: ExamModel }) {
                       <span className={C.muted}>
                         {item.topic || 'General'} · {formatDate(item.submittedAt)} · {formatDuration(item.durationSec)}
                         {item.autoSubmitted ? ' · auto-submitted' : ''}
+                        {item.analytics?.avgSecPerQuestion !== null && item.analytics?.avgSecPerQuestion !== undefined
+                          ? ` · ${formatSeconds(item.analytics.avgSecPerQuestion)}/q`
+                          : ''}
+                        {item.analytics?.confidence.enabled
+                          ? ` · calibration: ${item.analytics.confidence.highConfidenceMistakes} high-confidence mistake${item.analytics.confidence.highConfidenceMistakes === 1 ? '' : 's'}`
+                          : ''}
                       </span>
                     </button>
                     <span className={`${C.scoreBadge} ${scoreTone(item.percentage)}`} aria-label={`Score ${item.percentage}%`}>
@@ -768,6 +1014,14 @@ export default function ExamPage({ model }: { model: ExamModel }) {
             const first = exam.questions.findIndex(question => question.sectionId === id);
             if (first >= 0) setIndex(first);
           }}
+          confidenceOn={confidenceOn}
+          confidence={confidence}
+          onToggleConfidence={toggleConfidence}
+          onConfidence={changeConfidence}
+          hintsShown={hintsShown}
+          onRevealHint={revealHint}
+          questionElapsed={questionElapsed}
+          onPrintPaper={() => setPrintPaper(true)}
         />
       )}
 
@@ -781,6 +1035,17 @@ export default function ExamPage({ model }: { model: ExamModel }) {
           onNewExam={newExam}
           onRetry={examId => void retryExam(examId)}
           onDelete={id => void deleteAttempt(id)}
+        />
+      )}
+
+      {printPaper && stage === 'taking' && exam && (
+        <PrintSheet
+          mode="paper"
+          title={exam.title}
+          topic={exam.topic}
+          timeLimitSec={exam.timeLimitSec}
+          questions={print_questions_from_exam(exam)}
+          onClose={() => setPrintPaper(false)}
         />
       )}
     </ToolPage>

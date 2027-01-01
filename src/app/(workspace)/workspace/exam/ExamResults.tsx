@@ -1,14 +1,24 @@
 'use client';
 
-import type { SyntheticEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { Icon } from '../../_components/Icon';
 import { STYLES as C } from './styles';
-import type { Attempt, GradedItem, QuestionType, Verdict } from './types';
+import PrintSheet, { print_questions_from_attempt } from './PrintSheet';
+import { PerformancePanels, formatSeconds } from './AnalyticsPanels';
+import type { Attempt, ConfidenceLevel, GradedItem, QuestionType, Verdict } from './types';
 
 const TYPE_LABEL: Record<QuestionType, string> = {
   mcq: 'Multiple choice',
   short: 'Short answer',
-  free: 'Free response'
+  free: 'Free response',
+  numerical: 'Numerical',
+  assertion: 'Assertion-reason'
+};
+
+const CONFIDENCE_LABEL: Record<ConfidenceLevel, string> = {
+  low: 'Low confidence',
+  medium: 'Medium confidence',
+  high: 'High confidence'
 };
 
 const VERDICT_LABEL: Record<Verdict, string> = {
@@ -55,8 +65,12 @@ function verdictPill(verdict: Verdict) {
 
 function ReviewItem({ item, index }: { item: GradedItem; index: number }) {
   const selectedIndex = typeof item.userAnswer === 'number' ? item.userAnswer : -1;
-  const open = item.type !== 'mcq';
+  const isChoice = item.type === 'mcq' || item.type === 'assertion';
+  const open = !isChoice;
   const gradedLabel = item.gradedBy === 'ai' ? 'AI graded' : item.gradedBy === 'rubric' ? 'Rubric graded' : '';
+  const correctDisplay = item.type === 'numerical'
+    ? `${item.correctAnswer}${item.unit ? ` ${item.unit}` : ''}${item.tolerance !== undefined && item.tolerance > 0 ? ` (±${item.tolerance})` : ''}`
+    : item.correctAnswer;
   return (
     <article className={`${C.reviewCard} ${verdictTone(item.verdict)}`}>
       <div className={C.reviewHead}>
@@ -64,6 +78,8 @@ function ReviewItem({ item, index }: { item: GradedItem; index: number }) {
           <span className={C.pill}>Question {index + 1}</span>
           <span className={`${C.pill} ${C.pillType}`}>{TYPE_LABEL[item.type]}</span>
           <span className={C.muted}>{item.concept}</span>
+          {item.confidence && <span className={C.pill}>{CONFIDENCE_LABEL[item.confidence]}</span>}
+          {typeof item.elapsedSec === 'number' && <span className={C.pill}>{formatSeconds(item.elapsedSec)}</span>}
         </div>
         <div className={C.row}>
           <span className={verdictPill(item.verdict)}>{VERDICT_LABEL[item.verdict]}</span>
@@ -73,7 +89,20 @@ function ReviewItem({ item, index }: { item: GradedItem; index: number }) {
 
       <h3 className={C.reviewQuestion}>{item.question}</h3>
 
-      {item.type === 'mcq' ? (
+      {item.type === 'assertion' && (
+        <div className={C.assertionGrid}>
+          <div className={C.assertionBlock}>
+            <span className={C.answerLabel}>Assertion (A)</span>
+            {item.assertion}
+          </div>
+          <div className={C.assertionBlock}>
+            <span className={C.answerLabel}>Reason (R)</span>
+            {item.reason}
+          </div>
+        </div>
+      )}
+
+      {isChoice ? (
         <div className={C.options}>
           {item.options.map((option, optionIndex) => {
             const isCorrect = optionIndex === item.correctIndex;
@@ -100,8 +129,8 @@ function ReviewItem({ item, index }: { item: GradedItem; index: number }) {
             {typeof item.userAnswer === 'string' && item.userAnswer.trim() ? item.userAnswer.trim() : 'No answer submitted.'}
           </div>
           <div className={C.answerBlock}>
-            <span className={C.answerLabel}>Model answer</span>
-            {item.correctAnswer}
+            <span className={C.answerLabel}>{item.type === 'numerical' ? 'Correct answer' : 'Model answer'}</span>
+            {correctDisplay}
           </div>
           {(item.feedback || item.matched.length > 0 || item.missing.length > 0) && (
             <div className={C.answerBlock}>
@@ -156,10 +185,12 @@ export default function ExamResults({
   onRetry: (examId: string) => void;
   onDelete: (attemptId: string) => void;
 }) {
+  const [printMode, setPrintMode] = useState<'paper' | 'key' | null>(null);
   const pct = Math.max(0, Math.min(100, attempt.percentage));
   const verdict = pct >= 85 ? 'Excellent' : pct >= 70 ? 'Good work' : pct >= 50 ? 'Keep practising' : 'Needs review';
   const pillTone = pct >= 70 ? C.goodPill : pct >= 50 ? C.warnPill : C.badPill;
   const questionCount = attempt.items.length;
+  const analytics = attempt.analytics;
   const gradingNote =
     attempt.grading === 'rubric'
       ? 'Short and free-response answers were scored with rubric matching because the AI grader was unavailable.'
@@ -263,6 +294,28 @@ export default function ExamResults({
               <Icon name="history" size={15} />
               Retry this exam
             </button>
+            <button
+              type="button"
+              className={C.btn}
+              onClick={event => {
+                stop(event);
+                setPrintMode('paper');
+              }}
+            >
+              <Icon name="file" size={15} />
+              Print question paper
+            </button>
+            <button
+              type="button"
+              className={C.btn}
+              onClick={event => {
+                stop(event);
+                setPrintMode('key');
+              }}
+            >
+              <Icon name="download" size={15} />
+              Print answer key
+            </button>
           </div>
           <button
             type="button"
@@ -279,6 +332,26 @@ export default function ExamResults({
         </div>
       </div>
 
+      {analytics && (
+        <div className={C.card}>
+          <div className={C.headingRow}>
+            <div>
+              <p className={C.eyebrow}>Exam analytics</p>
+              <h2 className={C.heading}>Speed, accuracy & confidence</h2>
+              <p className={C.sub}>
+                Per-question timing and confidence calibration from this attempt. The answer key stays hidden until after submission.
+              </p>
+            </div>
+            <span className={C.pill}>
+              {analytics.avgSecPerQuestion !== null ? `${formatSeconds(analytics.avgSecPerQuestion)} per question` : 'Timing unavailable'}
+            </span>
+          </div>
+          <div className={`[&:where(*,#tw-sheet-practice)]:[display:flex] [&:where(*,#tw-sheet-practice)]:[flex-direction:column] [&:where(*,#tw-sheet-practice)]:[gap:14px] [&:where(*,#tw-sheet-practice)]:[margin-top:16px]`}>
+            <PerformancePanels analytics={analytics} />
+          </div>
+        </div>
+      )}
+
       <div className={C.card}>
         <div className={C.headingRow}>
           <div>
@@ -293,6 +366,17 @@ export default function ExamResults({
           ))}
         </div>
       </div>
+
+      {printMode && (
+        <PrintSheet
+          mode={printMode}
+          title={attempt.title}
+          topic={attempt.topic}
+          timeLimitSec={attempt.timeLimitSec}
+          questions={print_questions_from_attempt(attempt, printMode)}
+          onClose={() => setPrintMode(null)}
+        />
+      )}
     </div>
   );
 }

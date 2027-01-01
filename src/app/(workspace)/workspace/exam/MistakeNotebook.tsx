@@ -10,7 +10,9 @@ import type { Exam, MistakeEntry, MistakeNotebookResponse, QuestionType, Verdict
 const TYPE_LABEL: Record<QuestionType, string> = {
   mcq: 'Multiple choice',
   short: 'Short answer',
-  free: 'Free response'
+  free: 'Free response',
+  numerical: 'Numerical',
+  assertion: 'Assertion-reason'
 };
 
 const VERDICT_LABEL: Record<Verdict, string> = {
@@ -83,7 +85,20 @@ function MistakeCard({ mistake }: { mistake: MistakeEntry }) {
 
       <h3 className={C.reviewQuestion}>{mistake.question}</h3>
 
-      {mistake.type === 'mcq' ? (
+      {mistake.type === 'assertion' && (
+        <div className={C.assertionGrid}>
+          <div className={C.assertionBlock}>
+            <span className={C.answerLabel}>Assertion (A)</span>
+            {mistake.assertion}
+          </div>
+          <div className={C.assertionBlock}>
+            <span className={C.answerLabel}>Reason (R)</span>
+            {mistake.reason}
+          </div>
+        </div>
+      )}
+
+      {mistake.type === 'mcq' || mistake.type === 'assertion' ? (
         <div className={C.options}>
           {mistake.options.map((option, optionIndex) => {
             const isCorrect = optionIndex === mistake.correctIndex;
@@ -107,8 +122,10 @@ function MistakeCard({ mistake }: { mistake: MistakeEntry }) {
             {typeof last.userAnswer === 'string' && last.userAnswer.trim() ? last.userAnswer.trim() : 'No answer submitted.'}
           </div>
           <div className={C.answerBlock}>
-            <span className={C.answerLabel}>Model answer</span>
-            {mistake.correctAnswer}
+            <span className={C.answerLabel}>{mistake.type === 'numerical' ? 'Correct answer' : 'Model answer'}</span>
+            {mistake.type === 'numerical'
+              ? `${mistake.correctAnswer}${mistake.unit ? ` ${mistake.unit}` : ''}${mistake.tolerance !== undefined && mistake.tolerance > 0 ? ` (±${mistake.tolerance})` : ''}`
+              : mistake.correctAnswer}
           </div>
           {last.feedback && last.verdict !== 'unanswered' && (
             <div className={C.answerBlock}>

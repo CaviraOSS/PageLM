@@ -1,7 +1,83 @@
-export type QuestionType = 'mcq' | 'short' | 'free';
+export type QuestionType = 'mcq' | 'short' | 'free' | 'numerical' | 'assertion';
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'adaptive';
 export type Verdict = 'correct' | 'partial' | 'incorrect' | 'unanswered';
+export type ConfidenceLevel = 'low' | 'medium' | 'high';
 export type PresetKind = 'bank' | 'legacy' | 'preset';
+
+export type AdaptivePlan = {
+  source: 'bank' | 'ai';
+  startDifficulty: 'easy' | 'medium' | 'hard';
+  targetConcepts: string[];
+  weakConcepts: string[];
+  levels: ('easy' | 'medium' | 'hard')[];
+};
+
+export type SpeedAccuracyRow = {
+  key: string;
+  label: string;
+  questions: number;
+  correct: number;
+  partial: number;
+  incorrect: number;
+  unanswered: number;
+  earned: number;
+  points: number;
+  accuracy: number;
+  timedQuestions: number;
+  totalSec: number;
+  avgSec: number | null;
+};
+
+export type ConfidenceBucket = {
+  level: ConfidenceLevel;
+  questions: number;
+  correct: number;
+  partial: number;
+  incorrect: number;
+  unanswered: number;
+  earned: number;
+  points: number;
+  accuracy: number;
+  timedQuestions: number;
+  totalSec: number;
+  avgSec: number | null;
+};
+
+export type ConfidenceCalibration = {
+  enabled: boolean;
+  tracked: number;
+  buckets: ConfidenceBucket[];
+  highConfidenceMistakes: number;
+  lowConfidenceGuesses: number;
+  lowConfidenceAnswers: number;
+  confidenceAverage: number | null;
+  trackedAccuracy: number | null;
+  overconfidenceGap: number | null;
+};
+
+export type PerformanceAnalytics = {
+  questions: number;
+  timedQuestions: number;
+  totalSec: number;
+  avgSecPerQuestion: number | null;
+  earned: number;
+  points: number;
+  accuracy: number;
+  topics: SpeedAccuracyRow[];
+  types: SpeedAccuracyRow[];
+  confidence: ConfidenceCalibration;
+};
+
+export type AttemptAnalytics = PerformanceAnalytics;
+export type HistoryAnalytics = PerformanceAnalytics & { attempts: number };
+
+export type HistoryFocus = {
+  attempts: number;
+  accuracy: number | null;
+  recommendedDifficulty: 'easy' | 'medium' | 'hard';
+  weakConcepts: string[];
+  strongConcepts: string[];
+};
 
 export type MarkingScheme = {
   correct: number;
@@ -68,6 +144,11 @@ export type ExamQuestion = {
   question: string;
   options: string[];
   points: number;
+  hints?: string[];
+  assertion?: string;
+  reason?: string;
+  unit?: string;
+  tolerance?: number;
   sectionId?: string;
 };
 
@@ -86,6 +167,7 @@ export type Exam = {
   marking?: MarkingScheme | null;
   startedAt?: number | null;
   sections?: ExamSectionPublic[];
+  adaptive?: AdaptivePlan;
 };
 
 export type AnswerValue = number | string;
@@ -109,6 +191,12 @@ export type GradedItem = {
   explanation: string;
   hint: string;
   gradedBy: 'objective' | 'ai' | 'rubric' | 'none';
+  assertion?: string;
+  reason?: string;
+  unit?: string;
+  tolerance?: number;
+  confidence?: ConfidenceLevel;
+  elapsedSec?: number;
   sourceId?: string;
   sectionId?: string;
 };
@@ -131,6 +219,7 @@ export type Attempt = {
   weakTopics: { concept: string; missed: number; total: number; earned: number; points: number }[];
   grading: 'objective' | 'ai' | 'rubric' | 'mixed';
   items: GradedItem[];
+  analytics?: AttemptAnalytics;
 };
 
 export type AttemptSummary = {
@@ -144,6 +233,7 @@ export type AttemptSummary = {
   durationSec: number;
   autoSubmitted: boolean;
   submittedAt: number;
+  analytics?: AttemptAnalytics;
 };
 
 export type MistakeEntry = {
@@ -158,6 +248,10 @@ export type MistakeEntry = {
   explanation: string;
   hint: string;
   points: number;
+  assertion?: string;
+  reason?: string;
+  unit?: string;
+  tolerance?: number;
   sourceId?: string;
   missedCount: number;
   attemptsSeen: number;

@@ -3,13 +3,21 @@
 import type { SyntheticEvent } from 'react';
 import { Icon } from '../../_components/Icon';
 import { STYLES as C } from './styles';
-import type { AnswerValue, Exam, ExamQuestion, QuestionType } from './types';
+import type { AnswerValue, ConfidenceLevel, Exam, QuestionType } from './types';
 
 const TYPE_LABEL: Record<QuestionType, string> = {
   mcq: 'Multiple choice',
   short: 'Short answer',
-  free: 'Free response'
+  free: 'Free response',
+  numerical: 'Numerical',
+  assertion: 'Assertion-reason'
 };
+
+const CONFIDENCE_OPTIONS: { value: ConfidenceLevel; label: string }[] = [
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' }
+];
 
 const stop = (event: SyntheticEvent) => {
   event.stopPropagation();
@@ -35,8 +43,8 @@ export function ExamGrading({ auto }: { auto: boolean }) {
           <span className={C.eyebrow}>{auto ? 'Time is up' : 'Submitting'}</span>
           <div className={C.heading}>Grading your answers…</div>
           <p className={C.sub}>
-            Multiple-choice answers are scored instantly. Short and free-response answers are checked
-            against the rubric.
+            Multiple-choice, assertion-reason and numerical answers are scored instantly. Short and
+            free-response answers are checked against the rubric.
           </p>
         </div>
       </div>
@@ -63,7 +71,15 @@ export default function ExamTaking({
   onCancelSubmit,
   onSubmit,
   sectionRemainingSec,
-  onSelectSection
+  onSelectSection,
+  confidenceOn,
+  confidence,
+  onToggleConfidence,
+  onConfidence,
+  hintsShown,
+  onRevealHint,
+  questionElapsed,
+  onPrintPaper
 }: {
   exam: Exam;
   answers: Record<number, AnswerValue>;
@@ -84,6 +100,14 @@ export default function ExamTaking({
   onSubmit: () => void;
   sectionRemainingSec?: number | null;
   onSelectSection?: (sectionId: string) => void;
+  confidenceOn: boolean;
+  confidence: Record<number, ConfidenceLevel>;
+  onToggleConfidence: () => void;
+  onConfidence: (id: number, level: ConfidenceLevel | undefined) => void;
+  hintsShown: Record<number, number>;
+  onRevealHint: (id: number) => void;
+  questionElapsed: number;
+  onPrintPaper: () => void;
 }) {
   const total = exam.questions.length;
   const totalPoints = exam.questions.reduce((sum, item) => sum + item.points, 0);
@@ -105,6 +129,8 @@ export default function ExamTaking({
   const isLast = safeIndex === total - 1;
   const current = answers[question.id];
   const unanswered = total - answeredCount;
+  const hints = question.hints ?? [];
+  const revealed = Math.min(hintsShown[question.id] ?? 0, hints.length);
   const difficultyLabel = !exam.difficulty
     ? 'Topics covered'
     : exam.difficulty === 'adaptive'
@@ -148,6 +174,43 @@ export default function ExamTaking({
           <span className={C.muted}>
             {answeredCount} of {total} answered{flaggedCount ? ` · ${flaggedCount} flagged` : ''}
           </span>
+          <div className={C.row}>
+            <button
+              type="button"
+              className={`${C.chip} ${confidenceOn ? C.chipActive : ''}`}
+              aria-pressed={confidenceOn}
+              onClick={event => {
+                stop(event);
+                onToggleConfidence();
+              }}
+            >
+              <Icon name="focus" size={13} />
+              <span>Confidence check: {confidenceOn ? 'On' : 'Off'}</span>
+            </button>
+            <button
+              type="button"
+              className={C.chip}
+              onClick={event => {
+                stop(event);
+                onPrintPaper();
+              }}
+            >
+              <Icon name="file" size={13} />
+              <span>Print question paper</span>
+            </button>
+          </div>
+        </div>
+        <div className={C.flexBetween}>
+          <div className={C.row}>
+            {exam.adaptive ? (
+              <>
+                <span className={C.pill}>Adaptive · start {exam.adaptive.startDifficulty}</span>
+                {exam.adaptive.targetConcepts.slice(0, 4).map(concept => (
+                  <span key={concept} className={`${C.pill} ${C.pillType}`}>{concept}</span>
+                ))}
+              </>
+            ) : <span className={C.muted} />}
+          </div>
           <div className={C.navGrid} role="group" aria-label="Jump to question">
             {exam.questions.map((item, itemIndex) => {
               const done = answeredQuestion(answers[item.id]);
@@ -218,6 +281,10 @@ export default function ExamTaking({
             <span className={C.pill}>Question {safeIndex + 1} of {total}</span>
             <span className={`${C.pill} ${C.pillType}`}>{TYPE_LABEL[question.type]}</span>
             <span className={C.pill}>{question.points} pt{question.points === 1 ? '' : 's'}</span>
+            <span className={C.pill} aria-label={`Time on this question: ${Math.max(0, Math.round(questionElapsed))} seconds`}>
+              <Icon name="clock" size={12} />
+              {Math.max(0, Math.round(questionElapsed))}s
+            </span>
           </div>
           <button
             type="button"
@@ -235,7 +302,20 @@ export default function ExamTaking({
 
         <h3 className={C.questionText}>{question.question}</h3>
 
-        {question.type === 'mcq' ? (
+        {question.type === 'assertion' && (
+          <div className={C.assertionGrid}>
+            <div className={C.assertionBlock}>
+              <span className={C.answerLabel}>Assertion (A)</span>
+              {question.assertion}
+            </div>
+            <div className={C.assertionBlock}>
+              <span className={C.answerLabel}>Reason (R)</span>
+              {question.reason}
+            </div>
+          </div>
+        )}
+
+        {question.type === 'mcq' || question.type === 'assertion' ? (
           <div className={C.options} role="radiogroup" aria-label="Answer options">
             {question.options.map((option, optionIndex) => {
               const selected = current === optionIndex;
@@ -258,6 +338,33 @@ export default function ExamTaking({
                 </button>
               );
             })}
+          </div>
+        ) : question.type === 'numerical' ? (
+          <div className={C.field}>
+            <label className={C.label} htmlFor={`exam-answer-${question.id}`}>
+              Your answer{question.unit ? ` (include unit: ${question.unit})` : ''}
+            </label>
+            <input
+              id={`exam-answer-${question.id}`}
+              name={`exam-answer-${question.id}`}
+              type="text"
+              inputMode="decimal"
+              className={C.input}
+              value={typeof current === 'string' ? current : ''}
+              maxLength={120}
+              placeholder={question.unit ? `e.g. 12.5 ${question.unit}` : 'e.g. 12.5'}
+              autoComplete="off"
+              disabled={!canAnswer}
+              onChange={event => {
+                event.stopPropagation();
+                event.nativeEvent.stopImmediatePropagation();
+                onAnswer(question.id, event.target.value);
+              }}
+            />
+            <span className={C.muted}>
+              {question.tolerance !== undefined && question.tolerance > 0 ? `Accepted tolerance ±${question.tolerance}. ` : ''}
+              {question.unit ? `Include the unit “${question.unit}”.` : 'Enter a numeric value only.'}
+            </span>
           </div>
         ) : question.type === 'short' ? (
           <div className={C.field}>
@@ -301,6 +408,66 @@ export default function ExamTaking({
             <span className={C.muted}>
               {typeof current === 'string' && current.trim() ? `${current.trim().split(/\s+/).length} words` : 'Explain your reasoning clearly; partial credit is possible.'}
             </span>
+          </div>
+        )}
+
+        {confidenceOn && (
+          <div className={C.confidenceRow}>
+            <span className={C.label}>How confident are you on this question?</span>
+            <div className={C.segmentGroup} role="group" aria-label="Confidence level for this question">
+              {CONFIDENCE_OPTIONS.map(option => {
+                const selected = confidence[question.id] === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={`${C.segment} ${selected ? C.segmentActive : ''}`}
+                    aria-pressed={selected}
+                    disabled={!canAnswer}
+                    onClick={event => {
+                      stop(event);
+                      onConfidence(question.id, selected ? undefined : option.value);
+                    }}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {hints.length > 0 && (
+          <div className={C.hintPanel}>
+            <div className={C.flexBetween}>
+              <span className={C.label}>Hints</span>
+              <span className={C.muted}>{revealed} of {hints.length} revealed</span>
+            </div>
+            {revealed > 0 && (
+              <div className={C.hintList}>
+                {hints.slice(0, revealed).map((hint, hintIndex) => (
+                  <div key={hintIndex} className={C.hintItem}>
+                    <span className={C.hintIndex}>Hint {hintIndex + 1}</span>
+                    {hint}
+                  </div>
+                ))}
+              </div>
+            )}
+            {revealed < hints.length ? (
+              <button
+                type="button"
+                className={`${C.btn} ${C.btnSmall} [&:where(*,#tw-sheet-practice)]:[align-self:flex-start]`}
+                onClick={event => {
+                  stop(event);
+                  onRevealHint(question.id);
+                }}
+              >
+                <Icon name="info" size={14} />
+                {revealed === 0 ? 'Reveal a hint' : `Reveal hint ${revealed + 1} of ${hints.length}`}
+              </button>
+            ) : (
+              <span className={C.muted}>No more hints for this question.</span>
+            )}
           </div>
         )}
 
