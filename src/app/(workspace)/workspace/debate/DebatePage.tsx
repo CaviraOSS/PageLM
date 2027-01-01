@@ -5,6 +5,7 @@ import type { debate, debate_review } from '../../../../modules/study/debate';
 import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
 import { createToolState, jsonRequest, toolRequest, ToolRequestError, useTopicPrefill, type ToolNavigation } from '../report/studio-artifacts';
+import { GenStatus } from '../_studio/gen-status';
 
 type Summary = Pick<debate, 'id' | 'topic' | 'position'>;
 type DebateList = { debates: Summary[]; next: string | null };
@@ -196,7 +197,7 @@ export default function DebatePage({ ready, navigate }: ToolNavigation) {
           <button className="action primary" type="submit" disabled={disabled}>Start debate</button>
         </form>
         {error && <p role="alert">{error}</p>}
-        {busy ? <p role="status">Working…</p> : loading && <p role="status">Loading debates…</p>}
+        {busy ? <GenStatus label="Generating debate" /> : loading && <p role="status">Loading debates…</p>}
         {current ? <Discussion current={current} /> : <p>Start a debate or open a previous one.</p>}
         {active && current && (
           <form id="liveDebateArgument" className="live-card-form" onSubmit={event => { event.preventDefault(); round('argue'); }}>

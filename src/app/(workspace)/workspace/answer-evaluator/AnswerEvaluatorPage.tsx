@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   Badge, Btn, Card, ErrorNote, Field, InfoNote, Modal, ScopePicker, StudioShell, apiFetch, formatDate, jsonBody, pct, useSearchParam, useStudioScope,
 } from '../math-lab/studio-kit';
+import { GenStatus } from '../_studio/gen-status';
 
 type CriterionInput = { id?: string; label: string; concept: string; maxPoints: number; description: string; expectedPoints: string };
 
@@ -215,6 +216,7 @@ export default function AnswerEvaluatorPage() {
                   Use AI examiner when configured {overview && !overview.capabilities.aiGrading ? '(not configured — deterministic rubric matching will run)' : '(falls back to deterministic matching)'}
                 </label>
                 <Btn variant="primary" onClick={() => void evaluate()} disabled={busy}>{busy ? 'Grading…' : 'Grade answer'}</Btn>
+                {busy && <GenStatus label="Grading answer" />}
               </div>
               <ErrorNote message={error} />
               {overview && (

@@ -1,6 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { motion } from 'motion/react';
+import { AnimatedNumber } from '../_studio/motion-bits';
+import { DonutChart } from '../_studio/donut-chart';
+import { SPRING_LAYOUT } from '../_studio/core';
 import type { get_profile, learning_activity, learning_preferences } from '../../../../modules/ai/learning';
 import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
@@ -21,7 +25,9 @@ function Section({ title, detail, children }: { title: string; detail?: string; 
 }
 
 function Progress({ label, percent }: { label: string; percent: number }) {
-  return <div className="mastery-track" role="progressbar" aria-label={label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${percent}%` }} /></div>;
+  return <div className="mastery-track" role="progressbar" aria-label={label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+    <motion.i initial={{ scaleX: 0 }} whileInView={{ scaleX: percent / 100 }} viewport={{ once: true, amount: 0.4 }} transition={SPRING_LAYOUT} style={{ width: '100%' }} />
+  </div>;
 }
 
 function Activity({ activity }: { activity: learning_activity }) {
@@ -31,12 +37,27 @@ function Activity({ activity }: { activity: learning_activity }) {
   return (
     <section className="learning-section learning-activity">
       <div className="learning-section-head"><h2>Daily momentum</h2><span>{streak ? `${streak} day streak · best ${best_streak}` : best_streak ? `Best streak ${best_streak} days` : ''}</span></div>
-      <div className="activity-goal"><strong>{today} / {goal}</strong><span>{today >= goal ? 'Daily goal reached' : 'Study points today'}</span></div>
-      <Progress label="Daily goal" percent={Math.min(100, Math.round(100 * today / Math.max(1, goal)))} />
+      <div className="activity-goal"><strong><AnimatedNumber value={today} duration={0.9} /> / {goal}</strong><span>{today >= goal ? 'Daily goal reached' : 'Study points today'}</span></div>
+      <div className="activity-ring">
+        <DonutChart
+          label="Daily goal progress"
+          size={132}
+          legend={false}
+          thickness={16}
+          formatValue={value => `${Math.round(value)} pts`}
+          centerValue={Math.max(0, today)}
+          totalLabel={`of ${goal} pts goal`}
+          segments={[
+            { id: 'today', name: 'Today', color: '#d5dcf2', value: Math.max(0, today) },
+            { id: 'left', name: 'Remaining', color: '#ffffff12', value: Math.max(0, goal - today) },
+          ]}
+        />
+        <p>{today >= goal ? 'Goal reached today.' : `${Math.max(0, goal - today)} points left to reach today's goal.`}</p>
+      </div>
       {idle ? <p className="learning-empty">Finish a quiz, a card review or a focus block and your first day shows up here.</p> : (
         <div className="activity-days" role="img" aria-label={`Study activity over the last 14 days: ${days.map(({ date, count }) => `${date}, ${count} points`).join('; ')}`}>
           {days.map(({ date, count }, index) => <span key={date} className={`activity-day${count ? ' active' : ''}${index === days.length - 1 ? ' is-today' : ''}`}
-            title={`${date}: ${count} point${count === 1 ? '' : 's'}`}><i style={{ height: `${count ? Math.max(8, Math.round(100 * count / maxActivity)) : 0}%` }} /><small>{date.slice(8)}</small></span>)}
+            title={`${date}: ${count} point${count === 1 ? '' : 's'}`}><motion.i initial={{ height: 0 }} whileInView={{ height: `${count ? Math.max(8, Math.round(100 * count / maxActivity)) : 0}%` }} viewport={{ once: true }} transition={{ ...SPRING_LAYOUT, delay: index * 0.025 }} /><small>{date.slice(8)}</small></span>)}
         </div>
       )}
     </section>

@@ -8,6 +8,7 @@ import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
 import dynamic from 'next/dynamic';
 import { createStudioArtifacts, exportStudioText, SavedArtifacts, studioDate, useTopicPrefill, type StudioWorkspace } from '../report/studio-artifacts';
+import { GenStatus } from '../_studio/gen-status';
 
 const VideoPresentation = dynamic(() => import('./VideoPresentation'), { ssr: false });
 
@@ -130,6 +131,7 @@ export default function VideoPage(workspace: StudioWorkspace) {
             {Object.entries(styles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>
           <button className="action primary" type="submit" disabled={!ready || !!operation}>{busy ? 'Storyboarding…' : 'Generate overview'}</button>
+          {busy && <GenStatus label="Storyboarding" />}
           <small>Narration uses your browser’s speech synthesis and stays on this device.</small>
         </form>
         {busy && <p className="video-busy" role="status">Writing slides and narration…</p>}

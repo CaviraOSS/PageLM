@@ -1,7 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../../_components/Icon';
+import { Loader } from '../_studio/loader';
+import { Skeleton } from '../_studio/shadcn/ui/skeleton';
+import { SPRING_LAYOUT } from '../_studio/core';
 import PlannerDialogs, { type PlannerDialogKind } from './PlannerDialogs';
 import PlannerSmartPanel from './PlannerSmartPanel';
 import PlannerTabs from './PlannerTabs';
@@ -141,13 +145,13 @@ export default function PlannerPage({ ready, layout, navigate, toast }: PlannerP
       <PlannerSmartPanel ready={ready} toast={toast} onTasksChanged={reload} />
       <PlannerTabs tasks={tasks}>
         <div className="list">
-          {loading ? <div className="planner-loading" role="status"><span className="sr-only">Loading tasks…</span><i /><i /><i /></div>
+          {loading ? <div role="status" className="planner-skeleton"><div className="planner-loading"><Loader variant="dither" size={24} label="Loading tasks" /><span className="sr-only">Loading tasks…</span></div><Skeleton className="planner-skeleton-row" /><Skeleton className="planner-skeleton-row" /><Skeleton className="planner-skeleton-row" /></div>
             : !tasks.length ? (error ? <button className="action secondary" type="button" onClick={() => void reload()}>Try again</button>
               : <div className="planner-empty"><h2>Nothing due yet</h2><p>Add an assignment with its due date, then let PageLM plan study time around it.</p></div>)
-              : tasks.map(task => {
+              : <AnimatePresence initial={false}>{tasks.map(task => {
                 const due = new Date(task.dueAt), done = task.status === 'done', late = !done && due.getTime() < Date.now();
                 const slots = task.plan?.slots ?? [];
-                return <div key={task.id} className={`task live-task${done ? ' done' : ''}`}>
+                return <motion.div key={task.id} layout transition={SPRING_LAYOUT} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }} className={`task live-task${done ? ' done' : ''}`}>
                   <button type="button" className="check" role="checkbox" aria-checked={done} aria-label={task.title} disabled={busy}
                     onClick={() => void mutate({ url: taskPath(task.id), method: 'PATCH', body: { status: done ? 'todo' : 'done' } })}><Icon name="check" size={15} /></button>
                   <div className="task-text"><span className="live-task-title">{task.title}</span>
@@ -173,8 +177,8 @@ export default function PlannerPage({ ready, layout, navigate, toast }: PlannerP
                   <div className="live-task-tools">{taskTools.map(tool => <button type="button" className="icon-button" key={tool.key}
                     title={tool.title} aria-label={`${tool.label} ${task.title}`} disabled={busy || (done && tool.key === 'plan')}
                     onClick={event => taskTool(tool.key, task, event.currentTarget)}><Icon name={tool.icon} size={16} /></button>)}</div>
-                </div>;
-              })}
+                </motion.div>;
+              })}</AnimatePresence>}
         </div>
       </PlannerTabs>
     </div>

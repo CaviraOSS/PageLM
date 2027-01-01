@@ -19,6 +19,7 @@ import {
   useQueryId,
   type GroundingSmartNote,
 } from '../slides/visual-kit';
+import { GenStatus } from '../_studio/gen-status';
 
 const VIVA_CSS = `
 .vv-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.85fr);gap:16px;align-items:start;}
@@ -506,6 +507,7 @@ export default function VivaPage() {
               <button type="button" className="vs-btn vs-btn-primary" disabled={busy} onClick={() => void startViva()}>
                 {busy ? 'Convening Viva…' : 'Begin Spoken Viva'}
               </button>
+              {busy && <GenStatus label="Convening viva" />}
             </div>
           </div>
         </Panel>

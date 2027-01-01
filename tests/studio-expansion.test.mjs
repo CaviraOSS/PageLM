@@ -73,12 +73,14 @@ test('studio expansion styles cover responsive layouts and podcast artwork', () 
   const studio = read('src/app/(workspace)/workspace/studio/StudioPage.tsx');
   const mindmap = read('src/app/(workspace)/workspace/mindmap/MindmapPage.tsx');
   assert.match(css, /^\/\*! tailwindcss v4/);
+  const studioCss = read('styles/workspace/motion/studio.css');
   for (const token of ['studio-toolbar', 'studio-filters', 'studio-hub-grid', 'studio-hub-card', 'studio-hub-icon']) {
-    assert.match(studio, new RegExp(`${token}[^"<]*#tw-sheet-`), token);
+    assert.ok(studio.includes(token), token);
   }
-  assert.match(studio, /background:color-mix\(in_srgb,var\(--studio-accent\)_12%,#0a0a0a\)/);
-  assert.match(studio, /_svg\]:\[stroke:currentColor\]/);
-  assert.match(studio, /<ToolIcon route=\{tool.route\} icon=\{tool.icon\}/);
+  for (const token of ['.st-hub', '.st-tool', '.st-practice-tile', '.am-deck', '.am-heat', '.am-donut', '.sh-progress']) {
+    assert.ok(studioCss.includes(token), token);
+  }
+  assert.match(studio, /<ToolIcon route=\{tool\.route\} icon=\{tool\.icon\}/);
   assert.doesNotMatch(studio, /className="tool-link /);
   assert.match(mindmap, /map-toolbar[^"<]*#tw-sheet-style/);
   assert.match(mindmap, /map-center[^"<]*@media\(max-width:640px\)/);

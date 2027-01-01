@@ -1,9 +1,14 @@
 'use client';
 
-import { useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon } from '../../_components/Icon';
 import SavedArtifactsPanel from '../../_components/SavedArtifactsPanel';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
+import { AnimatedNumber } from '../_studio/motion-bits';
+import { PillTabs } from '../_studio/pill-tabs';
+import { SPRING_LAYOUT, SPRING_PRESS } from '../_studio/core';
+import { TiltCard } from '../_studio/tilt-card';
 
 export type StudioModel = {
   title: string;
@@ -116,11 +121,11 @@ function toolGroup(route: string) {
 function ToolIcon({ route, icon }: { route: string; icon: string }) {
   return (
     <span
-      className="studio-hub-icon [&:where(*,#tw-sheet-studio)]:[display:grid] [&:where(*,#tw-sheet-studio)]:[place-items:center] [&:where(*,#tw-sheet-studio)]:[width:44px] [&:where(*,#tw-sheet-studio)]:[height:44px] [&:where(*,#tw-sheet-studio)]:[flex:0_0_44px] [&:where(*,#tw-sheet-studio)]:[border-radius:12px] [&:where(*,#tw-sheet-studio)]:[background:color-mix(in_srgb,var(--studio-accent)_12%,#0a0a0a)]! [&:where(*,#tw-sheet-studio)]:[border:1px_solid_color-mix(in_srgb,var(--studio-accent)_25%,#101010)] [&:where(*,#tw-sheet-studio)]:[color:var(--studio-accent)]! [&:where(*,#tw-sheet-studio)_svg]:[display:block] [&:where(*,#tw-sheet-studio)_svg]:[color:var(--studio-accent)]! [&:where(*,#tw-sheet-studio)_svg]:[stroke:currentColor]! [&:where(*,#tw-sheet-studio)_svg]:[width:23px] [&:where(*,#tw-sheet-studio)_svg]:[height:23px]"
-      style={{ '--studio-accent': accents[route] ?? '#b9b9c0' } as CSSProperties}
+      className="studio-hub-icon st-tool-icon"
+      style={{ '--st-accent': accents[route] ?? '#b9b9c0' } as CSSProperties}
       aria-hidden="true"
     >
-      <Icon name={icon} size={23} />
+      <Icon name={icon} size={22} />
     </span>
   );
 }
@@ -128,106 +133,181 @@ function ToolIcon({ route, icon }: { route: string; icon: string }) {
 function PracticeTile({ model, route, icon, label, status, completed }: {
   model: StudioModel; route: string; icon: string; label: string; status: string; completed: boolean[];
 }) {
+  const reduce = useReducedMotion();
   const count = completed.filter(Boolean).length;
+  const total = completed.length;
+  const ratio = total ? count / total : 0;
   return (
-    <button
-      type="button"
-      className="studio-hub-practice [&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[flex-direction:column] [&:where(*,#tw-sheet-studio)]:[align-items:stretch] [&:where(*,#tw-sheet-studio)]:[text-align:left] [&:where(*,#tw-sheet-studio)]:[min-width:0] [&:where(*,#tw-sheet-studio)]:[gap:15px] [&:where(*,#tw-sheet-studio)]:[padding:18px]! [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#1b1d24]! [&:where(*,#tw-sheet-studio)]:[border-radius:16px]! [&:where(*,#tw-sheet-studio)]:[background:#060608]! [&:where(*,#tw-sheet-studio)]:[cursor:pointer] [&:where(*,#tw-sheet-studio)]:[transition:background_.15s_ease,border-color_.15s_ease] [&:where(*,#tw-sheet-studio):hover]:[background:#0b0e16]! [&:where(*,#tw-sheet-studio):hover]:[border-color:#344163]! [&:where(*,#tw-sheet-studio):focus-visible]:[outline:2px_solid_var(--focus-ring)] [&:where(*,#tw-sheet-studio):focus-visible]:[outline-offset:2px]"
-      data-route={route}
-      onClick={() => model.go(route)}
-    >
-      <div className="[&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[align-items:center] [&:where(*,#tw-sheet-studio)]:[gap:11px] [&:where(*,#tw-sheet-studio)]:[color:#7f8596]">
-        <ToolIcon route={route} icon={icon} />
-        <strong className="[&:where(*,#tw-sheet-studio)]:[flex:1] [&:where(*,#tw-sheet-studio)]:[font-size:15px] [&:where(*,#tw-sheet-studio)]:[font-weight:600] [&:where(*,#tw-sheet-studio)]:[color:#f1f2f5]">{label}</strong>
-        <Icon name="right" size={17} />
-      </div>
-      <div className="[&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[align-items:baseline] [&:where(*,#tw-sheet-studio)]:[gap:9px] [&:where(*,#tw-sheet-studio)]:[flex-wrap:wrap]">
-        <span className="[&:where(*,#tw-sheet-studio)]:[font-size:29px] [&:where(*,#tw-sheet-studio)]:[font-weight:600] [&:where(*,#tw-sheet-studio)]:[letter-spacing:-.04em] [&:where(*,#tw-sheet-studio)]:[font-variant-numeric:tabular-nums] [&:where(*,#tw-sheet-studio)]:[color:#f2f3f6]">{count}<span className="[&:where(*,#tw-sheet-studio)]:[font-size:17px] [&:where(*,#tw-sheet-studio)]:[color:#7a7f8e]">/{completed.length}</span></span>
-        <span className="[&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[color:#999da8]">{status}</span>
-      </div>
-      <div role="progressbar" aria-label={status} aria-valuenow={count} aria-valuemin={0} aria-valuemax={completed.length || 1}
-        className="[&:where(*,#tw-sheet-studio)]:[height:4px] [&:where(*,#tw-sheet-studio)]:[border-radius:8px] [&:where(*,#tw-sheet-studio)]:[background:#161820] [&:where(*,#tw-sheet-studio)]:[overflow:hidden]">
-        <div style={{ width: (completed.length ? count / completed.length * 100 : 0) + '%', background: accents[route] }}
-          className="[&:where(*,#tw-sheet-studio)]:[height:100%] [&:where(*,#tw-sheet-studio)]:[border-radius:inherit]" />
-      </div>
-    </button>
+    <TiltCard max={8} className="st-practice-tilt" >
+      <motion.button
+        type="button"
+        className="studio-hub-practice st-practice-tile"
+        style={{ '--st-accent': accents[route] ?? '#e8e8e5' } as CSSProperties}
+        data-route={route}
+        whileTap={reduce ? undefined : { scale: 0.985 }}
+        transition={SPRING_PRESS}
+        onClick={() => model.go(route)}
+      >
+        <span className="st-practice-top">
+          <span className="st-practice-icon" aria-hidden="true"><Icon name={icon} size={21} /></span>
+          <strong>{label}</strong>
+          <span className="st-practice-arrow" aria-hidden="true"><Icon name="right" size={17} /></span>
+        </span>
+        <span className="st-practice-value">
+          <b className="am-tabular"><AnimatedNumber value={count} duration={0.9} /><span>/{total}</span></b>
+          <em>{status}</em>
+        </span>
+        <span
+          role="progressbar"
+          aria-label={status}
+          aria-valuenow={count}
+          aria-valuemin={0}
+          aria-valuemax={total || 1}
+          className="st-progress"
+        >
+          <motion.i
+            initial={reduce ? false : { scaleX: 0 }}
+            animate={{ scaleX: ratio }}
+            transition={reduce ? { duration: 0 } : { ...SPRING_LAYOUT, delay: 0.12 }}
+          />
+        </span>
+      </motion.button>
+    </TiltCard>
   );
 }
 
 export default function StudioPage({ model }: { model: StudioModel }) {
   const { activeNotebookId } = useWorkspace();
+  const reduce = useReducedMotion();
   const [query, setQuery] = useState(model.query);
   const [category, setCategory] = useState(model.category);
   const existingRoutes = new Set(model.tools.map(tool => tool.route));
-  const allTools = [
+  const allTools = useMemo(() => [
     ...EXTRA_STUDIO_TOOLS.filter(tool => !existingRoutes.has(tool.route)),
     ...model.tools,
-  ];
+  ], [model.tools]);
   const term = query.trim().toLowerCase();
   const visible = allTools.filter(tool =>
     (category === 'all' || toolGroup(tool.route) === category) &&
     (!term || [tool.label, tool.description, tool.route].join(' ').toLowerCase().includes(term))
   );
+  const filters = [{ id: 'all', label: 'All tools', count: allTools.length }, ...studioGroups.map(group => ({
+    id: group.id,
+    label: group.label,
+    count: allTools.filter(tool => toolGroup(tool.route) === group.id).length,
+  }))];
+
   return (
     <div className="page-scroll [&:where(*,#tw-sheet-style)]:[height:100%] [&:where(*,#tw-sheet-style)]:[overflow:auto] [&:where(*,#tw-sheet-style)]:[overscroll-behavior:contain]">
-      <div data-react-studio="" className="[&:where(*,#tw-sheet-studio)]:[max-width:1040px] [&:where(*,#tw-sheet-studio)]:[margin:auto] [&:where(*,#tw-sheet-studio)]:[padding:clamp(20px,3.6vw,38px)_clamp(16px,3.6vw,34px)_72px] [&:where(*,#tw-sheet-studio)]:[box-sizing:border-box]">
-        <header className="[&:where(*,#tw-sheet-studio)]:[margin-bottom:24px] [&:where(*,#tw-sheet-studio)]:[padding-bottom:18px] [&:where(*,#tw-sheet-studio)]:[border-bottom:1px_solid_#ffffff14]">
-          <h1 className="[&:where(*,#tw-sheet-studio)]:[font-size:clamp(30px,3.3vw,42px)] [&:where(*,#tw-sheet-studio)]:[font-weight:700] [&:where(*,#tw-sheet-studio)]:[line-height:1.08] [&:where(*,#tw-sheet-studio)]:[letter-spacing:-.045em] [&:where(*,#tw-sheet-studio)]:[color:#f4f4f6] [&:where(*,#tw-sheet-studio)]:[margin:0_0_7px]">{model.title}</h1>
-          <p className="[&:where(*,#tw-sheet-studio)]:[color:#999da8] [&:where(*,#tw-sheet-studio)]:[font-size:13.5px] [&:where(*,#tw-sheet-studio)]:[margin:0]">Create, practise and organise your learning.</p>
+      <div data-react-studio="" className="st-hub">
+        <header className="st-head">
+          <div>
+            <p className="st-kicker"><i aria-hidden="true" />Workspace</p>
+            <h1 className="st-title">{model.title}</h1>
+            <p className="st-sub">Create, practise and organise your learning.</p>
+          </div>
+          <div className="st-stats">
+            <div className="st-stat"><b><AnimatedNumber value={allTools.length} duration={0.9} /></b><span>tools</span></div>
+            <div className="st-stat"><b><AnimatedNumber value={model.reviewed.filter(Boolean).length} duration={0.9} /></b><span>cards reviewed</span></div>
+            <div className="st-stat"><b><AnimatedNumber value={model.checked.filter(Boolean).length} duration={0.9} /></b><span>quiz checked</span></div>
+          </div>
         </header>
-        <div data-studio-practice="" className="[&:where(*,#tw-sheet-studio)]:[display:grid] [&:where(*,#tw-sheet-studio)]:[grid-template-columns:repeat(2,minmax(0,1fr))] [&:where(*,#tw-sheet-studio)]:[gap:12px] [&:where(*,#tw-sheet-studio)]:[margin-bottom:28px] [@media(max-width:540px)]:[&:where(*,#tw-sheet-studio)]:[grid-template-columns:1fr]">
+
+        <div data-studio-practice="" className="st-practice">
           <PracticeTile model={model} route="cards" icon="card" label="Flashcards" status="Cards reviewed" completed={model.reviewed} />
           <PracticeTile model={model} route="quiz" icon="quiz" label="Practice quiz" status="Questions checked" completed={model.checked} />
         </div>
 
-        <div className="studio-toolbar [&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[flex-wrap:wrap] [&:where(*,#tw-sheet-studio)]:[align-items:center] [&:where(*,#tw-sheet-studio)]:[gap:10px] [&:where(*,#tw-sheet-studio)]:[margin-bottom:14px]">
-          <h2 className="[&:where(*,#tw-sheet-studio)]:[flex:1] [&:where(*,#tw-sheet-studio)]:[font-size:17px] [&:where(*,#tw-sheet-studio)]:[font-weight:650] [&:where(*,#tw-sheet-studio)]:[letter-spacing:-.02em] [&:where(*,#tw-sheet-studio)]:[color:#eef0f4] [&:where(*,#tw-sheet-studio)]:[margin:0]">Studio toolkit</h2>
-          <button type="button" data-studio-tour="" onClick={model.openTour} className="studio-tour-btn [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#1e212b]! [&:where(*,#tw-sheet-studio)]:[border-radius:10px]! [&:where(*,#tw-sheet-studio)]:[padding:8px_13px]! [&:where(*,#tw-sheet-studio)]:[background:#060608]! [&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[font-weight:500] [&:where(*,#tw-sheet-studio)]:[color:#cfd3de] [&:where(*,#tw-sheet-studio)]:[cursor:pointer] [&:where(*,#tw-sheet-studio)]:[transition:background_.15s_ease,border-color_.15s_ease,color_.15s_ease] [&:where(*,#tw-sheet-studio):hover]:[background:#0f1422]! [&:where(*,#tw-sheet-studio):hover]:[border-color:#3a486e]! [&:where(*,#tw-sheet-studio):hover]:[color:#f2f5ff]! [&:where(*,#tw-sheet-studio):focus-visible]:[outline:2px_solid_var(--focus-ring)] [&:where(*,#tw-sheet-studio):focus-visible]:[outline-offset:2px]">Take a tour</button>
-          <label data-studio-search="" className="[&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[align-items:center] [&:where(*,#tw-sheet-studio)]:[gap:9px] [&:where(*,#tw-sheet-studio)]:[width:100%] [&:where(*,#tw-sheet-studio)]:[padding:0_13px] [&:where(*,#tw-sheet-studio)]:[min-height:44px] [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#1c1f28] [&:where(*,#tw-sheet-studio)]:[border-radius:12px] [&:where(*,#tw-sheet-studio)]:[background:#040406] [&:where(*,#tw-sheet-studio)]:[color:#838896] [&:where(*,#tw-sheet-studio)]:[transition:border-color_.15s_ease,box-shadow_.15s_ease] [&:where(*,#tw-sheet-studio):focus-within]:[border-color:var(--focus-ring)] [&:where(*,#tw-sheet-studio):focus-within]:[box-shadow:0_0_0_1px_#5f70ad33] [&:where(*,#tw-sheet-studio)_input]:[flex:1] [&:where(*,#tw-sheet-studio)_input]:[min-width:0] [&:where(*,#tw-sheet-studio)_input]:[background:transparent]! [&:where(*,#tw-sheet-studio)_input]:[border:0]! [&:where(*,#tw-sheet-studio)_input]:[box-shadow:none]! [&:where(*,#tw-sheet-studio)_input]:[outline:none]! [&:where(*,#tw-sheet-studio)_input]:[padding:10px_0]! [&:where(*,#tw-sheet-studio)_input]:[margin:0]! [&:where(*,#tw-sheet-studio)_input]:[color:#f0f1f5] [&:where(*,#tw-sheet-studio)_input]:[font-size:14px]">
+        <div className="studio-toolbar st-toolbar">
+          <h2>Studio toolkit</h2>
+          <button type="button" data-studio-tour="" onClick={model.openTour} className="studio-tour-btn st-tour">Take a tour</button>
+          <label data-studio-search="" className="st-search">
             <Icon name="search" size={18} />
             <input id="studioToolSearch" type="search" placeholder="Search tools…" aria-label="Search tools" autoComplete="off" value={query}
               onChange={event => { const next = event.target.value; setQuery(next); model.setFilters(next, category); }} />
-            <span id="studioToolCount" className="[&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[font-variant-numeric:tabular-nums] [&:where(*,#tw-sheet-studio)]:[color:#7f8493] [&:where(*,#tw-sheet-studio)]:[white-space:nowrap]">{visible.length} of {allTools.length} tools</span>
+            <span id="studioToolCount" className="st-search-count am-tabular">{visible.length} of {allTools.length} tools</span>
           </label>
         </div>
 
-        <div className="studio-filters [&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[flex-wrap:wrap] [&:where(*,#tw-sheet-studio)]:[gap:7px] [&:where(*,#tw-sheet-studio)]:[margin-bottom:26px]" role="group" aria-label="Filter studio tools by category">
-          {[{ id: 'all', label: 'All tools' }, ...studioGroups].map(group => (
-            <button key={group.id} type="button" data-studio-category={group.id} aria-pressed={category === group.id}
-              className="[&:where(*,#tw-sheet-studio)]:[padding:8px_13px]! [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#1c1f28]! [&:where(*,#tw-sheet-studio)]:[border-radius:10px]! [&:where(*,#tw-sheet-studio)]:[background:#050507]! [&:where(*,#tw-sheet-studio)]:[color:#9ba0ad]! [&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[font-weight:500] [&:where(*,#tw-sheet-studio)]:[cursor:pointer] [&:where(*,#tw-sheet-studio)]:[transition:background_.15s_ease,border-color_.15s_ease,color_.15s_ease] [&:where(*,#tw-sheet-studio):hover]:[background:#0c101b]! [&:where(*,#tw-sheet-studio):hover]:[border-color:#2e3854]! [&:where(*,#tw-sheet-studio):hover]:[color:#dfe5f4]! [&:where(*,#tw-sheet-studio)[aria-pressed=true]]:[background:#10172b]! [&:where(*,#tw-sheet-studio)[aria-pressed=true]]:[border-color:#4b619c]! [&:where(*,#tw-sheet-studio)[aria-pressed=true]]:[color:#eef3ff]! [&:where(*,#tw-sheet-studio):focus-visible]:[outline:2px_solid_var(--focus-ring)] [&:where(*,#tw-sheet-studio):focus-visible]:[outline-offset:2px]"
-              onClick={() => { setCategory(group.id); model.setFilters(query, group.id); }}>
-              {group.label}
-            </button>
-          ))}
+        <div className="studio-filters st-filters">
+          <PillTabs
+            items={filters}
+            value={category}
+            ariaLabel="Filter studio tools by category"
+            role="button"
+            itemId={(id) => ({ 'data-studio-category': id })}
+            onChange={next => { setCategory(next); model.setFilters(query, next); }}
+          />
         </div>
+
+        <div className="st-rule" aria-hidden="true" />
 
         <div id="studioGroups">
-          {studioGroups.map(group => {
-            const list = visible.filter(tool => toolGroup(tool.route) === group.id);
-            if (!list.length) return null;
-            return (
-              <section key={group.id} data-studio-section="" className="[&:where(*,#tw-sheet-studio)]:[margin-bottom:24px]">
-                <h2 className="[&:where(*,#tw-sheet-studio)]:[font-size:13.5px] [&:where(*,#tw-sheet-studio)]:[font-weight:600] [&:where(*,#tw-sheet-studio)]:[letter-spacing:-.01em] [&:where(*,#tw-sheet-studio)]:[color:#c9cdd8] [&:where(*,#tw-sheet-studio)]:[margin:0_0_10px]">{group.label}</h2>
-                <div className="studio-hub-grid [&:where(*,#tw-sheet-studio)]:[display:grid] [&:where(*,#tw-sheet-studio)]:[grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))] [&:where(*,#tw-sheet-studio)]:[gap:10px]">
-                  {list.map(tool => (
-                    <button key={tool.route} type="button" data-route={tool.route} data-studio-tool="" data-studio-group={group.id}
-                      className="studio-hub-card [&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[align-items:center] [&:where(*,#tw-sheet-studio)]:[gap:12px] [&:where(*,#tw-sheet-studio)]:[width:100%] [&:where(*,#tw-sheet-studio)]:[min-width:0] [&:where(*,#tw-sheet-studio)]:[min-height:80px] [&:where(*,#tw-sheet-studio)]:[text-align:left] [&:where(*,#tw-sheet-studio)]:[padding:14px]! [&:where(*,#tw-sheet-studio)]:[border:1px_solid_#1b1d24]! [&:where(*,#tw-sheet-studio)]:[border-radius:14px]! [&:where(*,#tw-sheet-studio)]:[background:#060608]! [&:where(*,#tw-sheet-studio)]:[cursor:pointer] [&:where(*,#tw-sheet-studio)]:[transition:background_.15s_ease,border-color_.15s_ease] [&:where(*,#tw-sheet-studio):hover]:[background:#0b0e16]! [&:where(*,#tw-sheet-studio):hover]:[border-color:#344163]! [&:where(*,#tw-sheet-studio):focus-visible]:[outline:2px_solid_var(--focus-ring)] [&:where(*,#tw-sheet-studio):focus-visible]:[outline-offset:2px]"
-                      onClick={() => model.go(tool.route)}>
-                      <ToolIcon route={tool.route} icon={tool.icon} />
-                      <span className="[&:where(*,#tw-sheet-studio)]:[flex:1] [&:where(*,#tw-sheet-studio)]:[min-width:0] [&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[flex-direction:column] [&:where(*,#tw-sheet-studio)]:[gap:3px]">
-                        <strong className="[&:where(*,#tw-sheet-studio)]:[font-size:14px] [&:where(*,#tw-sheet-studio)]:[font-weight:600] [&:where(*,#tw-sheet-studio)]:[color:#eef0f4]">{tool.label}</strong>
-                        <small className="[&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[line-height:1.4] [&:where(*,#tw-sheet-studio)]:[color:#9599a6]">{tool.description}</small>
-                      </span>
-                      <span className="[&:where(*,#tw-sheet-studio)]:[display:flex] [&:where(*,#tw-sheet-studio)]:[flex:none] [&:where(*,#tw-sheet-studio)]:[color:#6d7280]"><Icon name="chevron" size={16} /></span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
+          <AnimatePresence mode="popLayout" initial={false}>
+            {studioGroups.map(group => {
+              const list = visible.filter(tool => toolGroup(tool.route) === group.id);
+              if (!list.length) return null;
+              return (
+                <motion.section
+                  key={group.id}
+                  data-studio-section=""
+                  layout={reduce ? false : 'position'}
+                  transition={SPRING_LAYOUT}
+                  className="st-group"
+                  initial={reduce ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6, transition: { duration: 0.14 } }}
+                >
+                  <div className="st-group-head">
+                    <h2>{group.label}</h2>
+                    <span>{list.length} tool{list.length === 1 ? '' : 's'}</span>
+                  </div>
+                  <div className="studio-hub-grid st-grid">
+                    <AnimatePresence mode="popLayout" initial={false}>
+                      {list.map(tool => (
+                        <motion.button
+                          key={tool.route}
+                          type="button"
+                          layout={reduce ? false : 'position'}
+                          data-route={tool.route}
+                          data-studio-tool=""
+                          data-studio-group={group.id}
+                          className="studio-hub-card st-tool"
+                          initial={reduce ? false : { opacity: 0, scale: 0.96, y: 8 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
+                          transition={SPRING_LAYOUT}
+                          whileHover={reduce ? undefined : { y: -2 }}
+                          whileTap={reduce ? undefined : { scale: 0.985 }}
+                          onClick={() => model.go(tool.route)}
+                        >
+                          <ToolIcon route={tool.route} icon={tool.icon} />
+                          <span className="st-tool-copy">
+                            <strong>{tool.label}</strong>
+                            <small>{tool.description}</small>
+                          </span>
+                          <span className="st-tool-arrow" aria-hidden="true"><Icon name="chevron" size={16} /></span>
+                        </motion.button>
+                      ))}
+                    </AnimatePresence>
+                  </div>
+                </motion.section>
+              );
+            })}
+          </AnimatePresence>
         </div>
 
-        {!visible.length && <p id="studioToolEmpty" role="status" className="[&:where(*,#tw-sheet-studio)]:[padding:22px] [&:where(*,#tw-sheet-studio)]:[border:1px_dashed_#262b3b] [&:where(*,#tw-sheet-studio)]:[border-radius:14px] [&:where(*,#tw-sheet-studio)]:[background:#060608] [&:where(*,#tw-sheet-studio)]:[color:#9ea3b0]">No studio tools match {term ? '“' + query.trim() + '”.' : 'your search.'}</p>}
+        {!visible.length && (
+          <motion.p
+            id="studioToolEmpty"
+            role="status"
+            className="st-empty"
+            initial={reduce ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+          >
+            No studio tools match {term ? '“' + query.trim() + '”.' : 'your search.'}
+          </motion.p>
+        )}
         {activeNotebookId && <SavedArtifactsPanel key={activeNotebookId} notebookId={activeNotebookId} />}
       </div>
     </div>

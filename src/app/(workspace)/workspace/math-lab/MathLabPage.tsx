@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Badge, Btn, Card, ErrorNote, Field, StudioShell, apiFetch, formatDate, jsonBody, useSearchParam,
 } from './studio-kit';
+import { GenStatus } from '../_studio/gen-status';
 
 type MathStep = { title: string; detail: string };
 type MathRun = {
@@ -350,6 +351,7 @@ export default function MathLabPage() {
                   <label htmlFor="math-ai-explain" className="ssl-muted" style={{ cursor: 'pointer' }}>Add optional AI intuition (never changes the calculation)</label>
                 </div>
                 <Btn variant="primary" onClick={() => void run_math()} disabled={busy}>{busy ? 'Computing…' : 'Compute'}</Btn>
+                {busy && <GenStatus label="Computing" />}
               </div>
               {includeExplanation && (
                 <Field label="Topic for the intuition explanation (optional)">

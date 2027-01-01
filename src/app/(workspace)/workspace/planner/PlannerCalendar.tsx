@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Calendar } from 'fullcalendar/all';
 import { clock, type Task } from './task-data';
+import { HeatCalendar } from '../_studio/heat-calendar';
 import 'fullcalendar/skeleton.css';
 import 'fullcalendar/themes/classic/palette.css';
 import 'fullcalendar/themes/classic/theme.css';
@@ -16,7 +17,7 @@ function calendarEvents(tasks: Task[]) {
     const due = new Date(task.dueAt), done = task.status === 'done';
     const deadline = {
       id: `studio-task-${task.id}`, title, start: due, end: undefined as Date | undefined, allDay: false,
-      color: done ? '#1b1c20' : '#222a45', contrastColor: done ? '#a2a8b6' : '#e1e8ff',
+      color: done ? '#0c0c0f' : '#141824', contrastColor: done ? '#8c8f98' : '#e3e9fb',
       className: `studio-event is-due${done ? ' is-done' : ''}`,
       extendedProps: { detail: `${done ? 'Finished' : 'Due'} · ${Number(task.estMins) || 0} min estimated` }
     };
@@ -25,13 +26,49 @@ function calendarEvents(tasks: Task[]) {
       if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) return [];
       return [{
         id: `studio-slot-${slot.id}`, title: `Study · ${title}`, start, end, allDay: false,
-        color: slot.done ? '#161b1a' : '#15302a', contrastColor: slot.done ? '#98b2ac' : '#c8efe6',
+        color: slot.done ? '#0b1211' : '#0e1a17', contrastColor: slot.done ? '#8fab9f' : '#c9efe4',
         className: `studio-event is-study${slot.done ? ' is-done' : ''}`,
         extendedProps: { detail: slot.done ? 'Completed study slot' : 'Planned study slot' }
       }];
     });
     return [...(Number.isFinite(due.getTime()) ? [deadline] : []), ...slots];
   });
+}
+
+const HEAT_WEEKS = 12;
+const DAY_MS = 86400000;
+
+/** Minutes of work per day (deadlines count as a 45 minute block) over the last weeks of the grid. */
+function studyLoad(tasks: Task[]) {
+  const end = new Date();
+  end.setUTCHours(0, 0, 0, 0);
+  const mondayOffset = (end.getUTCDay() + 6) % 7;
+  const start = end.getTime() - (mondayOffset + (HEAT_WEEKS - 1) * 7) * DAY_MS;
+  const minutes = new Map<string, number>();
+  const add = (date: Date, amount: number) => {
+    const key = `${date.getUTCFullYear()}-${date.getUTCMonth()}-${date.getUTCDate()}`;
+    minutes.set(key, (minutes.get(key) ?? 0) + amount);
+  };
+  for (const task of tasks) {
+    const due = new Date(task.dueAt);
+    if (Number.isFinite(due.getTime())) add(new Date(Date.UTC(due.getFullYear(), due.getMonth(), due.getDate())), 45);
+    for (const slot of task.plan?.slots ?? []) {
+      const from = new Date(slot.start), to = new Date(slot.end);
+      const span = to.getTime() - from.getTime();
+      if (Number.isFinite(span) && span > 0) add(new Date(Date.UTC(from.getFullYear(), from.getMonth(), from.getDate())), Math.max(5, Math.round(span / 60000)));
+    }
+  }
+  const values: number[][] = Array.from({ length: HEAT_WEEKS }, () => Array.from({ length: 7 }, () => 0));
+  let max = 0;
+  for (const [key, amount] of minutes) {
+    const [year, month, day] = key.split('-').map(Number);
+    const offset = Math.round((Date.UTC(year, month, day) - start) / DAY_MS);
+    if (offset < 0 || offset >= HEAT_WEEKS * 7) continue;
+    values[Math.floor(offset / 7)][offset % 7] = amount;
+    max = Math.max(max, amount);
+  }
+  const scaled = values.map(week => week.map(amount => max ? amount / max : 0));
+  return { values: scaled, max: Math.max(5, max) };
 }
 
 function initialDate(events: ReturnType<typeof calendarEvents>) {
@@ -54,6 +91,7 @@ export default function PlannerCalendar({ tasks }: { tasks: Task[] }) {
   const host = useRef<HTMLDivElement>(null);
   const widget = useRef<Calendar | null>(null);
   const events = useMemo(() => calendarEvents(tasks), [tasks]);
+  const load = useMemo(() => studyLoad(tasks), [tasks]);
   const latest = useRef(events);
   const [day, setDay] = useState<Date | null>(null);
   const [failed, setFailed] = useState(false);
@@ -150,6 +188,26 @@ export default function PlannerCalendar({ tasks }: { tasks: Task[] }) {
 
   return (
     <>
+      <section className="pl-heat" aria-label="Study load over the last twelve weeks">
+        <div className="pl-heat-head">
+          <h3>Study load</h3>
+          <span>Last {HEAT_WEEKS} weeks · minutes per day</span>
+        </div>
+        <HeatCalendar
+          weeks={HEAT_WEEKS}
+          unit="min"
+          maxCount={load.max}
+          values={load.values}
+          color="#cbd8ff"
+          selectedDate={day}
+          onSelectDate={date => {
+            if (!date) return;
+            const local = new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+            calendarView.day = local;
+            setDay(local);
+          }}
+        />
+      </section>
       <div className="studio-calendar" data-color-scheme="dark" ref={host} />
       {failed && <p className="studio-fallback" role="alert">Calendar view is unavailable right now. Your tasks are still available in the List tab.</p>}
       <div className="studio-calendar-key"><span className="is-due">Deadline</span><span className="is-study">Study time</span></div>

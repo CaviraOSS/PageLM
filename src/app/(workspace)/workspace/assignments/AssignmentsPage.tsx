@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Badge, Btn, Card, ErrorNote, Field, InfoNote, ScopePicker, StudioShell, apiFetch, formatDate, jsonBody, useSearchParam, useStudioScope,
 } from '../math-lab/studio-kit';
+import { GenStatus } from '../_studio/gen-status';
 
 type SourceRef = { sourceId: string; filename: string; revision: number; page: number | null; excerpt: string };
 type AssignmentQuestion = {
@@ -158,6 +159,7 @@ export default function AssignmentsPage() {
               </Field>
               <div className="ssl-row" style={{ justifyContent: 'flex-end' }}>
                 <Btn variant="primary" onClick={() => void generate()} disabled={busy}>{busy ? 'Building assignment…' : 'Generate assignment'}</Btn>
+                {busy && <GenStatus label="Building assignment" />}
               </div>
               <ErrorNote message={error} />
               <InfoNote>

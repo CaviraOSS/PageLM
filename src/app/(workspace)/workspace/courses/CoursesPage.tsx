@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   Badge, Btn, Card, ErrorNote, Field, InfoNote, ScopePicker, StudioShell, apiFetch, formatDate, jsonBody, useSearchParam, useStudioScope,
 } from '../math-lab/studio-kit';
+import { GenStatus } from '../_studio/gen-status';
 
 type Activity = { type: string; label: string; description: string; route: string };
 type Ref = { sourceId: string; filename: string; revision: number; page: number | null; excerpt: string };
@@ -172,6 +173,7 @@ export default function CoursesPage() {
                   <input type="checkbox" checked={useAi} disabled={busy} onChange={event => setUseAi(event.target.checked)} /> Use AI outline when configured (deterministic fallback)
                 </label>
                 <Btn variant="primary" onClick={() => void build()} disabled={busy}>{busy ? 'Structuring course…' : 'Build course'}</Btn>
+                {busy && <GenStatus label="Structuring course" />}
               </div>
               <ErrorNote message={error} />
               <InfoNote><span>Completion is stored per lesson, so progress survives reloads. Every lesson keeps the source filename, revision and excerpt it was built from.</span></InfoNote>
