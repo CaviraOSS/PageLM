@@ -17,7 +17,13 @@ export const ensure_planner_schema = (db: DatabaseSync) => {
     create index if not exists planner_events_at on planner_events(at);
     create table if not exists reminders (id text primary key, owner text not null, task text references tasks(id) on delete cascade, due integer not null, data text not null);
     create index if not exists reminders_due on reminders(owner, due);
-    create table if not exists planner_notices (owner text not null, kind text not null, day text not null, at integer not null, primary key(owner, kind))`);
+    create table if not exists planner_notices (owner text not null, kind text not null, day text not null, at integer not null, primary key(owner, kind));
+    create table if not exists planner_routines (
+      id text primary key, owner text not null, title text not null, course text, kind text not null default 'routine',
+      days_of_week text not null default '[]', date text, start_time text not null, end_time text not null,
+      duration_mins integer not null, location text, active integer not null default 1, created integer not null, updated integer not null
+    );
+    create index if not exists planner_routines_owner on planner_routines(owner, created)`);
   return db;
 };
 

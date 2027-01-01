@@ -8,6 +8,8 @@ export type TaskFile = {
   uploadedAt?: string;
 };
 
+export type TaskType = 'homework' | 'project' | 'lab' | 'essay' | 'exam';
+export const taskTypes: [TaskType, string][] = [['homework', 'Homework'], ['project', 'Project'], ['lab', 'Lab'], ['essay', 'Essay'], ['exam', 'Exam']];
 export type StudySlot = { id: string; start: string; end: string; done?: boolean };
 export type Task = {
   id: string;
@@ -15,6 +17,8 @@ export type Task = {
   dueAt: string;
   estMins: number;
   course?: string;
+  type?: TaskType;
+  notes?: string;
   status: TaskStatus;
   files?: TaskFile[];
   plan?: { slots?: StudySlot[]; unscheduledMins?: number };

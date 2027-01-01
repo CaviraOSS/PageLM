@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { subscribePlannerReminders } from './reminder-stream';
+import { showBrowserNotification } from './browser-notifications';
 import '../../../../../styles/workspace/motion/task-sources.css';
 
 const PlannerUpdates = createContext({ connected: false, revision: 0 });
@@ -45,6 +46,9 @@ export function PlannerReminders({ ready, children }: { ready: boolean; children
   }, [ready]);
 
   const message = notices.queue[0] ?? (notices.skipped ? `${notices.skipped} additional reminders could not be displayed.` : '');
+  useEffect(() => {
+    if (message) showBrowserNotification('PageLM reminder', message);
+  }, [message]);
   return (
     <PlannerUpdates.Provider value={{ connected: ready && connected, revision }}>
       <section className="live-reminder-notice" aria-label="Reminder" hidden={!ready || !message}>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import TaskSourceDialog from './TaskSourceDialog';
-import { localDate, requestJson, taskChanges, taskPath, type Task } from './task-data';
+import { localDate, requestJson, taskChanges, taskPath, taskTypes, type Task, type TaskType } from './task-data';
 
 export type PlannerDialogKind = 'edit' | 'materials' | 'study';
 const dialogTitles = { edit: 'Edit task', materials: 'Study materials', study: 'Study session' } as const;
@@ -47,15 +47,18 @@ function TaskEdit({ task, busy, save, onClose }: {
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(() => ({ title: task.title, due: localDate(new Date(task.dueAt)), minutes: String(task.estMins) }));
+  const [type, setType] = useState<TaskType>(task.type || 'homework');
   const [error, setError] = useState('');
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
     const update = taskChanges(task, draft);
     if (!update) { setError('Enter a title, due date and estimate.'); return; }
-    if (!Object.keys(update.changes).length) { onClose(); return; }
+    const changes: Record<string, unknown> = { ...update.changes };
+    if (type !== (task.type || 'homework')) changes.type = type;
+    if (!Object.keys(changes).length) { onClose(); return; }
     setError('');
-    const failure = await save({ ...update.changes, expected: update.expected });
+    const failure = await save({ ...changes, expected: update.expected });
     if (failure) setError(failure);
     else onClose();
   };
@@ -64,9 +67,14 @@ function TaskEdit({ task, busy, save, onClose }: {
       onChange={event => setDraft({ ...draft, title: event.currentTarget.value })} /></label>
     <label>Due date<input type="datetime-local" name="due" value={draft.due} required
       onChange={event => setDraft({ ...draft, due: event.currentTarget.value })} /></label>
-    <label>Estimated minutes<input type="number" name="minutes" min={1} max={100000} value={draft.minutes} required
-      onChange={event => setDraft({ ...draft, minutes: event.currentTarget.value })} /></label>
-    <small>Changing the title may refresh suggested steps. After changing the deadline or estimate, plan the task again to update its study slots.</small>
+    <div className="live-form-row">
+      <label>Estimated minutes<input type="number" name="minutes" min={1} max={100000} value={draft.minutes} required
+        onChange={event => setDraft({ ...draft, minutes: event.currentTarget.value })} /></label>
+      <label>Type<select name="type" value={type} onChange={event => setType(event.currentTarget.value as TaskType)}>
+        {taskTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>
+    </div>
+    <small>Changing the title may refresh suggested steps. After changing the deadline or estimate, plan the task again to update its study slots. Marking a task as an exam adds it to the countdown panel.</small>
     {error && <p role="alert">{error}</p>}
     <button className="action primary" type="submit" disabled={busy}>Save changes</button>
   </form>;

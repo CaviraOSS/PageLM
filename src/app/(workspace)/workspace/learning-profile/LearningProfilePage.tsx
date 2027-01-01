@@ -6,6 +6,7 @@ import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
 import { jsonRequest, studioDate, toolRequest, type StudioWorkspace } from '../report/studio-artifacts';
 import { FocusTimer, FocusTimerProvider, useFocusTimer } from './FocusTimer';
+import LearningIntelligencePanels from './LearningIntelligencePanels';
 
 type Profile = ReturnType<typeof get_profile>;
 type Draft = Omit<learning_preferences, 'updated' | 'daily_goal'> & { daily_goal: string };
@@ -193,6 +194,9 @@ function ProfileContent({ ready, navigate, toast }: StudioWorkspace) {
               )}
             </div>
           </div>
+        )}
+        {profile && profile.intelligence && (
+          <LearningIntelligencePanels profile={profile} ready={ready} toast={toast} navigate={navigate} refresh={retry} />
         )}
       </div>
     </ToolPage>

@@ -31,7 +31,7 @@ export type bank_question = {
 export type legacy_gen = { type: 'mcq' | 'short'; count: number; prompt: string; topic?: string; style?: string; difficulty?: string };
 export type legacy_section = { id: string; title: string; durationSec: number; gen: legacy_gen };
 export type legacy_spec = { id: string; name: string; sections: legacy_section[] };
-export type preset_group = { type: question_type; count: number; prompt: string; topics: string[] | null };
+export type preset_group = { type: question_type; count: number; prompt: string; topics: string[] | null; tolerance?: number; unit?: string };
 export type preset_spec = {
   version: 1; id: string; title: string; category: string; description: string | null; syllabus: string[] | null;
   durationSec: number | null; marking: marking | null; difficulty: difficulty | null;
@@ -53,7 +53,7 @@ export const preset_limits = {
 const safe_id = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const text = (max: number) => z.string().trim().min(1).max(max);
 const plain = (max: number) => z.string().max(max);
-const question_types = ['mcq', 'short', 'free'] as const;
+const question_types = ['mcq', 'short', 'free', 'numerical', 'assertion'] as const;
 const difficulties = ['easy', 'medium', 'hard', 'adaptive'] as const;
 const duration = z.number().int().min(0).max(86400);
 export const marking_schema = z.object({ correct: z.number().finite().min(0.01).max(100), incorrect: z.number().finite().min(-100).max(0), blank: z.number().finite().min(-100).max(0) }).strict();
@@ -98,7 +98,14 @@ export const preset_specification = z.object({
   sections: z.array(z.object({
     id: safe_id, title: text(200), syllabus: z.array(text(300)).max(100).optional(), durationSec: duration.optional(),
     marking: marking_schema.optional(), difficulty: z.enum(difficulties).optional(),
-    groups: z.array(z.object({ type: z.enum(question_types), count: z.number().int().min(1).max(50), prompt: text(4000), topics: z.array(text(100)).max(20).optional() }).strict()).min(1).max(10)
+    groups: z.array(z.object({
+      type: z.enum(question_types), count: z.number().int().min(1).max(50), prompt: text(4000), topics: z.array(text(100)).max(20).optional(),
+      tolerance: z.number().finite().min(0).max(1e9).optional(), unit: z.string().trim().min(1).max(40).optional()
+    }).strict().superRefine((group, context) => {
+      if ((group.tolerance !== undefined || group.unit !== undefined) && group.type !== 'numerical') {
+        context.addIssue({ code: 'custom', message: 'tolerance and unit are only valid for numerical groups', path: ['type'] });
+      }
+    })).min(1).max(10)
   }).strict()).min(1).max(10)
 }).strict()
   .refine(spec => new Set(spec.sections.map(section => section.id)).size === spec.sections.length, { message: 'duplicate section id', path: ['sections'] })
@@ -119,7 +126,17 @@ const normalize_preset = (data: z.output<typeof preset_specification>): preset_s
   sections: data.sections.map(section => ({
     id: section.id, title: section.title, syllabus: section.syllabus ?? null, durationSec: section.durationSec ?? null,
     marking: section.marking ?? null, difficulty: section.difficulty ?? null,
-    groups: section.groups.map(group => ({ type: group.type, count: group.count, prompt: group.prompt, topics: group.topics ?? null }))
+    groups: section.groups.map(group => {
+      const tolerance = group.type === 'numerical' && group.tolerance !== undefined ? group.tolerance : null;
+      const unit = group.type === 'numerical' && group.unit !== undefined ? group.unit : null;
+      const guidance = group.type === 'numerical' && (tolerance !== null || unit !== null)
+        ? `\n\nNumerical grading hints:${tolerance !== null ? ` tolerance ±${tolerance} around the exact value;` : ''}${unit !== null ? ` expected unit ${unit};` : ''} put the numeric answer without the unit in the answer field and repeat the unit in the unit field.`
+        : '';
+      return {
+        type: group.type, count: group.count, prompt: `${group.prompt}${guidance}`.slice(0, 4000), topics: group.topics ?? null,
+        ...(tolerance !== null ? { tolerance } : {}), ...(unit !== null ? { unit } : {})
+      };
+    })
   }))
 });
 

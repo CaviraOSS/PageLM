@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Icon } from '../../_components/Icon';
 import PlannerDialogs, { type PlannerDialogKind } from './PlannerDialogs';
+import PlannerSmartPanel from './PlannerSmartPanel';
 import PlannerTabs from './PlannerTabs';
 import { usePlannerUpdates } from './PlannerReminders';
 import { clock, reminderFields, requestJson, slotPath, taskDay, taskDeletePrompt, taskFields, taskLength, taskPath, type Task, type TaskDraft } from './task-data';
@@ -137,6 +138,7 @@ export default function PlannerPage({ ready, layout, navigate, toast }: PlannerP
         <button className="action primary" type="submit" disabled={busy}><Icon name="plus" size={18} /> Add</button>
       </form>
       <ReminderForm tasks={tasks} ready={ready} toast={toast} />
+      <PlannerSmartPanel ready={ready} toast={toast} onTasksChanged={reload} />
       <PlannerTabs tasks={tasks}>
         <div className="list">
           {loading ? <div className="planner-loading" role="status"><span className="sr-only">Loading tasks…</span><i /><i /><i /></div>

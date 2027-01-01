@@ -2,21 +2,25 @@
 
 import SourcePicker from '../../_components/SourcePicker';
 import { useSourceScope } from '../../_components/useSourceScope';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Icon } from '../../_components/Icon';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
-import { cardsCsv, dueLabel, importCards, ratings, readRatings, saveRatings, type Card, type DraftCard, type Rating } from './flashcard-data';
+import { parse_cloze } from '../../../../modules/study/flashcards-cloze';
+import { cardsCsv, clozeAnswer, dueLabel, importCards, isCloze, ratings, readRatings, retentionLabel, saveRatings, type Card, type CardType, type DraftCard, type Occlusion, type OcclusionRegion, type Rating } from './flashcard-data';
 import { flashcardJob, generateFlashcards, prepareFlashcardTopic, resumeFlashcardJob, setFlashcardTopic } from './flashcard-job';
 
 const emptyDraft: DraftCard = { question: '', answer: '', tag: '' };
 const emptyDeck: Card[] = [];
 const modes = [['all', 'All cards'], ['due', 'Due'], ['new', 'New']] as const;
 type Mode = typeof modes[number][0];
+const cardTypes: [CardType, string][] = [['basic', 'Basic'], ['cloze', 'Cloze'], ['occlusion', 'Image occlusion']];
 let deckDraft: DraftCard = emptyDraft;
 let importDraft = '';
 let savedMode: Mode = 'all';
 let savedIndex = 0;
+let savedCardType: CardType = 'basic';
 const json = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 
 export default function FlashcardsPage() {
   const { navigate, toast, ready, dialog } = useWorkspace();
@@ -31,12 +35,19 @@ export default function FlashcardsPage() {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
   const [draft, setDraft] = useState(deckDraft);
+  const [cardType, setCardType] = useState<CardType>(savedCardType);
+  const [occlusionImage, setOcclusionImage] = useState('');
+  const [occlusionRegions, setOcclusionRegions] = useState<OcclusionRegion[]>([]);
+  const [previewRegion, setPreviewRegion] = useState<OcclusionRegion | null>(null);
   const [importText, setImportText] = useState(importDraft);
+  const [exporting, setExporting] = useState('');
   const lock = useRef(false);
   const request = useRef<AbortController | null>(null);
   const generationRevision = useRef(generation.revision);
   const exportRef = useRef<HTMLAnchorElement>(null);
   const cardRef = useRef<HTMLButtonElement>(null);
+  const ocrStageRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{ pointerId: number; startX: number; startY: number } | null>(null);
   const now = Date.now();
   const due = cards.filter(card => card.due === null || card.due <= now).length;
   const newCount = cards.filter(card => card.due === null).length;
@@ -46,6 +57,7 @@ export default function FlashcardsPage() {
   const reviewedCount = deck.filter(item => Object.hasOwn(reviewed, item.id)).length;
   const done = deck.length > 0 && reviewedCount === deck.length;
   const disabled = !ready || loading || working;
+  const clozeParts = card?.type === 'cloze' ? parse_cloze(card.question) : [];
 
   const load = useCallback(async (reset = false) => {
     request.current?.abort();
@@ -58,7 +70,7 @@ export default function FlashcardsPage() {
       const { flashcards }: { flashcards: Card[] } = await response.json();
       if (!Array.isArray(flashcards) || !flashcards.every(card => card && typeof card.id === 'string' && typeof card.question === 'string' && typeof card.answer === 'string' && typeof card.tag === 'string' && (card.due === null || Number.isFinite(card.due)))) throw new Error('invalid flashcards');
       if (controller.signal.aborted) return;
-      setCards(flashcards.slice().sort((a, b) => (a.due ?? 0) - (b.due ?? 0)));
+      setCards(flashcards.slice().sort((a, b) => (a.due ?? 0) - (b.due ?? 0)).map(item => ({ ...item, type: item.type || 'basic' })));
       if (reset) { savedIndex = 0; setIndex(0); }
       setRevealed(false);
     } catch {
@@ -126,12 +138,15 @@ export default function FlashcardsPage() {
       const { review } = await response.json();
       if (!review || !Number.isFinite(review.due) || !Number.isInteger(review.reps)) throw new Error('invalid review');
       updateRatings({ ...reviewed, [card.id]: rating });
-      setCards(previous => previous.map(item => item.id === card.id ? { ...item, due: review.due, reps: review.reps } : item));
+      setCards(previous => previous.map(item => item.id === card.id ? {
+        ...item, due: review.due, reps: review.reps, interval_days: review.interval_days, stability: review.stability,
+        difficulty: review.difficulty, state: review.state, lapses: review.lapses, retrievability: review.retrievability
+      } : item));
       const cardLeavesMode = mode === 'new' || (mode === 'due' && review.due > Date.now());
       savedIndex = cardLeavesMode ? Math.min(activeIndex, Math.max(0, deck.length - 2)) : (activeIndex + 1) % deck.length;
       setIndex(savedIndex); setRevealed(false);
       cardRef.current?.focus();
-      void fetch('/learning/events', json({ kind: 'flashcard', topic: card.tag || 'General', score: ['Good', 'Easy'].includes(rating) ? 1 : 0, total: 1, detail: `Reviewed card · ${rating}` })).catch(() => {});
+      void fetch('/learning/events', json({ kind: 'flashcard', topic: card.tag || 'General', score: ['Good', 'Easy'].includes(rating) ? 1 : 0, total: 1, detail: `Reviewed card · ${rating} · FSRS ${review.state || 'review'} · retention ${Math.round((review.retrievability ?? 0) * 100)}%` })).catch(() => {});
     }, 'Could not save the review. Try again.');
   }
 
@@ -165,14 +180,34 @@ export default function FlashcardsPage() {
     }, 'Could not delete the card. Try again.');
   }
 
+  function resetComposer() {
+    deckDraft = emptyDraft;
+    setDraft(emptyDraft);
+    setOcclusionImage('');
+    setOcclusionRegions([]);
+    setPreviewRegion(null);
+  }
+
   function addCard(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const { question, answer, tag } = draft;
-    if (!question.trim() || !answer.trim() || !tag.trim()) return;
+    const question = draft.question.trim(), answer = draft.answer.trim(), tag = draft.tag.trim();
+    if (!tag) return;
+    let payload: Record<string, unknown>;
+    if (cardType === 'basic') {
+      if (!question || !answer) return;
+      payload = { question, answer, tag };
+    } else if (cardType === 'cloze') {
+      if (!question || !isCloze(question)) { toast('Add at least one cloze deletion like {{c1::answer::hint}}.'); return; }
+      payload = { type: 'cloze', question, answer: answer || clozeAnswer(question), tag };
+    } else {
+      if (!answer) { toast('Add an answer label for the masked region.'); return; }
+      if (!occlusionImage || !occlusionRegions.length) { toast('Add a diagram and draw at least one mask.'); return; }
+      payload = { type: 'occlusion', question: question || 'Identify the masked region', answer, tag, occlusion: { image: occlusionImage, regions: occlusionRegions } };
+    }
     void mutate(async () => {
-      const response = await fetch('/flashcards', json({ question: question.trim(), answer: answer.trim(), tag: tag.trim() }));
+      const response = await fetch('/flashcards', json(payload));
       if (!response.ok) throw new Error('save failed');
-      if (deckDraft === draft) { deckDraft = emptyDraft; setDraft(emptyDraft); }
+      if (deckDraft === draft) resetComposer();
       await load(true);
     }, 'Could not save the card. Check the fields and try again.');
   }
@@ -190,8 +225,26 @@ export default function FlashcardsPage() {
       const count = Number(data.imported) || parsed.length;
       if (importDraft === importText) { importDraft = ''; setImportText(''); }
       toast(`Imported ${count} card${count === 1 ? '' : 's'}.`);
-      await load();
+      await load(true);
     }, 'Could not import the cards. Check the format and try again.');
+  }
+
+  function importAnkiFile(file: File | undefined) {
+    if (!file || disabled || lock.current) return;
+    if (file.size > 24 * 1024 * 1024) { toast('Choose a deck file smaller than 24 MB.'); return; }
+    void mutate(async () => {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('deck', file.name.replace(/\.(apkg|txt|tsv|json|csv)$/i, '').slice(0, 120) || 'Anki import');
+      const response = await fetch('/flashcards/import-anki', { method: 'POST', body: form });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null) as { error?: string } | null;
+        throw new Error(payload?.error || 'import failed');
+      }
+      const data = await response.json();
+      toast(`Imported ${Number(data.imported) || 0} card${Number(data.imported) === 1 ? '' : 's'} from ${data.format === 'apkg' ? 'Anki package' : 'Anki deck'}.`);
+      await load(true);
+    }, 'Could not import that Anki deck. Check the file and try again.');
   }
 
   function exportDeck() {
@@ -200,16 +253,121 @@ export default function FlashcardsPage() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  async function downloadExport(format: 'anki' | 'apkg' | 'json') {
+    if (!cards.length || exporting) return;
+    setExporting(format);
+    try {
+      const response = await fetch(`/flashcards/export?format=${format}`, { cache: 'no-store' });
+      if (!response.ok) throw new Error('export failed');
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = format === 'apkg' ? 'pagelm-flashcards.apkg' : format === 'json' ? 'pagelm-flashcards.json' : 'pagelm-flashcards-anki.txt';
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast(format === 'apkg' ? 'Exported Anki package.' : format === 'json' ? 'Exported JSON deck.' : 'Exported Anki text deck.');
+    } catch { toast('Could not export the deck. Try again.'); } finally { setExporting(''); }
+  }
+
   function changeDraft(name: keyof DraftCard, value: string) {
     deckDraft = { ...deckDraft, [name]: value };
     setDraft(deckDraft);
   }
 
+  function changeCardType(next: CardType) {
+    savedCardType = next;
+    setCardType(next);
+  }
+
+  function pickImage(file: File | undefined) {
+    if (!file) return;
+    if (!/^image\/(png|jpe?g|webp|gif)$/i.test(file.type)) { toast('Use a PNG, JPEG, WebP or GIF image.'); return; }
+    if (file.size > 2 * 1024 * 1024) { toast('Use a diagram image smaller than 2 MB.'); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string' && reader.result.startsWith('data:image/')) {
+        setOcclusionImage(reader.result);
+        setOcclusionRegions([]);
+        setPreviewRegion(null);
+      } else toast('Could not read that image.');
+    };
+    reader.onerror = () => toast('Could not read that image.');
+    reader.readAsDataURL(file);
+  }
+
+  function pointInImage(event: ReactPointerEvent<HTMLDivElement>) {
+    const rect = ocrStageRef.current?.getBoundingClientRect();
+    if (!rect || !rect.width || !rect.height) return null;
+    return { x: clamp01((event.clientX - rect.left) / rect.width), y: clamp01((event.clientY - rect.top) / rect.height) };
+  }
+
+  function startMask(event: ReactPointerEvent<HTMLDivElement>) {
+    if (disabled || !occlusionImage) return;
+    const point = pointInImage(event);
+    if (!point) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = { pointerId: event.pointerId, startX: point.x, startY: point.y };
+    setPreviewRegion({ x: point.x, y: point.y, w: 0, h: 0 });
+  }
+
+  function moveMask(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const point = pointInImage(event);
+    if (!point) return;
+    event.preventDefault();
+    const x = Math.min(drag.startX, point.x), y = Math.min(drag.startY, point.y);
+    setPreviewRegion({ x, y, w: Math.abs(point.x - drag.startX), h: Math.abs(point.y - drag.startY) });
+  }
+
+  function endMask(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    const point = pointInImage(event) || { x: drag.startX, y: drag.startY };
+    const x = Math.min(drag.startX, point.x), y = Math.min(drag.startY, point.y);
+    const w = Math.abs(point.x - drag.startX), h = Math.abs(point.y - drag.startY);
+    setPreviewRegion(null);
+    if (w < 0.015 || h < 0.015) return;
+    setOcclusionRegions(previous => previous.length >= 24 ? previous : [...previous, { x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000, w: Math.round(w * 10000) / 10000, h: Math.round(h * 10000) / 10000 }]);
+  }
+
+  function removeRegion(indexToRemove: number) {
+    setOcclusionRegions(previous => previous.filter((_, position) => position !== indexToRemove));
+  }
+
+  const clozePreview = cardType === 'cloze' ? clozeAnswer(draft.question) : '';
+
   return (
     <div className="study-scroll">
+      <style>{`
+        .flashcards-shell .card-type-switch { display: flex; flex-wrap: wrap; gap: 6px; }
+        .flashcards-shell .card-type-switch .action { min-height: 34px; padding: 6px 11px; font-size: .78rem; }
+        .flashcards-shell .recall-body { align-self: center; display: grid; justify-items: center; gap: 8px; font-size: clamp(1.05rem, 3.4cqi, 1.6rem); line-height: 1.35; white-space: pre-wrap; }
+        .flashcards-shell .cloze-blank { padding: 1px 8px; border: 1px dashed #5c6484; border-radius: 7px; background: #141826; color: #b9c4ec; font-weight: 600; }
+        .flashcards-shell .cloze-answer { padding: 1px 7px; border-bottom: 2px solid #7dddba; border-radius: 5px; background: #10231d; color: #d5f6ea; font-weight: 650; }
+        .flashcards-shell .occlusion-stage { position: relative; display: inline-block; max-width: 100%; overflow: hidden; border: 1px solid var(--study-border); border-radius: 10px; line-height: 0; }
+        .flashcards-shell .occlusion-stage img { display: block; max-width: 100%; max-height: 42vh; height: auto; width: auto; user-select: none; pointer-events: none; }
+        .flashcards-shell .occlusion-mask { position: absolute; background: #07090b; box-shadow: 0 0 0 2px #5e6b92 inset; pointer-events: none; }
+        .flashcards-shell .occlusion-prompt { color: var(--study-muted); font-size: .8rem; }
+        .flashcards-shell .occlusion-answer { margin: 0; color: #d5f6ea; font-weight: 600; }
+        .flashcards-shell .mask-editor { position: relative; display: inline-block; max-width: 100%; overflow: hidden; border: 1px solid var(--study-border); border-radius: 10px; line-height: 0; cursor: crosshair; touch-action: none; }
+        .flashcards-shell .mask-editor img { display: block; max-width: 100%; max-height: 320px; height: auto; width: auto; pointer-events: none; user-select: none; }
+        .flashcards-shell .mask-region { position: absolute; background: #050608e6; box-shadow: 0 0 0 2px #8194d1 inset; pointer-events: none; }
+        .flashcards-shell .mask-region.is-preview { background: #24305acc; box-shadow: 0 0 0 2px #a9baf2 inset; }
+        .flashcards-shell .mask-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+        .flashcards-shell .mask-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border: 1px solid var(--study-border); border-radius: 8px; color: var(--study-muted); font-size: .72rem; }
+        .flashcards-shell .mask-chip button { padding: 1px 5px; border: 0; background: transparent; color: #ffc7c2; font: inherit; }
+        .flashcards-shell .type-badge { padding: 2px 6px; border: 1px solid var(--study-border); border-radius: 6px; color: var(--study-muted); font-size: .65rem; text-transform: uppercase; letter-spacing: .05em; }
+        .flashcards-shell .cloze-preview { padding: 8px 10px; border: 1px solid var(--study-border); border-radius: 8px; background: #0b0c11; color: #d5d9e8; font-size: .8rem; }
+        .flashcards-shell .export-row { display: flex; flex-wrap: wrap; gap: 8px; }
+        .flashcards-shell .anki-file-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      `}</style>
       <section className="study-page flashcards-shell" aria-labelledby="flashcardsTitle">
         <button type="button" className="study-back" onClick={() => navigate('learn')}><Icon name="left" size={16} /> Back to chat</button>
-        <header className="study-head"><div><span className="study-kicker">Study tools</span><h1 id="flashcardsTitle">Flashcards</h1><p>Active recall</p></div></header>
+        <header className="study-head"><div><span className="study-kicker">Study tools</span><h1 id="flashcardsTitle">Flashcards</h1><p>Active recall · FSRS spaced repetition · cloze and occlusion cards</p></div></header>
         <SourcePicker compact {...picker} disabled={!ready || generation.busy} />
         <form className="study-row card-generator" onSubmit={event => { event.preventDefault(); if (ready) void generateFlashcards(generation.topic, scope); }}>
           <input name="topic" aria-label="Flashcard topic" placeholder="Topic or question to turn into flashcards" maxLength={4000} value={generation.topic} required disabled={!ready || generation.busy} onChange={event => setFlashcardTopic(event.target.value)} />
@@ -233,14 +391,31 @@ export default function FlashcardsPage() {
               ) : card ? (
                 <>
                   <button ref={cardRef} className={`study-recall${revealed ? ' is-revealed' : ''}`} type="button" aria-label={revealed ? 'Show question' : 'Reveal answer'} aria-describedby="activeCardText" aria-pressed={revealed} onClick={reveal}>
-                    <span className="recall-top"><span>{revealed ? 'Answer' : 'Question'}</span><span>{card.tag} · {activeIndex + 1} of {deck.length}</span></span>
-                    <strong id="activeCardText" key={String(revealed)} aria-live="polite">{revealed ? card.answer : card.question}</strong>
-                    <small>{revealed ? 'How well did you know it?' : 'Think of the answer, then turn the card'}</small>
+                    <span className="recall-top"><span>{revealed ? 'Answer' : 'Question'} · <span className="type-badge">{card.type === 'occlusion' ? 'Occlusion' : card.type === 'cloze' ? 'Cloze' : 'Basic'}</span></span><span>{card.tag} · {activeIndex + 1} of {deck.length}</span></span>
+                    {card.type === 'occlusion' && card.occlusion ? (
+                      <div id="activeCardText" className="recall-body" aria-live="polite">
+                        <span className="occlusion-prompt">{card.question}</span>
+                        <span className="occlusion-stage">
+                          <img src={card.occlusion.image} alt="Occlusion diagram" />
+                          {!revealed && card.occlusion.regions.map((region, position) => <span key={position} className="occlusion-mask" style={{ left: `${region.x * 100}%`, top: `${region.y * 100}%`, width: `${region.w * 100}%`, height: `${region.h * 100}%` }} />)}
+                        </span>
+                        {revealed && <span className="occlusion-answer">{card.answer}</span>}
+                      </div>
+                    ) : card.type === 'cloze' ? (
+                      <strong id="activeCardText" key={String(revealed)} aria-live="polite">
+                        {clozeParts.map((part, position) => part.kind === 'text'
+                          ? <span key={position}>{part.text}</span>
+                          : <span key={position} className={revealed ? 'cloze-answer' : 'cloze-blank'}>{revealed ? part.text : part.hint ? `[${part.hint}]` : '[…]'}</span>)}
+                      </strong>
+                    ) : (
+                      <strong id="activeCardText" key={String(revealed)} aria-live="polite">{revealed ? card.answer : card.question}</strong>
+                    )}
+                    <small>{revealed ? 'How well did you know it?' : card.type === 'occlusion' ? 'Picture what sits under each mask, then turn the card' : 'Think of the answer, then turn the card'}</small>
                   </button>
                   {revealed ? <div className="study-row card-ratings" role="group" aria-label="Rate your recall">
                     {ratings.map((rating, position) => <button type="button" key={rating} className="action secondary" disabled={disabled} onClick={() => rate(rating)}>{rating}<kbd aria-hidden="true">{position + 1}</kbd></button>)}
                   </div> : <button className="action primary" type="button" disabled={disabled} onClick={() => { reveal(); cardRef.current?.focus(); }}>Show answer <kbd aria-hidden="true">Space</kbd></button>}
-                  <div className="study-row sn-hint"><span>{dueLabel(card, now)}</span>{card.reps > 0 && <span>Reviewed {card.reps} time{card.reps === 1 ? '' : 's'}</span>}</div>
+                  <div className="study-row sn-hint"><span>{dueLabel(card, now)}</span>{retentionLabel(card) && <span>{retentionLabel(card)}</span>}{card.reps > 0 && <span>Reviewed {card.reps} time{card.reps === 1 ? '' : 's'}</span>}</div>
                   <div className="study-row card-navigation">
                     <button className="action secondary" type="button" disabled={disabled} onClick={() => move(-1)}><Icon name="left" size={16} /> Previous</button>
                     <button className="action secondary" type="button" disabled={disabled} onClick={deleteCard}><Icon name="trash" size={16} /> Delete card</button>
@@ -258,9 +433,40 @@ export default function FlashcardsPage() {
         </section>
         <section className="sn-panel" aria-labelledby="addCardTitle">
           <h2 id="addCardTitle">Add a card</h2>
+          <div className="study-row study-modes card-type-switch" role="group" aria-label="Card type">
+            {cardTypes.map(([id, label]) => <button type="button" key={id} className="action secondary" aria-pressed={cardType === id} disabled={disabled} onClick={() => changeCardType(id)}>{label}</button>)}
+          </div>
           <form className="sn-form" onSubmit={addCard}>
-            <label className="sn-field">Question<textarea name="question" maxLength={10000} required value={draft.question} onChange={event => changeDraft('question', event.target.value)} /></label>
-            <label className="sn-field">Answer<textarea name="answer" maxLength={10000} required value={draft.answer} onChange={event => changeDraft('answer', event.target.value)} /></label>
+            {cardType === 'basic' && <>
+              <label className="sn-field">Question<textarea name="question" maxLength={10000} required value={draft.question} onChange={event => changeDraft('question', event.target.value)} /></label>
+              <label className="sn-field">Answer<textarea name="answer" maxLength={10000} required value={draft.answer} onChange={event => changeDraft('answer', event.target.value)} /></label>
+            </>}
+            {cardType === 'cloze' && <>
+              <label className="sn-field">Cloze text<textarea name="question" maxLength={10000} required placeholder="The capital of {{c1::France::country}} is Paris." value={draft.question} onChange={event => changeDraft('question', event.target.value)} /></label>
+              <small className="sn-hint">Wrap each answer with {'{{c1::answer::hint}}'}. Number multiple deletions c1, c2 and so on; the hint is optional.</small>
+              {clozePreview && <div className="cloze-preview" aria-label="Detected cloze answers"><strong>Answers:</strong> {clozePreview}</div>}
+              <label className="sn-field">Optional note / extra answer context<textarea name="answer" maxLength={10000} value={draft.answer} onChange={event => changeDraft('answer', event.target.value)} /></label>
+            </>}
+            {cardType === 'occlusion' && <>
+              <label className="sn-field">Prompt<textarea name="question" maxLength={10000} placeholder="Name each masked structure." value={draft.question} onChange={event => changeDraft('question', event.target.value)} /></label>
+              <label className="sn-field">Answer labels<textarea name="answer" maxLength={10000} required placeholder="Left ventricle, right atrium, aorta" value={draft.answer} onChange={event => changeDraft('answer', event.target.value)} /></label>
+              <div className="sn-field">
+                <span>Diagram image</span>
+                <div className="anki-file-row">
+                  <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={disabled} aria-label="Upload diagram image" onChange={event => { pickImage(event.target.files?.[0]); event.currentTarget.value = ''; }} />
+                  {occlusionImage && <button type="button" className="action secondary" disabled={disabled} onClick={() => { setOcclusionImage(''); setOcclusionRegions([]); setPreviewRegion(null); }}>Remove image</button>}
+                </div>
+                {occlusionImage ? <>
+                  <div ref={ocrStageRef} className="mask-editor" role="application" aria-label="Drag on the diagram to draw a rectangular mask" onPointerDown={startMask} onPointerMove={moveMask} onPointerUp={endMask} onPointerCancel={endMask}>
+                    <img src={occlusionImage} alt="Occlusion diagram preview" draggable={false} />
+                    {occlusionRegions.map((region, position) => <span key={position} className="mask-region" style={{ left: `${region.x * 100}%`, top: `${region.y * 100}%`, width: `${region.w * 100}%`, height: `${region.h * 100}%` }} />)}
+                    {previewRegion && <span className="mask-region is-preview" style={{ left: `${previewRegion.x * 100}%`, top: `${previewRegion.y * 100}%`, width: `${previewRegion.w * 100}%`, height: `${previewRegion.h * 100}%` }} />}
+                  </div>
+                  <small className="sn-hint">Drag rectangles over the parts you want to hide. {occlusionRegions.length} of 24 masks placed.</small>
+                  {occlusionRegions.length > 0 && <ul className="mask-list">{occlusionRegions.map((region, position) => <li key={position} className="mask-chip">Mask {position + 1} <button type="button" aria-label={`Remove mask ${position + 1}`} onClick={() => removeRegion(position)}>×</button></li>)}</ul>}
+                </> : <small className="sn-hint">Upload a PNG, JPEG, WebP or GIF up to 2 MB, then drag to place masks.</small>}
+              </div>
+            </>}
             <label className="sn-field">Tag<input name="tag" maxLength={200} required value={draft.tag} onChange={event => changeDraft('tag', event.target.value)} /></label>
             <button className="action primary" type="submit" disabled={disabled}>Save card</button>
           </form>
@@ -268,14 +474,28 @@ export default function FlashcardsPage() {
         <details className="sn-panel card-tools">
           <summary>Import or export deck</summary>
           <form className="sn-form" onSubmit={importDeck}>
-            <label className="sn-field">Paste cards (CSV, TSV or JSON)<textarea name="cards" maxLength={200000} placeholder={'Question, Answer, Tag\nWhy is the sky blue?, Rayleigh scattering, Physics'} value={importText} onChange={event => { importDraft = event.target.value; setImportText(importDraft); }} /></label>
+            <label className="sn-field">Paste cards (CSV, TSV, Anki text or JSON)<textarea name="cards" maxLength={200000} placeholder={'#separator:tab\n#columns:front\tback\ttags\nWhy is the sky blue?\tRayleigh scattering\tPhysics'} value={importText} onChange={event => { importDraft = event.target.value; setImportText(importDraft); }} /></label>
             <div className="study-row">
               <button className="action secondary" type="submit" disabled={disabled}>Import cards</button>
               <button className="action secondary" type="button" disabled={!cards.length} onClick={exportDeck}>Export CSV</button>
               <a ref={exportRef} download="pagelm-flashcards.csv" hidden />
             </div>
-            <small className="sn-hint">Each row needs a question and answer; tag defaults to Imported. Up to 500 cards per import.</small>
+            <small className="sn-hint">Each row needs a front/question and back/answer; tag defaults to Imported. Cloze rows with {'{{c1::...}}'} become cloze cards. Up to 500 cards per paste.</small>
           </form>
+          <div className="sn-form">
+            <div className="sn-field">
+              <span>Anki deck file or package</span>
+              <div className="anki-file-row">
+                <input type="file" accept=".apkg,.txt,.tsv,.json,.csv" disabled={disabled} aria-label="Import Anki deck file" onChange={event => { importAnkiFile(event.target.files?.[0]); event.currentTarget.value = ''; }} />
+              </div>
+              <small className="sn-hint">Import a tab-separated Anki text export, a JSON deck, or a packaged .apkg collection (up to 1,000 cards). Cloze markup and tags are preserved.</small>
+            </div>
+            <div className="export-row">
+              <button className="action secondary" type="button" disabled={!cards.length || !!exporting} onClick={() => void downloadExport('anki')}>{exporting === 'anki' ? 'Exporting…' : 'Export Anki text'}</button>
+              <button className="action secondary" type="button" disabled={!cards.length || !!exporting} onClick={() => void downloadExport('apkg')}>{exporting === 'apkg' ? 'Exporting…' : 'Export .apkg'}</button>
+              <button className="action secondary" type="button" disabled={!cards.length || !!exporting} onClick={() => void downloadExport('json')}>{exporting === 'json' ? 'Exporting…' : 'Export JSON'}</button>
+            </div>
+          </div>
         </details>
       </section>
     </div>
