@@ -17,6 +17,7 @@ import {
 } from '../../../../modules/study/smartnotes-blocks.ts';
 import NotesStylePicker, { useNotesCatalog, type NotesStyle } from './NotesStylePicker';
 import SmartNotesBlockEditor from './SmartNotesBlockEditor';
+import SourceUpdatesButton from './SourceUpdatesModal';
 import { clearNotesResult, isFileId, notesJob, pdfPath, resumeNotesJob, startNotesJob } from './notes-job';
 import { accentHex, appearanceKey, defaultAppearance, defaultGuides, designs, details, guideHint, guideKey, lengths, noteInput, palettes, papers, previewAccent, readAppearance, readGuides, saveSetting, swatches, type Appearance, type Guide } from './notes-settings';
 import { sn } from './styles';
@@ -381,6 +382,7 @@ export default function SmartNotesPage() {
             <h1 id="smartnotesTitle">SmartNotes</h1>
             <p>Turn a topic, your notes, or a planner attachment into an interactive study guide, formula sheet, cheat sheet, or Cornell notebook.</p>
           </div>
+          <SourceUpdatesButton doc={blockDoc} onApplied={updateBlockDoc} />
           <button type="button" className="action secondary" onClick={exportText}><Icon name="download" size={17} /> Export text</button>
           <a ref={exportRef} download="pagelm-notes.txt" hidden />
         </header>
