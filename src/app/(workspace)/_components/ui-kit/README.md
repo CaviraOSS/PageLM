@@ -22,3 +22,18 @@ Only beUI (MIT) source is vendored here. OrbUI, OriginKit and Wensity did not es
 - `components/bencho/context-meter.tsx` and `components/bencho/action-node.tsx` — Bencho free blocks (`https://bencho.dev/blocks/context-meter`, `https://bencho.dev/blocks/action-node`), MIT, Copyright (c) 2026 Lorenzo Cabra. PageLM changes: imports resolve to `motion/react`, `ActionNode` takes `name`, `summary` and `still` props, and both are token-mapped to the AMOLED surfaces in `styles/workspace/motion/ui-kit.css`.
 
 OrbUI, OriginKit and Wensity remain unavailable for public-repo redistribution (sign-in or terms); nothing from them is copied.
+
+
+## Setup page component-first wave (PAGE-54)
+
+- `components/motion/expandable-tabs.tsx` — beUI MIT block (`https://beui.dev/r/expandable-tabs.json`); feature preview switcher in Setup.
+- `components/motion/bouncy-accordion.tsx` — beUI MIT (`https://beui.dev/r/bouncy-accordion.json`); SmartNotes preview.
+- `components/motion/radio.tsx` — beUI MIT (`https://beui.dev/r/radio.json`); practice quiz and backdrop selection.
+- `components/motion/card.tsx` — beUI MIT (`https://beui.dev/r/card.json`); selectable backdrop cards.
+- `components/motion/swipe-deck.tsx` — beUI MIT block (`https://beui.dev/r/swipe-deck.json`) with its registry deps (`lib/hooks/use-controllable.ts`, `lib/sounds/lift.ts`, `lib/sounds/swipe.ts`); flashcard preview.
+- `components/motion/wave-reveal.tsx` — beUI MIT (`https://beui.dev/r/wave-reveal.json`); completion transition.
+- `components/bencho/slide-confirm.tsx` — Bencho MIT block (`https://bencho.dev/blocks/slide-confirm`), added `onConfirm`/label/hold props; final slide-to-complete action. MIT notice in `LICENSE-bencho`.
+- `components/bencho/checklist.tsx` — Bencho MIT block (`https://bencho.dev/blocks/checklist`), added `tasks` prop; local-first check.
+- Shared rule fix: `.pagelm-ui` now defines `--tw-border-style: solid` because the workspace build does not include Tailwind Preflight, so beUI `border`/`border-*` utilities render.
+
+Full manifest: `docs/frontend-component-sources.md`.

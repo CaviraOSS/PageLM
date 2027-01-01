@@ -1,5 +1,5 @@
 // ContextMeter — copied from Bencho (https://bencho.dev/blocks/context-meter), a free MIT block.
-// MIT License, Copyright (c) 2026 Lorenzo Cabra — see ../../LICENSE.
+// MIT License, Copyright (c) 2026 Lorenzo Cabra — see ../../LICENSE-bencho.
 // PageLM change: framer-motion import resolves to the project's installed motion package.
 import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";

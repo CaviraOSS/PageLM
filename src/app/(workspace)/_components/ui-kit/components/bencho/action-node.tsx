@@ -1,5 +1,5 @@
 // ActionNode — copied from Bencho (https://bencho.dev/blocks/action-node), a free MIT block.
-// MIT License, Copyright (c) 2026 Lorenzo Cabra — see ../../LICENSE.
+// MIT License, Copyright (c) 2026 Lorenzo Cabra — see ../../LICENSE-bencho.
 // PageLM change: the node name, summary and reduced-motion switch are props so the setup
 // page can use its own copy and honour PageLM's motion setting.
 import { useEffect, useRef, useState } from "react";

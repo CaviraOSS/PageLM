@@ -1,4 +1,8 @@
+// Copied from the beUI MIT registry: https://beui.dev/r/expandable-tabs.json
+// MIT License, Copyright (c) 2026 Saurabh Chauhan — see ../../LICENSE.
+// PageLM change: imports resolve relative to ui-kit/; no other edits.
 "use client";
+// beui.dev/components/blocks/expandable-tabs
 
 import {
   AnimatePresence,
