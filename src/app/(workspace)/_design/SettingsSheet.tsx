@@ -60,10 +60,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
       <button type="button" className="lm-settings__scrim" aria-label="Close settings" onClick={onClose} />
       <aside className="lm-settings__panel" ref={panel}>
         <header className="lm-settings__head">
-          <div>
-            <p className="lm-settings__kicker">Workspace</p>
-            <h2>Settings</h2>
-          </div>
+          <h2>Settings</h2>
           <button type="button" className="lm-iconbtn" aria-label="Close settings" onClick={onClose}>
             <X size={17} strokeWidth={1.6} />
           </button>
@@ -151,7 +148,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             <div className="lm-toggle-row">
               <div>
                 <strong>Motion</strong>
-                <span>Mist drift, parallax and ambient grain</span>
+                <span>A slow drift on the plate artwork</span>
               </div>
               <button
                 type="button"

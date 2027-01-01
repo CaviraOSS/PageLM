@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ArrowRight, BookOpen, Check, FileText, Layers, RotateCcw, Sparkles, X } from 'lucide-react';
+import {
+  ArrowRight, BookOpen, Check, ChevronRight, Clock3, FileText, Home as HomeIcon, Layers, RotateCcw, Search, Settings2, Sparkles, X,
+} from 'lucide-react';
 import { emberColors, emberNames, useWorkspace, workspaceColors } from '../_components/WorkspaceProvider';
 import { plates } from './art';
 import Plate from './Plate';
@@ -9,7 +11,14 @@ import { Mark } from './Mark';
 import './onboarding.css';
 
 const storageKey = 'pagelm-onboarding-v2';
-const DEMO_STEPS = [260, 1900, 2500, 4300, 5200, 7400, 8300] as const;
+// Phase 0 idle → 1 source attached → 2 question typed → 3 sent → 4 answer → 5 citation → 6 outputs.
+const DEMO_STEPS = [700, 1600, 3000, 4000, 4600, 6300, 7500] as const;
+
+const DEMO_SOURCES = [
+  { name: 'Photosynthesis — Lecture 4', meta: 'PDF · 6 pages', active: true },
+  { name: 'Campbell — Chapter 8', meta: 'PDF · 42 pages', active: false },
+  { name: 'Lab notes — chloroplasts', meta: 'Markdown · 640 words', active: false },
+] as const;
 
 function useOnboardingFlag() {
   const [state, setState] = useState<'hidden' | 'shown'>('hidden');
@@ -42,7 +51,7 @@ export default function Onboarding() {
   const finish = useCallback(() => {
     try { localStorage.setItem(storageKey, 'done'); } catch {}
     setLeaving(true);
-    setTimeout(() => setState('hidden'), reduced.current ? 0 : 620);
+    setTimeout(() => setState('hidden'), reduced.current ? 0 : 520);
   }, [setState]);
 
   useEffect(() => {
@@ -69,6 +78,8 @@ export default function Onboarding() {
   if (state !== 'shown') return null;
 
   const ember = emberColors[prefs.color];
+  const reached = (value: number) => phase >= value;
+  const stepClass = (value: number) => (value === phase ? ' is-in' : '');
 
   return (
     <div className={`lm-onboard${leaving ? ' lm-onboard--leaving' : ''}`} role="dialog" aria-modal="true" aria-label="Welcome to PageLM">
@@ -85,28 +96,36 @@ export default function Onboarding() {
       </div>
 
       <header className="lm-onboard__chrome">
-        <span className="lm-onboard__brand"><Mark size={20} /> PageLM</span>
-        <div className="lm-onboard__steps" aria-hidden="true">
-          {['Welcome', 'A look inside', 'Make it yours'].map((label, index) => (
-            <span key={label} className={index === Math.min(step, 2) ? 'is-current' : index < step ? 'is-past' : ''}>{label}</span>
+        <span className="lm-onboard__brand"><Mark size={18} /> PageLM</span>
+        <nav className="lm-onboard__steps" aria-label="Introduction">
+          {['Welcome', 'A look inside', 'Make it yours', 'Begin'].map((label, index) => (
+            <button
+              key={label}
+              type="button"
+              className={index === step ? 'is-current' : index < step ? 'is-past' : ''}
+              aria-current={index === step ? 'step' : undefined}
+              onClick={() => setStep(index)}
+            >
+              {label}
+            </button>
           ))}
-        </div>
+        </nav>
         <button type="button" className="lm-onboard__skip" onClick={finish}>
-          Skip intro <X size={14} strokeWidth={1.6} />
+          Skip <X size={13} strokeWidth={1.6} />
         </button>
       </header>
 
       {step === 0 && (
         <section className="lm-onboard__stage lm-onboard__welcome" key="welcome">
           <div className="lm-onboard__column">
-            <p className="lm-onboard__kicker"><span className="lm-pulse" aria-hidden="true" /> A study workspace for deep reading</p>
             <h1 className="lm-onboard__title">
               <span>Read deeply.</span>
               <span>Ask freely.</span>
               <span className="lm-onboard__title-soft">Keep what you learn.</span>
             </h1>
             <p className="lm-onboard__lede">
-              PageLM answers from the sources you bring, cites the page it found it on, then shapes the answer into notes, cards and practice.
+              PageLM answers from the sources you bring, cites the page it found it on, then shapes the answer into notes,
+              cards and practice — all inside one workspace.
             </p>
             <div className="lm-onboard__actions">
               <button type="button" className="lm-cta" onClick={() => setStep(1)}>
@@ -127,81 +146,125 @@ export default function Onboarding() {
             </div>
 
             <div className="lm-demo" data-phase={phase}>
-              <div className="lm-demo__bar">
-                <span className="lm-demo__dot" aria-hidden="true" />
-                <span className="lm-demo__bar-title">Photosynthesis · Biology notes</span>
-                <span className="lm-demo__bar-meta">Session</span>
+              <div className="lm-demo__chrome">
+                <span className="lm-demo__crumbs">
+                  <Mark size={13} />
+                  <span>Biology notes</span>
+                  <ChevronRight size={12} strokeWidth={1.6} />
+                  <strong>Photosynthesis</strong>
+                </span>
+                <span className="lm-demo__tabs" aria-hidden="true">
+                  <em className="is-on">Session</em>
+                  <em>Sources</em>
+                  <em>Studio</em>
+                </span>
+                <span className={`lm-demo__status${phase === 3 ? ' is-reading' : ''}`}>
+                  {phase === 3 ? (
+                    <><span className="lm-demo__type" aria-hidden="true"><i /><i /><i /></span> Reading page 12 of Lecture 4</>
+                  ) : (
+                    '3 sources · 1 notebook'
+                  )}
+                </span>
               </div>
 
               <div className="lm-demo__body">
-                <div className="lm-demo__thread">
-                  <div className="lm-demo__question">
+                <aside className="lm-demo__sources" aria-hidden="true">
+                  <p className="lm-demo__col-label">Sources</p>
+                  <ul className="lm-demo__sourcelist">
+                    {DEMO_SOURCES.map(source => (
+                      <li key={source.name} className={source.active ? 'is-active' : ''}>
+                        <FileText size={13} strokeWidth={1.6} />
+                        <span>
+                          <strong>{source.name}</strong>
+                          <em>{source.meta}</em>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="lm-demo__page">
+                    <div className="lm-demo__page-head">
+                      <span>Lecture 4</span>
+                      <span>p. 12</span>
+                    </div>
+                    <p>Within the thylakoid membrane, photosystems II and I drive a chain of electron transfers.</p>
+                    <p className={`lm-demo__page-hit${reached(5) ? ' is-cited' : ''}`}>
+                      Each turn of the Calvin cycle consumes three ATP and two NADPH per CO₂ fixed, so the stroma
+                      depends on the light reactions twice over.
+                    </p>
+                    <p>RuBP is regenerated in the final step, readying the cycle for another turn.</p>
+                  </div>
+                </aside>
+
+                <div className="lm-demo__thread" aria-hidden="true">
+                  <div className={`lm-demo__question${reached(3) ? ' is-in' : ''}`}>
                     Why does the Calvin cycle need ATP from the light reactions?
                   </div>
 
-                  {phase === 3 && (
-                    <div className="lm-demo__wait">
-                      <span className="lm-demo__type"><i /><i /><i /></span>
-                      <span>Reading “Photosynthesis — Lecture 4”</span>
+                  <article className={`lm-demo__answer${reached(4) ? ' is-in' : ''}`}>
+                    <header><Mark size={13} /> PageLM</header>
+                    <p className="lm-demo__a1">
+                      The light reactions convert photon energy into two portable currencies — <strong>ATP</strong> and{' '}
+                      <strong>NADPH</strong> — on the thylakoid membrane. The Calvin cycle spends both in the stroma to fix
+                      carbon dioxide into sugar.
+                    </p>
+                    <p className="lm-demo__a2">
+                      ATP is required where energy has to be pushed uphill:
+                    </p>
+                    <ul className="lm-demo__a3">
+                      <li>Phosphorylation of 3-phosphoglycerate into 1,3-bisphosphoglycerate <cite>1</cite></li>
+                      <li>Regeneration of ribulose-1,5-bisphosphate so the cycle can run again <cite>1</cite></li>
+                    </ul>
+                    <div className={`lm-demo__cites${reached(5) ? ' is-in' : ''}`}>
+                      <span><em>1</em> Lecture 4 · p.12</span>
+                      <span><em>2</em> Campbell · Chapter 8</span>
                     </div>
-                  )}
-
-                  <article className="lm-demo__answer">
-                    <header><Layers size={14} strokeWidth={1.6} /> How the two halves connect</header>
-                    <p>
-                      The light reactions convert photon energy into two portable currencies — <strong>ATP</strong> and <strong>NADPH</strong> — on the
-                      thylakoid membrane. The Calvin cycle spends both in the stroma to fix carbon dioxide into sugar.
-                    </p>
-                    <p>
-                      ATP is required for two energy-expensive steps: the phosphorylation of 3-phosphoglycerate, and the regeneration of
-                      ribulose-1,5-bisphosphate so the cycle can run again.
-                    </p>
-                    <div className="lm-demo__cite-row">
-                      <button type="button" className="lm-demo__cite" tabIndex={-1}>1 · Lecture 4 · p.12</button>
-                      <button type="button" className="lm-demo__cite lm-demo__cite--soft" tabIndex={-1}>2 · Chapter 8</button>
+                    <div className={`lm-demo__actions${reached(5) ? ' is-in' : ''}`}>
+                      <span>Copy</span>
+                      <span>Listen</span>
+                      <span><Layers size={12} strokeWidth={1.6} /> SmartNotes</span>
+                      <span><BookOpen size={12} strokeWidth={1.6} /> Flashcards</span>
                     </div>
                   </article>
-
-                  <div className="lm-demo__excerpt">
-                    <span className="lm-demo__excerpt-tag">Source excerpt</span>
-                    <p>“Each turn of the Calvin cycle consumes three ATP and two NADPH per CO₂ fixed.”</p>
-                    <cite>Photosynthesis — Lecture 4, page 12</cite>
-                  </div>
                 </div>
 
-                <aside className="lm-demo__side">
-                  <div className="lm-demo__doc">
-                    <span className="lm-demo__doc-icon"><FileText size={16} strokeWidth={1.5} /></span>
-                    <div>
-                      <strong>Photosynthesis — Lecture 4</strong>
-                      <span>PDF · 6 pages · 4,120 words</span>
-                    </div>
-                    <p>“Within the thylakoid membrane, photosystems II and I drive the production of ATP and NADPH…”</p>
+                <aside className="lm-demo__out" aria-hidden="true">
+                  <p className="lm-demo__col-label">Made from this answer</p>
+                  <div className={`lm-demo__note${stepClass(6)}`}>
+                    <header><BookOpen size={13} strokeWidth={1.6} /> SmartNotes</header>
+                    <ol>
+                      <li>Light reactions produce ATP and NADPH</li>
+                      <li>Where the Calvin cycle spends ATP</li>
+                      <li>RuBP regeneration closes the loop</li>
+                    </ol>
                   </div>
-
-                  <div className="lm-demo__outputs">
-                    <div className="lm-demo__notes">
-                      <BookOpen size={13} strokeWidth={1.6} />
-                      <strong>SmartNotes</strong>
-                      <span>Light-dependent reactions</span>
-                      <span>Where ATP is spent</span>
-                      <span>Summary of the cycle</span>
+                  <div className={`lm-demo__deck${stepClass(6)}`}>
+                    <div className="lm-demo__card lm-demo__card--back">Where does the Calvin cycle take place?</div>
+                    <div className="lm-demo__card lm-demo__card--front">
+                      <small>Card 2 of 8</small>
+                      <p>How many ATP does each turn of the cycle consume?</p>
                     </div>
-                    <div className="lm-demo__cards" aria-hidden="true">
-                      <div className="lm-demo__card lm-demo__card--back">Why does the cycle need RuBP regenerated?</div>
-                      <div className="lm-demo__card lm-demo__card--front">
-                        <small>Card 2 of 8</small>
-                        <p>Where does the Calvin cycle take place?</p>
-                      </div>
-                    </div>
+                  </div>
+                  <div className={`lm-demo__quiz${stepClass(6)}`}>
+                    <header><Sparkles size={13} strokeWidth={1.6} /> Quiz</header>
+                    <p>Which step directly spends ATP?</p>
+                    <span className="is-right"><Check size={11} strokeWidth={2.2} /> RuBP regeneration</span>
+                    <span>Carbon dioxide fixation</span>
                   </div>
                 </aside>
               </div>
 
               <div className="lm-demo__composer">
-                <span className="lm-demo__chip"><FileText size={12} strokeWidth={1.6} /> Lecture 4.pdf</span>
-                <span className="lm-demo__typed">Why does the Calvin cycle need ATP from the light reactions?</span>
-                <span className="lm-demo__send"><ArrowRight size={13} strokeWidth={1.9} /></span>
+                <span className={`lm-demo__chip${reached(1) ? ' is-in' : ''}`}>
+                  <FileText size={12} strokeWidth={1.6} /> Lecture 4.pdf
+                </span>
+                {phase === 2 ? (
+                  <span className="lm-demo__typed is-typing">Why does the Calvin cycle need ATP from the light reactions?</span>
+                ) : !reached(2) ? (
+                  <span className="lm-demo__hint">Ask about a source, or drop in a new one…</span>
+                ) : (
+                  <span className="lm-demo__hint">Ask a follow-up about the answer…</span>
+                )}
+                <span className={`lm-demo__send${phase === 2 ? ' is-ready' : ''}`}><ArrowRight size={13} strokeWidth={1.9} /></span>
               </div>
             </div>
 
@@ -227,25 +290,48 @@ export default function Onboarding() {
 
             <div className="lm-personal">
               <div className="lm-personal__preview" aria-hidden="true">
-                <Plate plate={prefs.art} finish={prefs.material} accent={ember} intensity={prefs.intensity} motion={prefs.motion && !lite} lite={lite} thumb />
-                <div className="lm-personal__mockrail">
-                  <Mark size={15} />
-                  <span className="is-on" /><span /><span /><span />
-                  <i />
-                  <span className="lm-personal__mockdot" />
-                </div>
-                <div className="lm-personal__mockbody">
-                  <p>What do you want to understand?</p>
-                  <div className="lm-personal__mockcomposer">
-                    <span />
-                    <i />
+                <Plate plate={prefs.art} finish={prefs.material} accent={ember} intensity={prefs.intensity} motion={false} lite thumb />
+                <div className="lm-mock">
+                  <div className="lm-mock__rail">
+                    <span className="lm-mock__brand"><Mark size={13} /></span>
+                    <span className="lm-mock__nav is-on"><HomeIcon size={12} strokeWidth={1.6} /> Home</span>
+                    <span className="lm-mock__nav"><Clock3 size={12} strokeWidth={1.6} /> Sessions</span>
+                    <span className="lm-mock__nav"><BookOpen size={12} strokeWidth={1.6} /> Notebooks</span>
+                    <span className="lm-mock__nav"><Layers size={12} strokeWidth={1.6} /> Sources</span>
+                    <span className="lm-mock__nav"><Sparkles size={12} strokeWidth={1.6} /> Studio</span>
+                    <span className="lm-mock__spacer" />
+                    <span className="lm-mock__nav"><Settings2 size={12} strokeWidth={1.6} /> Settings</span>
+                  </div>
+                  <div className="lm-mock__main">
+                    <div className="lm-mock__top">
+                      <span className="lm-mock__top-empty" />
+                      <span className="lm-mock__search"><Search size={11} strokeWidth={1.6} /> Search <kbd>⌘K</kbd></span>
+                    </div>
+                    <div className="lm-mock__center">
+                      <p className="lm-mock__title">What do you want to understand?</p>
+                      <div className="lm-mock__composer">
+                        <span className="lm-mock__ph">Ask about a topic, a source, or paste something confusing…</span>
+                        <div className="lm-mock__tools">
+                          <span className="lm-mock__tool" />
+                          <span className="lm-mock__tool" />
+                          <span className="lm-mock__tool" />
+                          <em className="lm-mock__model">llama3.2</em>
+                          <i className="lm-mock__send" />
+                        </div>
+                      </div>
+                      <div className="lm-mock__starters">
+                        <span>Explain a reading</span>
+                        <span>Compare sources</span>
+                        <span>Quiz me</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
 
               <div className="lm-personal__controls">
                 <div>
-                  <p className="lm-personal__label">Plate</p>
+                  <p className="lm-personal__label">Plate <span>{plates.length} scenes</span></p>
                   <div className="lm-personal__plates" role="radiogroup" aria-label="Plate">
                     {plates.map(plate => (
                       <button
@@ -253,7 +339,8 @@ export default function Onboarding() {
                         type="button"
                         role="radio"
                         aria-checked={prefs.art === plate.id}
-                        aria-label={plate.name}
+                        aria-label={`${plate.name} — ${plate.note}`}
+                        title={`${plate.name} — ${plate.note}`}
                         className="lm-personal__plate"
                         onClick={() => setPreferences({ art: plate.id })}
                       >
@@ -286,6 +373,7 @@ export default function Onboarding() {
                         role="radio"
                         aria-checked={prefs.color === key}
                         aria-label={emberNames[key]}
+                        title={emberNames[key]}
                         className="lm-inkdot"
                         style={{ '--dot': emberColors[key] } as CSSProperties}
                         onClick={() => setPreferences({ color: key })}
@@ -299,7 +387,7 @@ export default function Onboarding() {
                 <div className="lm-toggle-row">
                   <div>
                     <strong>Motion</strong>
-                    <span>Mist drift and cursor parallax</span>
+                    <span>Slow mist drift on the plate</span>
                   </div>
                   <button type="button" role="switch" aria-checked={prefs.motion} aria-label="Motion" className="lm-switch" onClick={() => setPreferences({ motion: !prefs.motion })}>
                     <span />
@@ -310,7 +398,7 @@ export default function Onboarding() {
 
             <div className="lm-onboard__actions lm-onboard__actions--row">
               <button type="button" className="lm-cta" onClick={() => setStep(3)}>
-                <Sparkles size={15} strokeWidth={1.7} /> Enter PageLM
+                Enter PageLM <ArrowRight size={15} strokeWidth={1.8} />
               </button>
               <button type="button" className="lm-ghost" onClick={() => setStep(1)}>Back</button>
             </div>
@@ -321,7 +409,6 @@ export default function Onboarding() {
       {step === 3 && (
         <section className="lm-onboard__stage lm-onboard__final" key="final">
           <div className="lm-onboard__column">
-            <p className="lm-onboard__kicker"><span className="lm-pulse" aria-hidden="true" /> Your workspace is ready</p>
             <h2 className="lm-onboard__title lm-onboard__title--final">
               <span>The lamp is lit.</span>
               <span className="lm-onboard__title-soft">Ask your first question.</span>

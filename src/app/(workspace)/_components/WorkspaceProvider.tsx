@@ -17,6 +17,12 @@ export const emberColors: Record<keyof typeof workspaceColors, string> = {
   emerald: '#8fb49a',
   rose: '#ce9494',
   violet: '#a79dce',
+  tide: '#74b6c4',
+  moss: '#a3b662',
+  plum: '#c384b6',
+  copper: '#de8a62',
+  frost: '#b4cee2',
+  wine: '#c2657a',
 };
 export const emberNames: Record<keyof typeof workspaceColors, string> = {
   amber: 'Lantern',
@@ -25,6 +31,12 @@ export const emberNames: Record<keyof typeof workspaceColors, string> = {
   emerald: 'Sage',
   rose: 'Clay',
   violet: 'Thistle',
+  tide: 'Tide',
+  moss: 'Moss',
+  plum: 'Plum',
+  copper: 'Copper',
+  frost: 'Frost',
+  wine: 'Wine',
 };
 
 export const layouts = [
@@ -37,6 +49,8 @@ export type Layout = typeof layouts[number][0];
 export const workspaceColors = {
   blue: [87, 131, 255], silver: [185, 187, 199], amber: [235, 157, 72],
   violet: [158, 113, 240], emerald: [52, 199, 123], rose: [232, 93, 130],
+  tide: [116, 182, 196], moss: [163, 182, 98], plum: [195, 132, 182],
+  copper: [222, 138, 98], frost: [180, 206, 226], wine: [194, 101, 122],
 } as const;
 export const chatLoaders = [
   ['01', 'Shiny text'], ['02', 'Shimmer marker'], ['03', 'Word wave'], ['04', 'Reasoning tracker'],

@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import { WorkspaceProvider, emberColors, useWorkspace } from '../_components/WorkspaceProvider';
 import { useWorkspaceFont } from '../_components/useWorkspaceFont';
-import { workspace_asset_version } from '../_runtime/assets.generated';
 import { routeLabels } from '../_components/WorkspaceOverlays';
 import WorkspaceOverlays from '../_components/WorkspaceOverlays';
 import { ModelPicker, ProviderSettings } from '../_components/ProviderSettings';
@@ -23,23 +22,14 @@ import { PlannerReminders } from '../workspace/planner/PlannerReminders';
 import { FocusTimerProvider } from '../workspace/learning-profile/FocusTimer';
 import { workspaceRoutes } from '../_components/routes';
 import Plate from './Plate';
+import LegacyStyles from './LegacyCss';
 import { Mark, Wordmark } from './Mark';
 import CommandMenu from './CommandMenu';
 import SettingsSheet from './SettingsSheet';
 import Onboarding from './Onboarding';
 import './tokens.css';
 import './chrome.css';
-
-const asset_url = (path: string) => path + '?v=' + workspace_asset_version;
-
-const legacyStyles = [
-  '/assets/workspace/fonts.css', '/assets/workspace/style.css', '/assets/workspace/amoled.css',
-  '/assets/workspace/vendor/studio-ui.css', '/assets/workspace/refine.css',
-  '/assets/workspace/areas/studio.css', '/assets/workspace/areas/notes-planner.css',
-  '/assets/workspace/areas/smartnotes.css', '/assets/workspace/areas/practice.css',
-  '/assets/workspace/areas/podcast.css', '/assets/workspace/areas/notes-react.css',
-  '/assets/workspace/areas/study-tools.css', '/assets/workspace/areas/react.css',
-];
+import './legacy-skin.css';
 
 const destinations = [
   { route: 'learn', label: 'Home', icon: Home, match: ['learn'] },
@@ -69,6 +59,9 @@ function ShellRoot({ children }: { children: ReactNode }) {
   const activeSession = routeKey === 'learn' && encoded ? (() => { try { return decodeURIComponent(encoded!); } catch { return encoded!; } })() : '';
   const sessionChat = Boolean(activeSession);
   const isMine = ['learn', 'history', 'practice', 'notebooks', 'library'].includes(routeKey);
+  // Legacy tool pages, session answers and the provider/usage overlays need the
+  // original workspace stylesheets; the Lantern surfaces load without them.
+  const needsLegacyCss = !isMine || sessionChat || Boolean(dialog && !['search', 'appearance', 'layout'].includes(dialog));
   const activeSummary = sessionChat ? summaries.find(session => session.id === activeSession) : undefined;
 
   const [compact, setCompact] = useState(false);
@@ -185,7 +178,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
   if (focus) {
     return (
       <div className="lm-app lm-focus">
-        {legacyStyles.map(href => <link key={href} rel="stylesheet" href={asset_url(href)} />)}
+        <LegacyStyles />
         <main id="main" tabIndex={-1} className="lm-focus__main">{children}</main>
         <button type="button" className="lm-focus__exit" onClick={() => setFocus(false)}>
           <X size={14} strokeWidth={1.6} /> Exit focus
@@ -357,7 +350,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
           style={style}
           data-layout={legacyLayout}
         >
-          {legacyStyles.map(href => <link key={href} rel="stylesheet" href={asset_url(href)} />)}
+          {needsLegacyCss && <LegacyStyles />}
           <LowResourceController />
           <PwaRuntimeController />
 

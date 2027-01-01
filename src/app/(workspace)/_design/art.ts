@@ -1,4 +1,4 @@
-export type PlateId = 'ridge' | 'pines' | 'tide' | 'orrery';
+export type PlateId = 'ridge' | 'thicket' | 'plains' | 'pines' | 'tide' | 'orrery';
 
 export type Plate = {
   id: PlateId;
@@ -16,6 +16,20 @@ export const plates: readonly Plate[] = [
     note: 'Mountains · last light',
     src: '/art/ridge.webp',
     focus: { x: 0.79, y: 0.5, rx: 0.44, ry: 0.62 },
+  },
+  {
+    id: 'thicket',
+    name: 'Lantern Thicket',
+    note: 'Forest · old growth',
+    src: '/art/thicket.webp',
+    focus: { x: 0.76, y: 0.6, rx: 0.54, ry: 0.64 },
+  },
+  {
+    id: 'plains',
+    name: 'Open Plains',
+    note: 'Grassland · lone tree',
+    src: '/art/plains.webp',
+    focus: { x: 0.76, y: 0.54, rx: 0.6, ry: 0.66 },
   },
   {
     id: 'pines',
@@ -46,4 +60,11 @@ export const plateById: Record<PlateId, Plate> = Object.fromEntries(
 
 export function isPlateId(value: unknown): value is PlateId {
   return typeof value === 'string' && Object.hasOwn(plateById, value);
+}
+
+/** Stable artwork pick for a notebook id, so covers never shuffle. */
+export function coverFor(id: string): PlateId {
+  let hash = 0;
+  for (let index = 0; index < id.length; index++) hash = (hash * 31 + id.charCodeAt(index)) | 0;
+  return plates[Math.abs(hash) % plates.length].id;
 }

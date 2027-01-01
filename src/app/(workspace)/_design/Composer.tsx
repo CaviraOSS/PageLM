@@ -12,6 +12,7 @@ import SourcePicker from '../_components/SourcePicker';
 import { jsonPost, modelSettingsChanged, settingsRequest } from '../_components/ProviderSettings';
 import { readStoredChatControls } from '../workspace/chat/chat-preferences';
 import type { ChatSession } from '../workspace/chat/chat-store';
+import LegacyStyles from './LegacyCss';
 import './composer.css';
 
 type ProviderInfo = { id: string; label?: string; logo?: string; configured?: boolean; defaultModel?: string };
@@ -297,6 +298,7 @@ export default function Composer({
         <div className="lm-composer__tools">
           <input
             ref={upload}
+            id="lm-attach"
             type="file"
             multiple
             accept=".pdf,.docx,.txt,.md,.markdown,application/pdf,text/plain,text/markdown"
@@ -359,6 +361,7 @@ export default function Composer({
               </button>
               {menu === 'sources' && (
                 <div className="lm-pop lm-pop--up lm-pop--sources" role="dialog" aria-label="Notebook sources">
+                  <LegacyStyles />
                   <div className="lm-pop__head">
                     <span>Notebook sources</span>
                     <button type="button" aria-label="Close sources" onClick={() => { setMenu(null); input.current?.focus(); }}>

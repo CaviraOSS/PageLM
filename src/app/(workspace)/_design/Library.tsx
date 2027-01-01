@@ -8,21 +8,14 @@ import {
 } from 'lucide-react';
 import { emberColors, useWorkspace } from '../_components/WorkspaceProvider';
 import { apiRequest, formatBytes, formatShortDate, type LibrarySource } from '../_components/workspace-api';
-import { plates } from './art';
+import { coverFor } from './art';
 import Plate from './Plate';
 import './library.css';
 
-function coverFor(id: string) {
-  let hash = 0;
-  for (let index = 0; index < id.length; index++) hash = (hash * 31 + id.charCodeAt(index)) | 0;
-  return plates[Math.abs(hash) % plates.length].id;
-}
-
-function PageHead({ kicker, title, note, children }: { kicker: string; title: string; note?: string; children?: React.ReactNode }) {
+function PageHead({ title, note, children }: { title: string; note?: string; children?: React.ReactNode }) {
   return (
     <header className="lm-lib__head">
       <div>
-        <p className="lm-lib__kicker">{kicker}</p>
         <h1 className="lm-lib__title">{title}</h1>
         {note && <p className="lm-lib__note">{note}</p>}
       </div>
@@ -87,7 +80,6 @@ export function NotebooksView() {
     <section className="lm-lib" aria-label="Notebooks">
       <div className="lm-lib__inner">
         <PageHead
-          kicker="Library"
           title="Notebooks"
           note="A notebook gathers the sources and conversations for one subject."
         >
@@ -246,7 +238,6 @@ export function SourcesView() {
     >
       <div className="lm-lib__inner">
         <PageHead
-          kicker="Library"
           title="Sources"
           note="Documents PageLM can search and cite. PDF, DOCX, TXT and Markdown, up to 1 MB each."
         >
@@ -357,7 +348,7 @@ export function SessionsView() {
   return (
     <section className="lm-lib" aria-label="Sessions">
       <div className="lm-lib__inner">
-        <PageHead kicker="Archive" title="Sessions" note="Every conversation you've started, newest first.">
+        <PageHead title="Sessions" note="Every conversation you've started, newest first.">
           <SearchField value={query} onChange={setQuery} placeholder="Search sessions" />
         </PageHead>
 

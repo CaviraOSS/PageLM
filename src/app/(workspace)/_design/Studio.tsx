@@ -81,10 +81,7 @@ export default function Studio() {
     <section className="lm-studio" aria-label="Studio">
       <div className="lm-studio__inner">
         <header className="lm-studio__head">
-          <div>
-            <p className="lm-studio__kicker">Studio</p>
-            <h1 className="lm-studio__title">Make something from what you&apos;re learning.</h1>
-          </div>
+          <h1 className="lm-studio__title">Studio</h1>
           <label className="lm-studio__search">
             <Search size={14} strokeWidth={1.6} aria-hidden="true" />
             <input
