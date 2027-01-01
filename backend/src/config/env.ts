@@ -87,6 +87,8 @@ export const config = {
   trustedrouter: process.env.TRUSTEDROUTER_API_KEY || '',
   trustedrouter_model: process.env.TRUSTEDROUTER_MODEL || 'deepseek/deepseek-v4-flash',
   trustedrouter_base: process.env.TRUSTEDROUTER_BASE_URL || 'https://api.trustedrouter.com/v1',
+  llmhub: process.env.LLMHUB_API_KEY || '',
+  llmhub_model: process.env.LLMHUB_MODEL || '',
   aiapi: process.env.AI_API_KEY || '',
   aiapi_model: process.env.AI_API_MODEL || 'deepseek-v4.1-flash-1214',
   aiapi_embed_model: process.env.AI_API_EMBED_MODEL || '',

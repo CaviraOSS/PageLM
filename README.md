@@ -190,6 +190,8 @@ All configuration is handled via environment variables:
 
 See `.env.example` for all options.
 
+For [LLM Hub](https://www.llmhub.com.cn/) chat, set `LLM_PROVIDER=llmhub` and provide your own [LLMHUB_API_KEY](https://www.llmhub.com.cn/keys). The default model is `qwen4-max`. Set `LLMHUB_MODEL` to choose another [Chat Completions model](https://www.llmhub.com.cn/pricing). Prompts and retrieved document excerpts go to LLM Hub and may incur charges. Embeddings stay on your configured `EMB_PROVIDER`.
+
 For ModelBest VoxCPM podcasts, set `TTS_PROVIDER=voxcpm`, `VOXCPM_API_KEY`, and optionally `VOXCPM_MODEL` and `VOXCPM_BASE_URL`. The default model is `VoxCPM2`. This integration uses VoxCPM's default voice; reference-audio cloning is not included yet.
 
 For Gradium Full-Duplex TTS podcasts, set `TTS_PROVIDER=gradium` and `GRADIUM_API_KEY`. Both hosts are generated together in one session, so they react to each other (backchannels, natural turn-taking) instead of being stitched together line by line. Pick the hosts with `GRADIUM_VOICE_A` / `GRADIUM_VOICE_B` (any voice id from your Gradium library), and optionally tune `GRADIUM_PADDING_BONUS`, `GRADIUM_TURN_GAP` and `GRADIUM_REWRITE_RULES` (how numbers and dates are read: `en`, `fr`, `de`, `es`, `pt` and more).
