@@ -3,7 +3,17 @@ use pagelm_core::setup::{SetupSettings, SetupStorage};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
+use tauri_plugin_opener::OpenerExt;
 use url::{Host, Url};
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetupLocations {
+    config: String,
+    data: String,
+    files: String,
+    settings: String,
+}
 
 #[derive(Serialize)]
 #[serde(
@@ -161,6 +171,36 @@ fn snapshot(storage: SetupStorage) -> SetupState {
             setup_completed: false,
         }
     }
+}
+
+#[tauri::command]
+pub fn platform_setup_locations(app: AppHandle) -> Result<SetupLocations, String> {
+    let (config, data) =
+        storage_dirs(&app).map_err(|_| "PageLM couldn't resolve its app folders.".to_string())?;
+    Ok(SetupLocations {
+        files: data.join("files").to_string_lossy().into_owned(),
+        settings: config.join("settings.json").to_string_lossy().into_owned(),
+        config: config.to_string_lossy().into_owned(),
+        data: data.to_string_lossy().into_owned(),
+    })
+}
+
+#[tauri::command]
+pub fn platform_setup_reveal(app: AppHandle) -> Result<String, String> {
+    let (config, data) =
+        storage_dirs(&app).map_err(|_| "PageLM couldn't resolve its app folders.".to_string())?;
+    let state = app.state::<PlatformState>();
+    {
+        let Ok(_lock) = state.setup_lock.lock() else {
+            return Err("PageLM couldn't open its app folder right now.".to_string());
+        };
+        let _ = initialize(&app, &state);
+    }
+    let target = if config.is_dir() { config } else { data };
+    app.opener()
+        .reveal_item_in_dir(&target)
+        .map_err(|_| "PageLM couldn't open its app folder.".to_string())?;
+    Ok(target.to_string_lossy().into_owned())
 }
 
 #[tauri::command]

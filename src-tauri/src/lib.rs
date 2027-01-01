@@ -134,6 +134,8 @@ pub fn run() {
             commands::platform_describe,
             setup::platform_setup_status,
             setup::platform_setup_complete,
+            setup::platform_setup_locations,
+            setup::platform_setup_reveal,
             commands::platform_memory_usage,
             commands::platform_deep_link_validate,
             commands::platform_pending_deep_link,

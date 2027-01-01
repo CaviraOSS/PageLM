@@ -13,10 +13,15 @@ Verification evidence: screenshots and browser captures are in
 and 390 px, reduced-motion pass, storage-error pass, and originals/ captures of
 the live demo pages). Automated checks ran in headless Chromium 159 against a
 production build served by `node next-server.mjs`, with a mocked Tauri
-`platform_setup_status` / `platform_setup_complete` bridge. Playground
+`platform_setup_status` / `platform_setup_complete` /
+`platform_setup_locations` / `platform_setup_reveal` bridge. Playground
 verification is in `~/.capy/artifacts/captain-captain/renders/PAGE-56/`
 (development server at 1440, 768 and 390 px, plus the production-build 404
-check).
+check). PAGE-60 onboarding evidence lives in
+`~/.capy/artifacts/captain-captain/renders/PAGE-60/` (per-step PNGs at
+1440/768/390, every story phase, style changes, reduced motion and completion,
+plus `onboarding-1440.webm` recording the full intro → preview → local → style
+→ ready → reveal sequence).
 
 Run `npm run manifest:check` to validate this file (all columns filled, URLs
 well-formed, referenced `src/` files present); add `--json` to print the parsed
@@ -253,3 +258,77 @@ Fresh-install defaults changed in `WorkspaceProvider.tsx`: `material: dither`, a
 - OrbUI `status-pill` is copied from the MIT registry with its `TextShimmer`, `motion`, `cn` and `stagger` helpers. The upstream `orb-press` object key in `lib/orbui/motion.tsx` was fixed to `orbPress` (syntax error in the published JSON). `--orb-*` variables are mapped to the AMOLED tokens.
 - New beUI files: `bottom-sheet.tsx` (portal wrapped in `.pagelm-ui` so the existing `data-beui-portal` scope applies) and `range-slider.tsx` with `use-slider.ts` + `sounds/tick.ts`. Existing beUI `card`, `radio`, `color-selector`, `tabs`, `tooltip`, `dock`, `shared-layout-bg`, `morphing-modal`, `command-palette`, `animated-toast-stack` remain as vendored.
 - Verification: `npm run build` passing; targeted Playwright checks at 1440, 768, 390 px against a production build served by `next-server.mjs` in an isolated working directory with a synthetic `OPENAI_API_KEY`; zero console errors. Error and empty paths verified with a mocked failing `/api/v1/setup` and a no-match search.
+
+## Wave 3 — elevated onboarding (PAGE-60)
+
+The onboarding was rebuilt again to the libraries' own level: one animated
+stepper, a real WebGL orb, animated beams and a dot pattern, a persistent Dither
+background, a guided study story, a local workspace map, a live miniature
+workspace preview and a coordinated completion transition. New evidence lives
+in `~/.capy/artifacts/captain-captain/renders/PAGE-60/`.
+
+### Added manifest rows
+
+| Route | Element replaced / role | Component (original name) | Library | Demo URL | Exact source | Implementation file | Licence | Original animation | Dark-theme (AMOLED) changes | Verification |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `/` setup shell | Background, stage and step transitions | Real **DitherLayer** + persistent shell (project composition) | PageLM | n/a | `src/app/(workspace)/_components/DitherLayer.tsx` | `src/app/(workspace)/_components/SetupPage.tsx` (`.pui-setup-bg`) | Project code | Dither canvas paints the whole onboarding; the backdrop crossfades on mode change; steps share one header/footer layout | Uses the same `prefs.material` / `prefs.color` / `prefs.intensity` as the workspace; `dither-amoled` (#000 + accent dots) and `dither` (#0a0807 + warm dots) both live-render in the selector and the mini workspace | `01-preview-*`, `03-style-dither-1440`, `04-ready-1440`; Dither default is owned by PAGE-57 shared prefs and consumed here |
+| `/` setup header | Old beUI pill Tabs, percentage ticker and segmented footer rail | **Animated Stepper** (`AnimatedStepper`) | SmoothUI | https://smoothui.dev/components/animated-stepper | `https://smoothui.dev/r/animated-stepper.json` → `index.tsx` (constants from `packages/smoothui/lib/animation.ts`) | `src/app/(workspace)/_components/ui-kit/components/smoothui/animated-stepper.tsx` | MIT, © 2024 Eduardo Calvo | Completed markers swap icon → tick with `AnimatePresence` (`popLayout`); connector fills with `scaleX` on `SPRING_SNAPPY` (0.2 s, bounce 0); marker press springs; clickable tablist with arrow/Home/End keyboard support | Brand tokens added to `@theme` (`--color-brand: rgb(var(--optical-rgb))`, `--color-on-brand`); AMOLED marker 32 px, selected ring glows with the accent; single progress component on the screen | Clicked and keyboard-navigated between unlocked steps; `stepper: 4`; no horizontal overflow at 1440/768/390 |
+| `/` opening | Plain fade into step 1 | **Intro overlay**: Dither reveal + **TextReveal** (word/char blur reveal) + **BorderBeam** | beUI + Magic UI + PageLM | https://beui.dev/components/motion/text-reveal · https://magicui.design/docs/components/border-beam | `https://beui.dev/r/text-reveal.json` · `https://magicui.design/r/border-beam.json` | `src/app/(workspace)/_components/ui-kit/components/motion/text-reveal.tsx`, `.../magicui/border-beam.tsx` | MIT, © Saurabh Chauhan; MIT, © Magic UI | Dither background scales/fades in; mark springs in; "PageLM" letter-reveals and the welcome line word-reveals; overlay exits with blur/scale; interruptible by click or any key | AMOLED intro card (#1C1C1C → #080808) with accent beam; 1.85 s auto-skip (0.6 s reduced) | `onboarding-1440.webm` (first second), every run logs intro clean exit |
+| `/` Step 1 answer | Static chat answer | **OrbNebula** (WebGL orb inside the guided answer + local "study companion") | OrbUI | https://orbui.dev/components/orb-nebula | `https://orbui.dev/r/orb-nebula.json` → `components/orbui/orb-nebula.tsx`, `lib/orbui/{webgl.ts,motion.tsx,cn.ts,stagger.ts}` | `src/app/(workspace)/_components/ui-kit/components/orbui/orb-nebula.tsx`, `.../ui-kit/lib/orbui/*` | MIT, © 2026 OrbUI (LICENSE-orbui) | Full WebGL fragment shader: warped noise filaments orbit inside a shaded sphere, per-state motion (`thinking`, `speaking`, …), spring level smoothing, reduced-motion still frame and flat-disc fallback | Palette `['#0a0a0a', accentHex, '#7ec4ff', '#eb64a0']`; orb supplies its own canvas, no extra overlay | Visible in the Answer story phase; 0 console errors in Chromium SwiftShader |
+| `/` Step 1 story surface | Empty space / decorative dots | **DotPattern** (static pattern) | Magic UI | https://magicui.design/docs/components/dot-pattern | `https://magicui.design/r/dot-pattern.json` | `src/app/(workspace)/_components/ui-kit/components/magicui/dot-pattern.tsx` | MIT, © Magic UI | Responsive SVG dot lattice (glow animates in the library; glow is off here for performance) | Masked to the top half of the story surface at 22 px spacing, `#fff` at 22% opacity; pointer-events none | `01-preview-1440`, `01-story-*-1440` |
+| `/` Story and highlights | Plain borders on cards/surfaces | **BorderBeam** | Magic UI | https://magicui.design/docs/components/border-beam | `https://magicui.design/r/border-beam.json` | `src/app/(workspace)/_components/ui-kit/components/magicui/border-beam.tsx` | MIT, © Magic UI | An infinite `offsetDistance` linear motion along an `offset-path` border mask (`motion-reduce:hidden`) | Beam colours come from the selected accent + `#F5F5F5`; used on intro mark, local map, selected theme card and ready card (not everywhere) | `03-style-dither-1440`, `04-ready-1440`, `02-local-inspected-1440` |
+| `/` Step 1 | Old parallel tab previews | **Guided study story**: Source → Ask → Answer → Citation → SmartNotes → Flashcards → Practice | PageLM composition around sourced components | n/a | Behaves as a single surface; uses beUI **Input**/**Button**/**RadioGroup**/**StatefulButton**/**BouncyAccordion**/**SwipeDeck** and OrbUI **OrbNebula** | `src/app/(workspace)/_components/SetupPage.tsx` (`StoryDemo`) | Project code + MIT components above | Phase chapters switch with a shared `layoutId` pill and a 0.32 s blur/translate crossfade; typewriter streams the question and answer; auto-play with Pause/Play (clicking a phase or the surface pauses); Scans, reveals and 3D accent glow are choreographed across phases | Samples clearly marked "Local sample · no API call"; AMOLED surfaces `#101010/#080808`, borders `#252525/#363636`, text `#F5F5F5/#B5B5B5/#858585`, accent via `--optical-rgb` | Story captured per chapter at 1440; practice answer verified "Correct"; play/pause and manual chapter switching verified; reduced motion renders still phases |
+| `/` Step 1 label | — | **TextReveal** (now also opening/completion) and **TextShimmer** (completion subline) | beUI | https://beui.dev/components/motion/text-shimmer | `https://beui.dev/r/text-shimmer.json` | `.../motion/text-reveal.tsx`, `.../motion/text-shimmer.tsx` (already vendored) | MIT, © Saurabh Chauhan | Word/char spring rise with blur; shimmer sweeps a gradient across the text | AMOLED foreground tokens | `04-revealed-1440`, `05-after-complete-1440` |
+| `/` Step 2 | Bencho ActionNode + Checklist | **Local workspace map** (custom composition, no third-party card) | PageLM | n/a | `SetupPage.tsx` (`LocalStep`) + new native `platform_setup_locations` / `platform_setup_reveal` in `src-tauri/src/setup.rs` | `src/app/(workspace)/_components/SetupPage.tsx`, `src-tauri/src/setup.rs`, `src/modules/platform/setup.ts` | Project code | Staggered SVG connection paths with `pathLength`, small dots follow the paths with SVG `animateMotion`, floating source chips, animated halo, `AnimatePresence` category panels, BorderBeam around the map | AMOLED surfaces/borders; content describes the real storage layout: `settings.json` in the app config folder, `files/` in app data, `storage/*.sqlite` for sessions/notes; privacy copy states provider transmission precisely; Inspect button calls the native reveal (owner-only folders; remove on web) | Category switching, mock-bridge reveal ("Opened /home/student/.config/pagelm"), 390 scroll and overflow checks |
+| `/` Step 3 | Name-repeating preview card | **Miniature PageLM workspace** with live Dither, mini rail, rows, composer, Studio chips and interactive selected nav | PageLM composition | n/a | `SetupPage.tsx` (`StyleStep`); still uses beUI **ColorSelector**, **Switch**, **Card**, **RadioGroup** | same | Project code + MIT beUI components | Mini nav uses a shared-layout accent pill (`layoutId`, spring); accent/backdrop changes re-theme the mini immediately; motion toggle turns the live pulse and layout springs off and demonstrates the change; backdrop choice re-renders the real `DitherLayer` behind the mini | Accurate backdrop swatches use real DitherLayer for both modes; tokens only; selected theme card gets a BorderBeam | `03-style-1440`, `03-style-amber-1440`, `03-style-dither-1440`, `03-style-motion-off-1440`, `03-style-768/390` |
+| `/` Step 4 | Four summary cards + raw button | **All set locally** card: animated Mark, inline preference chips, Bencho **SlideConfirm** + accessible **StatefulButton**, beUI **WaveReveal** into animated Mark + **TextReveal** + **TextShimmer** | Bencho + beUI + PageLM | https://bencho.dev/blocks/slide-confirm · https://beui.dev/components/motion/wave-reveal | `https://bencho.dev/r/slide-confirm.json` · `https://beui.dev/r/wave-reveal.json` | `.../bencho/slide-confirm.tsx`, `.../motion/wave-reveal.tsx` (already vendored) | MIT, © Lorenzo Cabra; MIT, © Saurabh Chauhan | Slide handle unfurls into a check; WaveReveal distortion sweeps the card away; completion mark springs in with an expanding ring, then text reveals; the background persists through the whole transition | AMOLED card + accent beam; Mark uses `Mark` icon; no confetti and no particle layer | `04-ready-1440`, `04-revealed-1440`, `05-after-complete-1440`; state transitions to the server provider gate at 1440 with `setup: false` |
+
+### Superseded rows from PAGE-54
+
+These elements were removed from the onboarding in PAGE-60 (the table above
+stays as lineage, not current usage):
+
+- beUI pill **Tabs** and **NumberTicker** header/percent, plus the segmented
+  footer rail — replaced by the single SmoothUI **AnimatedStepper**.
+- beUI **ExpandableTabs** parallel feature tabs and the static chat sample —
+  replaced by the continuous **guided study story**.
+- Bencho **ActionNode** and **Checklist** in step 2 — replaced by the local
+  workspace map and interactive storage categories.
+- The old `.pui-style-preview` name-repeating card — replaced by the live
+  miniature workspace.
+- The four summary tiles, `beUI confetti` (vendored then removed), and the
+  `pui-ready-hint`-only primary action — replaced by the compact completion card
+  with an accessible Finish button next to SlideConfirm.
+
+### Seed sources no longer "unavailable"
+
+- **OrbUI** (MIT orb-nebula) and **SmoothUI** (MIT animated-stepper) and
+  **Magic UI** (MIT BorderBeam / DotPattern) are now committed with their
+  licences: `ui-kit/LICENSE-orbui`, `ui-kit/LICENSE-smoothui`,
+  `ui-kit/LICENSE-magicui`. Their upstream animation constants are unchanged
+  (SmoothUI `SPRING_SNAPPY` / `DURATION_INSTANT` live in
+  `ui-kit/lib/smoothui-animation.ts`; OrbUI motion/webgl/stagger files are
+  verbatim except for path resolution and one quoted object key that upstream
+  had unquoted).
+- Aceternity, OriginKit, Wensity Pro and Wensity/beUI icons remain uncommitted.
+
+### PAGE-60 verification notes
+
+- Build: `npm run build` (studio + backend + Next) passed; targeted test
+  `node --test tests/first-run-setup.test.mjs` passed 7/7; `git diff --check`
+  clean.
+- Browser: headless Chromium against the production build with the mocked Tauri
+  bridge. Checked at 1440, 768 and 390 px: no horizontal overflow
+  (`scrollWidth === clientWidth`), vertical scrolling at 390, step navigation,
+  keyboard Enter on Continue, deadline-free prefers-reduced-motion pass, stored
+  prefs honoured (older `dither-amoled` + `motion: false` kept), and zero
+  console/page errors. The onboarding recording is `onboarding-1440.webm` in
+  `renders/PAGE-60/`.
+- Limitations: the real Tauri WebView, OS folder-reveal and cargo check were not
+  run here (UI was exercised through the mocked bridge; native commands were
+  added to `src-tauri/src/setup.rs` and registered in `lib.rs`). The fresh-install
+  defaults (Dither / warm accent / animations on) are owned by PAGE-57 in shared
+  prefs; PAGE-60 consumes `defaultPreferences` and was verified with whichever
+  defaults the shared provider exposes (the running tree still defaulted to
+  `dither-amoled` + blue at capture time, while selecting Dither/Amber worked and
+  persisted).

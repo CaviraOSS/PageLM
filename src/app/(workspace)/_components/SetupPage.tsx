@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
-import { platform, type NativeSetupState } from '../../../modules/platform';
+import { platform, type NativeSetupLocations, type NativeSetupState } from '../../../modules/platform';
 import { ProviderSettings } from './ProviderSettings';
 import { Icon, Mark } from './Icon';
 import { useWorkspace, workspaceColors, type Preferences } from './WorkspaceProvider';
@@ -10,25 +10,26 @@ import { backgroundModes, type BackgroundMode } from './background-mode';
 import DitherLayer from './DitherLayer';
 import { Button, MagneticButton, StatefulButton, type ButtonState } from './ui-kit/components/motion/button';
 import { Input } from './ui-kit/components/motion/input';
-import { NumberTicker } from './ui-kit/components/motion/number-ticker';
 import { Switch } from './ui-kit/components/motion/switch';
 import { Loader } from './ui-kit/components/motion/loader';
-import { Tabs, TabsList, TabsTrigger } from './ui-kit/components/motion/tabs';
-import { ExpandableTabs } from './ui-kit/components/motion/expandable-tabs';
 import { BouncyAccordion } from './ui-kit/components/motion/bouncy-accordion';
 import { RadioGroup, RadioGroupItem } from './ui-kit/components/motion/radio';
 import { SwipeDeck } from './ui-kit/components/motion/swipe-deck';
 import { Card } from './ui-kit/components/motion/card';
 import { WaveReveal } from './ui-kit/components/motion/wave-reveal';
+import { TextReveal } from './ui-kit/components/motion/text-reveal';
+import { TextShimmer } from './ui-kit/components/motion/text-shimmer';
 import {
   ColorSelector,
   ColorSelectorItem,
   ColorSelectorLabel,
   ColorSelectorList,
 } from './ui-kit/components/motion/color-selector';
-import { ActionNode } from './ui-kit/components/bencho/action-node';
-import { Checklist } from './ui-kit/components/bencho/checklist';
 import { SlideConfirm } from './ui-kit/components/bencho/slide-confirm';
+import AnimatedStepper from './ui-kit/components/smoothui/animated-stepper';
+import { OrbNebula, type OrbNebulaState } from './ui-kit/components/orbui/orb-nebula';
+import { BorderBeam } from './ui-kit/components/magicui/border-beam';
+import { DotPattern } from './ui-kit/components/magicui/dot-pattern';
 import { EASE_OUT, SPRING_PANEL } from './ui-kit/lib/ease';
 
 type NativeStatus = NativeSetupState | null | undefined;
@@ -48,15 +49,15 @@ const steps: readonly {
     icon: 'learn',
     kicker: 'What PageLM does',
     title: 'Study from your own sources.',
-    body: 'Ask questions grounded in your notes, read SmartNotes, swipe flashcards and check yourself — all from the same workspace.',
+    body: 'Follow a question from your notes to an answer, SmartNotes, flashcards and a checked practice question — all inside one workspace.',
   },
   {
     id: 'local',
     tab: 'Local',
     icon: 'folder',
     kicker: 'Local by default',
-    title: 'Your files stay on this device.',
-    body: 'Settings, sessions and notes live in your own app config folder. No account and no API key are needed to open PageLM.',
+    title: 'Your workspace lives on this device.',
+    body: 'Settings, imported sources, sessions and study data stay in PageLM’s local folders. Nothing needs an account to open.',
   },
   {
     id: 'style',
@@ -64,7 +65,7 @@ const steps: readonly {
     icon: 'settings',
     kicker: 'Make it yours',
     title: 'Set the accent, motion and backdrop.',
-    body: 'Changes apply immediately and can always be adjusted later in Settings.',
+    body: 'Changes apply to the preview as you make them and can always be adjusted later in Settings.',
   },
   {
     id: 'ready',
@@ -76,11 +77,10 @@ const steps: readonly {
   },
 ];
 
-const localTasks = [
-  'Settings saved to this device',
-  'Sessions kept locally',
-  'Sources stay in your library',
-];
+/* ── Shared sample data (clearly local; no network request) ─────────────── */
+
+const sampleQuestion = 'Explain photosynthesis in my biology notes.';
+const sampleAnswer = 'Plants use light, water and carbon dioxide to make glucose, releasing oxygen as a by-product. The light reactions happen in the thylakoid membranes and the Calvin cycle fixes carbon in the stroma.';
 
 const notes = [
   {
@@ -107,103 +107,254 @@ const flashcards: FlashItem[] = [
   { id: 'f3', label: 'Which molecule stores usable energy?', question: 'Which molecule stores usable energy?', answer: 'ATP' },
 ];
 
-const chatSamples = [
-  {
-    q: 'Explain photosynthesis in my biology notes.',
-    a: 'Plants use light, water and carbon dioxide to make glucose, releasing oxygen as a by-product.',
-    source: 'Biology notes · p. 4',
-    test: /photo|plant|chloro|oxygen|light/i,
-  },
-  {
-    q: 'What does the mitochondrion do?',
-    a: 'It produces ATP through cellular respiration, giving the cell usable energy.',
-    source: 'Biology notes · p. 12',
-    test: /mito|cell|energy|atp|respir/i,
-  },
-];
+function rgbToHex(rgb: readonly number[]) {
+  return `#${rgb.map(value => Math.max(0, Math.min(255, value)).toString(16).padStart(2, '0')).join('')}`;
+}
 
-function SetupFrame({ className = '', children, ref, ...rest }: {
+function useTypewriter(text: string, speed = 18, instant = false) {
+  const [count, setCount] = useState(() => (instant ? text.length : 0));
+
+  useEffect(() => {
+    if (instant) {
+      setCount(text.length);
+      return;
+    }
+    setCount(0);
+    const id = window.setInterval(() => {
+      setCount(current => {
+        if (current >= text.length) {
+          window.clearInterval(id);
+          return current;
+        }
+        return current + 1;
+      });
+    }, speed);
+    return () => window.clearInterval(id);
+  }, [text, speed, instant]);
+
+  return text.slice(0, count);
+}
+
+/* ── Frame and background ───────────────────────────────────────────────── */
+
+function SetupFrame({
+  material, color, intensity, lite, intro, className = '', children, ref, ...rest
+}: {
+  material: BackgroundMode;
+  color: keyof typeof workspaceColors;
+  intensity: number;
+  lite: boolean;
+  intro?: boolean;
   className?: string;
   children: ReactNode;
   ref?: Ref<HTMLDivElement>;
 } & HTMLAttributes<HTMLDivElement>) {
   return (
     <div className="pagelm-ui" style={{ height: '100%', minHeight: 0, background: '#000' }}>
-      <div ref={ref} className={`pui-setup ${className}`} {...rest}>{children}</div>
+      <div
+        className={`pui-setup ${className}`}
+        data-background={material}
+        data-intro={intro ? 'true' : undefined}
+        {...rest}
+      >
+        <div className="pui-setup-bg" data-background={material} aria-hidden="true">
+          <DitherLayer mode={material} color={color} intensity={intensity} lite={lite} />
+        </div>
+        <div ref={ref} className="pui-setup-scroll">{children}</div>
+      </div>
     </div>
   );
 }
 
-function ChatDemo() {
-  const [draft, setDraft] = useState('');
-  const [asked, setAsked] = useState<(typeof chatSamples)[number] & { q: string }>(() => chatSamples[0]);
+/* ── Intro sequence ─────────────────────────────────────────────────────── */
 
-  const ask = (event: React.FormEvent) => {
-    event.preventDefault();
-    const question = draft.trim();
-    if (!question) return;
-    const found = chatSamples.find(sample => sample.test.test(question));
-    setAsked(found
-      ? { ...found, q: question }
-      : {
-          q: question,
-          a: 'Nothing in this preview covers that yet — try asking about photosynthesis or mitochondria.',
-          source: 'Preview sources',
-          test: /.*/,
-        });
-    setDraft('');
-  };
-
+function Intro({ accent, onSkip }: { accent: readonly number[]; onSkip: () => void }) {
+  const accentHex = rgbToHex(accent);
   return (
-    <div className="pui-chat">
-      <div className="pui-chat-thread" aria-live="polite">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={asked.q}
-            className="pui-chat-turn"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.24, ease: EASE_OUT }}
-          >
-            <p className="pui-chat-q">{asked.q}</p>
-            <div className="pui-chat-a">
-              <span className="pui-chat-avatar" aria-hidden="true"><Mark size={15} /></span>
-              <div className="pui-chat-answer">
-                <p>{asked.a}</p>
-                <span className="pui-chat-cite"><Icon name="file" size={13} />{asked.source}</span>
-              </div>
-            </div>
-          </motion.div>
-        </AnimatePresence>
+    <motion.div
+      className="pui-intro"
+      role="presentation"
+      onClick={onSkip}
+      initial={{ opacity: 1 }}
+      exit={{ opacity: 0, filter: 'blur(10px)', scale: 1.03 }}
+      transition={{ duration: 0.45, ease: EASE_OUT }}
+    >
+      <motion.span
+        className="pui-intro-mark"
+        initial={{ scale: 0.72, opacity: 0, rotate: -8 }}
+        animate={{ scale: 1, opacity: 1, rotate: 0 }}
+        transition={SPRING_PANEL}
+      >
+        <BorderBeam size={70} duration={4.5} colorFrom={accentHex} colorTo="#F5F5F5" />
+        <Mark size={40} />
+      </motion.span>
+      <TextReveal as="p" text="PageLM" split="char" stagger={0.05} className="pui-intro-word" />
+      <TextReveal
+        as="h1"
+        text="Study from your own sources."
+        split="word"
+        stagger={0.07}
+        delay={0.25}
+        className="pui-intro-title"
+      />
+      <motion.p
+        className="pui-intro-hint"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 0.9, duration: 0.4 }}
+      >
+        Click anywhere to skip
+      </motion.p>
+    </motion.div>
+  );
+}
+
+/* ── Step 1: guided study story ────────────────────────────────────────── */
+
+const storyPhases = [
+  { id: 'source', label: 'Source' },
+  { id: 'ask', label: 'Ask' },
+  { id: 'answer', label: 'Answer' },
+  { id: 'citation', label: 'Citation' },
+  { id: 'notes', label: 'SmartNotes' },
+  { id: 'cards', label: 'Flashcards' },
+  { id: 'practice', label: 'Practice' },
+] as const;
+
+const storyDurations = [2200, 2200, 2800, 2400, 2200, 2800, 3600];
+
+function SourcePhase({ reduce }: { reduce: boolean }) {
+  const lines = [88, 72, 54, 64, 72, 58];
+  return (
+    <div className="pui-story-pane is-split">
+      <div className="pui-source-doc">
+        <div className="pui-source-head">
+          <Icon name="file" size={15} />Biology notes.pdf<small>14 pages</small>
+        </div>
+        {lines.map((width, index) => (
+          <motion.span
+            key={index}
+            className={`pui-source-line w-${width}${index === 1 ? ' is-lit' : ''}`}
+            initial={reduce ? { opacity: 1, scaleX: 1 } : { scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ delay: index * 0.06, duration: 0.4, ease: EASE_OUT }}
+            style={{ transformOrigin: 'left center' }}
+          />
+        ))}
+        {!reduce && (
+          <motion.span
+            className="pui-source-scan"
+            aria-hidden="true"
+            animate={{ y: ['-110%', '260%'] }}
+            transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
+          />
+        )}
       </div>
-      <form className="pui-chat-form" onSubmit={ask}>
+      <div className="pui-story-side">
+        <span className="pui-demo-tag"><Icon name="spark" size={13} />1 · Local sample source</span>
+        <strong>Start from your own notes</strong>
+        <p>Imported notes and PDFs stay in your library, ready to be quoted with page-level citations.</p>
+        <span className="pui-story-arrow">Next: ask a question <Icon name="right" size={13} /></span>
+      </div>
+    </div>
+  );
+}
+
+function AskPhase({ reduce }: { reduce: boolean }) {
+  const typed = useTypewriter(sampleQuestion, 28, reduce);
+  return (
+    <div className="pui-story-pane is-split">
+      <div className="pui-story-side">
+        <span className="pui-demo-tag"><Icon name="learn" size={13} />2 · Ask</span>
+        <strong>Ask in your own words</strong>
+        <p>The composer searches your library first, then grounds the answer in the passages it finds.</p>
+      </div>
+      <div className="pui-chat-form pui-ask-form">
         <Input
-          value={draft}
-          onChange={setDraft}
+          value={typed}
+          onChange={() => {}}
           placeholder="Ask something about your notes…"
-          aria-label="Ask a question"
+          aria-label="Sample question"
           leftIcon={<Icon name="search" size={15} />}
+          readOnly
+          tabIndex={-1}
           classNames={{ root: 'pui-chat-input', field: 'pui-chat-field' }}
         />
-        <Button type="submit" variant="secondary" size="md">
+        <Button type="button" variant="primary" size="md" tabIndex={-1}>
           Ask<Icon name="right" size={14} />
         </Button>
-      </form>
+      </div>
     </div>
   );
 }
 
-function NotesDemo() {
+function AnswerPhase({ reduce, accentHex, onCitation }: {
+  reduce: boolean;
+  accentHex: string;
+  onCitation: () => void;
+}) {
+  const streamed = useTypewriter(sampleAnswer, 14, reduce);
+  return (
+    <div className="pui-story-pane">
+      <p className="pui-answer-q">{sampleQuestion}</p>
+      <div className="pui-answer">
+        <OrbNebula
+          state="speaking"
+          size={46}
+          colors={['#0a0a0a', accentHex, '#7ec4ff', '#eb64a0']}
+          className="pui-answer-orb"
+        />
+        <div className="pui-answer-body">
+          <p className="pui-answer-text" aria-live="polite">{streamed}</p>
+          <button type="button" className="pui-cite" onClick={onCitation}>
+            <span className="pui-cite-dot" aria-hidden="true" />
+            Biology notes · p. 4
+            <Icon name="right" size={12} />
+          </button>
+        </div>
+      </div>
+      <span className="pui-demo-tag"><Icon name="spark" size={13} />3 · Streamed from the local sample</span>
+    </div>
+  );
+}
+
+function CitationPhase({ reduce }: { reduce: boolean }) {
+  return (
+    <div className="pui-story-pane is-split">
+      <div className="pui-source-doc">
+        <div className="pui-source-head">
+          <Icon name="file" size={15} />Biology notes.pdf<small>page 4</small>
+        </div>
+        {[72, 54, 88, 64, 72, 48].map((width, index) => (
+          <span key={index} className={`pui-source-line w-${width}${index === 2 ? ' is-lit' : ''}`} />
+        ))}
+      </div>
+      <motion.div
+        className="pui-citation-panel"
+        initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={reduce ? { duration: 0.15 } : SPRING_PANEL}
+      >
+        <span className="pui-citation-head"><Icon name="file" size={13} /><span>Citation</span> Biology notes · p. 4</span>
+        <blockquote className="pui-citation-quote">
+          In the presence of light, <mark>water is split in the thylakoid membranes</mark>, releasing oxygen and producing ATP and NADPH for the Calvin cycle.
+        </blockquote>
+        <span className="pui-demo-tag">4 · Open the page behind the answer</span>
+      </motion.div>
+    </div>
+  );
+}
+
+function NotesPhase() {
   return (
     <div className="pui-notes">
-      <span className="pui-demo-tag"><Icon name="notes" size={13} />Biology notes · SmartNotes</span>
+      <span className="pui-demo-tag"><Icon name="notes" size={13} />5 · SmartNotes generated from the answer</span>
       <BouncyAccordion items={notes} defaultValue="overview" className="pui-accordion" />
     </div>
   );
 }
 
-function CardsDemo() {
+function CardsPhase() {
   return (
     <div className="pui-cards">
       <SwipeDeck<FlashItem>
@@ -212,7 +363,7 @@ function CardsDemo() {
         cardClassName="pui-deck-card"
         renderCard={item => (
           <div className="pui-flash">
-            <span className="pui-demo-tag"><Icon name="card" size={13} />Flashcards</span>
+            <span className="pui-demo-tag"><Icon name="card" size={13} />6 · Flashcards</span>
             <p className="pui-flash-q">{item.question}</p>
             <span className="pui-flash-hint">Swipe right if you knew it</span>
           </div>
@@ -226,7 +377,7 @@ function CardsDemo() {
   );
 }
 
-function PracticeDemo() {
+function PracticeDemo({ reduce }: { reduce: boolean }) {
   const [choice, setChoice] = useState('');
   const [result, setResult] = useState<ButtonState>('idle');
 
@@ -240,7 +391,7 @@ function PracticeDemo() {
 
   return (
     <div className="pui-quiz">
-      <span className="pui-demo-tag"><Icon name="quiz" size={13} />Practice question</span>
+      <span className="pui-demo-tag"><Icon name="quiz" size={13} />7 · Practice question</span>
       <p className="pui-quiz-q">Which stage of photosynthesis releases oxygen?</p>
       <RadioGroup
         value={choice}
@@ -271,7 +422,7 @@ function PracticeDemo() {
           {result === 'success' && (
             <motion.span
               className="pui-quiz-explanation is-correct"
-              initial={{ opacity: 0, y: 6 }}
+              initial={reduce ? { opacity: 1 } : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
             >
@@ -281,7 +432,7 @@ function PracticeDemo() {
           {result === 'error' && (
             <motion.span
               className="pui-quiz-explanation"
-              initial={{ opacity: 0, y: 6 }}
+              initial={reduce ? { opacity: 1 } : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
             >
@@ -294,92 +445,288 @@ function PracticeDemo() {
   );
 }
 
-function PreviewStep() {
-  const [feature, setFeature] = useState<string>('chat');
-  const items = [
-    {
-      id: 'chat',
-      label: 'Chat',
-      icon: <Icon name="learn" size={16} />,
-      content: <div className="pui-preview-panel"><ChatDemo /></div>,
-    },
-    {
-      id: 'notes',
-      label: 'SmartNotes',
-      icon: <Icon name="notes" size={16} />,
-      content: <div className="pui-preview-panel"><NotesDemo /></div>,
-    },
-    {
-      id: 'cards',
-      label: 'Flashcards',
-      icon: <Icon name="card" size={16} />,
-      content: <div className="pui-preview-panel"><CardsDemo /></div>,
-    },
-    {
-      id: 'practice',
-      label: 'Practice',
-      icon: <Icon name="quiz" size={16} />,
-      content: <div className="pui-preview-panel"><PracticeDemo /></div>,
-    },
-  ];
+function StoryDemo({ reduce, accentHex }: { reduce: boolean; accentHex: string }) {
+  const [phase, setPhase] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (paused || reduce) return;
+    const id = window.setTimeout(() => setPhase(current => (current + 1) % storyPhases.length), storyDurations[phase]);
+    return () => window.clearTimeout(id);
+  }, [phase, paused, reduce]);
+
+  const select = (index: number) => {
+    setPhase(index);
+    setPaused(true);
+  };
+
+  const phaseId = storyPhases[phase].id;
 
   return (
-    <div className="pui-preview">
-      <ExpandableTabs
-        items={items}
-        value={feature}
-        onValueChange={id => { if (id) setFeature(id); }}
-        className="pui-preview-tabs"
-        classNames={{ panel: 'pui-preview-tabs-panel', bar: 'pui-preview-tabs-bar' }}
-      />
-      <p className="pui-preview-hint">These are live samples from the study tools already in PageLM.</p>
+    <div className="pui-story">
+      <DotPattern width={22} height={22} cr={1} className="pui-story-dots" />
+      <div className="pui-story-top">
+        <span className="pui-story-tag"><Icon name="play" size={13} /><strong>Guided study session</strong></span>
+        <span className="pui-story-local">Local sample · no API call</span>
+        {!reduce && (
+          <button type="button" className="pui-story-play" aria-pressed={paused} onClick={() => setPaused(value => !value)}>
+            <Icon name={paused ? 'play' : 'pause'} size={12} />{paused ? 'Play' : 'Pause'}
+          </button>
+        )}
+      </div>
+      <div className="pui-story-chapters" role="tablist" aria-label="Guided study session steps">
+        {storyPhases.map((entry, index) => (
+          <button
+            key={entry.id}
+            type="button"
+            role="tab"
+            aria-selected={phase === index}
+            aria-current={phase === index ? 'step' : undefined}
+            className="pui-story-chapter"
+            onClick={() => select(index)}
+          >
+            {phase === index && (
+              reduce
+                ? <span className="pui-story-pill" />
+                : <motion.span layoutId="pui-story-pill" className="pui-story-pill" transition={{ type: 'spring', stiffness: 320, damping: 30 }} />
+            )}
+            <span>{entry.label}</span>
+          </button>
+        ))}
+      </div>
+      <div className="pui-story-body" onPointerDown={() => setPaused(true)}>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={phaseId}
+            className="pui-story-pane-wrap"
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10, filter: 'blur(6px)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8, filter: 'blur(6px)' }}
+            transition={{ duration: reduce ? 0.12 : 0.32, ease: EASE_OUT }}
+          >
+            {phaseId === 'source' && <SourcePhase reduce={reduce} />}
+            {phaseId === 'ask' && <AskPhase reduce={reduce} />}
+            {phaseId === 'answer' && <AnswerPhase reduce={reduce} accentHex={accentHex} onCitation={() => select(3)} />}
+            {phaseId === 'citation' && <CitationPhase reduce={reduce} />}
+            {phaseId === 'notes' && <NotesPhase />}
+            {phaseId === 'cards' && <CardsPhase />}
+            {phaseId === 'practice' && <PracticeDemo reduce={reduce} />}
+          </motion.div>
+        </AnimatePresence>
+      </div>
     </div>
   );
 }
 
-function LocalStep({ reduce }: { reduce: boolean }) {
+/* ── Step 2: local workspace ───────────────────────────────────────────── */
+
+type LocalKey = 'settings' | 'sessions' | 'sources' | 'notes';
+
+const localCategories: readonly {
+  id: LocalKey;
+  label: string;
+  icon: string;
+  title: string;
+  body: string;
+  paths: string[];
+}[] = [
+  {
+    id: 'settings',
+    label: 'Settings',
+    icon: 'settings',
+    title: 'Settings and setup state',
+    body: 'Setup completion, the chosen provider selection and theme preferences sit in one JSON file inside PageLM’s app config folder. On Unix the folders are 0700 and the file is 0600.',
+    paths: ['settings.json · app config folder'],
+  },
+  {
+    id: 'sessions',
+    label: 'Sessions',
+    icon: 'history',
+    title: 'Chat and study sessions',
+    body: 'Conversation history is written to local SQLite files inside PageLM’s storage folder, with owner-only permissions. Your sessions stay on this device.',
+    paths: ['storage/*.sqlite · sessions and history'],
+  },
+  {
+    id: 'sources',
+    label: 'Sources',
+    icon: 'library',
+    title: 'Imported sources',
+    body: 'Files you add are copied into the app data folder and indexed in your local library. The original on disk is left untouched.',
+    paths: ['files/ · app data folder', 'source metadata · local SQLite'],
+  },
+  {
+    id: 'notes',
+    label: 'Notes',
+    icon: 'notes',
+    title: 'Notes and study data',
+    body: 'SmartNotes, flashcards, planner entries and practice results are generated on request and saved in the same local storage folder.',
+    paths: ['storage/*.sqlite · notes and study data'],
+  },
+];
+
+function LocalStep({ reduce, accentHex }: { reduce: boolean; accentHex: string }) {
+  const [active, setActive] = useState<LocalKey>('settings');
+  const [native, setNative] = useState(false);
+  const [locations, setLocations] = useState<NativeSetupLocations | null>(null);
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const activeCategory = localCategories.find(entry => entry.id === active) ?? localCategories[0];
+
+  useEffect(() => {
+    const isNative = platform.runtime.isTauri();
+    setNative(isNative);
+    if (!isNative) return;
+    let live = true;
+    void platform.setup.locations().then(next => { if (live) setLocations(next); });
+    return () => { live = false; };
+  }, []);
+
+  const reveal = async () => {
+    if (busy) return;
+    setBusy(true);
+    setStatus('');
+    try {
+      const opened = await platform.setup.reveal();
+      setStatus(opened ? `Opened ${opened}` : 'PageLM couldn’t open the app folder.');
+    } catch {
+      setStatus('PageLM couldn’t open the app folder.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const chips = [
+    { key: 'sessions', label: 'Sessions', icon: 'history' },
+    { key: 'sources', label: 'Sources', icon: 'library' },
+    { key: 'notes', label: 'Notes', icon: 'notes' },
+  ] as const;
+
   return (
     <div className="pui-local">
-      <section className="pui-local-panel">
-        <header className="pui-local-phead">
-          <span className="pui-local-picon" aria-hidden="true"><Icon name="folder" size={15} /></span>
-          <div><strong>On this device</strong><small>Hover the node to open its corner controls</small></div>
-        </header>
-        <div className="pui-local-stage">
-          <ActionNode
-            name="This device"
-            summary="Settings, sessions and notes live in your app config folder."
-            still={reduce}
-          />
+      <div className="pui-local-viz">
+        <div className="pui-local-map">
+          <svg className="pui-local-wires" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            {['M 16 24 C 34 24, 36 50, 50 50', 'M 84 28 C 66 28, 64 50, 50 50', 'M 16 80 C 34 80, 36 50, 50 50'].map((d, index) => (
+              <motion.path
+                key={d}
+                d={d}
+                initial={reduce ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0 }}
+                animate={{ pathLength: 1, opacity: 1 }}
+                transition={{ delay: 0.15 + index * 0.12, duration: 0.7, ease: EASE_OUT }}
+              />
+            ))}
+            {!reduce && ['M 16 24 C 34 24, 36 50, 50 50', 'M 84 28 C 66 28, 64 50, 50 50', 'M 16 80 C 34 80, 36 50, 50 50'].map((d, index) => (
+              <circle key={`dot-${d}`} r={1} fill="rgb(var(--optical-rgb, 87, 131, 255))" opacity={0.9}>
+                <animateMotion dur={`${2.6 + index * 0.5}s`} begin={`${index * 0.7}s`} repeatCount="indefinite" path={d} />
+              </circle>
+            ))}
+          </svg>
+          {chips.map((chip, index) => (
+            <motion.span
+              key={chip.key}
+              className={`pui-local-chip is-${'abc'[index]}`}
+              animate={reduce ? undefined : { y: [0, -4, 0] }}
+              transition={reduce ? undefined : { duration: 3.2 + index * 0.5, repeat: Infinity, ease: 'easeInOut' }}
+            >
+              <Icon name={chip.icon} size={13} />{chip.label}
+            </motion.span>
+          ))}
+          <div className="pui-local-core">
+            <span className="pui-local-halo" aria-hidden="true" />
+            <Mark size={28} />
+            <strong>App folder</strong>
+            <small>owner-only permissions</small>
+          </div>
         </div>
-        <p className="pui-local-note">Local by default — nothing leaves this machine unless you connect a provider.</p>
-      </section>
-      <section className="pui-local-panel">
-        <header className="pui-local-phead">
-          <span className="pui-local-picon" aria-hidden="true"><Icon name="check" size={15} /></span>
-          <div><strong>Local check</strong><small>Tick each line to finish the check</small></div>
-        </header>
-        <div className="pui-local-stage">
-          <Checklist tasks={localTasks} />
+        <div className="pui-local-tree" aria-hidden="true">
+          <div className="pui-local-tree-head"><Icon name="folder" size={13} />pagelm /</div>
+          <div className="pui-local-tree-row" data-active={active === 'settings' || undefined}><code>settings.json</code> app config</div>
+          <div className="pui-local-tree-row" data-active={active === 'sources' || undefined}><code>files/</code> imported sources</div>
+          <div className="pui-local-tree-row" data-active={active === 'sessions' || active === 'notes' || undefined}><code>storage/</code> sessions &amp; notes</div>
         </div>
-        <p className="pui-local-note">Settings, sessions and sources — all kept in your app config folder.</p>
-      </section>
-      <ul className="pui-local-facts" aria-label="Local-first facts">
-        <li><Icon name="folder" size={14} />App config folder</li>
-        <li><Icon name="check" size={14} />Owner-only permissions</li>
-        <li><Icon name="close" size={14} />No uploads by default</li>
-      </ul>
+        {!reduce && <BorderBeam size={170} duration={12} colorFrom={accentHex} colorTo="#F5F5F5" />}
+      </div>
+
+      <div className="pui-local-info">
+        <div className="pui-local-cats" role="group" aria-label="Stored on this device">
+          {localCategories.map(entry => (
+            <button
+              key={entry.id}
+              type="button"
+              className="pui-local-cat"
+              aria-pressed={active === entry.id}
+              onClick={() => setActive(entry.id)}
+            >
+              <Icon name={entry.icon} size={13} />{entry.label}
+            </button>
+          ))}
+        </div>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.section
+            key={activeCategory.id}
+            className="pui-local-panel"
+            aria-label={activeCategory.title}
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
+            transition={{ duration: reduce ? 0.1 : 0.24, ease: EASE_OUT }}
+          >
+            <span className="pui-local-panel-tag"><Icon name={activeCategory.icon} size={14} />{activeCategory.title}</span>
+            <p>{activeCategory.body}</p>
+            <ul className="pui-local-paths">
+              {activeCategory.paths.map(path => <li key={path}><code>{path}</code></li>)}
+              {active === 'settings' && locations && <li><code>{locations.settings}</code></li>}
+              {active === 'sources' && locations && <li><code>{locations.files}</code></li>}
+            </ul>
+          </motion.section>
+        </AnimatePresence>
+        <div className="pui-local-inspect">
+          <Button variant="secondary" size="sm" onClick={() => void reveal()} disabled={!native || busy}>
+            {busy ? 'Opening…' : 'Inspect app folder'}
+          </Button>
+          <small aria-live="polite">
+            {status || (native
+              ? (locations ? `App config folder: ${locations.config}` : 'Opens PageLM’s app config folder.')
+              : 'Folder reveal is available in the PageLM desktop app.')}
+          </small>
+        </div>
+        <p className="pui-local-privacy">
+          <strong>Privacy.</strong> Your library, sessions and settings are stored on this device by default. When you ask a connected AI provider a question, the request and the source passages it needs are sent to that provider; nothing is generated without one.
+        </p>
+      </div>
     </div>
   );
 }
 
-function StyleStep({ prefs, setPreferences }: {
+/* ── Step 3: appearance with a live miniature workspace ─────────────────── */
+
+const miniNav = [
+  { id: 'home', label: 'Home', icon: 'home', title: 'Home' },
+  { id: 'chat', label: 'Chat', icon: 'learn', title: 'Biology notes' },
+  { id: 'library', label: 'Sources', icon: 'library', title: 'Library' },
+  { id: 'notes', label: 'SmartNotes', icon: 'notes', title: 'SmartNotes' },
+  { id: 'studio', label: 'Studio', icon: 'studio', title: 'Studio' },
+] as const;
+
+const miniStudio = [
+  { label: 'Slides', icon: 'slides' },
+  { label: 'Cards', icon: 'card' },
+  { label: 'Quiz', icon: 'quiz' },
+  { label: 'Podcast', icon: 'audio' },
+];
+
+function StyleStep({ prefs, setPreferences, reduce }: {
   prefs: Preferences;
   setPreferences: (patch: Partial<Preferences>) => void;
+  reduce: boolean;
 }) {
+  const [nav, setNav] = useState<string>('chat');
   const palette = Object.entries(workspaceColors) as [keyof typeof workspaceColors, readonly number[]][];
   const accent = workspaceColors[prefs.color] ?? workspaceColors.blue;
   const accentName = prefs.color.charAt(0).toUpperCase() + prefs.color.slice(1);
+  const accentHex = rgbToHex(accent);
+  const activeNav = miniNav.find(entry => entry.id === nav) ?? miniNav[1];
+  const backdrop = backgroundModes.find(([mode]) => mode === prefs.material);
 
   return (
     <div className="pui-style">
@@ -441,6 +788,9 @@ function StyleStep({ prefs, setPreferences }: {
                 selected={prefs.material === mode}
                 className="pui-theme-card"
               >
+                {prefs.material === mode && !reduce && (
+                  <BorderBeam size={120} duration={8} colorFrom={accentHex} colorTo="#F5F5F5" className="pui-theme-beam" />
+                )}
                 <span className={`pui-theme-swatch is-${mode}`} aria-hidden="true">
                   <DitherLayer mode={mode} color={prefs.color} intensity={prefs.intensity} lite={false} />
                 </span>
@@ -451,56 +801,94 @@ function StyleStep({ prefs, setPreferences }: {
         </section>
       </div>
 
-      <div className="pui-style-preview" data-backdrop={prefs.material} aria-label="Live preview of your choices">
-        <div className="pui-style-canvas" aria-hidden="true">
-          <DitherLayer mode={prefs.material} color={prefs.color} intensity={prefs.intensity} lite={false} />
+      <div className="pui-mini" data-backdrop={prefs.material} data-motion={prefs.motion ? 'on' : 'off'}>
+        <div className="pui-mini-bg" aria-hidden="true">
+          <DitherLayer mode={prefs.material} color={prefs.color} intensity={prefs.intensity} lite={reduce} />
         </div>
-        <div className="pui-style-window">
-          <div className="pui-style-bar">
+        <div className="pui-mini-window" aria-label="Live workspace preview">
+          <aside className="pui-mini-rail" aria-label="Workspace navigation">
             <Mark size={16} />
-            <span>PageLM</span>
-            <i className="pui-style-pill">Study</i>
-          </div>
-          <div className="pui-style-row">
-            <span className="pui-style-swatch" style={{ background: `rgb(${accent.join(' ')})` }} aria-hidden="true" />
-            <div>
-              <strong>{accentName} accent</strong>
-              <small>Highlights, focus rings and the mark</small>
+            <nav>
+              {miniNav.map(entry => {
+                const selected = nav === entry.id;
+                return (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    className="pui-mini-nav"
+                    data-active={selected ? 'true' : 'false'}
+                    aria-label={entry.label}
+                    aria-pressed={selected}
+                    onClick={() => setNav(entry.id)}
+                  >
+                    {selected && (prefs.motion
+                      ? <motion.span layoutId="pui-mini-active" className="pui-mini-nav-pill" transition={{ type: 'spring', stiffness: 300, damping: 28 }} />
+                      : <span className="pui-mini-nav-pill" />)}
+                    <Icon name={entry.icon} size={16} />
+                  </button>
+                );
+              })}
+            </nav>
+          </aside>
+          <div className="pui-mini-main">
+            <div className="pui-mini-head">
+              <strong>{activeNav.title}</strong>
+              <span className="pui-mini-chip">SmartNotes</span>
+              <i className="pui-mini-live" aria-hidden="true" />
+            </div>
+            <div className="pui-mini-rows" aria-hidden="true">
+              <span className="pui-mini-row"><i style={{ width: '72%' }} /></span>
+              <span className="pui-mini-row"><i style={{ width: '48%' }} /></span>
+              <span className="pui-mini-row"><i style={{ width: '60%' }} /></span>
+            </div>
+            <div className="pui-mini-composer">
+              <Icon name="plus" size={13} />
+              <span>Ask your notes…</span>
+              <span className="pui-mini-send"><Icon name="send" size={12} /></span>
+            </div>
+            <div className="pui-mini-studio" aria-hidden="true">
+              {miniStudio.map(item => (
+                <span key={item.label}><Icon name={item.icon} size={12} />{item.label}</span>
+              ))}
             </div>
           </div>
-          <div className="pui-style-row">
-            <Loader variant="dots" size={16} />
-            <div>
-              <strong>Motion {prefs.motion ? 'on' : 'reduced'}</strong>
-              <small>{prefs.motion ? 'Springs and reveals are active' : 'Transitions settle instantly'}</small>
-            </div>
-          </div>
-          <div className="pui-style-row">
-            <span className="pui-style-dither" data-backdrop={prefs.material} aria-hidden="true" />
-            <div>
-              <strong>{backgroundModes.find(([mode]) => mode === prefs.material)?.[1] ?? 'Dither AMOLED'}</strong>
-              <small>{backgroundModes.find(([mode]) => mode === prefs.material)?.[2] ?? 'Near-black with a fine pattern'}</small>
-            </div>
-          </div>
+        </div>
+        <div className="pui-mini-caption">
+          <b><i className="pui-mini-dot" aria-hidden="true" />{accentName} accent</b>
+          <span>·</span>
+          <b>{backdrop?.[1] ?? 'Dither'}</b>
+          <span>·</span>
+          <b>Motion {prefs.motion ? 'on' : 'reduced'}</b>
         </div>
       </div>
     </div>
   );
 }
 
+/* ── Step 4: completion ────────────────────────────────────────────────── */
+
 function ReadyDone({ reduce }: { reduce: boolean }) {
   return (
     <div className="pui-ready-done" role="status" aria-live="polite">
       <motion.span
         className="pui-ready-check"
-        initial={reduce ? { opacity: 0 } : { scale: 0.6, opacity: 0 }}
-        animate={reduce ? { opacity: 1 } : { scale: 1, opacity: 1 }}
+        initial={reduce ? { opacity: 0 } : { scale: 0.6, opacity: 0, rotate: -12 }}
+        animate={reduce ? { opacity: 1 } : { scale: 1, opacity: 1, rotate: 0 }}
         transition={SPRING_PANEL}
       >
-        <Icon name="check" size={26} />
+        <motion.span
+          className="pui-ready-ring"
+          aria-hidden="true"
+          initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.8 }}
+          animate={reduce ? { opacity: 0 } : { opacity: [0, 1, 0], scale: [0.8, 1.35, 1.6] }}
+          transition={{ duration: 1.6, ease: 'easeOut', delay: 0.15 }}
+        />
+        <Mark size={38} />
       </motion.span>
-      <h2>You’re set.</h2>
-      <p>Opening your workspace…</p>
+      <TextReveal as="h2" text="You’re set." split="char" stagger={0.035} className="pui-ready-title" />
+      <p className="pui-ready-sub">
+        <TextShimmer duration={2.8}>Opening your workspace…</TextShimmer>
+      </p>
       <Loader variant="dots" size={18} label="Opening PageLM" />
     </div>
   );
@@ -516,6 +904,7 @@ function ReadyStep({ prefs, attempt, failure, done, onConfirm, onRevealComplete,
   reduce: boolean;
 }) {
   const accent = workspaceColors[prefs.color] ?? workspaceColors.blue;
+  const accentHex = rgbToHex(accent);
   const backdrop = backgroundModes.find(([mode]) => mode === prefs.material);
   const accentName = prefs.color.charAt(0).toUpperCase() + prefs.color.slice(1);
   const busy = attempt === 'loading' || attempt === 'success';
@@ -531,25 +920,30 @@ function ReadyStep({ prefs, attempt, failure, done, onConfirm, onRevealComplete,
       className="pui-ready-wave"
       revealedContent={<ReadyDone reduce={reduce} />}
     >
-      <div className="pui-ready">
-        <dl className="pui-summary">
+      <div className="pui-ready pui-ready-card">
+        {!reduce && <BorderBeam size={240} duration={10} colorFrom={accentHex} colorTo="#F5F5F5" />}
+        <div className="pui-ready-head">
+          <motion.span
+            className="pui-ready-mark"
+            initial={reduce ? { opacity: 1 } : { scale: 0.86, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={SPRING_PANEL}
+            aria-hidden="true"
+          >
+            <Mark size={26} />
+          </motion.span>
           <div>
-            <dt>Accent</dt>
-            <dd><i className="pui-summary-dot" style={{ background: `rgb(${accent.join(' ')})` }} aria-hidden="true" />{accentName}</dd>
+            <strong>All set locally</strong>
+            <small>Your library stays on this device. Connect a provider later in Settings.</small>
           </div>
-          <div>
-            <dt>Motion</dt>
-            <dd>{prefs.motion ? 'On' : 'Reduced'}</dd>
-          </div>
-          <div>
-            <dt>Backdrop</dt>
-            <dd>{backdrop?.[1] ?? 'Dither AMOLED'}</dd>
-          </div>
-          <div>
-            <dt>Storage</dt>
-            <dd>This device</dd>
-          </div>
-        </dl>
+        </div>
+
+        <ul className="pui-summary-inline" aria-label="Current preferences">
+          <li><i className="pui-summary-dot" style={{ background: `rgb(${accent.join(' ')})` }} aria-hidden="true" /><b>{accentName}</b> accent</li>
+          <li>Motion <b>{prefs.motion ? 'on' : 'reduced'}</b></li>
+          <li><b>{backdrop?.[1] ?? 'Dither'}</b> backdrop</li>
+          <li><b>This device</b></li>
+        </ul>
 
         {failure && <p className="pui-setup-error" role="alert">{failure}</p>}
 
@@ -569,16 +963,27 @@ function ReadyStep({ prefs, attempt, failure, done, onConfirm, onRevealComplete,
                 ? 'Setup didn’t finish. Slide again or press Retry.'
                 : 'No API key needed. Nothing is uploaded.'}
           </p>
-          {attempt === 'error' && (
-            <StatefulButton variant="primary" size="md" state="idle" onClick={onConfirm} successText="Ready">
-              Retry
+          <div className="pui-ready-alt">
+            <span className="pui-ready-or" aria-hidden="true">or</span>
+            <StatefulButton
+              variant="secondary"
+              size="md"
+              state={attempt}
+              onClick={onConfirm}
+              loadingText="Saving…"
+              successText="Ready"
+              errorText="Retry"
+            >
+              {attempt === 'error' ? 'Retry' : 'Finish setup'}
             </StatefulButton>
-          )}
+          </div>
         </div>
       </div>
     </WaveReveal>
   );
 }
+
+/* ── Wizard ─────────────────────────────────────────────────────────────── */
 
 function SetupWizard({ onComplete, reduce }: {
   onComplete: (result: NativeStatus) => void;
@@ -590,11 +995,35 @@ function SetupWizard({ onComplete, reduce }: {
   const [failure, setFailure] = useState('');
   const [done, setDone] = useState(false);
   const [result, setResult] = useState<NativeStatus>(null);
+  const [intro, setIntro] = useState(true);
   const scroller = useRef<HTMLDivElement>(null);
   const completed = useRef(false);
   const current = steps[step];
-  const progress = Math.round(((step + 1) / steps.length) * 100);
   const busy = attempt === 'loading' || attempt === 'success';
+  const accent = workspaceColors[prefs.color] ?? workspaceColors.blue;
+  const accentHex = rgbToHex(accent);
+
+  const stepperSteps = useMemo(
+    () => steps.map(entry => ({ label: entry.tab, icon: <Icon name={entry.icon} size={15} /> })),
+    [],
+  );
+
+  const skipIntro = useCallback(() => setIntro(false), []);
+
+  useEffect(() => {
+    if (!intro) return;
+    const id = window.setTimeout(skipIntro, reduce ? 600 : 1850);
+    const onKey = (event: KeyboardEvent) => {
+      if (['Enter', ' ', 'Escape', 'ArrowRight', 'Tab'].includes(event.key)) {
+        skipIntro();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.clearTimeout(id);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [intro, reduce, skipIntro]);
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
@@ -628,7 +1057,7 @@ function SetupWizard({ onComplete, reduce }: {
       setResult(next ?? null);
       setAttempt('success');
       setDone(true);
-      window.setTimeout(() => completeNow(next ?? null), reduce ? 400 : 2600);
+      window.setTimeout(() => completeNow(next ?? null), reduce ? 400 : 1900);
     } catch (error) {
       setAttempt('error');
       setFailure(error instanceof Error ? error.message : 'PageLM couldn’t finish setup. Try once more.');
@@ -636,110 +1065,79 @@ function SetupWizard({ onComplete, reduce }: {
   };
 
   return (
-    <SetupFrame data-setup-step={current.id} data-reduced={reduce ? 'true' : undefined} ref={scroller}>
-      <div className="pui-wiz">
-        <header className="pui-wiz-top">
+    <SetupFrame
+      material={prefs.material}
+      color={prefs.color}
+      intensity={prefs.intensity}
+      lite={reduce}
+      intro={intro}
+      data-setup-step={current.id}
+      data-reduced={reduce ? 'true' : undefined}
+      ref={scroller}
+    >
+      <div className="pui-onboard">
+        <header className="pui-onboard-top">
           <span className="pui-wiz-brand">
             <Mark size={22} />
             <span>PageLM</span>
             <em>Setup</em>
           </span>
-          <Tabs
-            value={current.id}
-            onValueChange={value => {
-              const index = steps.findIndex(entry => entry.id === value);
-              if (index >= 0 && index <= step) go(index);
-            }}
-            className="pui-wiz-tabs"
-          >
-            <TabsList aria-label="Setup steps" className="pui-wiz-tablist">
-              {steps.map((entry, index) => (
-                <TabsTrigger
-                  key={entry.id}
-                  value={entry.id}
-                  disabled={index > step || busy}
-                  className="pui-wiz-tab"
-                >
-                  <Icon name={entry.icon} size={15} />
-                  <span>{entry.tab}</span>
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-          <span className="pui-wiz-percent" aria-hidden="true">
-            <NumberTicker value={progress} suffix="%" />
-          </span>
+          <div className="pui-wiz-stepper">
+            <AnimatedStepper
+              steps={stepperSteps}
+              currentStep={step}
+              onStepChange={index => { if (index <= step) go(index); }}
+              allowClickNavigation
+              variant="horizontal"
+              className="pui-stepper"
+            />
+          </div>
         </header>
 
-        <div className="pui-wiz-stage">
+        <main className="pui-onboard-main">
           <AnimatePresence mode="wait" initial={false}>
             <motion.section
               key={current.id}
-              className="pui-wiz-step"
+              className="pui-step"
               aria-label={current.tab}
               data-step={current.id}
-              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 16 }}
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={reduce ? { opacity: 0 } : { opacity: 0, y: -10 }}
-              transition={{ duration: reduce ? 0.12 : 0.28, ease: EASE_OUT }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, y: -12 }}
+              transition={{ duration: reduce ? 0.12 : 0.34, ease: EASE_OUT }}
             >
-              <header className="pui-wiz-head">
-                <div>
-                  <p className="pui-wiz-kicker">{current.kicker}</p>
-                  <h1 className="pui-wiz-title">{current.title}</h1>
-                  <p className="pui-wiz-lede">{current.body}</p>
-                </div>
-                {current.id === 'preview' && (
-                  <span className="pui-wiz-badge"><Icon name="spark" size={13} />Live preview</span>
-                )}
-              </header>
+              {!(step === 3 && done) && (
+                <header className="pui-step-head">
+                  <div>
+                    <p className="pui-wiz-kicker">{current.kicker}</p>
+                    <h1 className="pui-wiz-title">{current.title}</h1>
+                    <p className="pui-wiz-lede">{current.body}</p>
+                  </div>
+                  {current.id === 'preview' && (
+                    <span className="pui-wiz-badge"><Icon name="spark" size={13} />Live preview</span>
+                  )}
+                </header>
+              )}
 
-              <div className="pui-wiz-body">
-                {step === 0 && <PreviewStep />}
-                {step === 1 && <LocalStep reduce={reduce} />}
-                {step === 2 && <StyleStep prefs={prefs} setPreferences={setPreferences} />}
-                {step === 3 && (
-                  <ReadyStep
-                    prefs={prefs}
-                    attempt={attempt}
-                    failure={failure}
-                    done={done}
-                    onConfirm={() => void finish()}
-                    onRevealComplete={() => completeNow(result)}
-                    reduce={reduce}
-                  />
-                )}
-              </div>
+              {step === 0 && <StoryDemo reduce={reduce} accentHex={accentHex} />}
+              {step === 1 && <LocalStep reduce={reduce} accentHex={accentHex} />}
+              {step === 2 && <StyleStep prefs={prefs} setPreferences={setPreferences} reduce={reduce} />}
+              {step === 3 && (
+                <ReadyStep
+                  prefs={prefs}
+                  attempt={attempt}
+                  failure={failure}
+                  done={done}
+                  onConfirm={() => void finish()}
+                  onRevealComplete={() => completeNow(result)}
+                  reduce={reduce}
+                />
+              )}
             </motion.section>
           </AnimatePresence>
-        </div>
+        </main>
 
-        <footer className="pui-wiz-foot">
-          <div
-            className="pui-wiz-meter"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={progress}
-            aria-label="Setup progress"
-          >
-            <div className="pui-wiz-track" aria-hidden="true">
-              {steps.map((entry, index) => (
-                <span
-                  key={entry.id}
-                  className="pui-wiz-seg"
-                  data-state={index < step ? 'done' : index === step ? 'active' : 'todo'}
-                >
-                  <motion.i
-                    initial={false}
-                    animate={{ scaleX: index <= step ? 1 : 0 }}
-                    transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 150, damping: 24, mass: 0.8 }}
-                  />
-                </span>
-              ))}
-            </div>
-            <span className="pui-wiz-step-label">Step {step + 1} of {steps.length}</span>
-          </div>
+        <footer className="pui-onboard-foot">
           <div className="pui-wiz-actions">
             {step > 0 ? (
               <Button variant="ghost" size="md" onClick={() => go(step - 1)} disabled={busy}>
@@ -755,14 +1153,20 @@ function SetupWizard({ onComplete, reduce }: {
           </div>
         </footer>
       </div>
+
+      <AnimatePresence>
+        {intro && <Intro accent={accent} onSkip={skipIntro} />}
+      </AnimatePresence>
     </SetupFrame>
   );
 }
 
 function StorageError({ message, onRetry, reduce }: { message: string; onRetry: () => void; reduce: boolean }) {
+  const { prefs, lite } = useWorkspace();
+  const accent = workspaceColors[prefs.color] ?? workspaceColors.blue;
   return (
-    <SetupFrame>
-      <div className="pui-wiz pui-wiz-center">
+    <SetupFrame material={prefs.material} color={prefs.color} intensity={prefs.intensity} lite={lite}>
+      <div className="pui-onboard pui-wiz-center">
         <motion.section
           className="pui-error-card"
           aria-label="Local storage error"
@@ -770,6 +1174,7 @@ function StorageError({ message, onRetry, reduce }: { message: string; onRetry: 
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={SPRING_PANEL}
         >
+          {!reduce && <BorderBeam size={140} duration={11} colorFrom={rgbToHex(accent)} colorTo="#F5F5F5" />}
           <span className="pui-error-mark" aria-hidden="true"><Icon name="info" size={22} /></span>
           <p className="pui-wiz-kicker">Local setup</p>
           <h1 className="pui-wiz-title">Local storage isn’t ready</h1>
@@ -801,7 +1206,7 @@ export function SetupPage({ onComplete, onNativeComplete }: {
   return (
     <MotionConfig reducedMotion={reduce ? 'always' : 'user'}>
       {status === undefined ? (
-        <SetupFrame role="status" aria-live="polite">
+        <SetupFrame material={prefs.material} color={prefs.color} intensity={prefs.intensity} lite={lite} role="status" aria-live="polite">
           <div className="pui-setup-loading">
             <Loader variant="dither" size={30} label="Checking this device" />
             <span>Checking this device…</span>

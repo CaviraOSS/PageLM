@@ -17,3 +17,28 @@ export async function nativeSetupStatus(): Promise<NativeSetupState | null> {
 export function completeNativeSetup(input?: NativeSetupInput): Promise<NativeSetupState> {
   return invokeNative<NativeSetupState>('platform_setup_complete', { input: input ?? null });
 }
+
+export interface NativeSetupLocations {
+  config: string;
+  data: string;
+  files: string;
+  settings: string;
+}
+
+export async function nativeSetupLocations(): Promise<NativeSetupLocations | null> {
+  if (!isTauriRuntime()) return null;
+  try {
+    return await invokeNative<NativeSetupLocations>('platform_setup_locations');
+  } catch {
+    return null;
+  }
+}
+
+export async function revealNativeSetupFolder(): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  try {
+    return await invokeNative<string>('platform_setup_reveal');
+  } catch {
+    return null;
+  }
+}

@@ -28,7 +28,7 @@ import { openExternalUrl } from './external-links.ts';
 import { formatBytes, getMemoryTelemetry, measureNativeMemory, measureWebMemory } from './memory.ts';
 import { getNotificationPermission, notify } from './notifications.ts';
 import { getPlatformRuntimeInfo, initializePlatformRuntime, isTauriRuntime, listenNativeEvent, invokeNative, PLATFORM_EVENTS, resetPlatformRuntimeCache } from './runtime.ts';
-import { completeNativeSetup, nativeSetupStatus } from './setup.ts';
+import { completeNativeSetup, nativeSetupLocations, nativeSetupStatus, revealNativeSetupFolder } from './setup.ts';
 import { onGlobalShortcut, registerGlobalShortcut, unregisterGlobalShortcut, listGlobalShortcuts, globalShortcutsSupported, DEFAULT_ACCELERATORS } from './shortcuts.ts';
 import { shareContent } from './share.ts';
 import { onTrayAction, traySupported, updateTrayState } from './tray.ts';
@@ -39,6 +39,8 @@ export const platform = {
   setup: {
     status: nativeSetupStatus,
     complete: completeNativeSetup,
+    locations: nativeSetupLocations,
+    reveal: revealNativeSetupFolder,
   },
   runtime: {
     isTauri: isTauriRuntime,
