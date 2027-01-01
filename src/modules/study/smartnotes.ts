@@ -15,6 +15,13 @@ import { generate_book_illustrations } from './notes_book_images.ts';
 import { notes_block_text_parts, notes_component_text } from './notes_kit.ts';
 import { notes_recipe_guide } from './notes_recipes.ts';
 import { notes_styles_payload, resolve_notes_style } from './notes_styles.ts';
+import { notesToEditorDocument, smartnotesFormatPrompt } from './smartnotes-blocks.ts';
+import {
+  buildFootnotesFromGeneration,
+  getSmartNotesDocumentMetaMap,
+  init_smartnotes_editor_tables,
+  saveSmartNotesDocInTx,
+} from './smartnotes-store.ts';
 import { learning_context, record_event } from '../ai/learning.ts';
 import { research_assets_from } from '../ai/assets.ts';
 import { research_context, research_topic, web_research_enabled, type research_result } from '../web/research.ts';
@@ -25,12 +32,17 @@ export { notes_input } from './notes_schema.ts';
 export { notes_styles, notes_styles_payload, notes_style_ids, notes_style_spec, resolve_notes_style, default_notes_style } from './notes_styles.ts';
 export const init_notes_schema = (store: DatabaseSync) => {
   store.exec('create table if not exists notes (id text primary key, owner text not null, pdf blob not null, created integer not null); create index if not exists notes_owner on notes(owner, created)');
+  init_smartnotes_editor_tables(store);
 };
 register_payload_adapter('smartnotes', {
   payloadDb: 'smartnotes',
   initialize: init_notes_schema,
   exists: (tx, schema, owner, id) => !!tx.prepare(`select 1 from ${schema}.notes where id = ? and owner = ?`).get(id, owner),
-  remove: (tx, schema, owner, id) => Number(tx.prepare(`delete from ${schema}.notes where id = ? and owner = ?`).run(id, owner).changes) > 0,
+  remove: (tx, schema, owner, id) => {
+    tx.prepare(`delete from ${schema}.notes_versions where note_id = ? and owner = ?`).run(id, owner);
+    tx.prepare(`delete from ${schema}.notes_documents where id = ? and owner = ?`).run(id, owner);
+    return Number(tx.prepare(`delete from ${schema}.notes where id = ? and owner = ?`).run(id, owner).changes) > 0;
+  },
   downloadUrl: id => `/storage/smartnotes/${id}.pdf`,
 });
 let jobs: ReturnType<typeof realtime_jobs> | undefined, database: DatabaseSync | undefined;
@@ -48,7 +60,19 @@ export const list_notes = (token: string, cursor: { at: number; id: string } | n
   const owner = owner_key(token);
   ensure_legacy_projection(owner, ['smartnotes']);
   const result = list_files(db(), 'notes', owner, cursor);
-  return { ...result, files: result.files.map(file => ({ ...file, artifactId: find_artifact_by_payload(owner, 'smartnotes', String(file.id))?.id ?? null })) };
+  const metaMap = getSmartNotesDocumentMetaMap(token, result.files.map(f => String(f.id)));
+  return {
+    ...result,
+    files: result.files.map(file => {
+      const id = String(file.id);
+      const docMeta = metaMap.get(id);
+      return {
+        ...file,
+        artifactId: find_artifact_by_payload(owner, 'smartnotes', id)?.id ?? null,
+        ...(docMeta ? { title: docMeta.title, studyFormat: docMeta.studyFormat, hasDocument: true } : {}),
+      };
+    }),
+  };
 };
 export const delete_notes = (token: string, id: string) => !!delete_artifact_by_payload(owner_key(token), 'smartnotes', id)?.removed;
 export const notes_full = (token: string) => files_full(db(), 'notes', owner_key(token));
@@ -171,9 +195,11 @@ export const start_notes = (token: string, input: input) => {
       research_context(research, { maxChars: 7000 }),
       selectedEvidence.promptText
     ].join('');
+    const format_instructions = smartnotesFormatPrompt(input.studyFormat);
     const prompt = book ? '' : [
       notes_prompt,
       `\n\n${guide ? notes_guide_prompt(guide, topic_only) : topic_only ? notes_topic_prompt : notes_source_prompt}`,
+      format_instructions ? `\n\n${format_instructions}` : '',
       `\n\n${notes_recipe_guide(source)}`,
       evidence
     ].join('');
@@ -251,14 +277,22 @@ export const start_notes = (token: string, input: input) => {
     const owner = owner_key(token);
     const rawTopic = (input.topic || query).replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').trim().slice(0, 200);
     const recordedTopic = rawTopic && !has_injected_html(rawTopic) ? rawTopic : undefined;
+    const studyFormat = input.studyFormat ?? 'standard';
+    const footnotes = buildFootnotesFromGeneration(selectedEvidence.bundle, assets.sources);
+    const structuredDoc = notesToEditorDocument(parsed, { id, studyFormat, footnotes });
+    const artifactSettings = {
+      ...(guide ? { length: guide.length, detail: guide.detail } : {}), style: input.style, palette: input.theme,
+      format: book ? 'book' : 'guide', bookMode: book ? 'book' : 'guide', illustrations: input.illustrations !== false,
+      ...(studyFormat !== 'standard' ? { guideMode: studyFormat } : {}),
+    };
     const { artifact } = save_artifact(owner, {
       kind: 'smartnotes', payloadId: id, title: parsed.title, description: (parsed.summary || '').slice(0, 2000),
       topic: recordedTopic, provider: routed.provider, model: routed.model, scope: input.scope,
-      settings: {
-        ...(guide ? { length: guide.length, detail: guide.detail } : {}), style: input.style, palette: input.theme,
-        format: book ? 'book' : 'guide', bookMode: book ? 'book' : 'guide', illustrations: input.illustrations !== false
-      }
-    }, ({ tx, schema }) => { if (!save_file_in_tx(tx, 'notes', owner, id, bytes, { schema })) throw new Error('storage full'); });
+      settings: artifactSettings
+    }, ({ tx, schema }) => {
+      if (!save_file_in_tx(tx, 'notes', owner, id, bytes, { schema })) throw new Error('storage full');
+      saveSmartNotesDocInTx(tx, schema, owner, structuredDoc, artifactSettings, 'Generated study guide');
+    });
     queue.emit(id, { type: 'file', artifactId: artifact.id, file: `/storage/smartnotes/${id}.pdf`, provider: routed.provider, model: routed.model, providerLabel: routed.providerLabel, ...(cover_model ? { imageProvider: cover_model.provider, imageModel: cover_model.model } : {}), sources: assets.sources.length, pages });
     void record_event(token, { kind: 'notes', topic: input.topic || parsed.title, detail: parsed.title }, { notebookId: artifact.notebookId, eventId: artifact.id }).catch(() => {});
     queue.emit(id, { type: 'done' });

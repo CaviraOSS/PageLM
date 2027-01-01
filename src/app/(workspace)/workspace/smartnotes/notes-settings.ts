@@ -82,9 +82,12 @@ export function guideHint(guide: Guide) {
   return `${guide.detail === 'in-depth' ? `20+ PDF pages across ${size[3]}` : size[2]}. ${detail[2]}`;
 }
 
-export function noteInput(source: NoteSource, { palette, surface, design, accent }: Appearance, illustrations: boolean, guide: Guide, style: string) {
+import type { StudyFormat } from '../../../../modules/study/smartnotes-blocks.ts';
+
+export function noteInput(source: NoteSource, { palette, surface, design, accent }: Appearance, illustrations: boolean, guide: Guide, style: string, studyFormat?: StudyFormat) {
   return {
     ...source, theme: palette, illustrations,
+    ...(studyFormat && studyFormat !== 'standard' ? { studyFormat } : {}),
     ...(guide.length ? { guide } : {}),
     ...(surface || design || accent ? { appearance: { surface: surface || undefined, design: design || undefined, accent: accent || undefined } } : {}),
     ...(style ? { style } : {}),

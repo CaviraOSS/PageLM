@@ -5,16 +5,29 @@ import { useSourceScope } from '../../_components/useSourceScope';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from 'react';
 import { Icon } from '../../_components/Icon';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
+import {
+  STUDY_FORMATS,
+  createStarterDocument,
+  parseMarkdownOrTextToDocument,
+  serializeDocumentToPlainNotes,
+  smartnotes_document_schema,
+  type SmartNotesDocument,
+  type StudyFormat,
+  type TemplatePresetSettings,
+} from '../../../../modules/study/smartnotes-blocks.ts';
 import NotesStylePicker, { useNotesCatalog, type NotesStyle } from './NotesStylePicker';
+import SmartNotesBlockEditor from './SmartNotesBlockEditor';
 import { clearNotesResult, isFileId, notesJob, pdfPath, resumeNotesJob, startNotesJob } from './notes-job';
 import { accentHex, appearanceKey, defaultAppearance, defaultGuides, designs, details, guideHint, guideKey, lengths, noteInput, palettes, papers, previewAccent, readAppearance, readGuides, saveSetting, swatches, type Appearance, type Guide } from './notes-settings';
+import { sn } from './styles';
 
 const notesKey = 'pagelm-access-notes';
+const blockDocKey = 'pagelm.smartnotes.blockdoc.v1';
 const modes = [['topic', 'Topic', 'search'], ['notes', 'My notes', 'notes'], ['attachment', 'Attachment', 'file']] as const;
 type Mode = typeof modes[number][0];
-type Draft = { mode: Mode; topic: string; attachment: string; illustrations: boolean; style: string };
-let draft: Draft = { mode: 'topic', topic: '', attachment: '', illustrations: true, style: '' };
-const attachmentPath = (taskId: string, fileId: string) => `/tasks/${encodeURIComponent(taskId)}/files/${encodeURIComponent(fileId)}`;
+type Draft = { mode: Mode; topic: string; attachment: string; illustrations: boolean; style: string; studyFormat: StudyFormat };
+let draft: Draft = { mode: 'topic', topic: '', attachment: '', illustrations: true, style: '', studyFormat: 'standard' };
+const attachmentPath = (taskId: string, fileId: string) => '/tasks/' + encodeURIComponent(taskId) + '/files/' + encodeURIComponent(fileId);
 
 export function prepareNotesAttachment(taskId: string, fileId: string) {
   if (isFileId(taskId) && isFileId(fileId)) draft = { ...draft, mode: 'attachment', attachment: attachmentPath(taskId, fileId) };
@@ -27,9 +40,29 @@ function readNotes() {
   } catch { return ''; }
 }
 
-type SavedPdf = { id: string; created: number; size: number };
+function readBlockDoc(): SmartNotesDocument {
+  try {
+    const parsed = smartnotes_document_schema.safeParse(JSON.parse(localStorage.getItem(blockDocKey) || 'null'));
+    if (parsed.success) return parsed.data;
+  } catch {}
+  return createStarterDocument('standard');
+}
+
+function noteExportPath(id: string, ext: 'md' | 'html' | 'docx' | 'json') {
+  return '/storage/smartnotes/' + id + '.' + ext;
+}
+
+type SavedPdf = { id: string; created: number; size: number; title?: string; studyFormat?: StudyFormat; hasDocument?: boolean };
 let savedPdfsOpen = false;
-function SavedPdfs({ file, ready }: { file: string; ready: boolean }) {
+function SavedPdfs({
+  file,
+  ready,
+  onOpenInEditor,
+}: {
+  file: string;
+  ready: boolean;
+  onOpenInEditor: (id: string) => void;
+}) {
   const [rows, setRows] = useState<SavedPdf[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,7 +75,7 @@ function SavedPdfs({ file, ready }: { file: string; ready: boolean }) {
     latest.current = controller;
     setBusy(true); setError('');
     try {
-      const response = await fetch(`/smartnotes${cursor ? `?after=${encodeURIComponent(cursor)}` : ''}`, { cache: 'no-store', signal: controller.signal });
+      const response = await fetch('/smartnotes' + (cursor ? '?after=' + encodeURIComponent(cursor) : ''), { cache: 'no-store', signal: controller.signal });
       if (!response.ok) throw new Error('load failed');
       const data = await response.json();
       if (!Array.isArray(data.files) || !data.files.every((item: SavedPdf | null) => item && isFileId(item.id) && Number.isFinite(item.created) && Number.isFinite(item.size)) || (data.next != null && typeof data.next !== 'string')) throw new Error('invalid files');
@@ -83,10 +116,28 @@ function SavedPdfs({ file, ready }: { file: string; ready: boolean }) {
       {error && <div className="study-row"><p role="alert">{error}</p><button type="button" className="action secondary" onClick={() => void load()} disabled={busy}>Retry</button></div>}
       {busy && <p role="status">Loading saved files…</p>}
       {!busy && !error && !rows.length && <p className="sn-hint">No saved PDFs yet.</p>}
-      {rows.map(({ id, created, size }) => (
+      {rows.map(({ id, created, size, title, studyFormat, hasDocument }) => (
         <div className="sn-saved-row" key={id}>
-          <span><strong>SmartNotes PDF</strong><small>{new Date(created).toLocaleString()} · {Math.max(1, Math.round(size / 1024))} KB</small></span>
+          <span>
+            <strong>{title || 'SmartNotes PDF'}</strong>
+            <small>
+              {new Date(created).toLocaleString()} · {Math.max(1, Math.round(size / 1024))} KB
+              {studyFormat && studyFormat !== 'standard' ? ' · ' + (STUDY_FORMATS.find(f => f.id === studyFormat)?.shortLabel ?? studyFormat) : ''}
+            </small>
+          </span>
+          {hasDocument && (
+            <button className="action secondary" type="button" disabled={busy} onClick={() => onOpenInEditor(id)}>
+              <Icon name="edit" size={14} /> Edit
+            </button>
+          )}
           <a className="action secondary" href={pdfPath(id)} download>Download</a>
+          {hasDocument && (
+            <>
+              <a className="action secondary" href={noteExportPath(id, 'md')} download>MD</a>
+              <a className="action secondary" href={noteExportPath(id, 'html')} download>HTML</a>
+              <a className="action secondary" href={noteExportPath(id, 'docx')} download>DOCX</a>
+            </>
+          )}
           <button className="action secondary" type="button" disabled={busy} onClick={() => void remove(id)}>Delete</button>
         </div>
       ))}
@@ -143,6 +194,7 @@ export default function SmartNotesPage() {
   const job = useSyncExternalStore(notesJob.subscribe, notesJob.getSnapshot, notesJob.getServerSnapshot);
   const [input, setInput] = useState(draft);
   const [notes, setNotes] = useState('');
+  const [blockDoc, setBlockDoc] = useState<SmartNotesDocument>(() => createStarterDocument('standard'));
   const [appearance, setAppearance] = useState(defaultAppearance);
   const [guides, setGuides] = useState(defaultGuides);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -153,24 +205,59 @@ export default function SmartNotesPage() {
   const guide = guides[guideKind];
   const disabled = !ready || job.busy;
   const exportRef = useRef<HTMLAnchorElement>(null);
+  const lastLoadedJobFile = useRef<string>('');
 
   function changeInput(patch: Partial<Draft>) {
     draft = { ...draft, ...patch };
     setInput(draft);
   }
 
+  const updateBlockDoc = useCallback((next: SmartNotesDocument) => {
+    setBlockDoc(next);
+    saveSetting(blockDocKey, next);
+    if (next.studyFormat !== draft.studyFormat) {
+      draft = { ...draft, studyFormat: next.studyFormat };
+      setInput(draft);
+    }
+  }, []);
+
+  const loadSavedDocumentIntoEditor = useCallback(async (id: string, announce = true) => {
+    try {
+      const response = await fetch(noteExportPath(id, 'json'), { cache: 'no-store' });
+      if (!response.ok) throw new Error('not found');
+      const data = await response.json();
+      const parsed = smartnotes_document_schema.safeParse(data?.document);
+      if (!parsed.success) throw new Error('invalid document');
+      updateBlockDoc(parsed.data);
+      if (announce) toast('Loaded "' + parsed.data.title + '" into the Block Editor.');
+    } catch {
+      if (announce) toast('Structured blocks are only available for newly generated SmartNotes.');
+    }
+  }, [toast, updateBlockDoc]);
+
   useEffect(() => {
     setAppearance(readAppearance());
     setGuides(readGuides());
     setNotes(readNotes());
+    const savedDoc = readBlockDoc();
+    setBlockDoc(savedDoc);
     const topic = new URLSearchParams(location.search).get('topic')?.trim().slice(0, 4000);
-    if (topic) draft = { ...draft, mode: 'topic', topic };
+    draft = { ...draft, studyFormat: savedDoc.studyFormat, ...(topic ? { mode: 'topic', topic } : {}) };
     setInput(draft);
   }, []);
 
   useEffect(() => {
     if (ready) resumeNotesJob();
   }, [ready]);
+
+  // Automatically hydrate the Block Editor & Interactive Web Notes View when a generation job completes
+  useEffect(() => {
+    if (!ready || !job.file || job.file === lastLoadedJobFile.current) return;
+    const match = job.file.match(/^\/storage\/smartnotes\/([a-f0-9-]{36})\.pdf$/i);
+    if (!match) return;
+    lastLoadedJobFile.current = job.file;
+    void loadSavedDocumentIntoEditor(match[1], false);
+  }, [ready, job.file, loadSavedDocumentIntoEditor]);
 
   useEffect(() => {
     if (!ready || input.mode !== 'attachment') return;
@@ -183,7 +270,7 @@ export default function SmartNotesPage() {
       if (controller.signal.aborted) return;
       const next = tasks.flatMap(task => (Array.isArray(task?.files) ? task.files : [])
         .filter(file => isFileId(task.id) && isFileId(file?.id) && typeof file.originalName === 'string')
-        .map(file => ({ path: attachmentPath(task.id, file.id), label: `${task.title} · ${file.originalName}` })));
+        .map(file => ({ path: attachmentPath(task.id, file.id), label: task.title + ' · ' + file.originalName })));
       setAttachments(next);
       setAttachmentStatus(next.length ? '' : 'Add a source to a planner task first.');
     }).catch(() => {
@@ -202,37 +289,117 @@ export default function SmartNotesPage() {
     setAppearance(next); saveSetting(appearanceKey, next);
   }
 
+  function changeStudyFormat(fmt: StudyFormat) {
+    changeInput({ studyFormat: fmt });
+    updateBlockDoc({ ...blockDoc, studyFormat: fmt, updatedAt: Date.now() });
+  }
+
+  function handleApplyTemplatePresets(preset: TemplatePresetSettings) {
+    if (preset.style) changeInput({ style: preset.style });
+    const appPatch: Partial<Appearance> = {};
+    if (preset.palette && palettes.some(([id]) => id === preset.palette)) appPatch.palette = preset.palette as Appearance['palette'];
+    if (preset.surface !== undefined && papers.some(([id]) => id === preset.surface)) appPatch.surface = preset.surface as Appearance['surface'];
+    if (preset.design !== undefined && designs.some(([id]) => id === preset.design)) appPatch.design = preset.design as Appearance['design'];
+    if (preset.accent !== undefined) appPatch.accent = accentHex(preset.accent);
+    if (Object.keys(appPatch).length) changeAppearance(appPatch);
+    if (preset.guideLength && lengths.some(([id]) => id === preset.guideLength)) {
+      changeGuide({
+        length: preset.guideLength as Guide['length'],
+        ...(preset.guideDetail && details.some(([id]) => id === preset.guideDetail)
+          ? { detail: preset.guideDetail as Guide['detail'] }
+          : {}),
+      });
+    }
+  }
+
   function generate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (disabled) return;
     const source = input.mode === 'topic' ? { topic: input.topic.trim() } : input.mode === 'notes'
-      ? { notes: notes.trim() } : { filePath: attachments.some(item => item.path === input.attachment) ? input.attachment : '' };
+      ? { notes: (notes.trim() || serializeDocumentToPlainNotes(blockDoc)).trim() } : { filePath: attachments.some(item => item.path === input.attachment) ? input.attachment : '' };
     if (!Object.values(source)[0]) { toast('Choose material for your notes first.'); return; }
-    void startNotesJob({ ...noteInput(source, appearance, input.illustrations, guide, catalog.selected?.id ?? ''), scope });
+    void startNotesJob({
+      ...noteInput(source, appearance, input.illustrations, guide, catalog.selected?.id ?? '', input.studyFormat),
+      scope,
+    });
   }
 
   function exportText() {
-    const url = URL.createObjectURL(new Blob([notes], { type: 'text/plain;charset=utf-8' }));
+    const textPayload = notes.trim() || serializeDocumentToPlainNotes(blockDoc);
+    const url = URL.createObjectURL(new Blob([textPayload], { type: 'text/plain;charset=utf-8' }));
     if (exportRef.current) { exportRef.current.href = url; exportRef.current.click(); }
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function syncBlocksToPlainNotes() {
+    const serialized = serializeDocumentToPlainNotes(blockDoc);
+    setNotes(serialized);
+    saveSetting(notesKey, serialized);
+    toast('Copied structured blocks into My notes input.');
+  }
+
+  function importPlainNotesToBlocks() {
+    if (!notes.trim()) return;
+    const imported = parseMarkdownOrTextToDocument(notes, blockDoc.title || 'My Study Notes', input.studyFormat);
+    updateBlockDoc({ ...imported, id: blockDoc.id });
+    toast('Converted plain notes into structured blocks.');
+  }
+
+  const completedNoteId = job.file.match(/^\/storage\/smartnotes\/([a-f0-9-]{36})\.pdf$/i)?.[1] ?? '';
+
   const editor = (
-    <label className="sn-field sn-editor" key="notes-editor">Notes editor
-      <textarea id="notesEditor" value={notes} aria-label="Edit your notes" maxLength={50000} placeholder="Write or paste your notes…" disabled={input.mode === 'notes' && job.busy}
-        onChange={event => { setNotes(event.target.value); saveSetting(notesKey, event.target.value); }} />
-    </label>
+    <div style={{ display: 'grid', gap: '8px' }} key="notes-editor">
+      <div className={sn.rowBetween}>
+        <label htmlFor="notesEditor" style={{ color: '#dedee4', fontSize: '.83rem', fontWeight: 550 }}>
+          Raw source notes
+        </label>
+        <div className={sn.rowWrap}>
+          <button type="button" className={sn.pillBtn} onClick={syncBlocksToPlainNotes}>
+            Load from Block Studio
+          </button>
+          {notes.trim().length > 0 && (
+            <button type="button" className={sn.pillBtn} onClick={importPlainNotesToBlocks}>
+              Send to Block Studio
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="sn-field sn-editor">
+        <textarea id="notesEditor" value={notes} aria-label="Edit your notes" maxLength={50000} placeholder="Write or paste your notes (Markdown, $LaTeX$, tables, and lists supported)…" disabled={input.mode === 'notes' && job.busy}
+          onChange={event => { setNotes(event.target.value); saveSetting(notesKey, event.target.value); }} />
+      </div>
+    </div>
   );
 
   return (
     <div className="study-scroll">
-      <section className="study-page smartnotes-shell" aria-labelledby="smartnotesTitle">
+      <section className={'study-page smartnotes-shell ' + sn.shellWide} aria-labelledby="smartnotesTitle">
         <button type="button" className="study-back" onClick={() => navigate('learn')}><Icon name="left" size={16} /> Back to chat</button>
         <header className="study-head">
-          <div><span className="study-kicker">Study tools</span><h1 id="smartnotesTitle">SmartNotes</h1><p>Turn a topic, your notes, or a planner attachment into a study guide.</p></div>
+          <div>
+            <span className="study-kicker">Study tools</span>
+            <h1 id="smartnotesTitle">SmartNotes</h1>
+            <p>Turn a topic, your notes, or a planner attachment into an interactive study guide, formula sheet, cheat sheet, or Cornell notebook.</p>
+          </div>
           <button type="button" className="action secondary" onClick={exportText}><Icon name="download" size={17} /> Export text</button>
           <a ref={exportRef} download="pagelm-notes.txt" hidden />
         </header>
+
+        {/* Interactive Block-Based Notes Editor, Live TOC, Specialized Formats & Multi-Format Exports */}
+        <SmartNotesBlockEditor
+          doc={blockDoc}
+          onChangeDoc={updateBlockDoc}
+          appearance={appearance}
+          selectedStyleId={catalog.selected?.id ?? ''}
+          guide={guide}
+          onApplyPresetSettings={handleApplyTemplatePresets}
+          onImportPlainNotes={importPlainNotesToBlocks}
+          hasPlainNotes={notes.trim().length > 0}
+          scope={scope}
+          toast={toast}
+          onOpenFlashcards={() => navigate('flashcards')}
+        />
+
         <form className="sn-form" onSubmit={generate}>
           <section className="sn-panel" aria-labelledby="notesSourceHeading">
             <h2 id="notesSourceHeading">Source material</h2>
@@ -259,6 +426,25 @@ export default function SmartNotesPage() {
                 {attachmentStatus.startsWith('Could not') && <button type="button" className="action secondary" onClick={() => setAttachmentRetry(value => value + 1)}>Retry attachments</button>}
               </>
             )}
+
+            {/* One-click Specialized Study Format Mode for AI Generation */}
+            <fieldset className="sn-guide" disabled={disabled}>
+              <legend className="sn-field" style={{ marginBottom: '4px' }}>Study format</legend>
+              <div className={sn.segBar}>
+                {STUDY_FORMATS.map(fmt => (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    className={sn.segBtn + (input.studyFormat === fmt.id ? ' ' + sn.segBtnActive : '')}
+                    aria-pressed={input.studyFormat === fmt.id}
+                    onClick={() => changeStudyFormat(fmt.id as StudyFormat)}
+                  >
+                    {fmt.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
             <fieldset className="sn-guide" disabled={disabled}>
               <legend className="sr-only">Guide length and detail</legend>
               <div className="sn-guide-fields">
@@ -283,10 +469,26 @@ export default function SmartNotesPage() {
             <button className="action primary" type="submit" disabled={disabled}>{job.busy ? 'Generating…' : 'Generate PDF'}</button>
           </div>
           {job.error && <div className="notes-result is-error"><p role="alert">{job.error}</p></div>}
-          {job.status && <div className="notes-result"><p role="status">{job.status}</p>{job.file && <a className="action primary" href={job.file} download><Icon name="download" size={17} /> Download PDF</a>}</div>}
+          {job.status && (
+            <div className="notes-result">
+              <p role="status">{job.status}</p>
+              {job.file && (
+                <div className={sn.rowWrap}>
+                  <a className="action primary" href={job.file} download><Icon name="download" size={17} /> Download PDF</a>
+                  {completedNoteId && (
+                    <>
+                      <a className="action secondary" href={noteExportPath(completedNoteId, 'md')} download><Icon name="download" size={16} /> Markdown (.md)</a>
+                      <a className="action secondary" href={noteExportPath(completedNoteId, 'html')} download><Icon name="download" size={16} /> HTML (.html)</a>
+                      <a className="action secondary" href={noteExportPath(completedNoteId, 'docx')} download><Icon name="download" size={16} /> DOCX (.docx)</a>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </form>
         {input.mode !== 'notes' && <section className="sn-panel">{editor}</section>}
-        <SavedPdfs file={job.file} ready={ready} />
+        <SavedPdfs file={job.file} ready={ready} onOpenInEditor={id => void loadSavedDocumentIntoEditor(id, true)} />
       </section>
     </div>
   );

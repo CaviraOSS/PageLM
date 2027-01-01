@@ -96,6 +96,7 @@ export const notes_input = z.object({
   scope: generation_scope_schema.optional(),
   theme: z.enum(['auto', 'ocean', 'forest', 'sunset', 'violet', 'graphite']).optional(),
   illustrations: z.boolean().optional(),
+  studyFormat: z.enum(['standard', 'cheat-sheet', 'formula-glossary', 'cornell', 'handwritten']).optional(),
   appearance: z.object({
     surface: z.enum(notes_surfaces).optional(),
     design: z.enum(notes_designs).optional(),
