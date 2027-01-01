@@ -2,6 +2,9 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { normalize_document_text } from './chunks.ts';
+import { extract_csv, extract_epub, extract_pptx, extract_xlsx } from './formats.ts';
+import { extract_bibliography_file } from './bibliography.ts';
+import { augment_pdf_with_ocr, OcrUnavailableError, ocr_image_file, type OcrReport } from './ocr.ts';
 
 declare global { var __pagelm_extract_worker: string | undefined; }
 
@@ -11,7 +14,7 @@ export const MAX_PDF_PAGES = 2000;
 export const MAX_TEXT_WIRE_BYTES = 800000;
 export const MAX_DETAILED_WIRE_BYTES = 2 * 1048576;
 
-type file = { mime: string; data: Buffer };
+type file = { mime: string; data: Buffer; filename?: string };
 
 export type ExtractedSegment = {
   segment: number;
@@ -24,6 +27,8 @@ export type ExtractedDocument = {
   text: string;
   segments: ExtractedSegment[];
   pageCount: number | null;
+  meta?: Record<string, unknown>;
+  ocr?: OcrReport;
 };
 
 const concurrency_limit = () => {
@@ -130,9 +135,10 @@ const validate_detailed_payload = (raw: string, format: 'pdf' | 'docx'): Extract
   if (typeof obj.text !== 'string' || !Array.isArray(obj.segments) || obj.segments.length === 0) {
     throw new Error('document extraction failed');
   }
-  if (obj.text.includes('\0') || !obj.text.trim() || obj.text.length > MAX_EXTRACTED_CHARS) {
+  if (obj.text.includes('\0') || obj.text.length > MAX_EXTRACTED_CHARS) {
     throw new Error('invalid document');
   }
+  if (format !== 'pdf' && !obj.text.trim()) throw new Error('invalid document');
   const pageCount = obj.pageCount === null ? null : Number(obj.pageCount);
   if (format === 'pdf') {
     if (pageCount === null || !Number.isInteger(pageCount) || pageCount < 1 || pageCount > MAX_PDF_PAGES || obj.segments.length !== pageCount) {
@@ -182,12 +188,19 @@ export const extractTextFallback = (raw: string): ExtractedDocument => {
   };
 };
 
+const decode_text_file = (data: Buffer): string => {
+  const decoded = new TextDecoder('utf-8', { fatal: true }).decode(data);
+  if (decoded.includes('\0')) throw new Error('invalid document');
+  return decoded;
+};
+
+const IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif', 'image/tiff']);
+
 export const extractDetailed = async (file: file, signal?: AbortSignal): Promise<ExtractedDocument> => {
   if (signal?.aborted) throw new Error('extraction aborted');
   if (file.data.length > MAX_DOCUMENT_BYTES) throw new Error('document too large');
   if (['text/plain', 'text/markdown'].includes(file.mime)) {
-    const decoded = new TextDecoder('utf-8', { fatal: true }).decode(file.data);
-    if (decoded.includes('\0')) throw new Error('invalid document');
+    const decoded = decode_text_file(file.data);
     const text = normalize_document_text(decoded);
     if (!text.trim() || text.length > MAX_EXTRACTED_CHARS) throw new Error('invalid document');
     return {
@@ -196,10 +209,59 @@ export const extractDetailed = async (file: file, signal?: AbortSignal): Promise
       pageCount: null,
     };
   }
+  if (file.mime === 'text/csv') return extract_csv(file.data, file.filename ?? '');
+  if (file.mime === 'application/x-bibtex' || file.mime === 'text/x-bibtex' || file.mime === 'application/x-research-info-systems') {
+    const decoded = decode_text_file(file.data);
+    if (decoded.length > MAX_EXTRACTED_CHARS * 4) throw new Error('document too large');
+    return extract_bibliography_file(decoded, file.filename ?? (file.mime === 'application/x-research-info-systems' ? 'library.ris' : 'library.bib'));
+  }
+  if (IMAGE_MIMES.has(file.mime)) {
+    const result = await ocr_image_file(file.data, file.mime, signal);
+    const text = normalize_document_text(result.text);
+    if (!text.trim()) throw new Error('invalid document');
+    if (text.length > MAX_EXTRACTED_CHARS) throw new Error('document too large');
+    return {
+      text,
+      segments: [{ segment: 1, page: null, label: 'OCR text', text }],
+      pageCount: null,
+      meta: { sourceType: 'image', ocrEngine: result.engine },
+      ocr: {
+        status: 'applied',
+        engine: result.engine,
+        lowTextPages: [],
+        ocrPages: [1],
+        detail: `Image text extracted with ${result.engine} OCR.`,
+        capabilities: result.capabilities,
+      },
+    };
+  }
+  if (file.mime === 'application/epub+zip') {
+    if (file.data.subarray(0, 4).toString('hex') !== '504b0304') throw new Error('invalid document');
+    return extract_epub(file.data);
+  }
+  if (file.mime === 'application/vnd.openxmlformats-officedocument.presentationml.presentation') {
+    if (file.data.subarray(0, 4).toString('hex') !== '504b0304') throw new Error('invalid document');
+    return extract_pptx(file.data);
+  }
+  if (file.mime === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
+    if (file.data.subarray(0, 4).toString('hex') !== '504b0304') throw new Error('invalid document');
+    return extract_xlsx(file.data);
+  }
   const format = detect_binary_format(file);
   if (!format) throw new Error('unsupported document');
   const raw = await spawn_worker(format, 'detailed', file.data, signal);
-  return validate_detailed_payload(raw, format);
+  const extracted = validate_detailed_payload(raw, format);
+  if (format === 'pdf') {
+    const augmented = await augment_pdf_with_ocr(extracted, file.data, { signal });
+    if (!augmented.document.text.trim()) {
+      if (augmented.report.status === 'unavailable' || augmented.report.status === 'failed' || augmented.report.status === 'partial') {
+        throw new Error(`Scanned PDF has no extractable text. ${augmented.report.detail}`);
+      }
+      throw new Error('invalid document');
+    }
+    return { ...augmented.document, meta: { sourceType: 'pdf', ...(augmented.document.meta ?? {}) }, ocr: augmented.report };
+  }
+  return { ...extracted, meta: { sourceType: 'docx', ...(extracted.meta ?? {}) } };
 };
 
 export const extract = async (file: file, signal?: AbortSignal): Promise<string> => {

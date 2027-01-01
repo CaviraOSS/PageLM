@@ -375,6 +375,81 @@ const MIGRATIONS: readonly MigrationDef[] = [
   },
 ];
 
+export const ensure_source_expansion_tables = (db: DatabaseSync): void => {
+  const existing = Number(
+    db.prepare(
+      "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('source_intel','source_annotations','source_versions','source_tags','source_integrations')"
+    ).get()?.n ?? 0
+  );
+  if (existing === 5) return;
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS source_intel (
+      owner TEXT NOT NULL,
+      source_id TEXT NOT NULL,
+      content_sha256 TEXT,
+      simhash TEXT,
+      signature_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(signature_json)),
+      ocr_status TEXT NOT NULL DEFAULT 'not_needed',
+      ocr_detail TEXT,
+      meta_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(meta_json)),
+      credibility_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(credibility_json)),
+      updated INTEGER NOT NULL,
+      PRIMARY KEY(owner, source_id),
+      FOREIGN KEY(owner, source_id) REFERENCES library_sources(owner,id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS source_intel_sha ON source_intel(owner, content_sha256);
+    CREATE TABLE IF NOT EXISTS source_annotations (
+      id TEXT PRIMARY KEY NOT NULL,
+      owner TEXT NOT NULL,
+      source_id TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK(kind IN ('highlight','note')),
+      color TEXT NOT NULL CHECK(color IN ('yellow','green','blue','pink','purple')),
+      page INTEGER CHECK(page IS NULL OR page>=1),
+      segment INTEGER CHECK(segment IS NULL OR segment>=1),
+      start_char INTEGER CHECK(start_char IS NULL OR start_char>=0),
+      end_char INTEGER CHECK(end_char IS NULL OR end_char>start_char),
+      quote TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      created INTEGER NOT NULL,
+      updated INTEGER NOT NULL,
+      FOREIGN KEY(owner, source_id) REFERENCES library_sources(owner,id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS source_annotations_by_source ON source_annotations(owner, source_id, created, id);
+    CREATE TABLE IF NOT EXISTS source_versions (
+      id TEXT PRIMARY KEY NOT NULL,
+      owner TEXT NOT NULL,
+      source_id TEXT NOT NULL,
+      revision INTEGER NOT NULL CHECK(revision>=1),
+      filename TEXT NOT NULL,
+      mime TEXT,
+      bytes INTEGER NOT NULL DEFAULT 0 CHECK(bytes>=0),
+      page_count INTEGER CHECK(page_count IS NULL OR page_count>=1),
+      segments_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(segments_json)),
+      diff_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(diff_json)),
+      created INTEGER NOT NULL,
+      UNIQUE(owner, source_id, revision),
+      FOREIGN KEY(owner, source_id) REFERENCES library_sources(owner,id) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS source_tags (
+      owner TEXT NOT NULL,
+      source_id TEXT NOT NULL,
+      tag TEXT NOT NULL CHECK(length(tag)>=1 AND length(tag)<=40),
+      kind TEXT NOT NULL CHECK(kind IN ('auto','user')),
+      created INTEGER NOT NULL,
+      PRIMARY KEY(owner, source_id, tag, kind),
+      FOREIGN KEY(owner, source_id) REFERENCES library_sources(owner,id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS source_tags_by_owner ON source_tags(owner, tag, source_id);
+    CREATE TABLE IF NOT EXISTS source_integrations (
+      owner TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK(kind IN ('zotero')),
+      config_json TEXT NOT NULL CHECK(json_valid(config_json)),
+      updated INTEGER NOT NULL,
+      PRIMARY KEY(owner, kind)
+    );
+  `);
+};
+
 export const validate_workspace_schema = (db: DatabaseSync): void => {
   validate_columns(db, EXPECTED_WORKSPACE_TABLES);
 };
@@ -396,6 +471,7 @@ export const ensure_workspace_schema = (
   const initialVersions = read_applied_versions(db);
   const allApplied = MIGRATIONS.every(m => initialVersions.includes(m.version));
   if (allApplied) {
+    ensure_source_expansion_tables(db);
     validate_workspace_schema(db);
     return {
       version: WORKSPACE_SCHEMA_VERSION,
@@ -442,6 +518,7 @@ export const ensure_workspace_schema = (
     }
   }
 
+  ensure_source_expansion_tables(db);
   validate_workspace_schema(db);
   return {
     version: WORKSPACE_SCHEMA_VERSION,

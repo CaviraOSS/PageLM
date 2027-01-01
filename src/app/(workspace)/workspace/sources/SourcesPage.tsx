@@ -5,6 +5,7 @@ import { Icon } from '../../_components/Icon';
 import { useTasks } from '../planner/useTasks';
 import SourceReader, { SourceFileIcon, SourceMeta, SourceTaskLine } from './SourceReader';
 import UploadQueue, { type UploadPicker } from './UploadQueue';
+import LibraryWorkspace from './LibraryWorkspace';
 import { confirmSourceRemoval, sourceActions, sourceBytes, sourceDate, sourceGroup, sourcePath, sourceQuota, sourceRemoval, sourceSnippet, sourcesByTask, sourceTopic, sourceTypes, taskSources, taskStatuses, visibleSources, type Source, type SourceAction, type SourceFilter, type SourcePreview, type SourceSort, type SourceStudy } from './source-data';
 
 export type SourcesPageProps = {
@@ -16,6 +17,16 @@ export type SourcesPageProps = {
 };
 
 const view = { type: 'all' as SourceFilter, taskId: 'all', query: '', sort: 'newest' as SourceSort, grouped: false, attachTo: '' };
+
+type ClipPayload = { title: string; url: string; text: string };
+
+const MODE_CSS = `
+.sources-mode-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.sources-mode-switch { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid #232329; border-radius: 10px; background: #08080b; max-width: 100%; }
+.sources-mode-switch button { border: 1px solid transparent; border-radius: 7px; background: transparent; color: #b8b8c3; padding: 7px 12px; font-size: 13px; }
+.sources-mode-switch button[aria-selected="true"] { background: #171d2c; border-color: #3b4662; color: #c1d0ff; }
+.sources-mode-hint { color: #9a9aa5; font-size: 12px; }
+`;
 
 export function SourceCard({ source, preview, selected, busy, onOpen, onSelect, onStudy, onDelete }: {
   source: Source;
@@ -57,6 +68,8 @@ export function SourceCard({ source, preview, selected, busy, onOpen, onSelect, 
 
 export default function SourcesPage({ ready, layout, toast, onStudy, query }: SourcesPageProps) {
   const { tasks, quota, loading, error, busy, mutate, reload } = useTasks(ready);
+  const [mode, setMode] = useState<'tasks' | 'library'>('tasks');
+  const [clip, setClip] = useState<ClipPayload | null>(null);
   const [filters, setFilters] = useState(() => ({ ...view }));
   const [selection, setSelection] = useState(() => new Set<string>());
   const [previews, setPreviews] = useState<Record<string, SourcePreview>>({});
@@ -72,6 +85,36 @@ export default function SourcesPage({ ready, layout, toast, onStudy, query }: So
     view.query = value;
     setFilters(current => ({ ...current, query: value }));
   }, [query]);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const rawClip = params.get('clip');
+    if (rawClip) {
+      try {
+        const parsed = JSON.parse(rawClip) as Partial<ClipPayload>;
+        if (parsed && typeof parsed.text === 'string' && parsed.text.trim()) {
+          setClip({
+            title: typeof parsed.title === 'string' && parsed.title ? parsed.title.slice(0, 200) : 'Web clip',
+            url: typeof parsed.url === 'string' ? parsed.url.slice(0, 2048) : '',
+            text: parsed.text.slice(0, 20000),
+          });
+          setMode('library');
+          return;
+        }
+      } catch { /* ignore malformed clip payload */ }
+    }
+  }, []);
+  const consumeClip = useCallback(() => {
+    setClip(null);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('clip');
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    } catch { /* ignore */ }
+  }, []);
+  const openAddFiles = () => {
+    if (mode === 'library') document.getElementById('libraryFileInput')?.click();
+    else picker.current?.choose();
+  };
   const sources = useMemo(() => taskSources(tasks), [tasks]);
   const uploadTask = tasks.find(task => task.id === filters.attachTo);
   const filterTask = tasks.find(task => task.id === filters.taskId);
@@ -136,11 +179,20 @@ export default function SourcesPage({ ready, layout, toast, onStudy, query }: So
   return (
     <div className="page-scroll" data-react-sources="">
       <div className="page">
+        <style>{MODE_CSS}</style>
         <header className="page-head">
           <div><h1>{layout === 'workspace' ? 'Sources' : 'Library'}</h1>
-            <p>{total ? `${total} study material${total === 1 ? '' : 's'} ready for active recall` : '0 study materials'}</p></div>
-          <button className="action primary" type="button" disabled={busy} onClick={() => picker.current?.choose()}><Icon name="plus" size={18} /> Add files</button>
+            <p>{mode === 'library' ? 'Import, annotate, compare and search your owner-scoped source library' : total ? `${total} study material${total === 1 ? '' : 's'} ready for active recall` : '0 study materials'}</p></div>
+          <button className="action primary" type="button" disabled={busy || (mode === 'library' && loading)} onClick={openAddFiles}><Icon name="plus" size={18} /> Add files</button>
         </header>
+        <div className="sources-mode-row">
+          <div className="sources-mode-switch" role="tablist" aria-label="Sources workspace view">
+            <button type="button" role="tab" aria-selected={mode === 'tasks'} onClick={() => setMode('tasks')}>Task shelf</button>
+            <button type="button" role="tab" aria-selected={mode === 'library'} onClick={() => setMode('library')}>Library workspace</button>
+          </div>
+          <span className="sources-mode-hint">{mode === 'library' ? 'Owner-scoped library: importers, duplicates, tags, credibility heuristics, comparison and cross-notebook search.' : 'Task-linked study materials from your planner.'}</span>
+        </div>
+        {mode === 'library' ? <LibraryWorkspace toast={toast} clip={clip} onClipConsumed={consumeClip} /> : (
         <div className="sources-shell">
           <div className="sources-stats" aria-label="Source summary">
             <div className="source-stat"><span>Materials</span><strong>{total}</strong><small>{pdfs} PDF{pdfs === 1 ? '' : 's'} · {total - pdfs} other</small></div>
@@ -226,6 +278,7 @@ export default function SourcesPage({ ready, layout, toast, onStudy, query }: So
           </div>
           <p className="source-footnote">Attach files to a planner task to use them in chat, quizzes, flashcards and SmartNotes.</p>
         </div>
+        )}
       </div>
       {reader && <SourceReader key={reader.path} source={sources.find(source => sourcePath(source) === reader.path)} trigger={reader.trigger}
         fallback={focusSearch} preview={previews[reader.path]} cachePreview={cachePreview} busy={busy || creating}

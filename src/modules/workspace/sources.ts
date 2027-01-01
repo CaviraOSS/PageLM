@@ -4,6 +4,18 @@ import { z } from 'zod';
 import { assert_sqlite_identifier } from '../db/sqlite.ts';
 import { ensure_planner_schema } from '../planner/index.ts';
 import { extractDetailed } from '../documents/extract.ts';
+import { OcrUnavailableError, type OcrReport } from '../documents/ocr.ts';
+import {
+  compute_source_intel,
+  detect_duplicates_in_tx,
+  write_source_intel_in_tx,
+  type SourceDuplicateWarning,
+} from './source-intel.ts';
+import {
+  clear_source_expansion_rows_in_tx,
+  compute_version_diff,
+  write_version_snapshot_in_tx,
+} from './source-store.ts';
 import {
   assert_owner,
   assert_owner_source_quota_in_tx,
@@ -59,6 +71,7 @@ export type SourceListQuery = {
   origin?: SourceOrigin;
   q?: string;
   notebookId?: UUID;
+  tag?: string;
 };
 
 export type SourceListPage = { items: SourceRecord[]; nextCursor: string | null };
@@ -68,8 +81,14 @@ const RECORD_COLUMNS_S = `s.id AS id, s.filename AS filename, s.mime AS mime, s.
   CASE WHEN s.original IS NOT NULL THEN 1 ELSE 0 END AS has_original`;
 
 export type SourceSegmentText = { segment: number; page: number | null; label: string | null; text: string };
-export type ExtractedSource = { text: string; segments: SourceSegmentText[]; pageCount: number | null };
-export type SourceExtractor = (file: { mime: string; data: Buffer }, signal?: AbortSignal) => Promise<ExtractedSource>;
+export type ExtractedSource = {
+  text: string;
+  segments: SourceSegmentText[];
+  pageCount: number | null;
+  meta?: Record<string, unknown>;
+  ocr?: OcrReport;
+};
+export type SourceExtractor = (file: { mime: string; data: Buffer; filename?: string }, signal?: AbortSignal) => Promise<ExtractedSource>;
 
 export type IngestOptions = {
   extractor?: SourceExtractor;
@@ -117,7 +136,7 @@ export const sanitize_mime = (raw: unknown): string | null => {
 
 // Default extractor: page-aware pipeline so PDFs get real 1-based physical page segments and chunks automatically.
 export const default_source_extractor: SourceExtractor = async (file, signal) => {
-  const result = await extractDetailed({ mime: file.mime, data: file.data }, signal);
+  const result = await extractDetailed({ mime: file.mime, data: file.data, ...(file.filename ? { filename: file.filename } : {}) }, signal);
   return {
     text: result.text,
     pageCount: result.pageCount,
@@ -127,12 +146,16 @@ export const default_source_extractor: SourceExtractor = async (file, signal) =>
       label: seg.label ?? null,
       text: seg.text,
     })),
+    ...(result.meta ? { meta: result.meta } : {}),
+    ...(result.ocr ? { ocr: result.ocr } : {}),
   };
 };
 
 export const extraction_failure = (err: unknown): WorkspaceError => {
   const message = err instanceof Error ? err.message : '';
-  if (message === 'document too large') return new WorkspaceError('payload_too_large', 'document too large');
+  if (err instanceof OcrUnavailableError || message.startsWith('OCR is not available')) return new WorkspaceError('bad_request', message, 422);
+  if (message.startsWith('Scanned PDF has no extractable text')) return new WorkspaceError('bad_request', message, 422);
+  if (message === 'document too large' || message === 'document expands too far' || message === 'too many document entries') return new WorkspaceError('payload_too_large', 'document too large');
   if (message === 'unsupported document') return new WorkspaceError('bad_request', 'unsupported document', 415);
   if (message === 'extraction aborted') return new WorkspaceError('bad_request', 'extraction aborted');
   if (message === 'invalid document') return new WorkspaceError('bad_request', 'source has no readable text', 422);
@@ -428,6 +451,12 @@ export const list_sources = (owner: string, query: SourceListQuery = {}): Source
     if (query.state) { filters.push('s.state = ?'); params.push(query.state); }
     if (query.origin) { filters.push('s.origin = ?'); params.push(query.origin); }
     if (q) { filters.push("instr(lower(s.filename), lower(?)) > 0"); params.push(q); }
+    if (query.tag) {
+      const tag = query.tag.trim().toLowerCase().slice(0, 40);
+      if (!tag) throw new WorkspaceError('bad_request', 'invalid tag filter');
+      filters.push('EXISTS (SELECT 1 FROM source_tags st WHERE st.owner = s.owner AND st.source_id = s.id AND st.tag = ?)');
+      params.push(tag);
+    }
     if (query.notebookId) {
       require_owned_notebook(db, safeOwner, query.notebookId);
       filters.push('EXISTS (SELECT 1 FROM notebook_sources ns WHERE ns.owner = s.owner AND ns.source_id = s.id AND ns.notebook_id = ?)');
@@ -452,7 +481,14 @@ export const list_sources = (owner: string, query: SourceListQuery = {}): Source
 
 const EXTENSION_MIME: Record<string, string> = {
   txt: 'text/plain', md: 'text/markdown', markdown: 'text/markdown', pdf: 'application/pdf',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', csv: 'text/plain',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  csv: 'text/csv',
+  epub: 'application/epub+zip',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  bib: 'application/x-bibtex',
+  ris: 'application/x-research-info-systems',
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', tif: 'image/tiff', tiff: 'image/tiff',
 };
 const extension_mime = (filename: string): string | null => {
   const ext = filename.toLowerCase().split('.').pop() || '';
@@ -465,48 +501,218 @@ export const assert_upload_input = (input: UploadSourceInput): UploadSourceInput
   if (!Buffer.isBuffer(input.data) || !input.data.length) throw new WorkspaceError('bad_request', 'file is empty');
   if (input.data.length > SOURCE_FILE_MAX_BYTES) throw new WorkspaceError('payload_too_large', 'document too large');
   const declared = sanitize_mime(input.mime);
-  // Browsers often send application/octet-stream for plain text; the extension decides only in that case.
-  const mime = !declared || declared === 'application/octet-stream' ? extension_mime(filename) || declared || 'application/octet-stream' : declared;
+  const ext = filename.toLowerCase().split('.').pop() || '';
+  const byExtension = extension_mime(filename);
+  // Browsers often send generic MIME types for plain text or zipped formats; the extension decides for those encodings.
+  const generic = !declared || declared === 'application/octet-stream' || declared === 'text/plain' || declared === 'application/zip' || declared === 'application/x-zip-compressed';
+  const specialized = ['epub', 'pptx', 'xlsx', 'csv', 'bib', 'ris', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'tif', 'tiff'].includes(ext);
+  const mime = generic && byExtension ? (specialized || !declared ? byExtension : declared) : declared || byExtension || 'application/octet-stream';
   return { filename, mime, data: input.data };
+};
+
+export type CreatedSourceDetail = SourceDetail & { ingestWarnings?: SourceDuplicateWarning[] };
+
+export type ExtractedSourceInput = {
+  filename: string;
+  mime: string;
+  extracted: ExtractedSource;
+  original?: Buffer | null;
+  meta?: Record<string, unknown>;
+  ocr?: OcrReport;
+  notebookId?: UUID;
+  instructions?: string;
+  now?: number;
+  subject?: string | null;
+  sourceTypeHint?: string;
+};
+
+// Shared persistence for uploads and URL/Zotero/transcript imports: text, chunks, intel, tags, warnings and initial version snapshot.
+export const create_extracted_source = (
+  owner: string,
+  input: ExtractedSourceInput
+): CreatedSourceDetail => {
+  const safeOwner = assert_owner(owner);
+  const filename = sanitize_filename(input.filename || '') || 'source';
+  const mime = sanitize_mime(input.mime) ?? 'application/octet-stream';
+  const extracted = normalize_extracted(input.extracted);
+  const instructions = (input.instructions ?? '').trim();
+  if (instructions.length > WORKSPACE_LIMITS.INSTRUCTIONS_MAX || has_injected_html(instructions)) {
+    throw new WorkspaceError('bad_request', 'invalid source instructions');
+  }
+  const original = input.original && input.original.length ? input.original : null;
+  const now = input.now ?? Date.now();
+  const meta = {
+    ...(input.meta ?? {}),
+    ...(input.extracted.meta ?? {}),
+    ...(input.ocr ? { lowTextPages: input.ocr.lowTextPages, ocrPages: input.ocr.ocrPages, ocrEngine: input.ocr.engine } : {}),
+  };
+  const intel = compute_source_intel({
+    text: extracted.text,
+    meta,
+    filename,
+    mime,
+    original,
+    ocrStatus: input.ocr?.status ?? 'not_needed',
+    ocrDetail: input.ocr?.detail ?? null,
+    subject: input.subject ?? null,
+    sourceTypeHint: input.sourceTypeHint,
+  });
+  return with_workspace_db(db => with_workspace_tx(db, tx => {
+    assert_owner_source_quota_in_tx(tx, safeOwner, (original?.length ?? 0) + text_bytes_of(extracted));
+    const warnings = detect_duplicates_in_tx(tx, safeOwner, {
+      contentSha256: intel.contentSha256,
+      simhash: intel.simhash,
+      signature: intel.signature,
+    });
+    const id = randomUUID();
+    tx.prepare(
+      `INSERT INTO library_sources (id, owner, filename, mime, origin, origin_id, origin_parent, state, original, bytes, page_count, revision, created, updated)
+       VALUES (?, ?, ?, ?, 'upload', NULL, NULL, 'ready', ?, ?, ?, 1, ?, ?)`
+    ).run(id, safeOwner, filename, mime, original, original?.length ?? 0, extracted.pageCount, now, now);
+    write_source_text_in_tx(tx, safeOwner, id, extracted);
+    write_source_intel_in_tx(tx, safeOwner, id, intel, now);
+    write_version_snapshot_in_tx(
+      tx, safeOwner, id,
+      { revision: 1, filename, mime, bytes: original?.length ?? 0, pageCount: extracted.pageCount },
+      { text: extracted.text, segments: extracted.segments, pageCount: extracted.pageCount },
+      compute_version_diff(null, 1, null, extracted),
+      now
+    );
+    if (input.notebookId) {
+      require_owned_notebook(tx, safeOwner, input.notebookId, { requireActive: true });
+      tx.prepare(
+        `INSERT INTO notebook_sources (owner, notebook_id, source_id, instructions, instructions_rev, added, updated)
+         VALUES (?, ?, ?, ?, 1, ?, ?) ON CONFLICT(owner, notebook_id, source_id) DO NOTHING`
+      ).run(safeOwner, input.notebookId, id, instructions, now, now);
+    }
+    const detail = source_detail_in_tx(tx, safeOwner, id);
+    if (!detail) throw new Error('failed to read imported source');
+    return { ...detail, ingestWarnings: warnings };
+  }));
 };
 
 export const create_upload_source = async (
   owner: string,
   rawInput: UploadSourceInput,
   options: IngestOptions & { notebookId?: UUID; instructions?: string } = {}
-): Promise<SourceDetail> => {
+): Promise<CreatedSourceDetail> => {
   const safeOwner = assert_owner(owner);
   const input = assert_upload_input(rawInput);
   const instructions = (options.instructions ?? '').trim();
   if (instructions.length > WORKSPACE_LIMITS.INSTRUCTIONS_MAX || has_injected_html(instructions)) {
     throw new WorkspaceError('bad_request', 'invalid source instructions');
   }
-  const extracted = normalize_extracted(
-    await run_extractor(options.extractor ?? default_source_extractor, { mime: input.mime, data: input.data }, options.signal)
-  );
+  const rawExtracted = await run_extractor(options.extractor ?? default_source_extractor, { mime: input.mime, data: input.data, filename: input.filename }, options.signal);
+  const extracted = normalize_extracted(rawExtracted);
+  return create_extracted_source(safeOwner, {
+    filename: input.filename,
+    mime: input.mime,
+    extracted,
+    original: input.data,
+    meta: rawExtracted.meta,
+    ocr: rawExtracted.ocr,
+    notebookId: options.notebookId,
+    instructions,
+    now: options.now,
+  });
+};
+
+export const update_source_version = async (
+  owner: string,
+  sourceId: UUID,
+  rawInput: UploadSourceInput,
+  options: IngestOptions = {}
+): Promise<CreatedSourceDetail> => {
+  const safeOwner = assert_owner(owner);
+  if (!is_uuid(sourceId)) throw new WorkspaceError('not_found', 'source not found');
+  const input = assert_upload_input(rawInput);
+  const existing = get_source_record(safeOwner, sourceId);
+  if (!existing) throw new WorkspaceError('not_found', 'source not found');
+  if (existing.state !== 'ready') throw new WorkspaceError('conflict', 'only ready sources can be updated');
+  const oldSegments = with_workspace_db(tx => tx.prepare(
+    'SELECT segment, page, label, text FROM source_segments WHERE owner = ? AND source_id = ? ORDER BY segment ASC'
+  ).all(safeOwner, sourceId).map(row => ({
+    segment: Number(row.segment),
+    page: row.page === null || row.page === undefined ? null : Number(row.page),
+    label: row.label === null || row.label === undefined ? null : String(row.label),
+    text: String(row.text),
+  })));
+  const oldExtracted: ExtractedSource = {
+    text: oldSegments.map(seg => seg.text).join('\n\n'),
+    segments: oldSegments,
+    pageCount: existing.pageCount,
+  };
+  const rawExtracted = await run_extractor(options.extractor ?? default_source_extractor, { mime: input.mime, data: input.data, filename: input.filename }, options.signal);
+  const extracted = normalize_extracted(rawExtracted);
   const now = options.now ?? Date.now();
   return with_workspace_db(db => with_workspace_tx(db, tx => {
-    assert_owner_source_quota_in_tx(tx, safeOwner, input.data.length + text_bytes_of(extracted));
-    const id = randomUUID();
-    tx.prepare(
-      `INSERT INTO library_sources (id, owner, filename, mime, origin, origin_id, origin_parent, state, original, bytes, page_count, revision, created, updated)
-       VALUES (?, ?, ?, ?, 'upload', NULL, NULL, 'ready', ?, ?, ?, 1, ?, ?)`
-    ).run(id, safeOwner, input.filename, input.mime, input.data, input.data.length, extracted.pageCount, now, now);
-    write_source_text_in_tx(tx, safeOwner, id, extracted);
-    if (options.notebookId) {
-      require_owned_notebook(tx, safeOwner, options.notebookId, { requireActive: true });
-      tx.prepare(
-        `INSERT INTO notebook_sources (owner, notebook_id, source_id, instructions, instructions_rev, added, updated)
-         VALUES (?, ?, ?, ?, 1, ?, ?) ON CONFLICT(owner, notebook_id, source_id) DO NOTHING`
-      ).run(safeOwner, options.notebookId, id, instructions, now, now);
+    const record = get_source_record_in_tx(tx, safeOwner, sourceId);
+    if (!record) throw new WorkspaceError('not_found', 'source not found');
+    if (record.state !== 'ready') throw new WorkspaceError('conflict', 'only ready sources can be updated');
+    const oldTextBytes = text_bytes_of(oldExtracted);
+    const nextBytes = (input.data?.length ?? 0) + text_bytes_of(extracted);
+    const delta = nextBytes - (record.bytes + oldTextBytes);
+    if (delta > 0) assert_owner_source_quota_in_tx(tx, safeOwner, delta);
+
+    const oldMetaRow = tx.prepare('SELECT meta_json, ocr_status, ocr_detail FROM source_intel WHERE owner = ? AND source_id = ?').get(safeOwner, sourceId);
+    let oldMeta: Record<string, unknown> = {};
+    if (oldMetaRow) {
+      try { oldMeta = JSON.parse(String(oldMetaRow.meta_json)) as Record<string, unknown>; } catch { oldMeta = {}; }
     }
-    const detail = source_detail_in_tx(tx, safeOwner, id);
-    if (!detail) throw new Error('failed to read uploaded source');
-    return detail;
+    // Ensure the prior revision always has an inspectable snapshot.
+    const oldVersionExists = tx.prepare('SELECT 1 FROM source_versions WHERE owner = ? AND source_id = ? AND revision = ?').get(safeOwner, sourceId, record.revision);
+    if (!oldVersionExists) {
+      write_version_snapshot_in_tx(
+        tx, safeOwner, sourceId,
+        { revision: record.revision, filename: record.filename, mime: record.mime, bytes: record.bytes, pageCount: record.pageCount },
+        oldExtracted,
+        compute_version_diff(null, record.revision, null, oldExtracted),
+        record.createdAt
+      );
+    }
+    const nextRevision = record.revision + 1;
+    const diff = compute_version_diff(record.revision, nextRevision, oldExtracted, extracted);
+    const freshMeta = rawExtracted.meta ?? {};
+    const sameSourceType = !freshMeta.sourceType || !oldMeta.sourceType || freshMeta.sourceType === oldMeta.sourceType;
+    const meta = {
+      ...(sameSourceType ? oldMeta : {}),
+      ...freshMeta,
+      ...(rawExtracted.ocr ? { lowTextPages: rawExtracted.ocr.lowTextPages, ocrPages: rawExtracted.ocr.ocrPages, ocrEngine: rawExtracted.ocr.engine } : {}),
+    };
+    const intel = compute_source_intel({
+      text: extracted.text,
+      meta,
+      filename: input.filename,
+      mime: input.mime,
+      original: input.data,
+      ocrStatus: rawExtracted.ocr?.status ?? 'not_needed',
+      ocrDetail: rawExtracted.ocr?.detail ?? null,
+    });
+    const warnings = detect_duplicates_in_tx(tx, safeOwner, {
+      contentSha256: intel.contentSha256,
+      simhash: intel.simhash,
+      signature: intel.signature,
+    }, sourceId);
+    tx.prepare(
+      `UPDATE library_sources SET filename = ?, mime = ?, original = ?, bytes = ?, page_count = ?, revision = ?, updated = ?
+       WHERE owner = ? AND id = ?`
+    ).run(input.filename, input.mime, input.data, input.data.length, extracted.pageCount, nextRevision, now, safeOwner, sourceId);
+    write_source_text_in_tx(tx, safeOwner, sourceId, extracted);
+    write_source_intel_in_tx(tx, safeOwner, sourceId, intel, now);
+    write_version_snapshot_in_tx(
+      tx, safeOwner, sourceId,
+      { revision: nextRevision, filename: input.filename, mime: input.mime, bytes: input.data.length, pageCount: extracted.pageCount },
+      extracted,
+      diff,
+      now
+    );
+    const detail = source_detail_in_tx(tx, safeOwner, sourceId);
+    if (!detail) throw new Error('failed to read updated source');
+    return { ...detail, ingestWarnings: warnings };
   }));
 };
 
-const run_extractor = async (extractor: SourceExtractor, file: { mime: string; data: Buffer }, signal?: AbortSignal): Promise<ExtractedSource> => {
+const run_extractor = async (extractor: SourceExtractor, file: { mime: string; data: Buffer; filename?: string }, signal?: AbortSignal): Promise<ExtractedSource> => {
   try {
     return await extractor(file, signal);
   } catch (err) {
@@ -565,7 +771,14 @@ const claim_task_file = (owner: string, input: TaskFileInput, now: number): Task
     return { sourceId, data, mime, filename, ready: false };
   });
 
-const commit_task_file = (owner: string, claim: TaskFileClaim, extracted: ExtractedSource, input: TaskFileInput, now: number): SourceDetail =>
+const commit_task_file = (
+  owner: string,
+  claim: TaskFileClaim,
+  extracted: ExtractedSource,
+  input: TaskFileInput,
+  now: number,
+  extras: { meta?: Record<string, unknown>; ocr?: OcrReport } = {}
+): SourceDetail =>
   library_tx((db, PLANNER_SCHEMA) => {
     const safeOwner = assert_owner(owner);
     const record = get_source_record_in_tx(db, safeOwner, claim.sourceId, { includeDeleted: true });
@@ -589,6 +802,30 @@ const commit_task_file = (owner: string, claim: TaskFileClaim, extracted: Extrac
        WHERE owner = ? AND id = ? AND state = 'pending'`
     ).run(claim.data, claim.data.length, extracted.pageCount, now, safeOwner, claim.sourceId);
     write_source_text_in_tx(db, safeOwner, claim.sourceId, extracted);
+    const meta = {
+      ...(extras.meta ?? {}),
+      ...(extras.ocr ? { lowTextPages: extras.ocr.lowTextPages, ocrPages: extras.ocr.ocrPages, ocrEngine: extras.ocr.engine } : {}),
+    };
+    const intel = compute_source_intel({
+      text: extracted.text,
+      meta,
+      filename: claim.filename,
+      mime: claim.mime,
+      original: claim.data,
+      ocrStatus: extras.ocr?.status ?? 'not_needed',
+      ocrDetail: extras.ocr?.detail ?? null,
+    });
+    write_source_intel_in_tx(db, safeOwner, claim.sourceId, intel, now);
+    const hasVersion = db.prepare('SELECT 1 FROM source_versions WHERE owner = ? AND source_id = ? AND revision = ?').get(safeOwner, claim.sourceId, record.revision);
+    if (!hasVersion) {
+      write_version_snapshot_in_tx(
+        db, safeOwner, claim.sourceId,
+        { revision: record.revision, filename: claim.filename, mime: claim.mime, bytes: claim.data.length, pageCount: extracted.pageCount },
+        extracted,
+        compute_version_diff(null, record.revision, null, extracted),
+        now
+      );
+    }
     const detail = source_detail_in_tx(db, safeOwner, claim.sourceId);
     if (!detail) throw new Error('failed to read promoted source');
     return detail;
@@ -610,10 +847,9 @@ export const import_task_file = async (owner: string, rawInput: TaskFileInput, o
   const running = inflight.get(key);
   if (running) return running;
   const task = (async () => {
-    const extracted = normalize_extracted(
-      await run_extractor(options.extractor ?? default_source_extractor, { mime: claim.mime, data: claim.data }, options.signal)
-    );
-    return commit_task_file(safeOwner, claim, extracted, input, options.now ?? Date.now());
+    const rawExtracted = await run_extractor(options.extractor ?? default_source_extractor, { mime: claim.mime, data: claim.data, filename: claim.filename }, options.signal);
+    const extracted = normalize_extracted(rawExtracted);
+    return commit_task_file(safeOwner, claim, extracted, input, options.now ?? Date.now(), { meta: rawExtracted.meta, ocr: rawExtracted.ocr });
   })().finally(() => inflight.delete(key));
   inflight.set(key, task);
   return task;
@@ -639,6 +875,7 @@ export const delete_source = (owner: string, sourceId: UUID, now = Date.now()): 
     if (record.state === 'deleted') return { id: record.id, deleted: false, detachedChats: 0, removedNotebooks: 0 };
     const detachedChats = Number(tx.prepare('DELETE FROM chat_sources WHERE owner = ? AND source_id = ?').run(safeOwner, record.id).changes);
     const removedNotebooks = Number(tx.prepare('DELETE FROM notebook_sources WHERE owner = ? AND source_id = ?').run(safeOwner, record.id).changes);
+    clear_source_expansion_rows_in_tx(tx, safeOwner, record.id);
     tx.prepare('DELETE FROM source_segments WHERE owner = ? AND source_id = ?').run(safeOwner, record.id);
     if (record.origin === 'legacy-chat') {
       tx.prepare('DELETE FROM embeddings WHERE document = ?').run(record.id);

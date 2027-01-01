@@ -22,6 +22,8 @@ export async function GET(req: NextRequest) {
     if (state !== null && !STATES.includes(state)) throw new WorkspaceError('bad_request', 'invalid source state filter');
     if (origin !== null && !ORIGINS.includes(origin)) throw new WorkspaceError('bad_request', 'invalid source origin filter');
     if (notebookId !== null && !is_uuid(notebookId)) throw new WorkspaceError('not_found', 'notebook not found');
+    const tag = url.get('tag');
+    if (tag !== null && (tag.length > 40 || !tag.trim())) throw new WorkspaceError('bad_request', 'invalid tag filter');
     const query: SourceListQuery = {
       cursor: parse_cursor(url.get('cursor')),
       limit: parse_limit(url.get('limit')),
@@ -29,6 +31,7 @@ export async function GET(req: NextRequest) {
       state: state as SourceListQuery['state'],
       origin: origin as SourceListQuery['origin'],
       notebookId: notebookId ?? undefined,
+      tag: tag ?? undefined,
     };
     const page = list_sources(access.owner, query);
     return send(req, access.session, { ok: true, ...page });
@@ -93,12 +96,13 @@ export async function POST(req: NextRequest) {
         instructions,
         signal: req.signal,
       });
-      return send(req, access.session, { ok: true, source }, 201);
+      const { ingestWarnings = [], ...sourceData } = source;
+      return send(req, access.session, { ok: true, source: { ...sourceData, ingestWarnings }, warnings: ingestWarnings }, 201);
     }
     const raw = await read_body(req);
     const input = parse_import_input(raw);
     const source = await import_task_file(access.owner, input, { signal: req.signal });
-    return send(req, access.session, { ok: true, source }, 201);
+    return send(req, access.session, { ok: true, source, warnings: [] }, 201);
   } catch (err) {
     return fail(err, 'source ingest');
   } finally {

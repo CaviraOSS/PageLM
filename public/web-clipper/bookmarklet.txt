@@ -1,0 +1,1 @@
+javascript:(()=>{const s=(window.getSelection&&window.getSelection().toString().trim())||document.body.innerText.replace(/\s+/g,' ').trim().slice(0,5000);const p={title:document.title.slice(0,200),url:location.href,text:s.slice(0,5000)};window.open('PAGELM_ORIGIN/workspace/sources?clip='+encodeURIComponent(JSON.stringify(p)),'_blank','noopener')})()

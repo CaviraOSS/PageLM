@@ -105,7 +105,8 @@ try {
     throw new Error('unsupported format');
   }
 
-  if (!text.trim() || text.length > MAX_TEXT_CHARS) throw new Error('invalid document');
+  if (text.length > MAX_TEXT_CHARS) throw new Error('invalid document');
+  if (format !== 'pdf' && !text.trim()) throw new Error('invalid document');
 
   if (mode === 'detailed') {
     const payload = JSON.stringify({ text, segments, pageCount });
