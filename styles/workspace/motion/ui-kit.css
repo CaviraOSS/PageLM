@@ -673,7 +673,7 @@
   .sidebar-scrim[hidden] { display: none; }
 
 
-  /* ── First-run setup ─────────────────────────────────────────────────── */
+  /* ── First-run setup: an editorial folio around the live components ── */
   .pui-setup {
     position: relative;
     height: 100%;
@@ -687,467 +687,260 @@
     scrollbar-width: thin;
   }
 
-  .pui-setup-bg {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    overflow: hidden;
-    pointer-events: none;
-    background: #000;
-  }
-
-  .pui-setup-bg-orb {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(70px);
-    opacity: 0.75;
-    will-change: transform;
-  }
-
-  .pui-setup-bg-orb-a {
-    width: 62vw;
-    height: 62vw;
-    left: -14vw;
-    top: -22vw;
-    background: radial-gradient(circle, rgb(var(--optical-rgb, 87, 131, 255) / 0.34), transparent 68%);
-    animation: pui-bg-drift-a 22s ease-in-out infinite alternate;
-  }
-
-  .pui-setup-bg-orb-b {
-    width: 52vw;
-    height: 52vw;
-    right: -16vw;
-    bottom: -20vw;
-    background: radial-gradient(circle, rgb(158 113 240 / 0.24), transparent 66%);
-    animation: pui-bg-drift-b 27s ease-in-out infinite alternate;
-  }
-
-  .pui-setup-bg-orb-c {
-    width: 30vw;
-    height: 30vw;
-    right: 20vw;
-    top: 10vh;
-    background: radial-gradient(circle, rgb(255 255 255 / 0.1), transparent 68%);
-    animation: pui-bg-drift-c 19s ease-in-out infinite alternate;
-  }
-
-  .pui-setup-bg-grid {
-    position: absolute;
-    inset: 0;
-    background-image:
-      linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
-    background-size: 72px 72px;
-    mask-image: radial-gradient(ellipse at 50% 25%, #000 0%, transparent 74%);
-    -webkit-mask-image: radial-gradient(ellipse at 50% 25%, #000 0%, transparent 74%);
-  }
-
-  .pui-setup-bg.is-still .pui-setup-bg-orb { animation: none; }
-
-  @keyframes pui-bg-drift-a {
-    0% { transform: translate3d(0, 0, 0) scale(1); }
-    100% { transform: translate3d(8vw, 6vh, 0) scale(1.14); }
-  }
-  @keyframes pui-bg-drift-b {
-    0% { transform: translate3d(0, 0, 0) scale(1.06); }
-    100% { transform: translate3d(-9vw, -7vh, 0) scale(0.94); }
-  }
-  @keyframes pui-bg-drift-c {
-    0% { transform: translate3d(0, 0, 0); opacity: 0.5; }
-    100% { transform: translate3d(-6vw, 8vh, 0); opacity: 0.9; }
-  }
-
   .pui-setup-shell {
     position: relative;
-    z-index: 1;
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    width: min(1120px, 100%);
+    width: min(1320px, 100%);
     min-height: 100%;
     margin: 0 auto;
-    padding: clamp(16px, 3vw, 30px) clamp(16px, 4vw, 44px) clamp(26px, 4vw, 48px);
+    padding: clamp(16px, 2.2vw, 28px) clamp(16px, 3.4vw, 44px) clamp(16px, 2.2vw, 26px);
     box-sizing: border-box;
   }
 
-  .pui-setup-shell-center {
-    justify-content: center;
-    align-items: center;
-  }
+  .pui-setup-shell-center { justify-content: center; align-items: center; }
 
   .pui-setup-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 12px 20px;
     flex-wrap: wrap;
   }
 
   .pui-setup-brand {
     display: inline-flex;
     align-items: center;
-    gap: 9px;
+    gap: 10px;
     color: #fff;
-    font-size: 17px;
+    font-size: 18px;
     font-weight: 700;
     letter-spacing: -0.03em;
   }
 
-  .pui-setup-progress-meta {
-    display: inline-flex;
-    align-items: center;
-    gap: 14px;
-    color: #8a8a95;
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .pui-setup-progress-value { color: #fff; font-weight: 600; }
+  .pui-setup-tabs { margin-left: auto; max-width: 100%; }
 
   .pui-setup-progress {
     position: relative;
     height: 2px;
-    border-radius: 2px;
-    background: rgb(255 255 255 / 0.09);
+    margin-top: clamp(12px, 1.8vh, 18px);
+    background: rgb(255 255 255 / 0.08);
     overflow: hidden;
   }
 
   .pui-setup-progress-fill {
     position: absolute;
     inset: 0 auto 0 0;
-    border-radius: 2px;
-    background: linear-gradient(90deg, rgb(var(--optical-rgb, 87, 131, 255) / 0.9), #fff);
+    background: linear-gradient(90deg, rgb(var(--optical-rgb, 87, 131, 255) / 0.45), rgb(var(--optical-rgb, 87, 131, 255)));
   }
-
-  .pui-setup-body-scroll { min-height: 0; }
 
   .pui-setup-grid {
+    flex: 1 1 auto;
     display: grid;
-    grid-template-columns: 300px minmax(0, 1fr);
-    gap: clamp(20px, 4vw, 56px);
-    align-items: start;
-    padding-top: clamp(18px, 4vw, 40px);
+    grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+    column-gap: clamp(28px, 4.4vw, 68px);
+    padding-block: clamp(20px, 3.6vh, 44px);
+    align-items: center;
+    min-height: 0;
   }
 
-  .pui-setup-visual {
+  .pui-setup-content { display: flex; min-width: 0; min-height: 0; }
+
+  .pui-setup-step {
     display: flex;
     flex-direction: column;
-    gap: clamp(18px, 3vw, 32px);
+    justify-content: center;
+    gap: clamp(18px, 2.6vh, 28px);
+    flex: 1 1 auto;
     min-width: 0;
   }
 
-  .pui-orb-stage {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: min(240px, 100%);
-    aspect-ratio: 1;
-    margin-inline: auto;
-  }
-
-  .pui-orb-ring {
-    position: absolute;
-    border-radius: 50%;
-    border: 1px solid transparent;
-  }
-
-  .pui-orb-ring-a {
-    inset: 0;
-    border-top-color: rgb(var(--optical-rgb, 87, 131, 255) / 0.85);
-    border-right-color: rgb(var(--optical-rgb, 87, 131, 255) / 0.28);
-    animation: pui-orb-spin 11s linear infinite;
-  }
-
-  .pui-orb-ring-b {
-    inset: 22px;
-    border-bottom-color: rgb(255 255 255 / 0.42);
-    border-left-color: rgb(255 255 255 / 0.12);
-    animation: pui-orb-spin 15s linear infinite reverse;
-  }
-
-  .pui-orb-ring-c {
-    inset: 46px;
-    border-top-color: rgb(158 113 240 / 0.6);
-    animation: pui-orb-spin 8s linear infinite;
-  }
-
-  .pui-orb-orbit {
-    position: absolute;
-    inset: 0;
-    animation: pui-orb-spin 9s linear infinite;
-  }
-
-  .pui-orb-orbit-b { inset: 22px; animation-duration: 13s; animation-direction: reverse; }
-
-  .pui-orb-orbit i {
-    position: absolute;
-    top: -4px;
-    left: 50%;
-    width: 8px;
-    height: 8px;
-    margin-left: -4px;
-    border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 0 16px rgb(var(--optical-rgb, 87, 131, 255) / 0.95);
-  }
-
-  .pui-orb-orbit-b i { width: 6px; height: 6px; top: -3px; margin-left: -3px; opacity: 0.85; }
-
-  .pui-orb-core {
-    width: 58%;
-    height: 58%;
-    border-radius: 50%;
-    background:
-      radial-gradient(circle at 34% 28%, #ffffff 0%, rgb(var(--optical-rgb, 87, 131, 255)) 46%, rgb(31 20 78 / 0.9) 100%);
-    box-shadow:
-      0 0 60px rgb(var(--optical-rgb, 87, 131, 255) / 0.5),
-      inset 0 0 30px rgb(255 255 255 / 0.35);
-    animation: pui-orb-breathe 5.5s ease-in-out infinite;
-  }
-
-  .pui-orb-stage.is-still .pui-orb-ring,
-  .pui-orb-stage.is-still .pui-orb-orbit,
-  .pui-orb-stage.is-still .pui-orb-core { animation: none; }
-
-  @keyframes pui-orb-spin { to { transform: rotate(360deg); } }
-  @keyframes pui-orb-breathe {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.07); }
-  }
-
-  .pui-setup-steps {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .pui-setup-steps button {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    padding: 7px 9px;
-    border: 0;
-    border-radius: 10px;
-    background: transparent;
-    color: #66666f;
-    font-size: 12.5px;
-    font-weight: 500;
-    text-align: left;
-    transition: color 0.2s ease, background 0.2s ease;
-  }
-
-  .pui-setup-steps button.is-current { color: #fff; background: rgb(255 255 255 / 0.05); }
-  .pui-setup-steps button.is-done { color: #a9a9b4; }
-  .pui-setup-steps button.is-done:hover { color: #fff; background: rgb(255 255 255 / 0.04); }
-  .pui-setup-steps button:disabled { cursor: default; }
-
-  .pui-setup-step-dot {
-    display: grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    flex: none;
-    border: 1px solid rgb(255 255 255 / 0.13);
-    border-radius: 50%;
-    font-size: 10px;
-    font-variant-numeric: tabular-nums;
-    transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
-  }
-
-  .pui-setup-steps button.is-current .pui-setup-step-dot {
-    border-color: rgb(var(--optical-rgb, 87, 131, 255) / 0.9);
-    background: rgb(var(--optical-rgb, 87, 131, 255) / 0.24);
-    color: #fff;
-  }
-
-  .pui-setup-steps button.is-done .pui-setup-step-dot {
-    border-color: rgb(var(--optical-rgb, 87, 131, 255) / 0.55);
-    color: rgb(var(--optical-rgb, 87, 131, 255));
-  }
-
-  .pui-setup-content { min-width: 0; }
-
-  .pui-setup-step { display: grid; gap: clamp(18px, 3vw, 28px); min-width: 0; }
-
-  .pui-step-head { display: grid; gap: 12px; min-width: 0; }
-
-  .pui-setup-kicker {
-    margin: 0;
-    color: rgb(var(--optical-rgb, 87, 131, 255));
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-  }
+  .pui-setup-copy { display: grid; gap: clamp(12px, 1.6vh, 18px); min-width: 0; }
 
   .pui-setup-title {
     margin: 0;
     color: #fff;
-    font-size: clamp(34px, 5.4vw, 64px);
+    font-size: clamp(2.85rem, 5.4vw, 5.4rem);
     font-weight: 700;
-    line-height: 0.98;
-    letter-spacing: -0.05em;
+    line-height: 0.94;
+    letter-spacing: -0.052em;
   }
 
   .pui-setup-title > span { display: block; }
 
   .pui-setup-body {
-    max-width: 52ch;
     margin: 0;
-    color: #a2a2ad;
-    font-size: clamp(14px, 1.5vw, 16px);
+    max-width: 43ch;
+    color: #9d9da6;
+    font-size: clamp(1rem, 1.2vw, 1.14rem);
     line-height: 1.62;
   }
 
-  .pui-setup-panel { display: grid; gap: 18px; justify-items: start; }
+  .pui-setup-work { min-width: 0; max-width: 560px; display: grid; gap: clamp(14px, 2vh, 20px); }
 
-  .pui-setup-stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-    width: 100%;
-    margin: 0;
-  }
-
-  .pui-setup-stats div {
-    padding: 13px 14px;
-    border: 1px solid rgb(255 255 255 / 0.07);
-    border-radius: 16px;
-    background: #07070a;
-  }
-
-  .pui-setup-stats dt {
-    color: #7a7a85;
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .pui-setup-stats dd {
-    margin: 6px 0 0;
-    color: #fff;
-    font-size: clamp(22px, 2.6vw, 30px);
-    font-weight: 700;
-    letter-spacing: -0.04em;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .pui-setup-facts {
-    display: grid;
-    gap: 10px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .pui-setup-facts li {
-    display: flex;
-    align-items: flex-start;
-    gap: 13px;
-    padding: 15px 16px;
-    border: 1px solid rgb(255 255 255 / 0.07);
-    border-radius: 16px;
-    background: #07070a;
-    transition: border-color 0.2s ease, background 0.2s ease;
-  }
-
-  .pui-setup-facts li:hover {
-    border-color: rgb(var(--optical-rgb, 87, 131, 255) / 0.4);
-    background: #0a0a10;
-  }
-
-  .pui-setup-fact-icon {
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    flex: none;
-    border-radius: 10px;
-    background: rgb(var(--optical-rgb, 87, 131, 255) / 0.14);
-    color: rgb(var(--optical-rgb, 87, 131, 255));
-  }
-
-  .pui-setup-facts li > span:last-child { display: grid; gap: 3px; min-width: 0; }
-  .pui-setup-facts strong { color: #f3f3f5; font-size: 14px; font-weight: 600; }
-  .pui-setup-facts small { color: #8b8b96; font-size: 12.5px; line-height: 1.5; }
-
-  .pui-setup-taste { display: grid; gap: 10px; }
-
-  .pui-setup-toggle-row {
+  .pui-setup-nav {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
-    padding: 15px 16px;
-    border: 1px solid rgb(255 255 255 / 0.07);
-    border-radius: 16px;
-    background: #07070a;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-top: clamp(4px, 1vh, 10px);
   }
 
-  .pui-setup-toggle-row > div { display: grid; gap: 3px; min-width: 0; }
-  .pui-setup-toggle-row strong { color: #f3f3f5; font-size: 14px; font-weight: 600; }
-  .pui-setup-toggle-row small { color: #8b8b96; font-size: 12.5px; line-height: 1.5; }
+  .pui-setup-cta { min-width: 172px; }
 
-  .pui-setup-chip {
+  .pui-setup-traits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: #e4e4e9;
+    font-size: 15px;
+  }
+
+  .pui-setup-traits li { display: inline-flex; align-items: center; gap: 9px; }
+
+  .pui-setup-traits li::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 2px;
+    background: rgb(var(--optical-rgb, 87, 131, 255));
+  }
+
+  .pui-setup-agenda {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid rgb(255 255 255 / 0.1);
+  }
+
+  .pui-setup-agenda li {
+    display: grid;
+    grid-template-columns: 34px 108px minmax(0, 1fr);
+    align-items: baseline;
+    gap: 12px;
+    padding: 11px 0;
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
+    color: #8e8e99;
+    font-size: 14px;
+  }
+
+  .pui-setup-agenda strong { color: #e8e8ec; font-size: 15px; font-weight: 500; }
+
+  .pui-agenda-n {
+    color: #6c6c77;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pui-setup-agenda li.is-current strong,
+  .pui-setup-agenda li.is-current .pui-agenda-n { color: rgb(var(--optical-rgb, 87, 131, 255)); }
+
+  .pui-setup-agenda li.is-current span:last-child { color: #c9c9d1; }
+
+  .pui-setup-next {
+    margin: 0;
+    max-width: 46ch;
+    color: #8e8e99;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  .pui-setup-ledger { margin: 0; border-top: 1px solid rgb(255 255 255 / 0.1); }
+
+  .pui-setup-ledger div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 13px 0;
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  }
+
+  .pui-setup-ledger dt { color: #8e8e99; font-size: 14px; }
+
+  .pui-setup-ledger dd {
+    margin: 0;
+    color: #f4f4f6;
+    font-size: 14.5px;
+    font-weight: 500;
+    text-align: right;
+  }
+
+  .pui-setup-taste { display: grid; }
+
+  .pui-setup-taste > .pui-setting-row:first-child { border-top: 1px solid rgb(255 255 255 / 0.1); }
+
+  .pui-setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 24px;
+    flex-wrap: wrap;
+    padding: 15px 0;
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  }
+
+  .pui-setting-copy { display: grid; gap: 4px; min-width: 0; flex: 1 1 220px; max-width: 44ch; }
+
+  .pui-setting-copy strong { color: #f4f4f6; font-size: 15.5px; font-weight: 600; }
+
+  .pui-setting-copy small { color: #8e8e99; font-size: 13.5px; line-height: 1.5; }
+
+  .pui-setting-chip {
     flex: none;
-    padding: 5px 10px;
+    padding: 5px 11px;
     border: 1px solid rgb(var(--optical-rgb, 87, 131, 255) / 0.45);
     border-radius: 999px;
     background: rgb(var(--optical-rgb, 87, 131, 255) / 0.12);
     color: #fff;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
-    letter-spacing: 0.06em;
   }
+
+  .pui-setting-row-accent { align-items: center; }
+  .pui-accent-picker { margin: 0; min-width: 0; }
+  .pui-accent-picker > div { padding: 4px; }
+
+  .pui-setup-finish { display: flex; flex-direction: column; gap: clamp(16px, 2.4vh, 24px); min-width: 0; }
+  .pui-setup-finish .pui-setup-nav { margin-top: 0; }
 
   .pui-setup-checks {
     display: grid;
-    gap: 9px;
     margin: 0;
     padding: 0;
     list-style: none;
+    border-top: 1px solid rgb(255 255 255 / 0.1);
   }
 
   .pui-setup-checks li {
     display: flex;
     align-items: center;
-    gap: 11px;
-    padding: 12px 14px;
-    border: 1px solid rgb(255 255 255 / 0.07);
-    border-radius: 14px;
-    background: #07070a;
-    color: #d8d8de;
-    font-size: 13.5px;
+    gap: 12px;
+    padding: 13px 0;
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
+    color: #dcdce2;
+    font-size: 15px;
   }
 
   .pui-setup-check {
     display: grid;
     place-items: center;
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     flex: none;
     border-radius: 50%;
-    background: rgb(var(--optical-rgb, 87, 131, 255) / 0.22);
+    background: rgb(var(--optical-rgb, 87, 131, 255) / 0.24);
+    box-shadow: inset 0 0 0 1px rgb(var(--optical-rgb, 87, 131, 255) / 0.34);
     color: rgb(var(--optical-rgb, 87, 131, 255));
   }
 
-  .pui-setup-nav,
-  .pui-setup-finish-actions,
-  .pui-setup-buttons {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  .pui-setup-finish-actions,
-  .pui-setup-nav { justify-content: space-between; }
-
-  .pui-setup-cta { min-width: 168px; }
+  .pui-setup-buttons,
+  .pui-setup-error + .pui-setup-nav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
   .pui-setup-error {
     margin: 0;
@@ -1156,48 +949,104 @@
     border-radius: 12px;
     background: rgb(248 113 113 / 0.08);
     color: #fca5a5;
-    font-size: 12.5px;
+    font-size: 13px;
   }
 
   .pui-setup-foot {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
+    gap: 10px 18px;
     flex-wrap: wrap;
-    margin-top: auto;
-    padding-top: 12px;
-    color: #62626c;
-    font-size: 11.5px;
+    color: #6f6f7a;
+    font-size: 13px;
   }
 
-  .pui-setup-dots { display: flex; align-items: center; gap: 6px; }
-
-  .pui-setup-dots span {
-    display: block;
-    height: 4px;
-    width: 8px;
-    border-radius: 4px;
-    background: rgb(255 255 255 / 0.12);
+  .pui-setup-progress-meta {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 14px;
+    color: #9d9da6;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
   }
 
-  .pui-setup-dots span.is-current { background: rgb(var(--optical-rgb, 87, 131, 255) / 0.9); }
+  .pui-setup-progress-value { color: #fff; font-weight: 600; }
+
+  /* The live plate: the particle mark, then the real component for the step. */
+  .pui-plate {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(14px, 2.2vh, 22px);
+    min-width: 0;
+    padding-block: 4px;
+  }
+
+  .pui-plate::before {
+    content: "";
+    position: absolute;
+    left: calc(-1 * clamp(14px, 2.2vw, 34px));
+    top: 2px;
+    bottom: 2px;
+    width: 1px;
+    background: linear-gradient(to bottom, transparent, rgb(255 255 255 / 0.1) 14%, rgb(255 255 255 / 0.1) 86%, transparent);
+  }
+
+  .pui-plate-stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: none;
+    min-height: clamp(150px, 23vh, 250px);
+    min-width: 0;
+  }
+
+  .pui-plate-stage::before {
+    content: "";
+    position: absolute;
+    width: min(78%, 420px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgb(var(--optical-rgb, 87, 131, 255) / 0.13), transparent 66%);
+    pointer-events: none;
+  }
+
+  .pui-morph { position: relative; width: 100%; }
+
+  .pui-plate-live {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .pui-plate-live:empty { display: none; }
+  .pui-plate-live > div { max-width: 100%; }
+
+  .pui-plate-caption {
+    margin: 0;
+    color: #8e8e99;
+    font-size: 13.5px;
+    line-height: 1.5;
+    text-align: center;
+  }
 
   .pui-setup-error-card {
     position: relative;
     z-index: 1;
     display: grid;
-    gap: 10px;
-    justify-items: start;
-    width: min(520px, 100%);
-    padding: clamp(22px, 4vw, 38px);
-    border: 1px solid rgb(255 255 255 / 0.09);
-    border-radius: 26px;
-    background: #050507;
-    box-shadow: 0 40px 120px rgb(0 0 0 / 0.8);
+    gap: 14px;
+    justify-items: center;
+    text-align: center;
+    width: min(560px, 100%);
+    padding-block: clamp(18px, 4vh, 36px);
   }
 
-  .pui-setup-error-card .pui-orb-stage { width: 130px; margin-inline: 0; }
+  .pui-setup-error-card .pui-setup-body { max-width: 40ch; }
 
   .pui-setup-loading {
     position: relative;
@@ -1213,15 +1062,15 @@
     font-size: 13px;
   }
 
-  /* Server provider gate (web / PWA unchanged behaviour, AMOLED surface) */
-  .setup-page-scroll { width: 100%; min-width: 0; overflow: auto; }
-  .setup-page { width: min(100%, 1016px); margin-inline: auto; box-sizing: border-box; padding: clamp(20px, 4vw, 48px) clamp(16px, 4vw, 32px) 48px; }
-  .setup-header { max-width: 62ch; margin-bottom: 22px; }
-  .setup-kicker { margin: 0; color: rgb(var(--optical-rgb, 87, 131, 255)); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
-  .setup-header h1 { margin: 8px 0; font-size: clamp(28px, 4vw, 42px); letter-spacing: -0.04em; color: #fff; }
-  .setup-lede { margin: 0; color: #9d9da6; }
-  .setup-layout { display: grid; align-items: start; gap: 16px; }
-  @media (min-width: 960px) { .setup-layout { grid-template-columns: minmax(0, 1fr) 232px; } }
+  /* Server provider gate (web / PWA unchanged behaviour, matching typography) */
+  .setup-page-scroll { width: 100%; height: 100%; min-width: 0; overflow: auto; overscroll-behavior: contain; }
+  .setup-page { width: min(100%, 1120px); margin-inline: auto; box-sizing: border-box; padding: clamp(20px, 3.4vw, 44px) clamp(16px, 3.4vw, 40px) 48px; }
+  .setup-header { max-width: 56ch; margin-bottom: 26px; }
+  .setup-kicker { margin: 0; color: rgb(var(--optical-rgb, 87, 131, 255)); font-size: 14px; font-weight: 500; letter-spacing: 0; }
+  .setup-header h1 { margin: 8px 0 10px; font-size: clamp(2.2rem, 4.4vw, 3.6rem); font-weight: 700; line-height: 1.02; letter-spacing: -0.045em; color: #fff; }
+  .setup-lede { margin: 0; color: #9d9da6; font-size: 1.04rem; line-height: 1.6; }
+  .setup-layout { display: grid; align-items: start; gap: 18px; }
+  @media (min-width: 960px) { .setup-layout { grid-template-columns: minmax(0, 1fr) 240px; } }
   .setup-aside { border: 1px solid rgb(255 255 255 / 0.08); border-radius: 16px; background: #050507; padding: 16px; color: #9d9da6; font-size: 13px; line-height: 1.55; }
   .setup-aside h2 { margin: 0; color: #f2f2f4; font-size: 15px; }
   .setup-aside p { margin: 8px 0 0; }
@@ -1229,45 +1078,52 @@
   .setup-page .setup-section,
   .setup-page .setup-panel { background: #050507; border-color: rgb(255 255 255 / 0.08); }
 
-  @media (max-width: 860px) {
-    .pui-setup-grid { grid-template-columns: minmax(0, 1fr); gap: 22px; padding-top: 16px; }
-    .pui-setup-visual { gap: 14px; }
-    .pui-orb-stage { width: 110px; margin-inline: 0; }
-    .pui-orb-ring-b { inset: 12px; }
-    .pui-orb-ring-c { inset: 24px; }
-    .pui-orb-orbit-b { inset: 12px; }
-    .pui-setup-steps { flex-direction: row; flex-wrap: wrap; gap: 2px; }
-    .pui-setup-steps button { width: auto; padding: 5px 8px; font-size: 11.5px; }
-    .pui-setup-steps button span:last-child { display: none; }
-    .pui-setup-steps button.is-current span:last-child { display: inline; }
-    .pui-setup-foot-note { display: none; }
-    .pui-setup-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .pui-setup-stats div { padding: 11px 12px; }
+  @media (max-width: 900px) {
+    .pui-setup-grid {
+      grid-template-columns: minmax(0, 1fr);
+      padding-block: 18px 24px;
+      row-gap: 26px;
+    }
+    .pui-setup-tabs { margin-left: 0; width: 100%; }
+    .pui-plate { padding-top: 22px; }
+    .pui-plate::before {
+      left: 0;
+      right: 0;
+      top: 0;
+      bottom: auto;
+      width: auto;
+      height: 1px;
+      background: linear-gradient(to right, transparent, rgb(255 255 255 / 0.1) 14%, rgb(255 255 255 / 0.1) 86%, transparent);
+    }
+    .pui-plate-stage { min-height: 150px; }
+    .pui-plate-caption { max-width: 44ch; margin-inline: auto; }
+    .pui-setup-nav, .pui-setup-finish .pui-setup-nav { width: 100%; }
+    .pui-setup-cta { flex: 1; min-width: 0; }
+    .pui-setup-foot { font-size: 12.5px; }
   }
 
-  @media (max-width: 420px) {
-    .pui-setup-shell { padding-inline: 14px; }
-    .pui-setup-title { font-size: clamp(32px, 11vw, 44px); }
-    .pui-setup-nav, .pui-setup-finish-actions { width: 100%; }
-    .pui-setup-cta { flex: 1; min-width: 0; }
+  @media (max-width: 480px) {
+    .pui-setup-title { font-size: clamp(2.5rem, 12.6vw, 3.4rem); }
+    .pui-setup-body { font-size: 1rem; }
+    .pui-plate-live .nod { margin-right: 46px; }
+    .pui-plate-live { justify-content: flex-start; }
+    .pui-setting-row-accent .pui-accent-picker { width: 100%; }
   }
 
   /* Reduced motion and Lite: stop decorative motion. */
   @media (prefers-reduced-motion: reduce) {
-    .pui-setup-bg-orb,
-    .pui-orb-ring,
-    .pui-orb-orbit,
-    .pui-orb-core { animation: none; }
+    .pui-setup-progress-fill { transition: none; }
   }
 
-  .optical-still .pui-setup-bg-orb,
-  .optical-still .pui-orb-ring,
-  .optical-still .pui-orb-orbit,
-  .optical-still .pui-orb-core,
-  .perf-lite .pui-setup-bg-orb,
-  .perf-lite .pui-orb-ring,
-  .perf-lite .pui-orb-orbit,
-  .perf-lite .pui-orb-core { animation: none; }
+  .optical-still .ctx-dot,
+  .optical-still .ctx-seg,
+  .perf-lite .ctx-dot,
+  .perf-lite .ctx-seg { transition-duration: 1ms; }
+
+  .optical-still .ctx-grid[data-wave],
+  .optical-still .ctx-bar[data-wave] .ctx-seg,
+  .perf-lite .ctx-grid[data-wave],
+  .perf-lite .ctx-bar[data-wave] .ctx-seg { animation: none; }
 
   /* ── Dialog body ─────────────────────────────────────────────────────── */
   .pui-dialog-body {
@@ -1334,4 +1190,624 @@
     padding-right: 2px;
     scrollbar-width: thin;
   }
+}
+
+@layer components {
+  /* ── Bencho MIT blocks vendored for the first-run SetupPage ────────────
+     ContextMeter: https://bencho.dev/blocks/context-meter
+     ActionNode:   https://bencho.dev/blocks/action-node
+     Both are free blocks under the MIT licence, Copyright (c) 2026 Lorenzo
+     Cabra. Source in _components/ui-kit/components/bencho/. PageLM only
+     maps the block tokens onto the AMOLED surfaces. */
+
+  .pui-setup .ctx {
+    --fill-on: #f4f4f6;
+    --fill-slab: #0b0b10;
+    --card: #0b0b10;
+    --ink: #f4f4f6;
+    --font-ui: inherit;
+    --signal: rgb(var(--optical-rgb, 87, 131, 255));
+    max-width: 100%;
+    border: 1px solid rgb(255 255 255 / 0.08);
+  }
+
+  .pui-setup .nod {
+    --fill-on: #f4f4f6;
+    --fill-on-rgb: 244 244 246;
+    --fill-slab: #0b0b10;
+    --card: #0b0b10;
+    --ink: #f4f4f6;
+    --ink-2: #d4d4db;
+    --ink-3: #9d9da6;
+    --ink-4: #74747f;
+    --ink-rgb: 244 244 246;
+    --pane-edge: rgb(255 255 255 / 0.12);
+    --wash: rgb(255 255 255 / 0.05);
+    --font-ui: inherit;
+  }
+
+  .pui-setup .nod-card {
+    background: #0e0e13;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+
+  .pui-setup .nod-act {
+    background: #1a1a22;
+    color: #f4f4f6;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
+  }
+
+  .pui-setup .nod-act:hover { --zoom: 1.12; }
+
+/* ══ Context meter ════════════════════════════════════════
+   lab/ContextMeter.tsx. A slab card: a head, a rolling figure, a
+   field of dots filled column by column, chips for the kinds, and a
+   foot with the room left and Compact. Each kind is a strength of
+   the ink, strongest first; the empty room is a faint wash */
+.ctx {
+  --ctx-empty: color-mix(in srgb, var(--fill-on, #17181a) 8%, var(--fill-slab, #fff));
+  /* the Arc ring's, Audio trim's and Traffic's palette (2026-11-19), in
+     the same order as Traffic's stacks: blue for the biggest share, then
+     violet, orange, amber, green — a clear jump in hue at every step */
+  --k-chat: #3d7bff;
+  --k-files: #d77bf2;
+  --k-tools: #ff7a1a;
+  --k-sys: #ffbe1a;
+  --k-mem: #34c759;
+  /* 20 dots of 11 on a 3px gap, plus the padding */
+  width: 309px;
+  box-sizing: border-box;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--fill-slab, var(--card, #fff));
+  color: var(--fill-on, var(--ink, #17181a));
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;}
+
+[data-stroke="on"] .ctx { box-shadow: 0 0 0 1px var(--pane-edge); }
+
+.ctx-head { display: flex; justify-content: space-between; align-items: center; }
+
+.ctx-title { font-size: 16px; line-height: 20px; font-weight: 500; letter-spacing: -0.01em; }
+
+.ctx-figure { display: flex; align-items: baseline; gap: 6px; margin: 12px 0 16px; }
+
+/* proportional figures, no tracking, as Traffic's (2026-11-19): tabular gave
+   the 1 an 8's width; the odometer only rolls on Compact / restore */
+.ctx-num { position: relative; font-size: 30px; line-height: 32px; font-weight: 500; letter-spacing: 0em; font-variant-numeric: proportional-nums; }
+
+/* the odometer: each digit a wheel, a window one line tall */
+.ctx-roll { display: flex; line-height: 1; }
+
+.ctx-wheel { position: relative; display: inline-block; height: 1.15em; overflow: hidden; }
+
+.ctx-digit { display: block; line-height: 1.15em; }
+
+.ctx-sym { line-height: 1.15em; }
+
+/* the figure in words, for anyone not watching it roll */
+.ctx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.ctx-of { font-size: 13px; color: color-mix(in srgb, var(--fill-on, #17181a) 52%, var(--fill-slab, #fff)); }
+
+/* the field: filled down each column, then across */
+.ctx-grid {
+  display: grid;
+  grid-auto-flow: column;
+  justify-content: center;}
+
+.ctx-dot {
+  display: block;
+  border-radius: 2px;
+  background: var(--ctx-empty);
+  transition: background-color 260ms ease, opacity 220ms ease, scale 260ms cubic-bezier(0.22, 1, 0.36, 1);}
+
+/* a dot changing kind never blends two colours: one solid colour grows
+   over the other, from nothing to the full dot. Filling, the new colour
+   grows in over the old; draining, the old colour shrinks away and leaves
+   the empty dot behind it */
+.ctx-dot[data-swap] { position: relative; }
+
+.ctx-dot[data-swap]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  /* short, so the whole swap is done by the sound's knock */
+  animation: 340ms cubic-bezier(0.34, 1.2, 0.64, 1) both;
+  animation-delay: inherit;}
+
+.ctx .ctx-dot[data-swap="fill"] { background: var(--was); }
+
+.ctx-dot[data-swap="fill"]::after { background: var(--now); animation-name: ctx-grow; }
+
+.ctx-dot[data-swap="drain"]::after { background: var(--was); animation-name: ctx-shrink; animation-timing-function: cubic-bezier(0.55, 0, 0.75, 0.4); animation-duration: 240ms; }
+
+/* the field gives under the press, the bar's squeeze in both axes:
+   down to its floor at 38% of 760, on the sound's knock, a touch past
+   on the way back. a/b flips per press so the keyframes restart */
+.ctx-grid[data-wave="a"] { animation: ctx-press-a 760ms cubic-bezier(0.33, 0, 0.2, 1) both; }
+
+.ctx-grid[data-wave="b"] { animation: ctx-press-b 760ms cubic-bezier(0.33, 0, 0.2, 1) both; }
+
+/* mono: the kinds as strengths of the ink, strongest first */
+.ctx[data-mono] {
+  --k-sys: var(--fill-on, #17181a);
+  --k-tools: color-mix(in srgb, var(--fill-on, #17181a) 76%, var(--fill-slab, #fff));
+  --k-files: color-mix(in srgb, var(--fill-on, #17181a) 54%, var(--fill-slab, #fff));
+  --k-chat: color-mix(in srgb, var(--fill-on, #17181a) 36%, var(--fill-slab, #fff));
+  --k-mem: color-mix(in srgb, var(--fill-on, #17181a) 22%, var(--fill-slab, #fff));}
+
+.ctx-dot[data-kind="sys"] { background: var(--k-sys); }
+
+.ctx-dot[data-kind="tools"] { background: var(--k-tools); }
+
+.ctx-dot[data-kind="files"] { background: var(--k-files); }
+
+.ctx-dot[data-kind="chat"] { background: var(--k-chat); }
+
+.ctx-dot[data-kind="mem"] { background: var(--k-mem); }
+
+/* the bar style: one stacked bar, a segment per kind and the room
+   left as a faint tail; widths ease, so Compact slides the chat down */
+.ctx-bar { display: flex; gap: 3px; height: 40px; }
+
+.ctx-seg {
+  display: block;
+  min-width: 3px;
+  flex-basis: 0;
+  border-radius: 6px;
+  /* the width is a real flex-grow transition, so the corners stay
+     true; slow out of the gate and long to settle, a fold not a cut */
+  transition:
+    flex-grow 820ms cubic-bezier(0.65, 0, 0.2, 1),
+    opacity 220ms ease;}
+
+/* the squeeze: the chat gives as it folds, and a softer give runs
+   down the bar after it. Two names so each press restarts it */
+.ctx-bar[data-wave="a"] .ctx-seg:not(.ctx-seg-room) { animation: ctx-give-a 760ms var(--ctx-wave, 0ms) cubic-bezier(0.33, 0, 0.2, 1) both; }
+
+.ctx-bar[data-wave="b"] .ctx-seg:not(.ctx-seg-room) { animation: ctx-give-b 760ms var(--ctx-wave, 0ms) cubic-bezier(0.33, 0, 0.2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ctx-seg { transition-duration: 1ms; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctx-bar[data-wave] .ctx-seg { animation: none; }
+}
+
+.ctx-seg[data-kind="sys"] { background: var(--k-sys); }
+
+.ctx-seg[data-kind="tools"] { background: var(--k-tools); }
+
+.ctx-seg[data-kind="files"] { background: var(--k-files); }
+
+.ctx-seg[data-kind="chat"] { background: var(--k-chat); }
+
+.ctx-seg[data-kind="mem"] { background: var(--k-mem); }
+
+.ctx-seg-room { background: color-mix(in srgb, var(--fill-on, #17181a) 8%, var(--fill-slab, #fff)); }
+
+.ctx-seg[data-dim] { opacity: 0.22; }
+
+/* pointing at a kind: it holds, the rest fall back */
+/* only the fade: growing the lit dots ate into the 3px gaps and the
+   grid stopped being an even grid */
+.ctx-dot[data-dim] { opacity: 0.22; }
+
+.ctx-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+
+.ctx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fill-on, #17181a) 6%, var(--fill-slab, #fff));
+  color: var(--fill-on, #17181a);
+  font: inherit;
+  font-size: 13px;
+  cursor: default;
+  transition: background-color 160ms ease, scale 260ms cubic-bezier(0.34, 1.56, 0.64, 1);}
+
+/* the chip gives a little under the pointer; keyed to data-on rather than
+   :hover, so hovering a kind in the field presses its chip too */
+.ctx-chip[data-on] { background: color-mix(in srgb, var(--fill-on, #17181a) 12%, var(--fill-slab, #fff)); scale: 0.975; }
+
+.ctx-chip:focus-visible { outline: 2px solid var(--signal, #2231dd); outline-offset: 1px; }
+
+.ctx-swatch { display: block; width: 8px; height: 8px; border-radius: 2px; }
+
+.ctx-swatch[data-kind="sys"] { background: var(--k-sys); }
+
+.ctx-swatch[data-kind="tools"] { background: var(--k-tools); }
+
+.ctx-swatch[data-kind="files"] { background: var(--k-files); }
+
+.ctx-swatch[data-kind="chat"] { background: var(--k-chat); }
+
+.ctx-swatch[data-kind="mem"] { background: var(--k-mem); }
+
+.ctx-act {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  /* on a light card a solid black pill shouts over the meter it acts
+     on: a firm grey wash with ink words instead. A dark card keeps
+     the solid pill, where white on near-black reads calm */
+  background: color-mix(in srgb, var(--fill-on, #17181a) 10%, var(--fill-slab, #fff));
+  color: var(--fill-on, #17181a);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: scale 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease, color 220ms ease;}
+
+[data-fill="dark"] .ctx-act:not([data-quiet]) { background: var(--fill-on, #17181a); color: var(--fill-slab, #fff); }
+
+/* Undo is the way back, not the action: quieter than Compact in either
+   fill — a fainter wash, and on a light card muted words */
+.ctx-act[data-quiet] {
+  background: color-mix(in srgb, var(--fill-on, #17181a) 5%, var(--fill-slab, #fff));
+  color: color-mix(in srgb, var(--fill-on, #17181a) 64%, var(--fill-slab, #fff));}
+
+[data-fill="dark"] .ctx-act[data-quiet] {
+  background: color-mix(in srgb, var(--fill-on, #17181a) 8%, var(--fill-slab, #fff));
+  color: var(--fill-on, #17181a);}
+
+.ctx-act:active { scale: 0.96; }
+
+.ctx-act:focus-visible { outline: 2px solid var(--signal, #2231dd); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ctx-dot { transition-duration: 1ms; transition-delay: 0ms !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctx-grid[data-wave] { animation: none; }
+}
+
+@keyframes ctx-grow { from { scale: 0; } to { scale: 1; } }
+
+@keyframes ctx-press-a { 0%, 100% { scale: 1; } 38% { scale: 0.965; } 72% { scale: 1.01; } }
+
+@keyframes ctx-press-b { 0%, 100% { scale: 1; } 38% { scale: 0.965; } 72% { scale: 1.01; } }
+
+@keyframes ctx-shrink { from { scale: 1; } to { scale: 0; } }
+
+@keyframes ctx-give-a { 0%, 100% { scale: 1 1; } 38% { scale: 1 var(--ctx-give, 0.93); } 72% { scale: 1 1.03; } }
+
+@keyframes ctx-give-b { 0%, 100% { scale: 1 1; } 38% { scale: 1 var(--ctx-give, 0.93); } 72% { scale: 1 1.03; } }
+
+/* ── the rest of them ────────────────────────────────────────
+   Not every block has a ::before to hang a border on, and
+   giving each one a pseudo-element it does not otherwise need
+   is a lot of stylesheet for a hairline. A 1px spread shadow
+   is the same mark by another means — the create menu has
+   used exactly this since it was written, for exactly this
+   reason — and it composites without touching layout.
+
+   This is what makes Stroke honest on every entry rather than
+   on the dozen that happened to be built on a glass pane. */
+[data-stroke="on"] .bal,
+[data-stroke="on"] .bar-rail,
+[data-stroke="on"] .fan-core,
+[data-stroke="on"] .step-pill,
+[data-stroke="on"] .liq-sw,
+[data-stroke="on"] .deck-card,
+[data-stroke="on"] .tick-row,
+/* NOT the rows. Stroke is a question about the block's own
+   edge, and hanging it on every row inside drew four
+   hairlines in the middle of a panel that still had none
+   round it. `.lab` already carries the ::before this control
+   was built for, and the roster's box is a .lab. */
+
+/* ── a ring on a metaball ────────────────────────────────────
+   The reorder list's rows are blobs on a filtered layer, and a
+   spread shadow drawn there does not survive: the blur smears
+   it and the alpha row then crushes what is left to nothing,
+   so Stroke appeared to do nothing on this block in either
+   theme.
+
+   The ring goes on the UNFILTERED twin instead. Every row is
+   drawn twice — a blob that merges and an ink layer above it
+   that carries the avatar and the name — and the two share
+   their geometry exactly, so an outline on the top one traces
+   the shape of the bottom one for free. */
+/* ── and the node card ─────────────────────────────────────
+   It drew its hairline unconditionally for a revision, which
+   is the one thing a block with a Stroke control must not do:
+   the control then reads as broken in the Off position,
+   because the edge it promises to remove is still there. The
+   ring follows the card's own corner, which is a knob. */
+[data-stroke="on"] .nod-card {
+  box-shadow: 0 0 0 1px var(--pane-edge);
+  border-radius: var(--nod-r, 20px);}
+
+/* and the buttons, which have nothing else on them */
+[data-stroke="on"] .nod-act {
+  box-shadow: 0 0 0 1px var(--pane-edge);}
+
+/* ══ Action node ══════════════════════════════════════════
+   A node card whose controls live in its top-right corner
+   until the pointer asks for them. The component owns the
+   geometry — every number that decides where a button sits is
+   in lab/ActionNode.tsx, because it is arithmetic on an arc
+   and not a style. What is here is what the card and the
+   buttons are MADE of.
+
+   The vertical padding on .nod is set inline for the same
+   reason: it is the fan's own reach, and a rule here would be
+   a second copy of a number that already exists. */
+/* ── the box is the card, plus air ABOVE AND BELOW ───────────────────────────────────
+   Never beside. The wall sizes a component by its LARGEST
+   side, so air reserved to the left or right is width the
+   card does not get — which is what made this card draw at
+   199 against a neighbour's 260 once. Height is free until it
+   passes the width, and the fan needs somewhere of its own to
+   be: see AIR in ActionNode.tsx. */
+.nod {
+  position: relative;
+  width: max-content;
+  font-family: var(--font-ui);}
+
+/* ── the card is painted OVER the fan ──────────────────────
+   Which is what makes the buttons come out of the corner
+   rather than out of the middle of the card. They are struck
+   from a point 26px inside it, so at rest they are sitting
+   under the card with nothing of them showing; travelling out
+   along the arc is what brings them past the edge.
+
+   Without this they emerge from inside the card, small, and
+   grow — which reads as the card sprouting things rather than
+   as a drawer being opened. One line of stacking, and the
+   whole gesture changes meaning.
+
+   `position: relative` only so z-index applies. Nothing here
+   is offset. */
+.nod-card {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  /* 272. It was 300, the width the rest of the wall is drawn
+     at, and read as a banner rather than a node — a card on a
+     canvas is taller than it looks wide. Narrower also draws it
+     a touch larger on the wall, which scales by the longest
+     side. */
+  width: 272px;
+  padding: 20px;
+  /* set per render — the Corner knob. The BUTTONS are not cut
+     with it: they are discs, and a disc with a 12px corner is
+     a squircle, which is a different object rather than the
+     same one adjusted. One knob, one shape. */
+  border-radius: var(--nod-r, 20px);
+  background: var(--fill-slab, var(--card));
+  color: var(--fill-on, var(--ink));
+  /* ── it lifts a hair while the fan is out ──────────────
+     Not a hover state for its own sake: the card is the thing
+     the buttons came out of, and a card that answers at the
+     same moment they do reads as one object doing one thing.
+     0.4px of travel — you would not find it if you looked for
+     it, and you would miss it if it were not there. */
+  transition: translate 220ms cubic-bezier(0.24, 1.34, 0.38, 1);}
+
+.nod-card[data-on] { translate: 0 -1px; }
+
+.nod-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;}
+
+/* the product's mark, on its own ground. A disc rather than a
+   square because everything else in the card that stands for
+   a service is a disc, and two shapes for one idea is how a
+   card stops reading as a set. */
+.nod-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  /* ── cut with the card, not pinned to a circle ──────────
+     Written from the Corner knob — see the note on --nod-mark-r
+     in ActionNode.tsx. At the top of the range it is 15, which
+     on a 30px box is the disc this used to be, so nothing is
+     lost at the end it came from.
+
+     The FACES are not cut with it and must not be. A face is a
+     photograph of a person, and how a photograph of a person is
+     cut has nothing to do with the radius of the card it
+     happens to be sitting on — the reorder list's note makes
+     the same call about the same thing. The buttons on the fan
+     stay discs for their own reason, written on the knob. */
+  border-radius: var(--nod-mark-r, 14px);
+  background: rgba(var(--ink-rgb), var(--wash));
+  color: var(--fill-on, var(--ink));}
+
+/* ── the step's name ────────────────────────────────
+   500, not 600. The bench uses 600 all over, but almost all of
+   it is at 10 to 13px — furniture, where the weight is buying
+   back legibility a small size gave away. At 15px nothing has
+   been given away, so the same 600 is just loud, and it was
+   the heaviest thing on a card whose whole subject is four
+   quiet buttons.
+
+   The badge beside it is what keeps the hierarchy: this line
+   does not need to be bold to be the name, it needs to be the
+   darkest and the largest, and it is both. */
+.nod-name {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;}
+
+/* The "Connected" badge that sat at the end of the header row
+   is gone — see the note where it was drawn in ActionNode.tsx.
+   Its rules went with it, and so did the green it used: a
+   token kept alive for a rule nobody draws is the next thing
+   somebody restyles by accident. */
+
+/* ── the services, overlapped ──────────────────────────────
+   A negative margin and a ring in the card's own colour, so
+   the discs read as a stack rather than as a row with a
+   spacing problem. The ring has to be the CARD's fill and not
+   a fixed white: on the dark fill a white ring would draw
+   four bright arcs across the middle of the card. */
+/* ── after the sentence, and further from it than the
+   sentence is from the name ───────────────────────────────
+   The faces are a different KIND of thing from the two lines
+   above them — a name and a description are one block of
+   reading, and who is on the step is an aside under it. 16
+   against the description's 13 is what says so. */
+.nod-chain {
+  display: flex;
+  align-items: center;
+  margin-top: 16px;}
+
+.nod-link {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--fill-on, #17181a) 12%, transparent);
+  box-shadow: 0 0 0 2px var(--fill-slab, var(--card));
+  /* the fallback when a photograph does not load, which is
+     what the initials in the component are for */
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-4);
+  letter-spacing: 0em;}
+
+.nod-link img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;}
+
+.nod-link + .nod-link { margin-left: -6px; }
+
+.nod-more {
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-4);
+  letter-spacing: 0em;}
+
+.nod-say {
+  margin: 13px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-3);
+  letter-spacing: 0em;}
+
+/* ── AND THE GREEN DOT IS GONE WITH IT ─────────────────────
+   Two rules and a colour pair lived here: .nod-state, a row at
+   the foot of the card holding a dot and the word Connected,
+   and then .nod-dot and --nod-live after the pair moved up
+   into the header badge. The badge has gone now, so the dot
+   has nothing left to sit in and the token has nothing left to
+   colour.
+
+   Written down rather than simply deleted because the COLOUR
+   was a decision and the next status dot on this bench will
+   want it: #12b055 on light, #3ce085 on dark, which is the
+   humidity wheel's pair. A text green (#16a34a) goes grey at
+   seven pixels — a small mark needs a brighter one to read as
+   the same colour. And no halo: a 3px spread at a tenth alpha
+   makes a connection look like it is transmitting. */
+
+/* ── the fan ───────────────────────────────────────────────
+   A zero-sized box pinned to the card's top-right corner.
+   Every button is absolutely placed against it and carries
+   its own translate, so they all share one origin and the arc
+   is the only thing that separates them.
+
+   `position: absolute` with width 0: the anchor is a POINT,
+   and giving it a size would mean every button's offset was
+   measured from an edge that has nothing to do with the
+   corner they are supposed to be coming out of. */
+.nod-fan {
+  position: absolute;
+  /* under the card. It comes after it in the markup, so
+     without this it would paint on top and every button would
+     be visible from the first frame. */
+  z-index: 0;
+  width: 0;
+  height: 0;}
+
+/* ── the pad that makes the fan reachable ───────────────
+   Invisible, and it has no business being anything else: its
+   whole job is to be part of .nod so that the air between the
+   card and the buttons stops being a place the pointer can
+   fall through. Shape, size and the bite out of it are all in
+   ActionNode.tsx, where the geometry they follow lives.
+
+   Inert until the fan is out. The card opens on its own hover
+   and nothing else, and a pad that could open it would put a
+   trigger in blank space beside the card. */
+.nod-reach {
+  position: absolute;
+  pointer-events: none;}
+
+.nod-reach[data-on] { pointer-events: auto; }
+
+.nod-act {
+  position: absolute;
+  /* the anchor is a point and the translate in the component
+     moves the button from it. The half-a-button that centres
+     it on that point is set inline, next to the DOT it is
+     half OF — see ActionNode.tsx. */
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-slab, var(--card));
+  color: var(--fill-on, var(--ink));
+  /* ── no shadow, and none to put back ───────────────────
+     It had a soft lift, on the reasoning that a button off
+     the edge of a card needs separating from the page. It
+     does not: it is a filled disc on flat ground and the fill
+     already separates it. What the shadow actually did was
+     make four small objects look like they were hovering
+     above a card they are supposed to have come out of.
+
+     The hairline is the Stroke control's to draw and is not
+     here either \u2014 a button outlined whatever that switch says
+     makes the switch look broken. */
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  /* ── two writers, one scale ────────────────────────────
+     The spring owns how far out of the corner a button is and
+     the hover owns whether it is being pointed at, and both
+     want to scale it. An inline `scale` beats any rule, so
+     the component writes --pop instead and the two are
+     multiplied here.
+
+     ONLY --zoom IS TRANSITIONED, which is the whole reason
+     for the split. A transition on `scale` itself would smooth
+     the spring's own frames — two animations arguing over one
+     property, which is the note Sound and Tilt both carry.
+     --zoom changes twice per hover and can be eased; --pop
+     changes every frame and must not be. */
+  scale: calc(var(--pop, 1) * var(--zoom, 1));
+  transition: --zoom 160ms cubic-bezier(0.24, 1.34, 0.38, 1);}
+
+/* ── the hover is the size, and nothing else ───────────────
+   It inverted first — ink disc, card-coloured glyph — which
+   made four small buttons the darkest thing on screen the
+   moment you went near them. Then it was eight per cent of
+   ink mixed into the fill, which is quieter and still a
+   second answer to a question the scale had already answered.
+
+   So: one cue. The button grows and stays the colour it was.
+   Nothing here changes the fill, which is why the rule above
+   has no background transition left to run. */
+.nod-act:hover { --zoom: 1.12; }
 }

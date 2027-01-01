@@ -14,3 +14,11 @@ PageLM changes, kept to the boundaries:
 - Helper `lib/` files are the registry ones, unmodified.
 
 Only beUI (MIT) source is vendored here. OrbUI, OriginKit and Wensity did not establish a public-repo redistribution grant, so none of their source or SVGs were copied.
+
+## Setup page additions (PAGE-53)
+
+- `particle-morph` — beUI registry, MIT (`@beui/particle-morph`). The dotted canvas centerpiece on `SetupPage`.
+- `color-selector` — beUI registry, MIT (`@beui/color-selector`). Accent picker wired to `prefs.color` in Setup.
+- `components/bencho/context-meter.tsx` and `components/bencho/action-node.tsx` — Bencho free blocks (`https://bencho.dev/blocks/context-meter`, `https://bencho.dev/blocks/action-node`), MIT, Copyright (c) 2026 Lorenzo Cabra. PageLM changes: imports resolve to `motion/react`, `ActionNode` takes `name`, `summary` and `still` props, and both are token-mapped to the AMOLED surfaces in `styles/workspace/motion/ui-kit.css`.
+
+OrbUI, OriginKit and Wensity remain unavailable for public-repo redistribution (sign-in or terms); nothing from them is copied.
