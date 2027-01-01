@@ -17,16 +17,23 @@ export type StudioModel = {
   go: (route: string) => void;
 };
 
+const SIMULATIONS_STUDIO_TOOL = {
+  route: 'simulations',
+  label: 'Simulations Lab',
+  icon: 'globe',
+  description: 'Interactive virtual lab, deterministic solvers & graph studio across 8 subjects',
+};
+
 const studioGroups = [
   { id: 'create', label: 'Create', routes: ['notes', 'report', 'video', 'mindmap'] },
-  { id: 'study', label: 'Study & review', routes: ['companion', 'transcript', 'learning'] },
+  { id: 'study', label: 'Study & review', routes: ['simulations', 'companion', 'transcript', 'learning'] },
   { id: 'practice', label: 'Practise & listen', routes: ['exam', 'podcast', 'debate'] },
   { id: 'organise', label: 'Plan & configure', routes: ['planner', 'models'] },
 ];
 
 const accents: Record<string, string> = {
   notes: '#c5b3ef', report: '#e6be8a', video: '#e6a1a3', mindmap: '#9daeea',
-  companion: '#e3c58b', transcript: '#8bc9df', learning: '#c8a7d8',
+  simulations: '#7dd3c8', companion: '#e3c58b', transcript: '#8bc9df', learning: '#c8a7d8',
   exam: '#e3ad87', podcast: '#7ca0ff', debate: '#e6a3bc',
   planner: '#9bb8e5', models: '#c1c1c8', cards: '#c2b0ea', quiz: '#99d1ba',
 };
@@ -80,8 +87,11 @@ export default function StudioPage({ model }: { model: StudioModel }) {
   const { activeNotebookId } = useWorkspace();
   const [query, setQuery] = useState(model.query);
   const [category, setCategory] = useState(model.category);
+  const allTools = model.tools.some(tool => tool.route === SIMULATIONS_STUDIO_TOOL.route)
+    ? model.tools
+    : [SIMULATIONS_STUDIO_TOOL, ...model.tools];
   const term = query.trim().toLowerCase();
-  const visible = model.tools.filter(tool =>
+  const visible = allTools.filter(tool =>
     (category === 'all' || toolGroup(tool.route) === category) &&
     (!term || [tool.label, tool.description, tool.route].join(' ').toLowerCase().includes(term))
   );
@@ -104,7 +114,7 @@ export default function StudioPage({ model }: { model: StudioModel }) {
             <Icon name="search" size={18} />
             <input id="studioToolSearch" type="search" placeholder="Search tools…" aria-label="Search tools" autoComplete="off" value={query}
               onChange={event => { const next = event.target.value; setQuery(next); model.setFilters(next, category); }} />
-            <span id="studioToolCount" className="[&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[font-variant-numeric:tabular-nums] [&:where(*,#tw-sheet-studio)]:[color:#7f8493] [&:where(*,#tw-sheet-studio)]:[white-space:nowrap]">{visible.length} of {model.tools.length} tools</span>
+            <span id="studioToolCount" className="[&:where(*,#tw-sheet-studio)]:[font-size:12px] [&:where(*,#tw-sheet-studio)]:[font-variant-numeric:tabular-nums] [&:where(*,#tw-sheet-studio)]:[color:#7f8493] [&:where(*,#tw-sheet-studio)]:[white-space:nowrap]">{visible.length} of {allTools.length} tools</span>
           </label>
         </div>
 

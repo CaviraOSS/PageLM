@@ -1,6 +1,6 @@
 // API endpoints remain at their existing paths. Workspace pages have their own
 // namespace. Fuck around with this mapping and every bookmark on earth breaks.
-export const workspaceRoutes = {
+const coreWorkspaceRoutes = {
   learn: 'chat',
   notebooks: 'notebooks',
   history: 'sessions',
@@ -22,7 +22,17 @@ export const workspaceRoutes = {
   models: 'models',
 } as const;
 
+export const studioLabRoutes = {
+  simulations: 'simulations',
+} as const;
+
+export const workspaceRoutes: typeof coreWorkspaceRoutes = {
+  ...coreWorkspaceRoutes,
+  ...studioLabRoutes,
+} as typeof coreWorkspaceRoutes;
+
 export type WorkspaceRoute = keyof typeof workspaceRoutes;
+export type ExtendedWorkspaceRoute = WorkspaceRoute | keyof typeof studioLabRoutes;
 
 export function workspacePath(destination: string): string {
   const [route, rest] = destination.split('/');
@@ -38,7 +48,7 @@ export function workspacePath(destination: string): string {
     return rest ? '/workspace/sources/' + rest : '/workspace/sources';
   }
 
-  const slug = workspaceRoutes[route as WorkspaceRoute];
+  const slug = (workspaceRoutes as Record<string, string | undefined>)[route];
   return slug ? '/workspace/' + slug : '/';
 }
 
