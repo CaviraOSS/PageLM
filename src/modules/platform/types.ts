@@ -82,6 +82,8 @@ export interface PlatformCapabilities {
 
 export type NativeCommand =
   | 'platform_describe'
+  | 'platform_setup_status'
+  | 'platform_setup_complete'
   | 'platform_memory_usage'
   | 'platform_grant_paths'
   | 'platform_file_action'
@@ -100,6 +102,24 @@ export type NativeCommand =
   | 'platform_shortcut_list'
   | 'platform_deep_link_validate'
   | 'platform_pending_deep_link';
+
+export interface NativeSetupSettings {
+  provider?: string;
+  model?: string;
+  baseUrl?: string;
+}
+
+export interface NativeSetupInput {
+  provider: string;
+  model: string;
+  baseUrl?: string;
+  apiKey?: string;
+}
+
+export type NativeSetupState =
+  | { state: 'required'; setupCompleted: false }
+  | { state: 'complete'; setupCompleted: true; settings: NativeSetupSettings }
+  | { state: 'storage-error'; setupCompleted: false; message: string };
 
 export interface NativeMemoryProcess {
   pid: number;

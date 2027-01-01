@@ -22,6 +22,8 @@
     "deep-link:allow-get-current",
     "sharekit:allow-share-text",
     "allow-platform-describe",
+    "allow-platform-setup-status",
+    "allow-platform-setup-complete",
     "allow-platform-memory-usage",
     "allow-platform-grant-paths",
     "allow-platform-file-action",

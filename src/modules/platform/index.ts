@@ -4,6 +4,7 @@
 
 export * from './types.ts';
 export * from './runtime.ts';
+export * from './setup.ts';
 export * from './url-policy.ts';
 export * from './deep-link.ts';
 export * from './file-picker.ts';
@@ -27,6 +28,7 @@ import { openExternalUrl } from './external-links.ts';
 import { formatBytes, getMemoryTelemetry, measureNativeMemory, measureWebMemory } from './memory.ts';
 import { getNotificationPermission, notify } from './notifications.ts';
 import { getPlatformRuntimeInfo, initializePlatformRuntime, isTauriRuntime, listenNativeEvent, invokeNative, PLATFORM_EVENTS, resetPlatformRuntimeCache } from './runtime.ts';
+import { completeNativeSetup, nativeSetupStatus } from './setup.ts';
 import { onGlobalShortcut, registerGlobalShortcut, unregisterGlobalShortcut, listGlobalShortcuts, globalShortcutsSupported, DEFAULT_ACCELERATORS } from './shortcuts.ts';
 import { shareContent } from './share.ts';
 import { onTrayAction, traySupported, updateTrayState } from './tray.ts';
@@ -34,6 +36,10 @@ import { validateExternalUrl } from './url-policy.ts';
 import { TITLEBAR_DRAG_ATTRIBUTE, titlebarDragRegionProps, windowControls } from './window-controls.ts';
 
 export const platform = {
+  setup: {
+    status: nativeSetupStatus,
+    complete: completeNativeSetup,
+  },
   runtime: {
     isTauri: isTauriRuntime,
     info: getPlatformRuntimeInfo,

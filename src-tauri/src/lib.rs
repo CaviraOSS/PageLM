@@ -1,12 +1,13 @@
 pub mod commands;
 pub mod credentials;
 pub mod file_access;
-pub mod state;
+mod setup;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 pub mod shortcuts;
-pub mod types;
+pub mod state;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 pub mod tray;
+pub mod types;
 pub mod window;
 
 use pagelm_core::url_policy::{resolve_start_url, validate_app_url};
@@ -59,6 +60,7 @@ pub fn run() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main_window(app);
         }));
+        builder = builder.plugin(tauri_plugin_global_shortcut::Builder::new().build());
     }
 
     builder
@@ -68,36 +70,28 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_sharekit::init())
         .plugin(tauri_plugin_deep_link::init())
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(move |app| {
-            let window = tauri::WebviewWindowBuilder::new(
+            setup::initialize_at_launch(app.handle());
+            let window_builder = tauri::WebviewWindowBuilder::new(
                 app,
                 MAIN_WINDOW_LABEL,
                 tauri::WebviewUrl::External(window_url.clone()),
             )
             .title("PageLM")
-            .inner_size(1280.0, 820.0)
-            .min_inner_size(960.0, 640.0)
-            .resizable(true)
-            .center()
             .on_navigation(move |url| {
                 pagelm_core::is_allowed_navigation(
                     url.as_str(),
                     &navigation_origin,
                     allow_dev_loopback,
                 )
-            })
-            .build()?;
-            let _ = window;
-
-            if let Ok(data_dir) = app.path().app_data_dir() {
-                let files = data_dir.join("files");
-                if std::fs::create_dir_all(&files).is_ok() {
-                    if let Ok(mut root) = app.state::<PlatformState>().sandbox_root.lock() {
-                        *root = Some(files);
-                    }
-                }
-            }
+            });
+            #[cfg(desktop)]
+            let window_builder = window_builder
+                .inner_size(1280.0, 820.0)
+                .min_inner_size(960.0, 640.0)
+                .resizable(true)
+                .center();
+            window_builder.build()?;
 
             #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
             {
@@ -138,6 +132,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::platform_describe,
+            setup::platform_setup_status,
+            setup::platform_setup_complete,
             commands::platform_memory_usage,
             commands::platform_deep_link_validate,
             commands::platform_pending_deep_link,

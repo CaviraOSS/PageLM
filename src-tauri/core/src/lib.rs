@@ -7,6 +7,7 @@
 pub mod deep_link;
 pub mod memory;
 pub mod path_policy;
+pub mod setup;
 pub mod url_policy;
 
 pub use deep_link::{parse_deep_link, DeepLinkTarget};

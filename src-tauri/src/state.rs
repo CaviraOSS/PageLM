@@ -14,6 +14,7 @@ pub struct TrayUiState {
 pub struct PlatformState {
     pub grants: Mutex<Vec<PathGrant>>,
     pub sandbox_root: Mutex<Option<PathBuf>>,
+    pub setup_lock: Mutex<()>,
     pub app_origin: String,
     pub allow_dev_loopback: bool,
     pub shortcuts: Mutex<HashMap<String, String>>,
@@ -26,6 +27,7 @@ impl PlatformState {
         Self {
             grants: Mutex::new(Vec::new()),
             sandbox_root: Mutex::new(None),
+            setup_lock: Mutex::new(()),
             app_origin,
             allow_dev_loopback,
             shortcuts: Mutex::new(HashMap::new()),

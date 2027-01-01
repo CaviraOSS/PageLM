@@ -1,5 +1,7 @@
 const COMMANDS: &[&str] = &[
     "platform_describe",
+    "platform_setup_status",
+    "platform_setup_complete",
     "platform_memory_usage",
     "platform_grant_paths",
     "platform_file_action",

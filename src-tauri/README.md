@@ -43,6 +43,32 @@ the shell loads the PageLM application over HTTPS in a single primary WebView.
 - Every `#[tauri::command]` validates its inputs (length, control characters,
   enums, paths, URL schemes) before touching OS APIs or files.
 
+## Local settings and first launch
+
+The shell initializes its own config and data directories before opening the WebView:
+
+| Platform | Config directory | Data directory |
+| --- | --- | --- |
+| Linux | `$XDG_CONFIG_HOME/pagelm` (default `~/.config/pagelm`) | `$XDG_DATA_HOME/pagelm` (default `~/.local/share/pagelm`) |
+| macOS | `~/Library/Application Support/PageLM` | Same as config |
+| Windows | `%APPDATA%\PageLM` | `%LOCALAPPDATA%\PageLM` |
+| Android / iOS | Tauri `app_config_dir()` | Tauri `app_data_dir()` |
+
+The native setup adapter (`platform.setup.status()` / `platform.setup.complete()`)
+uses `settings.json` in the config directory. It reports `required`, `complete`,
+or `storage-error`; calling status again retries initialization without erasing
+existing settings. Unix directories and settings use owner-only permissions.
+Existing files in the former Tauri desktop sandbox are left in place and remain
+available through the existing file adapter.
+
+`complete()` can finish local setup without choosing a provider. Optional
+provider/model/base URL values are local settings only. Any supplied API key
+must be saved by the existing OS credential store before setup completes; it
+is not written to `settings.json` or sent to Next.js. The existing desktop
+keychain bridge does not support Android/iOS. The remote workspace can only use
+credentials on the server; its setup status remains independent, and the
+existing web/PWA setup is unchanged.
+
 ## Native integrations
 
 | Integration | Native implementation | Web/PWA fallback |
