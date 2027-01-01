@@ -13,6 +13,8 @@ import { debate_db } from './dist/modules/study/debate.js';
 import { prune_memory } from './dist/modules/ai/memory.js';
 
 const dev = process.argv.includes('--dev');
+if (dev) process.env.NODE_ENV = 'development';
+else if (!process.env.NODE_ENV) process.env.NODE_ENV = 'production';
 next_env.loadEnvConfig(process.cwd(), dev);
 const port = Number(process.env.APP_PORT || 3000);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('invalid port');

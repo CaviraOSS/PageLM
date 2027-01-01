@@ -4,7 +4,10 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import {
   ArrowRight, BookOpen, Check, ChevronRight, Clock3, FileText, Home as HomeIcon, Layers, RotateCcw, Search, Settings2, Sparkles, X,
 } from 'lucide-react';
-import { emberColors, emberNames, useWorkspace, workspaceColors } from '../_components/WorkspaceProvider';
+import { workspace_asset_version } from '../_runtime/assets.generated';
+import { emberColors, emberNames, layouts, useWorkspace, workspaceColors } from '../_components/WorkspaceProvider';
+import { RangeSlider } from '../_components/ui-kit/components/motion/range-slider';
+import { Select } from '../_components/ui-kit/components/wensity/select';
 import { plates } from './art';
 import Plate from './Plate';
 import { Mark } from './Mark';
@@ -83,6 +86,7 @@ export default function Onboarding() {
 
   return (
     <div className={`lm-onboard${leaving ? ' lm-onboard--leaving' : ''}`} role="dialog" aria-modal="true" aria-label="Welcome to PageLM">
+      <link rel="stylesheet" href={`/assets/workspace/vendor/studio-ui.css?v=${workspace_asset_version}`} />
       <div className="lm-onboard__art" aria-hidden="true">
         <Plate
           plate={prefs.art}
@@ -329,10 +333,10 @@ export default function Onboarding() {
                 </div>
               </div>
 
-              <div className="lm-personal__controls">
+              <div className="lm-personal__controls pagelm-ui">
                 <div>
-                  <p className="lm-personal__label">Plate <span>{plates.length} scenes</span></p>
-                  <div className="lm-personal__plates" role="radiogroup" aria-label="Plate">
+                  <p className="lm-personal__label">Dither themes <span>{plates.length} full-color scenes</span></p>
+                  <div className="lm-personal__plates" role="radiogroup" aria-label="Dither themes">
                     {plates.map(plate => (
                       <button
                         key={plate.id}
@@ -382,6 +386,44 @@ export default function Onboarding() {
                       </button>
                     ))}
                   </div>
+                </div>
+
+                <div>
+                  <p className="lm-personal__label">Lamplight <span>{prefs.intensity}%</span></p>
+                  <RangeSlider
+                    value={prefs.intensity}
+                    min={10}
+                    max={100}
+                    step={1}
+                    showTicks={false}
+                    aria-label="Lamplight intensity"
+                    formatValueText={value => `${value}%`}
+                    onValueChange={intensity => setPreferences({ intensity })}
+                    className="h-8 border border-[var(--lm-line)] bg-[var(--lm-hover)]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <Select
+                    label="Workspace layout"
+                    value={prefs.layout}
+                    options={layouts.map(([value, label, description]) => ({ value, label, description }))}
+                    onValueChange={layout => setPreferences({ layout: layout as typeof prefs.layout })}
+                    selectSize="sm"
+                    variant="filled"
+                  />
+                  <Select
+                    label="Rendering"
+                    value={prefs.performance}
+                    options={[
+                      { value: 'auto', label: 'Automatic', description: 'Device-aware' },
+                      { value: 'full', label: 'Full detail', description: 'Fine grain' },
+                      { value: 'lite', label: 'Lite', description: 'Lower GPU use' },
+                    ]}
+                    onValueChange={performance => setPreferences({ performance: performance as typeof prefs.performance })}
+                    selectSize="sm"
+                    variant="filled"
+                  />
                 </div>
 
                 <div className="lm-toggle-row">

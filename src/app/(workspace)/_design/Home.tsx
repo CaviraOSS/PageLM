@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { ArrowUpRight, BookOpen, Clock3, Plus, Sparkles } from 'lucide-react';
 import { emberColors, useWorkspace } from '../_components/WorkspaceProvider';
+import { Button } from '../workspace/_studio/shadcn/ui/button';
 import { coverFor } from './art';
 import Plate from './Plate';
 import Composer from './Composer';
@@ -12,13 +13,11 @@ const starterPrompts = [
   {
     id: 'explain',
     label: 'Explain a reading',
-    hint: 'Turn a passage into plain language, then list what to remember',
     draft: 'Explain this passage in plain language, then tell me the three things I should remember:\n\n',
   },
   {
     id: 'compare',
     label: 'Compare sources',
-    hint: 'Where do your documents agree, and where do they contradict',
     draft: 'Compare my sources on this question — where do they agree, and where do they contradict each other?\n\n',
   },
 ] as const;
@@ -55,7 +54,6 @@ export default function Home() {
     navigate(`learn/${encodeURIComponent(id)}`);
   }
 
-  const topicQuery = hasDraft ? new URLSearchParams({ topic: session.draft.trim().slice(0, 200) }) : undefined;
   const isEmptyWorkspace = recents.length === 0 && shelf.length === 0;
 
   return (
@@ -83,39 +81,30 @@ export default function Home() {
         />
 
         {isEmptyWorkspace ? (
-          <section className="lm-home__panel" aria-label="Ways to start">
-            <header><Sparkles size={13} strokeWidth={1.6} aria-hidden="true" /> Ways to start</header>
-            <ul className="lm-start">
-              <li>
-                <button type="button" onClick={() => document.getElementById('lm-attach')?.click()}>
-                  <Plus size={15} strokeWidth={1.7} aria-hidden="true" />
-                  <span>
-                    <strong>Attach a source</strong>
-                    <em>PDF, DOCX or Markdown — answers cite the page they came from</em>
-                  </span>
-                </button>
-              </li>
-              {starterPrompts.map(item => (
-                <li key={item.id}>
-                  <button type="button" onClick={() => insertStarter(item.draft)}>
-                    <Sparkles size={15} strokeWidth={1.6} aria-hidden="true" />
-                    <span>
-                      <strong>{item.label}</strong>
-                      <em>{item.hint}</em>
-                    </span>
-                  </button>
-                </li>
-              ))}
-              <li>
-                <button type="button" onClick={() => navigate('cards', topicQuery)}>
-                  <BookOpen size={15} strokeWidth={1.6} aria-hidden="true" />
-                  <span>
-                    <strong>Make flashcards</strong>
-                    <em>Spaced-repetition cards from a topic or one of your sources</em>
-                  </span>
-                </button>
-              </li>
-            </ul>
+          <section className="flex flex-wrap items-center gap-1 pt-3" aria-label="Start a study session">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 px-2 text-muted-foreground hover:text-foreground"
+              onClick={() => document.getElementById('lm-attach')?.click()}
+            >
+              <Plus data-icon="inline-start" aria-hidden="true" />
+              Add source
+            </Button>
+            {starterPrompts.slice(0, 2).map(item => (
+              <Button
+                key={item.id}
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 px-2 text-muted-foreground hover:text-foreground"
+                onClick={() => insertStarter(item.draft)}
+              >
+                <Sparkles data-icon="inline-start" aria-hidden="true" />
+                {item.label}
+              </Button>
+            ))}
           </section>
         ) : (
           <div className={`lm-home__tray${recents.length === 0 ? ' lm-home__tray--single' : ''}`}>

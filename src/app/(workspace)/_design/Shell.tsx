@@ -5,10 +5,11 @@ import {
   type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode,
 } from 'react';
 import {
-  BookOpen, Boxes, Check, ChevronDown, Clock3, FilePlus2, Home, Library, Menu, PanelLeftClose, PanelLeftOpen,
-  Search, Settings2, Users, X,
+  AudioLines, BookOpen, Boxes, CalendarDays, Check, ChevronDown, ClipboardCheck, Clock3, FileBarChart2, FilePlus2,
+  Home, Library, Menu, Network, PanelLeftClose, PanelLeftOpen, Search, Settings2, Users, X,
 } from 'lucide-react';
 import { WorkspaceProvider, emberColors, useWorkspace } from '../_components/WorkspaceProvider';
+import { workspace_asset_version } from '../_runtime/assets.generated';
 import { useWorkspaceFont } from '../_components/useWorkspaceFont';
 import { routeLabels } from '../_components/WorkspaceOverlays';
 import WorkspaceOverlays from '../_components/WorkspaceOverlays';
@@ -31,12 +32,21 @@ import './tokens.css';
 import './chrome.css';
 import './legacy-skin.css';
 
+const studyDestinations = [
+  { route: 'planner', label: 'Planner', icon: CalendarDays },
+  { route: 'podcast', label: 'Podcasts', icon: AudioLines },
+  { route: 'mindmap', label: 'Mind maps', icon: Network },
+  { route: 'exam', label: 'ExamLab', icon: ClipboardCheck },
+  { route: 'report', label: 'Reports', icon: FileBarChart2 },
+] as const;
+const studyRoutes = studyDestinations.map(item => item.route);
+
 const destinations = [
   { route: 'learn', label: 'Home', icon: Home, match: ['learn'] },
   { route: 'history', label: 'Sessions', icon: Clock3, match: ['history'] },
   { route: 'notebooks', label: 'Notebooks', icon: BookOpen, match: ['notebooks'] },
   { route: 'library', label: 'Sources', icon: Library, match: ['library'] },
-  { route: 'practice', label: 'Studio', icon: Boxes, match: ['practice', ...Object.keys(workspaceRoutes).filter(key => !['learn', 'history', 'notebooks', 'library', 'practice', 'collab', 'models'].includes(key))] },
+  { route: 'practice', label: 'Studio', icon: Boxes, match: ['practice', ...Object.keys(workspaceRoutes).filter(key => !['learn', 'history', 'notebooks', 'library', 'practice', 'collab', 'models'].includes(key) && !studyRoutes.includes(key as typeof studyRoutes[number]))] },
   { route: 'collab', label: 'Collab', icon: Users, match: ['collab'] },
 ] as const;
 
@@ -86,7 +96,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
       try { setCompact(localStorage.getItem('pagelm-rail-compact') === '1'); } catch {}
     };
     window.addEventListener('pagelm-rail', syncRail);
-    const media = matchMedia('(max-width: 900px)');
+    const media = matchMedia('(max-width: 520px)');
     const syncNarrow = () => { setNarrow(media.matches); setDrawerOpen(false); };
     syncNarrow();
     media.addEventListener('change', syncNarrow);
@@ -199,34 +209,35 @@ function ShellRoot({ children }: { children: ReactNode }) {
     : (routeLabels[routeKey as keyof typeof routeLabels] ?? 'PageLM');
 
   const rail = (
-    <div className={`lm-rail${compact ? ' lm-rail--compact' : ''}`}>
+    <div className={`lm-rail !bg-[var(--lm-panel)]${compact ? ' lm-rail--compact' : ''}`}>
       <div className="lm-rail__top">
         <button type="button" className="lm-rail__brand" onClick={() => go('learn')} aria-label="PageLM home">
           <Wordmark />
         </button>
-        {!narrow && (
-          <button
-            type="button"
-            className="lm-iconbtn lm-rail__collapse"
-            aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
-            title={compact ? 'Expand sidebar (⌘B)' : 'Collapse sidebar (⌘B)'}
-            onClick={() => {
-              const next = !compact;
-              setCompact(next);
-              try { localStorage.setItem('pagelm-rail-compact', next ? '1' : '0'); } catch {}
-            }}
-          >
-            {compact ? <PanelLeftOpen size={16} strokeWidth={1.6} /> : <PanelLeftClose size={16} strokeWidth={1.6} />}
-          </button>
-        )}
-        {narrow && (
-          <button type="button" className="lm-iconbtn" aria-label="Close navigation" onClick={() => setDrawerOpen(false)}>
-            <X size={17} strokeWidth={1.6} />
-          </button>
-        )}
+        <button
+          type="button"
+          className="lm-iconbtn lm-rail__collapse !hidden min-[521px]:!inline-flex"
+          aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={compact ? 'Expand sidebar (⌘B)' : 'Collapse sidebar (⌘B)'}
+          onClick={() => {
+            const next = !compact;
+            setCompact(next);
+            try { localStorage.setItem('pagelm-rail-compact', next ? '1' : '0'); } catch {}
+          }}
+        >
+          {compact ? <PanelLeftOpen size={16} strokeWidth={1.6} /> : <PanelLeftClose size={16} strokeWidth={1.6} />}
+        </button>
+        <button
+          type="button"
+          className="lm-iconbtn !inline-flex min-[521px]:!hidden"
+          aria-label="Close navigation"
+          onClick={() => setDrawerOpen(false)}
+        >
+          <X size={17} strokeWidth={1.6} />
+        </button>
       </div>
 
-      <nav className="lm-rail__nav" aria-label="Workspace">
+      <nav className="lm-rail__nav !min-h-0 !flex-1 !overflow-y-auto" aria-label="Workspace">
         <ul>
           {destinations.map(item => {
             const active = (item.match as readonly string[]).includes(routeKey);
@@ -235,7 +246,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
               <li key={item.route}>
                 <button
                   type="button"
-                  className={`lm-navrow${active ? ' is-active' : ''}`}
+                  className={`lm-navrow !text-sm before:!shadow-none${active ? ' is-active' : ''}`}
                   aria-current={active ? 'page' : undefined}
                   title={compact ? item.label : undefined}
                   onClick={() => go(item.route)}
@@ -247,6 +258,29 @@ function ShellRoot({ children }: { children: ReactNode }) {
             );
           })}
         </ul>
+        <div role="group" aria-label="Study tools" className="mt-2 border-t border-[var(--lm-line)] pt-2">
+          {!compact && <div className="px-2.5 pb-2 pt-2 text-lg font-normal leading-none text-[var(--lm-ink)]">Study</div>}
+          <ul>
+            {studyDestinations.map(item => {
+              const active = routeKey === item.route;
+              const Icon = item.icon;
+              return (
+                <li key={item.route}>
+                  <button
+                    type="button"
+                    className={`lm-navrow !text-sm before:!shadow-none${active ? ' is-active' : ''}`}
+                    aria-current={active ? 'page' : undefined}
+                    title={compact ? item.label : undefined}
+                    onClick={() => go(item.route)}
+                  >
+                    <Icon size={16} strokeWidth={1.6} aria-hidden="true" />
+                    <span className="lm-navrow__label">{item.label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </nav>
 
       {!compact && (
@@ -350,6 +384,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
           style={style}
           data-layout={legacyLayout}
         >
+          <link rel="stylesheet" href={`/assets/workspace/areas/shadcn.css?v=${workspace_asset_version}`} />
           {needsLegacyCss && <LegacyStyles />}
           <LowResourceController />
           <PwaRuntimeController />
@@ -370,19 +405,39 @@ function ShellRoot({ children }: { children: ReactNode }) {
               </aside>
             </>
           ) : (
-            <aside className="lm-side" id="rail" aria-label="Navigation">
-              {rail}
-            </aside>
+            <>
+              <button
+                type="button"
+                className={`lm-drawer-scrim${drawerOpen ? ' is-open' : ''}`}
+                aria-label="Close navigation"
+                tabIndex={drawerOpen ? 0 : -1}
+                hidden={!drawerOpen}
+                onClick={() => setDrawerOpen(false)}
+              />
+              <aside
+                className={`lm-side${drawerOpen ? ' is-mobile-open' : ''} max-[520px]:!fixed max-[520px]:!inset-y-0 max-[520px]:!left-0 max-[520px]:!w-[85vw] max-[520px]:!max-w-[304px] max-[520px]:!z-[60] max-[520px]:!-translate-x-[104%] max-[520px]:!transition-transform max-[520px]:!duration-300 max-[520px]:!invisible max-[520px]:data-[mobile-open=true]:!visible max-[520px]:data-[mobile-open=true]:!translate-x-0 max-[520px]:pointer-events-none max-[520px]:data-[mobile-open=true]:pointer-events-auto`}
+                id="rail"
+                aria-label="Navigation"
+                data-mobile-open={drawerOpen ? 'true' : 'false'}
+              >
+                {rail}
+              </aside>
+            </>
           )}
 
           <div className="lm-workspace">
             <header className="lm-topbar">
               <div className="lm-topbar__left">
-                {narrow && (
-                  <button type="button" className="lm-iconbtn" aria-label="Open navigation" onClick={() => setDrawerOpen(true)}>
-                    <Menu size={18} strokeWidth={1.6} />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="lm-iconbtn !hidden max-[520px]:!inline-flex"
+                  aria-label="Open navigation"
+                  aria-controls="rail"
+                  aria-expanded={drawerOpen}
+                  onClick={() => setDrawerOpen(true)}
+                >
+                  <Menu size={18} strokeWidth={1.6} />
+                </button>
                 {!home && (
                   <div className="lm-crumbs">
                     <span className="lm-crumbs__root">{destinations.find(item => (item.match as readonly string[]).includes(routeKey))?.label ?? 'Studio'}</span>
@@ -437,7 +492,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
                       </>
                     ) : (
                       <>
-                        <span className="lm-boot__mark"><Mark size={26} /></span>
+                        <span className="lm-boot__mark !size-6 !rounded-none !border-0 !shadow-none !animate-none"><Mark size={20} /></span>
                         <p>Opening your workspace…</p>
                       </>
                     )}

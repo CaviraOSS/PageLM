@@ -45,7 +45,7 @@ for (let y = 0; y < 64; y++) {
 }
 
 type RGB = [number, number, number];
-type LuminanceMap = { data: Float32Array; width: number; height: number };
+type LuminanceMap = { data: Float32Array; colors: Uint8ClampedArray; width: number; height: number };
 
 const luminanceCache = new Map<string, Promise<LuminanceMap>>();
 const artCache = new Map<string, HTMLCanvasElement>();
@@ -69,11 +69,19 @@ function loadLuminance(src: string) {
         context.drawImage(image, 0, 0, width, height);
         const { data } = context.getImageData(0, 0, width, height);
         const luminance = new Float32Array(width * height);
+        const colors = new Uint8ClampedArray(width * height * 3);
         for (let index = 0, pixel = 0; index < luminance.length; index++, pixel += 4) {
-          const value = (0.2126 * data[pixel] + 0.7152 * data[pixel + 1] + 0.0722 * data[pixel + 2]) / 255;
+          const red = data[pixel];
+          const green = data[pixel + 1];
+          const blue = data[pixel + 2];
+          const value = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
           luminance[index] = Math.pow(value, 0.82);
+          const colorOffset = index * 3;
+          colors[colorOffset] = red;
+          colors[colorOffset + 1] = green;
+          colors[colorOffset + 2] = blue;
         }
-        resolve({ data: luminance, width, height });
+        resolve({ data: luminance, colors, width, height });
       };
       image.onerror = () => reject(new Error('plate failed to load'));
       image.src = src;
@@ -110,14 +118,6 @@ function hexToRgb(hex: string): RGB {
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
 }
 
-function mix(from: RGB, to: RGB, amount: number): RGB {
-  return [
-    from[0] + (to[0] - from[0]) * amount,
-    from[1] + (to[1] - from[1]) * amount,
-    from[2] + (to[2] - from[2]) * amount,
-  ];
-}
-
 function renderArt(
   lum: LuminanceMap,
   cols: number,
@@ -136,18 +136,8 @@ function renderArt(
   const image = context.createImageData(cols, rows);
   const pixels = image.data;
 
-  const ivory: RGB = finish === 'dither' ? [251, 232, 191] : [226, 235, 245];
-  const lowInk = finish === 'dither' ? mix(ember, [16, 12, 8], 0.58) : mix(ember, [6, 8, 12], 0.62);
-  // 64-step ramps replace per-dot colour mixing.
-  const ramp = new Float32Array(64 * 3);
-  for (let step = 0; step < 64; step++) {
-    const blend = step / 63;
-    ramp[step * 3] = lowInk[0] + (ivory[0] - lowInk[0]) * blend;
-    ramp[step * 3 + 1] = lowInk[1] + (ivory[1] - lowInk[1]) * blend;
-    ramp[step * 3 + 2] = lowInk[2] + (ivory[2] - lowInk[2]) * blend;
-  }
-
-  const { data, width: sourceWidth, height: sourceHeight } = lum;
+  const shadowInk: RGB = finish === 'dither' ? [14, 12, 8] : [4, 7, 11];
+  const { data, colors, width: sourceWidth, height: sourceHeight } = lum;
   const canvasRatio = cols / rows;
   const imageRatio = sourceWidth / sourceHeight;
   const cropW = canvasRatio > imageRatio ? sourceWidth : sourceHeight * canvasRatio;
@@ -212,12 +202,13 @@ function renderArt(
         let tone = (lumValue - 0.22) / 0.64;
         tone = tone < 0 ? 0 : tone > 1 ? 1 : tone;
         tone = tone * tone * (3 - 2 * tone);
-        const step = ((tone * 63) | 0) * 3;
-        // Dots pick up the lamplight color near the subject, like ink under a lantern.
-        const tint = glow * 0.0052;
-        pixels[pixel] = ramp[step] + (ember[0] - ramp[step]) * tint;
-        pixels[pixel + 1] = ramp[step + 1] + (ember[1] - ramp[step + 1]) * tint;
-        pixels[pixel + 2] = ramp[step + 2] + (ember[2] - ramp[step + 2]) * tint;
+        const sourcePixel = (sourceRow + srcX[x]) * 3;
+        const colorLift = 0.42 + tone * 0.72;
+        const tint = 0.035 + glow * 0.0007;
+        for (let channel = 0; channel < 3; channel++) {
+          const natural = colors[sourcePixel + channel] * colorLift;
+          pixels[pixel + channel] = Math.min(255, shadowInk[channel] + (natural - shadowInk[channel]) * 0.88 + (ember[channel] - natural) * tint);
+        }
         const presence = clamp01((lit - threshold) / 0.22);
         pixels[pixel + 3] = 82 + presence * 173;
       }

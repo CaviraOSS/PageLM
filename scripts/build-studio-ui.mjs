@@ -161,10 +161,30 @@ const compile_ui_kit = async () => {
   return sheet.toString();
 };
 
+const compile_shadcn = async () => {
+  const ui_dir = resolve('src/app/(workspace)/workspace/_studio/shadcn/ui') + sep;
+  const screens = new Set([
+    resolve('src/app/(workspace)/_design/Composer.tsx'),
+    resolve('src/app/(workspace)/_design/Home.tsx'),
+    resolve('src/app/(workspace)/_design/Shell.tsx'),
+  ]);
+  const paths = source_files.filter(path => path.startsWith(ui_dir) || screens.has(path));
+  const scanner = new Scanner({ sources: [] });
+  const candidates = scanner.scanFiles(await Promise.all(paths.map(async path => ({
+    content: await readFile(path, 'utf8'),
+    extension: path.split('.').at(-1),
+  }))));
+  const shadcn_theme = await readFile(join(source, 'shadcn.css'), 'utf8');
+  const compiler = await compile(shadcn_theme, { loadStylesheet });
+  return compiler.build(candidates);
+};
+
 const widget_css = await compile_sheet('widget');
 const ui_kit_css = await compile_ui_kit();
+const shadcn_css = await compile_shadcn();
 
 await mkdir(output, { recursive: true });
+await mkdir(join(output, 'areas'), { recursive: true });
 await mkdir(lesson_output, { recursive: true });
 
 await Promise.all([
@@ -182,6 +202,7 @@ await Promise.all([
       await writeFile(sheet.output, sheet.id === 'react' ? `${css}\n${await compile_composer()}` : sheet.id === 'amoled' ? `${css}\n${ui_kit_css}` : css);
     }
   }),
+  writeFile(join(output, 'areas/shadcn.css'), shadcn_css),
   build({
     stdin: {
       contents: [
@@ -221,7 +242,7 @@ await Promise.all([
 await mkdir(join(output, 'vendor'), { recursive: true });
 await copyFile(resolve('node_modules/pdfjs-dist/build/pdf.worker.min.mjs'), join(output, 'vendor/pdf.worker.min.mjs'));
 
-const assets = [join(output,'fonts.css'), ...sheets.filter(sheet=>sheet.output.startsWith(output+'/')).map(sheet=>sheet.output)].sort();
+const assets = [join(output,'fonts.css'), join(output, 'areas/shadcn.css'), ...sheets.filter(sheet=>sheet.output.startsWith(output+'/')).map(sheet=>sheet.output)].sort();
 const revision = createHash('sha256');
 for (const entry of assets) revision.update(entry).update(await readFile(entry));
 const generatedAssetsPath = 'src/app/(workspace)/_runtime/assets.generated.ts';

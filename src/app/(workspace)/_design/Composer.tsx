@@ -12,6 +12,8 @@ import SourcePicker from '../_components/SourcePicker';
 import { jsonPost, modelSettingsChanged, settingsRequest } from '../_components/ProviderSettings';
 import { readStoredChatControls } from '../workspace/chat/chat-preferences';
 import type { ChatSession } from '../workspace/chat/chat-store';
+import { Button } from '../workspace/_studio/shadcn/ui/button';
+import { InputGroup, InputGroupTextarea } from '../workspace/_studio/shadcn/ui/input-group';
 import LegacyStyles from './LegacyCss';
 import './composer.css';
 
@@ -236,12 +238,12 @@ export default function Composer({
   const modelChoices = catalog?.models ?? [];
   const placeholder = variant === 'session'
     ? 'Ask a follow-up…'
-    : 'Ask about a topic, a source, or paste something confusing…';
+    : 'Ask your sources…';
 
   return (
     <div
       ref={composer}
-      className={`lm-composer lm-composer--${variant}${session.pending ? ' is-pending' : ''}${dragging ? ' is-dragging' : ''}`}
+      className={`lm-composer lm-composer--${variant} !rounded-xl !border-border !bg-card !bg-none !p-2 !shadow-none !backdrop-blur-none before:!hidden${session.pending ? ' is-pending' : ''}${dragging ? ' is-dragging' : ''}`}
       onDragOver={event => {
         if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(!blocked); }
       }}
@@ -279,20 +281,22 @@ export default function Composer({
         </div>
       )}
 
-      <textarea
-        ref={input}
-        id="prompt"
-        className="lm-composer__input"
-        rows={variant === 'home' ? 2 : 1}
-        value={session.draft}
-        maxLength={10000}
-        placeholder={placeholder}
-        aria-label="Message PageLM"
-        spellCheck
-        readOnly={blocked || changingModel}
-        onChange={event => chat.saveDraft(id, { draft: event.target.value })}
-        onKeyDown={onKeyDown}
-      />
+      <InputGroup className="!h-auto !min-h-0 !items-start !rounded-none !border-0 !bg-transparent !p-0 !shadow-none dark:!bg-transparent">
+        <InputGroupTextarea
+          ref={input}
+          id="prompt"
+          className="lm-composer__input !min-h-0 !w-full !resize-none !rounded-none !border-0 !bg-transparent !px-1 !py-1 !text-sm !shadow-none focus-visible:!border-0 focus-visible:!ring-0 dark:!bg-transparent"
+          rows={1}
+          value={session.draft}
+          maxLength={10000}
+          placeholder={placeholder}
+          aria-label="Message PageLM"
+          spellCheck
+          readOnly={blocked || changingModel}
+          onChange={event => chat.saveDraft(id, { draft: event.target.value })}
+          onKeyDown={onKeyDown}
+        />
+      </InputGroup>
 
       <div className="lm-composer__bar">
         <div className="lm-composer__tools">
@@ -509,20 +513,22 @@ export default function Composer({
           )}
 
           {session.pending || session.uploading ? (
-            <button type="button" className="lm-send lm-send--stop" onClick={() => chat.pause(id)} aria-label="Stop generating" title="Stop">
-              <Square size={11} strokeWidth={0} fill="currentColor" />
-            </button>
+            <Button type="button" variant="ghost" size="icon-sm" className="lm-send lm-send--stop !shadow-none" onClick={() => chat.pause(id)} aria-label="Stop generating" title="Stop">
+              <Square data-icon="inline-start" size={11} strokeWidth={0} fill="currentColor" />
+            </Button>
           ) : (
-            <button
+            <Button
               type="button"
-              className={`lm-send${hasInput ? ' is-ready' : ''}`}
+              variant="ghost"
+              size="icon-sm"
+              className={`lm-send !shadow-none${hasInput ? ' is-ready' : ''}`}
               onClick={() => void send()}
               disabled={!hasInput || blocked}
               aria-label="Send message"
               title="Send (Enter)"
             >
-              <ArrowUp size={16} strokeWidth={2} />
-            </button>
+              <ArrowUp data-icon="inline-start" size={16} strokeWidth={2} />
+            </Button>
           )}
         </div>
       </div>

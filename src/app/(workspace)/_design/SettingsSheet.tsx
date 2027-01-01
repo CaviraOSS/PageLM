@@ -71,7 +71,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             <h3 id="lm-set-atmosphere"><SlidersHorizontal size={13} strokeWidth={1.6} /> Atmosphere</h3>
 
             <div className="lm-settings__label-row">
-              <span>Plate</span>
+              <span>Dither themes</span>
               <span className="lm-settings__value">{plates.find(plate => plate.id === prefs.art)?.name}</span>
             </div>
             <div className="lm-plates" role="radiogroup" aria-label="Background artwork">

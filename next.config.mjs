@@ -3,6 +3,7 @@ const dev_only_extensions = dev ? ['dev.tsx'] : [];
 
 /** @type {import('next').NextConfig} */
 const config = {
+  distDir: dev ? '.next-dev' : '.next',
   typescript: { tsconfigPath: 'tsconfig.next.json' },
   serverExternalPackages: ['longmemory', 'better-sqlite3'],
   // The dev server is opened at http://127.0.0.1:<port>; allow that host for

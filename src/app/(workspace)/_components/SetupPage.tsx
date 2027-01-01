@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
+import { workspace_asset_version } from '../_runtime/assets.generated';
 import { platform, type NativeSetupLocations, type NativeSetupState } from '../../../modules/platform';
 import { ProviderSettings } from './ProviderSettings';
 import { Icon, Mark } from './Icon';
-import { useWorkspace, workspaceColors, type Preferences } from './WorkspaceProvider';
+import { useWorkspace, workspaceColors, layouts, type Preferences } from './WorkspaceProvider';
 import { backgroundModes, type BackgroundMode } from './background-mode';
+import { plates, type PlateId } from '../_design/art';
+import Plate from '../_design/Plate';
 import DitherLayer from './DitherLayer';
 import { Button, MagneticButton, StatefulButton, type ButtonState } from './ui-kit/components/motion/button';
 import { Input } from './ui-kit/components/motion/input';
@@ -138,10 +141,11 @@ function useTypewriter(text: string, speed = 18, instant = false) {
 /* ── Frame and background ───────────────────────────────────────────────── */
 
 function SetupFrame({
-  material, color, intensity, lite, intro, className = '', children, ref, ...rest
+  material, color, intensity, art, lite, intro, className = '', children, ref, ...rest
 }: {
   material: BackgroundMode;
   color: keyof typeof workspaceColors;
+  art: PlateId;
   intensity: number;
   lite: boolean;
   intro?: boolean;
@@ -151,6 +155,8 @@ function SetupFrame({
 } & HTMLAttributes<HTMLDivElement>) {
   return (
     <div className="pagelm-ui" style={{ height: '100%', minHeight: 0, background: '#000' }}>
+      <link rel="stylesheet" href={`/assets/workspace/amoled.css?v=${workspace_asset_version}`} />
+      <link rel="stylesheet" href={`/assets/workspace/vendor/studio-ui.css?v=${workspace_asset_version}`} />
       <div
         className={`pui-setup ${className}`}
         data-background={material}
@@ -158,7 +164,7 @@ function SetupFrame({
         {...rest}
       >
         <div className="pui-setup-bg" data-background={material} aria-hidden="true">
-          <DitherLayer mode={material} color={color} intensity={intensity} lite={lite} />
+          <Plate plate={art} finish={material} accent={rgbToHex(workspaceColors[color])} intensity={intensity} motion={!lite} lite={lite} quiet />
         </div>
         <div ref={ref} className="pui-setup-scroll">{children}</div>
       </div>
@@ -769,25 +775,48 @@ function StyleStep({ prefs, setPreferences, reduce }: {
           />
         </section>
 
-        <section className="pui-pref-group" aria-label="Backdrop">
+        <section className="pui-pref-group !grid !items-stretch" aria-label="Dither themes">
           <div className="pui-pref-head">
-            <strong>Backdrop</strong>
-            <small>The dithered texture behind the workspace.</small>
+            <strong>Dither themes</strong>
+            <small>Choose a scene; the original forest, tree and landscape colors stay in the dithered artwork.</small>
+          </div>
+          <RadioGroup
+            value={prefs.art}
+            onValueChange={value => setPreferences({ art: value as Preferences['art'] })}
+            orientation="horizontal"
+            aria-label="Dither themes"
+            className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+          >
+            {plates.map(plate => (
+              <Card
+                key={plate.id}
+                interactive
+                selected={prefs.art === plate.id}
+                className="!gap-1 !rounded-xl !border-white/10 !bg-black/70 !p-2"
+              >
+                <span className="relative block h-14 overflow-hidden rounded-lg border border-white/10" aria-hidden="true">
+                  <Plate plate={plate.id} finish={prefs.material} accent={rgbToHex(accent)} intensity={prefs.intensity} thumb motion={false} lite />
+                </span>
+                <RadioGroupItem value={plate.id} label={plate.name} description={plate.note} />
+              </Card>
+            ))}
+          </RadioGroup>
+        </section>
+
+        <section className="pui-pref-group" aria-label="Dither finish">
+          <div className="pui-pref-head">
+            <strong>Dither finish</strong>
+            <small>Keep the existing Dither or Dither AMOLED finish.</small>
           </div>
           <RadioGroup
             value={prefs.material}
             onValueChange={value => setPreferences({ material: value as BackgroundMode })}
             orientation="horizontal"
-            aria-label="Backdrop"
+            aria-label="Dither finish"
             className="pui-theme-grid"
           >
             {backgroundModes.map(([mode, name, description]) => (
-              <Card
-                key={mode}
-                interactive
-                selected={prefs.material === mode}
-                className="pui-theme-card"
-              >
+              <Card key={mode} interactive selected={prefs.material === mode} className="pui-theme-card">
                 {prefs.material === mode && !reduce && (
                   <BorderBeam size={120} duration={8} colorFrom={accentHex} colorTo="#F5F5F5" className="pui-theme-beam" />
                 )}
@@ -799,11 +828,69 @@ function StyleStep({ prefs, setPreferences, reduce }: {
             ))}
           </RadioGroup>
         </section>
+
+        <section className="pui-pref-group" aria-label="Lamplight intensity">
+          <label className="flex min-w-full flex-col gap-2">
+            <span className="flex items-center justify-between gap-3 text-[13px] font-medium text-white">
+              <span>Lamplight intensity</span><output className="font-mono text-xs text-white/60">{prefs.intensity}%</output>
+            </span>
+            <input
+              type="range"
+              min={10}
+              max={100}
+              step={1}
+              value={prefs.intensity}
+              aria-label="Lamplight intensity"
+              onChange={event => setPreferences({ intensity: Number(event.target.value) })}
+              className="h-2 w-full cursor-pointer accent-[rgb(var(--optical-rgb))]"
+            />
+          </label>
+        </section>
+
+        <section className="pui-pref-group !grid" aria-label="Workspace layout">
+          <div className="pui-pref-head">
+            <strong>Workspace layout</strong>
+            <small>Choose the navigation shape you want to start with.</small>
+          </div>
+          <RadioGroup
+            value={prefs.layout}
+            onValueChange={value => setPreferences({ layout: value as Preferences['layout'] })}
+            orientation="horizontal"
+            aria-label="Workspace layout"
+            className="grid grid-cols-2 gap-2"
+          >
+            {layouts.map(([id, label, description]) => (
+              <Card key={id} interactive selected={prefs.layout === id} className="!gap-1 !rounded-xl !border-white/10 !bg-black/70 !p-2">
+                <RadioGroupItem value={id} label={label} description={description} />
+              </Card>
+            ))}
+          </RadioGroup>
+        </section>
+
+        <section className="pui-pref-group !grid" aria-label="Rendering preference">
+          <div className="pui-pref-head">
+            <strong>Rendering</strong>
+            <small>Auto is recommended; change it later in Settings.</small>
+          </div>
+          <RadioGroup
+            value={prefs.performance}
+            onValueChange={value => setPreferences({ performance: value as Preferences['performance'] })}
+            orientation="horizontal"
+            aria-label="Rendering preference"
+            className="grid grid-cols-3 gap-2"
+          >
+            {(['auto', 'full', 'lite'] as const).map(value => (
+              <Card key={value} interactive selected={prefs.performance === value} className="!gap-1 !rounded-xl !border-white/10 !bg-black/70 !p-2">
+                <RadioGroupItem value={value} label={value === 'auto' ? 'Automatic' : value === 'full' ? 'Full detail' : 'Lite'} description={value === 'auto' ? 'Device-aware' : value === 'full' ? 'Fine grain' : 'Lower GPU use'} />
+              </Card>
+            ))}
+          </RadioGroup>
+        </section>
       </div>
 
       <div className="pui-mini" data-backdrop={prefs.material} data-motion={prefs.motion ? 'on' : 'off'}>
         <div className="pui-mini-bg" aria-hidden="true">
-          <DitherLayer mode={prefs.material} color={prefs.color} intensity={prefs.intensity} lite={reduce} />
+          <Plate plate={prefs.art} finish={prefs.material} accent={accentHex} intensity={prefs.intensity} motion={prefs.motion} lite={reduce} quiet />
         </div>
         <div className="pui-mini-window" aria-label="Live workspace preview">
           <aside className="pui-mini-rail" aria-label="Workspace navigation">
@@ -1067,9 +1154,10 @@ function SetupWizard({ onComplete, reduce }: {
   return (
     <SetupFrame
       material={prefs.material}
-      color={prefs.color}
-      intensity={prefs.intensity}
-      lite={reduce}
+        color={prefs.color}
+        intensity={prefs.intensity}
+        art={prefs.art}
+        lite={reduce}
       intro={intro}
       data-setup-step={current.id}
       data-reduced={reduce ? 'true' : undefined}
@@ -1165,7 +1253,7 @@ function StorageError({ message, onRetry, reduce }: { message: string; onRetry: 
   const { prefs, lite } = useWorkspace();
   const accent = workspaceColors[prefs.color] ?? workspaceColors.blue;
   return (
-    <SetupFrame material={prefs.material} color={prefs.color} intensity={prefs.intensity} lite={lite}>
+    <SetupFrame material={prefs.material} color={prefs.color} intensity={prefs.intensity} art={prefs.art} lite={lite}>
       <div className="pui-onboard pui-wiz-center">
         <motion.section
           className="pui-error-card"
@@ -1206,7 +1294,7 @@ export function SetupPage({ onComplete, onNativeComplete }: {
   return (
     <MotionConfig reducedMotion={reduce ? 'always' : 'user'}>
       {status === undefined ? (
-        <SetupFrame material={prefs.material} color={prefs.color} intensity={prefs.intensity} lite={lite} role="status" aria-live="polite">
+        <SetupFrame material={prefs.material} color={prefs.color} intensity={prefs.intensity} art={prefs.art} lite={lite} role="status" aria-live="polite">
           <div className="pui-setup-loading">
             <Loader variant="dither" size={30} label="Checking this device" />
             <span>Checking this device…</span>
