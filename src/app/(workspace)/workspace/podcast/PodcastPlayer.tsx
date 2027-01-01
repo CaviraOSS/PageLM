@@ -9,6 +9,7 @@ import {
   type RefObject,
 } from 'react';
 import { Icon } from '../../_components/Icon';
+import { VoiceOrb } from '../_studio/orbui/voice-orb';
 import {
   formatTime,
   podcastWords,
@@ -107,6 +108,9 @@ export function PodcastCover({
     >
       <div className="pod-cover-ring" />
       {!small && <div className="pod-cover-ring pod-cover-ring-outer" />}
+      <span className="pod-cover-orb" aria-hidden="true">
+        <VoiceOrb state={playing ? 'speaking' : 'idle'} size={small ? 42 : 62} />
+      </span>
       <div className="pod-cover-bars" ref={barsRef}>
         {artworkBars.map((height, index) => (
           <i

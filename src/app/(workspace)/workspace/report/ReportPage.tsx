@@ -4,6 +4,7 @@ import SourcePicker from '../../_components/SourcePicker';
 import { useSourceScope } from '../../_components/useSourceScope';
 import type { report_document, report_input_type, report_summary } from '../../../../modules/study/report';
 import { Icon } from '../../_components/Icon';
+import { StudyGlyph } from '../_studio/tool-glyphs';
 import ToolPage from '../../_components/ToolPage';
 import { createStudioArtifacts, exportStudioText, SavedArtifacts, studioDate, useTopicPrefill, type StudioWorkspace } from './studio-artifacts';
 import { GenStatus } from '../_studio/gen-status';
@@ -114,7 +115,7 @@ export default function ReportPage(workspace: StudioWorkspace) {
         {current ? <ReportSheet key={current.id} report={current.content} topic={current.topic} kind={current.choice} /> : busy ? (
           <div className="report-sheet report-pending" aria-hidden="true">{Array.from({ length: 9 }, (_, index) => <i key={index} />)}</div>
         ) : (
-          <div className="report-empty"><h2>Your next study document</h2><p>Choose a topic and a format. The report uses your learning profile and LongMemory when personalisation is on.</p></div>
+          <div className="report-empty"><StudyGlyph route="report" accent="#e6be8a" /><div><h2>Your next study document</h2><p>Choose a topic and a format. The report uses your learning profile and LongMemory when personalisation is on.</p></div></div>
         )}
         <SavedArtifacts heading="Saved reports" label="Reports" rows={state.rows} loading={state.loading} error={state.listError}
           active={current?.id} operation={operation} describe={row => `${kindLabel(row.kind)} · ${row.topic} · ${studioDate(row.created)}`}

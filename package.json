@@ -66,6 +66,7 @@
     "@pixi/filter-color-matrix": "^7.4.3",
     "@pixi/sprite": "^7.4.3",
     "@speech-sdk/core": "^0.39.0",
+    "@tabler/icons-react": "^3.65.0",
     "@tanstack/react-virtual": "^3.15.7",
     "busboy": "^1.6.0",
     "class-variance-authority": "^0.7.1",

@@ -518,3 +518,22 @@
   #main .podcast-redesign .pod-quiz-panel { padding: 12px; }
   #main .podcast-redesign .pod-live-chapter > span { max-width: 110px; }
 }
+
+/* OrbUI voice orb inside the podcast cover (MIT, OrbUI) */
+.pod-cover-orb {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+  pointer-events: none;
+}
+.pod-cover-orb .am-orb {
+  --orb-motion-duration-slow: 400ms;
+  --orb-motion-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --orb-text-primary: #f5f5f5;
+  --orb-orb-1: #0b0620;
+  --orb-orb-3: #ff4f8b;
+  --orb-orb-shade: #000000;
+}
+.pod-cover .pod-cover-bars { opacity: .35; }

@@ -9,6 +9,7 @@ import { parse_cloze } from '../../../../modules/study/flashcards-cloze';
 import { cardsCsv, clozeAnswer, dueLabel, importCards, isCloze, ratings, readRatings, retentionLabel, saveRatings, type Card, type CardType, type DraftCard, type Occlusion, type OcclusionRegion, type Rating } from './flashcard-data';
 import { flashcardJob, generateFlashcards, prepareFlashcardTopic, resumeFlashcardJob, setFlashcardTopic } from './flashcard-job';
 import { SwipeDeck, type SwipeDeckDecision, type SwipeDirection } from '../_studio/swipe-deck';
+import { StudyGlyph } from '../_studio/tool-glyphs';
 import { Loader } from '../_studio/loader';
 import { Progress } from '../_studio/shadcn/ui/progress';
 import { Skeleton } from '../_studio/shadcn/ui/skeleton';
@@ -486,8 +487,13 @@ export default function FlashcardsPage() {
                 </>
               ) : (
                 <section className="sn-panel">
-                  <h2>{mode === 'new' ? 'No new flashcards' : mode === 'due' ? 'Nothing is due today' : 'No flashcards yet'}</h2>
-                  <p className="sn-hint">{mode === 'all' ? 'Generate a deck from a topic above, or write your first card below.' : 'Choose All cards to review the rest of your deck.'}</p>
+                  <div className="report-empty">
+                    <StudyGlyph route="cards" accent="#c2b0ea" />
+                    <div>
+                      <h2>{mode === 'new' ? 'No new flashcards' : mode === 'due' ? 'Nothing is due today' : 'No flashcards yet'}</h2>
+                      <p className="sn-hint">{mode === 'all' ? 'Generate a deck from a topic above, or write your first card below.' : 'Choose All cards to review the rest of your deck.'}</p>
+                    </div>
+                  </div>
                 </section>
               )}
             </>

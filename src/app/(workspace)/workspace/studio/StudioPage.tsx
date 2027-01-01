@@ -9,6 +9,10 @@ import { AnimatedNumber } from '../_studio/motion-bits';
 import { PillTabs } from '../_studio/pill-tabs';
 import { SPRING_LAYOUT, SPRING_PRESS } from '../_studio/core';
 import { TiltCard } from '../_studio/tilt-card';
+import SpotlightCard from '../_studio/spotlight-card';
+import { toolGlyph } from '../_studio/tool-glyphs';
+import { OrbDither } from '../_studio/orbui/orb-dither';
+import { OrbNebula } from '../_studio/orbui/orb-nebula';
 
 export type StudioModel = {
   title: string;
@@ -119,21 +123,23 @@ function toolGroup(route: string) {
 }
 
 function ToolIcon({ route, icon }: { route: string; icon: string }) {
+  const Glyph = toolGlyph(route, icon);
   return (
     <span
       className="studio-hub-icon st-tool-icon"
       style={{ '--st-accent': accents[route] ?? '#b9b9c0' } as CSSProperties}
       aria-hidden="true"
     >
-      <Icon name={icon} size={22} />
+      <Glyph size={22} stroke={1.75} aria-hidden />
     </span>
   );
 }
 
-function PracticeTile({ model, route, icon, label, status, completed }: {
-  model: StudioModel; route: string; icon: string; label: string; status: string; completed: boolean[];
+function PracticeTile({ model, route, icon, label, status, completed, orb }: {
+  model: StudioModel; route: string; icon: string; label: string; status: string; completed: boolean[]; orb: 'dither' | 'nebula';
 }) {
   const reduce = useReducedMotion();
+  const Glyph = toolGlyph(route, icon);
   const count = completed.filter(Boolean).length;
   const total = completed.length;
   const ratio = total ? count / total : 0;
@@ -148,8 +154,13 @@ function PracticeTile({ model, route, icon, label, status, completed }: {
         transition={SPRING_PRESS}
         onClick={() => model.go(route)}
       >
+        <span className="st-practice-orb" aria-hidden="true">
+          {orb === 'dither'
+            ? <OrbDither state="idle" size={116} />
+            : <OrbNebula state="idle" size={116} />}
+        </span>
         <span className="st-practice-top">
-          <span className="st-practice-icon" aria-hidden="true"><Icon name={icon} size={21} /></span>
+          <span className="st-practice-icon" aria-hidden="true"><Glyph size={22} stroke={1.75} aria-hidden /></span>
           <strong>{label}</strong>
           <span className="st-practice-arrow" aria-hidden="true"><Icon name="right" size={17} /></span>
         </span>
@@ -214,8 +225,8 @@ export default function StudioPage({ model }: { model: StudioModel }) {
         </header>
 
         <div data-studio-practice="" className="st-practice">
-          <PracticeTile model={model} route="cards" icon="card" label="Flashcards" status="Cards reviewed" completed={model.reviewed} />
-          <PracticeTile model={model} route="quiz" icon="quiz" label="Practice quiz" status="Questions checked" completed={model.checked} />
+          <PracticeTile model={model} route="cards" icon="card" label="Flashcards" status="Cards reviewed" completed={model.reviewed} orb="nebula" />
+          <PracticeTile model={model} route="quiz" icon="quiz" label="Practice quiz" status="Questions checked" completed={model.checked} orb="dither" />
         </div>
 
         <div className="studio-toolbar st-toolbar">
@@ -264,31 +275,48 @@ export default function StudioPage({ model }: { model: StudioModel }) {
                   </div>
                   <div className="studio-hub-grid st-grid">
                     <AnimatePresence mode="popLayout" initial={false}>
-                      {list.map(tool => (
-                        <motion.button
-                          key={tool.route}
-                          type="button"
-                          layout={reduce ? false : 'position'}
-                          data-route={tool.route}
-                          data-studio-tool=""
-                          data-studio-group={group.id}
-                          className="studio-hub-card st-tool"
-                          initial={reduce ? false : { opacity: 0, scale: 0.96, y: 8 }}
-                          animate={{ opacity: 1, scale: 1, y: 0 }}
-                          exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
-                          transition={SPRING_LAYOUT}
-                          whileHover={reduce ? undefined : { y: -2 }}
-                          whileTap={reduce ? undefined : { scale: 0.985 }}
-                          onClick={() => model.go(tool.route)}
-                        >
-                          <ToolIcon route={tool.route} icon={tool.icon} />
-                          <span className="st-tool-copy">
-                            <strong>{tool.label}</strong>
-                            <small>{tool.description}</small>
-                          </span>
-                          <span className="st-tool-arrow" aria-hidden="true"><Icon name="chevron" size={16} /></span>
-                        </motion.button>
-                      ))}
+                      {list.map(tool => {
+                        const accent = accents[tool.route] ?? '#b9b9c0';
+                        return (
+                          <motion.div
+                            key={tool.route}
+                            layout={reduce ? false : 'position'}
+                            initial={reduce ? false : { opacity: 0, scale: 0.96, y: 8 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
+                            transition={SPRING_LAYOUT}
+                            className="st-tool-wrap"
+                          >
+                            <SpotlightCard
+                              className="studio-hub-card st-tool-card"
+                              spotlightColor={accent}
+                              intensity={0.24}
+                              spotlightSize={260}
+                              softness={0.72}
+                              borderGlow={0.8}
+                              proximity={90}
+                              grain={0.16}
+                              style={{ '--st-accent': accent } as CSSProperties}
+                            >
+                              <button
+                                type="button"
+                                data-route={tool.route}
+                                data-studio-tool=""
+                                data-studio-group={group.id}
+                                className="st-tool"
+                                onClick={() => model.go(tool.route)}
+                              >
+                                <ToolIcon route={tool.route} icon={tool.icon} />
+                                <span className="st-tool-copy">
+                                  <strong>{tool.label}</strong>
+                                  <small>{tool.description}</small>
+                                </span>
+                                <span className="st-tool-arrow" aria-hidden="true"><Icon name="chevron" size={16} /></span>
+                              </button>
+                            </SpotlightCard>
+                          </motion.div>
+                        );
+                      })}
                     </AnimatePresence>
                   </div>
                 </motion.section>

@@ -13,6 +13,7 @@ import {
   type RefObject,
 } from 'react';
 import { Icon } from '../../_components/Icon';
+import { toolGlyph } from '../_studio/tool-glyphs';
 import dynamic from 'next/dynamic';
 import {
   PodcastCover,
@@ -233,26 +234,29 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
 
       <h3 className="pod-learn-title">How would you like to learn?</h3>
       <div className="pod-format-grid pod-style-row" role="group" aria-label="Podcast format">
-        {model.styles.map(([id, label, description]) => (
-          <button
-            className={'pod-format pod-style' + (model.style === id ? ' selected' : '')}
-            key={id}
-            type="button"
-            disabled={disabled}
-            aria-pressed={model.style === id}
-            title={description}
-            onClick={() => model.change('style', id)}
-          >
-            <span
-              className="pod-style-tile"
-              style={{ '--tile-tint': styleTints[id] || '#7ca0ff' } as CSSProperties}
+        {model.styles.map(([id, label, description]) => {
+          const FormatGlyph = toolGlyph(formatIcons[id] || 'audio', 'audio');
+          return (
+            <button
+              className={'pod-format pod-style' + (model.style === id ? ' selected' : '')}
+              key={id}
+              type="button"
+              disabled={disabled}
+              aria-pressed={model.style === id}
+              title={description}
+              onClick={() => model.change('style', id)}
             >
-              <Icon name={formatIcons[id] || 'audio'} size={27} />
-            </span>
-            <span>{label}</span>
-            <span className="pod-style-dot" aria-hidden="true" />
-          </button>
-        ))}
+              <span
+                className="pod-style-tile"
+                style={{ '--tile-tint': styleTints[id] || '#7ca0ff' } as CSSProperties}
+              >
+                <FormatGlyph size={26} stroke={1.7} aria-hidden />
+              </span>
+              <span>{label}</span>
+              <span className="pod-style-dot" aria-hidden="true" />
+            </button>
+          );
+        })}
       </div>
       <p className="pod-style-description">{activeStyle?.[2] || ''}</p>
 

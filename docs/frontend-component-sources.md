@@ -84,3 +84,34 @@ production build served by `node next-server.mjs`, with a mocked Tauri
   plumbing for `tasks` / `onConfirm` / labels / `disabled`, and token mapping in
   `styles/workspace/motion/ui-kit.css`. Geometry and animation constants are
   untouched.
+
+## Wave 2C — Studio hub, study tools, podcast, examlab, maps, reports
+
+Route-specific pass over the study surfaces. The monochrome hand-drawn icon
+tiles on the Studio hub, the study empty states and the podcast format picker
+were replaced with sourced components and permitted icon sets. All sources are
+MIT (or MIT + Commons Clause for React Bits; not redistributed as a library),
+and the fluid AMOLED palette is unchanged: `#000000` canvas, `#080808`/`#101010`
+surfaces, `#252525`/`#363636` borders, `#F5F5F5`/`#B5B5B5`/`#858585` text.
+
+| Route | Element replaced / role | Component (original name) | Library | Demo URL | Exact source | Implementation file | Licence | Original animation | Dark-theme (AMOLED) changes | Verification |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `/workspace/studio` | Flashcards practice tile art | **Nebula Orb** (`OrbNebula`) | OrbUI | https://orbui.dev/components/orb-nebula | `https://orbui.dev/r/orb-nebula.json` → `components/orbui/orb-nebula.tsx` + `lib/orbui/{motion.tsx,webgl.ts,cn.ts}` + `lib/stagger.ts` | `src/app/(workspace)/workspace/_studio/orbui/orb-nebula.tsx`, `…/orbui/lib/*` | MIT, © OrbUI (`…/orbui/LICENSE-orbui`) | WebGL shader orb; idle/thinking/speaking state blends; pulses with audio level | Tailwind utility strings resolved to `.am-orb*` classes in `styles/workspace/motion/studio.css`; orb sits bottom-right of the tile, clipped by the tile radius | Chromium 1440/768/390 screenshots `renders/PAGE-59/studio-*.png`; original captured in `renders/PAGE-59/originals/orbui-orb-dither.png` |
+| `/workspace/studio` | Practice quiz practice tile art | **Dither Orb** (`OrbDither`) | OrbUI | https://orbui.dev/components/orb-dither | `https://orbui.dev/r/orb-dither.json` → `components/orbui/orb-dither.tsx` | `…/_studio/orbui/orb-dither.tsx` | MIT, © OrbUI | 4-colour ordered-dither sphere, cloud drift, orbiting lamp, state transitions | Same `.am-orb*` conversion; motion honours reduced-motion inside the upstream shader helper | Chromium 1440/768/390 screenshots; original demo captured |
+| `/workspace/studio` | Monochrome tool card tiles | **SpotlightCard** | React Bits | https://reactbits.dev/components/spotlight-card | `https://reactbits.dev/r/SpotlightCard-TS-TW` → `SpotlightCard/SpotlightCard.tsx` | `…/_studio/spotlight-card.tsx`, styles in `…/motion/studio.css` (`.rb-spot*`) | MIT + Commons Clause (DavidHDev/react-bits); used inside the app, not redistributed as a library | Pointer-following spotlight with proximity falloff, edge catch, press flare and grain | Surface/border resolved from `#050507` and `#ffffff12`; spotlight colour is the per-tool accent; Tailwind class strings replaced by `.rb-spot*` classes | Pointer hover screenshots `renders/PAGE-59/studio-hover-1440.png`; original captured (`renders/PAGE-59/originals/reactbits-spotlight-card.png`) |
+| `/workspace/studio` tool grid, podcast format picker, study empty states | Hand-drawn monochrome glyphs | **Tabler Icons** (`@tabler/icons-react`) | Tabler | https://tabler.io/icons | `@tabler/icons-react` (MIT) | `…/_studio/tool-glyphs.tsx`; used by `StudioPage.tsx`, `PodcastPage.tsx`, `PracticeState.tsx` | MIT | Static icon set; chips carry a CSS gloss sweep on hover | Glyph sits on a layered accent gradient chip (radial highlight, inset top light, accent drop shadow) with the tool accent from the hub palette | Icons rendered at 1440/768/390; no Wensity/beUI icon files committed |
+| `/workspace/podcast` player cover | CSS-only bar cover | **Voice Orb** (`VoiceOrb`) | OrbUI | https://orbui.dev/components/voice-orb | `https://orbui.dev/r/voice-orb.json` → `components/orbui/voice-orb.tsx` | `…/_studio/orbui/voice-orb.tsx`; wired in `PodcastPlayer.tsx` (`PodcastCover`) | MIT, © OrbUI | Shader orb breathing in `idle`, pulsing ribbons in `speaking`, spring-scaled with audio level | `.pod-cover-orb` sizing in `motion/podcast.css`; the existing analyser-driven cover bars stay behind at 35% opacity; accent setting untouched | Rendered in the player cover; original demo captured (`renders/PAGE-59/originals/orbui-voice-orb.png`) |
+| `/workspace/quiz`, `/workspace/mindmap`, `/workspace/report`, `/workspace/video`, `/workspace/flashcards` empty states | Monochrome empty-state glyph | **Blob Animation** (soft variant) behind the glyph | Wensity UI | https://ui.wensity.com/components/blob-animation | `https://ui.wensity.com/r/blob-animation.json` → `registry/wensity/blob-animation.tsx` | `…/_studio/wensity/blob-animation.tsx`; used by `StudyGlyph` in `tool-glyphs.tsx` and `PracticeState.tsx` | MIT (free component); **no Wensity icons committed** | Pure-CSS border-radius morph over four keyframes with a slow rotation | Blob colours use the tool accent plus `#33344a`/`#0d0d14`; 78 px soft variant behind a 48 px glyph chip | Screenshots `renders/PAGE-59/quiz-empty-1440.png`, `report-empty-1440.png`; original captured (`renders/PAGE-59/originals/wensity-blob-animation.png`) |
+
+Manifest notes for this wave:
+
+- OrbUI, React Bits and Wensity sources are MIT/MIT+Commons Clause; notices live
+  beside the code (`_studio/orbui/LICENSE-orbui`, header comments in
+  `_studio/spotlight-card.tsx` and `_studio/wensity/blob-animation.tsx`);
+  `@tabler/icons-react` stays an npm dependency under its MIT licence.
+- No Wensity or beUI icon files are committed. `Icon.tsx` remains for shared
+  shell usage; study surfaces use `tool-glyphs.tsx`.
+- Existing features are unchanged: FSRS rating/review flow (`SwipeDeck`), quiz
+  generation/checking, ExamLab presets/adaptive/mistakes, SmartNotes editor and
+  exports, Markmap rendering, reports, wavesurfer waveform, AMLL lyrics and the
+  podcast accent setting.

@@ -5,6 +5,7 @@ import { useSourceScope } from '../../_components/useSourceScope';
 import { useEffect, useState } from 'react';
 import type { video_document, video_summary } from '../../../../modules/study/video';
 import { Icon } from '../../_components/Icon';
+import { StudyGlyph } from '../_studio/tool-glyphs';
 import ToolPage from '../../_components/ToolPage';
 import dynamic from 'next/dynamic';
 import { createStudioArtifacts, exportStudioText, SavedArtifacts, studioDate, useTopicPrefill, type StudioWorkspace } from '../report/studio-artifacts';
@@ -140,7 +141,7 @@ export default function VideoPage(workspace: StudioWorkspace) {
           <VideoStage video={video} style={current.choice} index={index} playing={playing}
             togglePlaying={() => setPlayback(playing ? undefined : video)}
             changeSlide={index => { lastSlide = { video, index }; setPosition(lastSlide); }} />
-        ) : !busy && <div className="report-empty"><h2>A narrated overview, built from a topic</h2><p>Each slide pairs a short narration with the key points to remember. Play it with your browser voice, or step through at your own pace.</p></div>}
+        ) : !busy && <div className="report-empty"><StudyGlyph route="video" accent="#e6a1a3" /><div><h2>A narrated overview, built from a topic</h2><p>Each slide pairs a short narration with the key points to remember. Play it with your browser voice, or step through at your own pace.</p></div></div>}
         <SavedArtifacts heading="Saved video overviews" label="Video overviews" rows={state.rows} loading={state.loading} error={state.listError}
           active={current?.id} operation={operation} describe={row => `${row.topic} · ${row.slides} slides · ${studioDate(row.created)}`}
           open={state.open} remove={state.remove} refresh={state.refresh} />

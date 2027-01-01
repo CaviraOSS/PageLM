@@ -1,8 +1,15 @@
-import { Icon } from './Icon';
+import { StudyGlyph } from '../workspace/_studio/tool-glyphs';
 
 // Tiny shared states for the practice tools. Nothing clever, just stop every
 // tool from reinventing the same "nothing here / still loading / progress bar"
 // markup and drifting into inconsistent little shits.
+
+const emptyAccents: Record<string, string> = {
+  quiz: '#99d1ba',
+  map: '#9daeea',
+  card: '#c2b0ea',
+  exam: '#e3ad87',
+};
 
 export function EmptyState({
   icon,
@@ -15,7 +22,7 @@ export function EmptyState({
 }) {
   return (
     <div className="practice-empty">
-      <Icon name={icon} size={22} />
+      <StudyGlyph route={icon} accent={emptyAccents[icon] ?? '#9daeea'} />
       <div>
         <strong>{title}</strong>
         <p>{description}</p>
