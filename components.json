@@ -5,17 +5,17 @@
   "tsx": true,
   "tailwind": {
     "config": "",
-    "css": "styles/workspace/shadcn.css",
+    "css": "styles/workspace/motion/composer.css",
     "baseColor": "neutral",
     "cssVariables": true,
     "prefix": ""
   },
   "iconLibrary": "lucide",
   "aliases": {
-    "components": "@/app/(workspace)/workspace/_studio/shadcn",
-    "utils": "@/app/(workspace)/workspace/_studio/shadcn/utils",
-    "ui": "@/app/(workspace)/workspace/_studio/shadcn/ui",
-    "lib": "@/app/(workspace)/workspace/_studio/shadcn/lib",
-    "hooks": "@/app/(workspace)/workspace/_studio/shadcn/hooks"
+    "components": "src/app/(workspace)/workspace/chat/_beui/components",
+    "utils": "src/app/(workspace)/workspace/chat/_beui/lib/utils",
+    "ui": "src/app/(workspace)/workspace/chat/_beui/components/ui",
+    "lib": "src/app/(workspace)/workspace/chat/_beui/lib",
+    "hooks": "src/app/(workspace)/workspace/chat/_beui/lib/hooks"
   }
 }

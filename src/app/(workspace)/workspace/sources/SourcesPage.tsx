@@ -8,6 +8,8 @@ import VirtualList from '../../_components/VirtualList';
 import { useTasks } from '../planner/useTasks';
 import { SourceFileIcon, SourceMeta, SourceTaskLine } from './SourceReader';
 import UploadQueue, { type UploadPicker } from './UploadQueue';
+import { Tabs, TabsList, TabsTrigger } from '../chat/_beui/components/motion/tabs';
+import './sources.css';
 
 const SourceReader = dynamic(() => import('./SourceReader'), { ssr: false });
 const LibraryWorkspace = dynamic(() => import('./LibraryWorkspace'), {
@@ -26,14 +28,6 @@ export type SourcesPageProps = {
 const view = { type: 'all' as SourceFilter, taskId: 'all', query: '', sort: 'newest' as SourceSort, grouped: false, attachTo: '' };
 
 type ClipPayload = { title: string; url: string; text: string };
-
-const MODE_CSS = `
-.sources-mode-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-.sources-mode-switch { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid #232329; border-radius: 10px; background: #08080b; max-width: 100%; }
-.sources-mode-switch button { border: 1px solid transparent; border-radius: 7px; background: transparent; color: #b8b8c3; padding: 7px 12px; font-size: 13px; }
-.sources-mode-switch button[aria-selected="true"] { background: #171d2c; border-color: #3b4662; color: #c1d0ff; }
-.sources-mode-hint { color: #9a9aa5; font-size: 12px; }
-`;
 
 export function SourceCard({ source, preview, selected, busy, onOpen, onSelect, onStudy, onDelete }: {
   source: Source;
@@ -184,18 +178,21 @@ export default function SourcesPage({ ready, layout, toast, onStudy, query }: So
   };
 
   return (
-    <div className="page-scroll" data-react-sources="">
+    <div className="page-scroll sources-amoled" data-react-sources="">
       <div className="page">
-        <style>{MODE_CSS}</style>
         <header className="page-head">
           <div><h1>{layout === 'workspace' ? 'Sources' : 'Library'}</h1>
             <p>{mode === 'library' ? 'Import, annotate, compare and search your owner-scoped source library' : total ? `${total} study material${total === 1 ? '' : 's'} ready for active recall` : '0 study materials'}</p></div>
           <button className="action primary" type="button" disabled={busy || (mode === 'library' && loading)} onClick={openAddFiles}><Icon name="plus" size={18} /> Add files</button>
         </header>
         <div className="sources-mode-row">
-          <div className="sources-mode-switch" role="tablist" aria-label="Sources workspace view">
-            <button type="button" role="tab" aria-selected={mode === 'tasks'} onClick={() => setMode('tasks')}>Task shelf</button>
-            <button type="button" role="tab" aria-selected={mode === 'library'} onClick={() => setMode('library')}>Library workspace</button>
+          <div className="sources-mode-switch pagelm-beui">
+            <Tabs value={mode} onValueChange={value => setMode(value === 'library' ? 'library' : 'tasks')}>
+              <TabsList aria-label="Sources workspace view" className="sources-tablist">
+                <TabsTrigger value="tasks" className="sources-tab" indicatorClassName="sources-tab-indicator" labelClassName="sources-tab-label">Task shelf</TabsTrigger>
+                <TabsTrigger value="library" className="sources-tab" indicatorClassName="sources-tab-indicator" labelClassName="sources-tab-label">Library workspace</TabsTrigger>
+              </TabsList>
+            </Tabs>
           </div>
           <span className="sources-mode-hint">{mode === 'library' ? 'Owner-scoped library: importers, duplicates, tags, credibility heuristics, comparison and cross-notebook search.' : 'Task-linked study materials from your planner.'}</span>
         </div>
@@ -226,9 +223,14 @@ export default function SourcesPage({ ready, layout, toast, onStudy, query }: So
               <input ref={search} type="search" id="librarySearch" aria-label="Search your materials" placeholder="Search your materials"
                 value={filters.query} onChange={event => setView({ query: event.currentTarget.value })} />
             </label>
-            <div className="source-filters" role="group" aria-label="Filter materials">
-              {(Object.keys(sourceTypes) as SourceFilter[]).map(type => <button type="button" className={`source-filter${filters.type === type ? ' active' : ''}`}
-                key={type} aria-pressed={filters.type === type} onClick={() => setView({ type })}>{sourceTypes[type]}</button>)}
+            <div className="source-filters pagelm-beui" role="group" aria-label="Filter materials">
+              <Tabs value={filters.type} onValueChange={type => setView({ type: type as SourceFilter })}>
+                <TabsList aria-label="Filter materials" className="sources-tablist">
+                  {(Object.keys(sourceTypes) as SourceFilter[]).map(type => (
+                    <TabsTrigger key={type} value={type} className="sources-tab" indicatorClassName="sources-tab-indicator" labelClassName="sources-tab-label">{sourceTypes[type]}</TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
             </div>
           </div>
           <div className="sources-controls" aria-label="Source controls">
