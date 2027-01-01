@@ -21,6 +21,7 @@ import {
   useQueryId,
   type GroundingSmartNote,
 } from './visual-kit';
+import { GenStatus } from '../_studio/gen-status';
 
 const SLIDES_CSS = `
 .sl-workspace{display:grid;grid-template-columns:230px minmax(0,1fr) 330px;gap:14px;align-items:start;}
@@ -861,6 +862,7 @@ export default function SlidesPage() {
               <button type="button" className="vs-btn vs-btn-primary" disabled={busy} onClick={() => void generateDeck()}>
                 {busy ? 'Synthesizing Deck…' : 'Generate Slide Deck'}
               </button>
+              {busy && <GenStatus label="Synthesizing deck" />}
             </div>
           </div>
         </Panel>

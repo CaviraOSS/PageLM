@@ -6,6 +6,7 @@ import type { report_document, report_input_type, report_summary } from '../../.
 import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
 import { createStudioArtifacts, exportStudioText, SavedArtifacts, studioDate, useTopicPrefill, type StudioWorkspace } from './studio-artifacts';
+import { GenStatus } from '../_studio/gen-status';
 
 const kinds = {
   briefing: 'Briefing',
@@ -105,6 +106,7 @@ export default function ReportPage(workspace: StudioWorkspace) {
             {Object.entries(kinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>
           <button className="action primary" type="submit" disabled={!ready || !!operation}>{busy ? 'Writing report…' : 'Generate report'}</button>
+          {busy && <GenStatus label="Writing report" />}
           <small>Reports read your goals, preferences and weak topics when personalisation is enabled.</small>
         </form>
         {busy && <p role="status">Researching and writing your report…</p>}

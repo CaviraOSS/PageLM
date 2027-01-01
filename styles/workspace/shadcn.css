@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/* AMOLED tokens for the shadcn/ui CLI registry. PageLM compiles its own
+   sheets through scripts/build-studio-ui.mjs, so this file exists for the
+   CLI's theme lookup and to document the palette the installed components
+   are converted to: pure black surfaces, restrained ink accent. */
+:root {
+  --background: #000000;
+  --foreground: #f2f2f1;
+  --card: #050507;
+  --card-foreground: #f2f2f1;
+  --popover: #050507;
+  --popover-foreground: #f2f2f1;
+  --primary: #f2f2f1;
+  --primary-foreground: #08080a;
+  --secondary: #0c0c0f;
+  --secondary-foreground: #f2f2f1;
+  --muted: #0c0c0f;
+  --muted-foreground: #9a9ca4;
+  --accent: #14161b;
+  --accent-foreground: #f2f2f1;
+  --destructive: #e07a7a;
+  --border: #ffffff12;
+  --input: #ffffff16;
+  --ring: #5f70ad;
+  --radius: 0.75rem;
+}

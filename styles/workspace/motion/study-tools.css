@@ -404,6 +404,22 @@
     height: 100%;
     border-radius: inherit;
     background: var(--tool-accent);
+    transform-origin: left center;
+  }
+
+  .react-study-tool .activity-ring {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 4px 0 12px;
+  }
+
+  .react-study-tool .activity-ring .am-donut { flex: 0 0 126px; }
+  .react-study-tool .activity-ring p {
+    margin: 0;
+    color: var(--tool-muted);
+    font-size: 12.5px;
+    line-height: 1.45;
   }
 
   .react-study-tool .activity-days {
@@ -423,10 +439,11 @@
   }
 
   .react-study-tool .activity-day i {
+    display: block;
     width: min(100%, 16px);
     min-height: 3px;
     border-radius: 5px;
-    background: #303039;
+    background: #26262c;
   }
 
   .react-study-tool .activity-day.active i {

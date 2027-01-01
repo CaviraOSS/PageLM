@@ -22,6 +22,7 @@ import {
   useQueryId,
   type GroundingSmartNote,
 } from '../slides/visual-kit';
+import { GenStatus } from '../_studio/gen-status';
 
 const INF_CSS = `
 .ig-workspace{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:16px;align-items:start;}
@@ -770,6 +771,7 @@ export default function InfographicsPage() {
               <button type="button" className="vs-btn vs-btn-primary" disabled={busy} onClick={() => void generate()}>
                 {busy ? 'Designing Poster…' : 'Generate Infographic'}
               </button>
+              {busy && <GenStatus label="Designing poster" />}
             </div>
           </div>
         </Panel>

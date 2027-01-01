@@ -328,3 +328,46 @@
   .task-source-dialog .source-reader-spinner { animation: none; }
 }
 }
+
+/* Planner: AMOLED surfaces plus the beUI heat calendar panel */
+[data-react-planner] {
+  --task-panel: #050507;
+  --task-row: #08080a;
+  --task-edge: #ffffff12;
+}
+[data-react-planner] .pl-heat {
+  margin-bottom: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--task-edge);
+  border-radius: 14px;
+  background: var(--task-panel);
+}
+[data-react-planner] .pl-heat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+[data-react-planner] .pl-heat-head h3 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; }
+[data-react-planner] .pl-heat-head span { font-size: 11px; color: var(--task-muted); }
+[data-react-planner] .planner-loading { display: flex; align-items: center; gap: 10px; padding: 12px 2px; }
+[data-react-planner] .studio-calendar [data-study-date].is-picked { background: #14161d; }
+[data-react-planner] .live-task {
+  transition: border-color .18s ease, background .18s ease;
+}
+
+/* Planner calendar: fullcalendar's dark palette re-pointed at pure AMOLED black */
+[data-react-planner] .studio-calendar {
+  --fc-classic-background: #050507;
+  --fc-classic-faint: #ffffff06;
+  --fc-classic-muted: #ffffff0e;
+  --fc-classic-strong: #ffffff18;
+  --fc-classic-foreground: #f2f2f1;
+  --fc-classic-faint-foreground: #6f7178;
+  --fc-classic-muted-foreground: #9a9ca4;
+  --fc-classic-border: #ffffff0f;
+  --fc-classic-strong-border: #ffffff1c;
+  --fc-classic-today: #ffffff0c;
+  --fc-classic-highlight: #ffffff12;
+  --fc-classic-button: #0a0a0d;
+  --fc-classic-button-border: #ffffff16;
+  --fc-classic-button-strong: #111114;
+  --fc-classic-button-strong-border: #ffffff22;
+  --fc-classic-button-outline: #ffffff28;
+  --fc-classic-button-foreground: #ececee;
+}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Badge, Btn, Card, ErrorNote, Field, InfoNote, ScopePicker, StudioShell, WarnNote, apiFetch, formatDate, jsonBody, useSearchParam, useStudioScope,
 } from '../math-lab/studio-kit';
+import { GenStatus } from '../_studio/gen-status';
 
 type CodeTest = { name: string; args: unknown[]; expected: unknown; hidden?: boolean };
 type CodeExercise = {
@@ -353,6 +354,7 @@ export default function CodeLabPage() {
                   <input type="checkbox" checked={useAi} disabled={busy} onChange={event => setUseAi(event.target.checked)} /> Try AI-generated exercise (falls back to catalog)
                 </label>
                 <Btn variant="primary" onClick={() => void create_exercise()} disabled={busy}>{busy ? 'Preparing…' : 'Build exercise'}</Btn>
+                {busy && <GenStatus label="Preparing exercise" />}
               </div>
               <div>
                 <span className="ssl-label">Curated catalog</span>

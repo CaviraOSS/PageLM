@@ -8,6 +8,10 @@ import { useWorkspace } from '../../_components/WorkspaceProvider';
 import { parse_cloze } from '../../../../modules/study/flashcards-cloze';
 import { cardsCsv, clozeAnswer, dueLabel, importCards, isCloze, ratings, readRatings, retentionLabel, saveRatings, type Card, type CardType, type DraftCard, type Occlusion, type OcclusionRegion, type Rating } from './flashcard-data';
 import { flashcardJob, generateFlashcards, prepareFlashcardTopic, resumeFlashcardJob, setFlashcardTopic } from './flashcard-job';
+import { SwipeDeck, type SwipeDeckDecision, type SwipeDirection } from '../_studio/swipe-deck';
+import { Loader } from '../_studio/loader';
+import { Progress } from '../_studio/shadcn/ui/progress';
+import { Skeleton } from '../_studio/shadcn/ui/skeleton';
 
 const emptyDraft: DraftCard = { question: '', answer: '', tag: '' };
 const emptyDeck: Card[] = [];
@@ -17,7 +21,6 @@ const cardTypes: [CardType, string][] = [['basic', 'Basic'], ['cloze', 'Cloze'],
 let deckDraft: DraftCard = emptyDraft;
 let importDraft = '';
 let savedMode: Mode = 'all';
-let savedIndex = 0;
 let savedCardType: CardType = 'basic';
 const json = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
@@ -28,7 +31,7 @@ export default function FlashcardsPage() {
   const generation = useSyncExternalStore(flashcardJob.subscribe, flashcardJob.getSnapshot, flashcardJob.getServerSnapshot);
   const [cards, setCards] = useState(emptyDeck);
   const [reviewed, setReviewed] = useState<Record<string, Rating>>({});
-  const [index, setIndex] = useState(savedIndex);
+  const [decisions, setDecisions] = useState<SwipeDeckDecision[]>([]);
   const [mode, setMode] = useState(savedMode);
   const [revealed, setRevealed] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -52,12 +55,18 @@ export default function FlashcardsPage() {
   const due = cards.filter(card => card.due === null || card.due <= now).length;
   const newCount = cards.filter(card => card.due === null).length;
   const deck = mode === 'all' ? cards : cards.filter(card => mode === 'new' ? card.due === null : card.due === null || card.due <= now);
-  const activeIndex = Math.min(index, Math.max(0, deck.length - 1));
-  const card = deck[activeIndex];
+  const decided = new Set(decisions.map(item => item.id));
+  // Cards with a saved rating in this pass are already swiped off the deck.
+  const swiped = new Set([...decided, ...deck.filter(item => Object.hasOwn(reviewed, item.id)).map(item => item.id)]);
+  const remaining = deck.filter(item => !swiped.has(item.id));
+  const card = remaining[0];
   const reviewedCount = deck.filter(item => Object.hasOwn(reviewed, item.id)).length;
   const done = deck.length > 0 && reviewedCount === deck.length;
   const disabled = !ready || loading || working;
-  const clozeParts = card?.type === 'cloze' ? parse_cloze(card.question) : [];
+  const deckDecisions: SwipeDeckDecision[] = [
+    ...deck.filter(item => Object.hasOwn(reviewed, item.id)).map(item => ({ id: item.id, direction: 'right' as const })),
+    ...decisions,
+  ];
 
   const load = useCallback(async (reset = false) => {
     request.current?.abort();
@@ -71,7 +80,7 @@ export default function FlashcardsPage() {
       if (!Array.isArray(flashcards) || !flashcards.every(card => card && typeof card.id === 'string' && typeof card.question === 'string' && typeof card.answer === 'string' && typeof card.tag === 'string' && (card.due === null || Number.isFinite(card.due)))) throw new Error('invalid flashcards');
       if (controller.signal.aborted) return;
       setCards(flashcards.slice().sort((a, b) => (a.due ?? 0) - (b.due ?? 0)).map(item => ({ ...item, type: item.type || 'basic' })));
-      if (reset) { savedIndex = 0; setIndex(0); }
+      if (reset) setDecisions([]);
       setRevealed(false);
     } catch {
       if (!controller.signal.aborted) setError('Could not load your flashcards. Try again.');
@@ -94,10 +103,23 @@ export default function FlashcardsPage() {
     generationRevision.current = generation.revision;
   }, [ready, generation.revision, load]);
 
-  function move(offset: number) {
-    if (!deck.length || disabled || lock.current) return;
-    savedIndex = (activeIndex + deck.length + offset) % deck.length;
-    setIndex(savedIndex);
+  function pushDecision(id: string, direction: SwipeDirection) {
+    setDecisions(list => list.some(item => item.id === id) ? list : [...list, { id, direction }]);
+  }
+
+  function undoLast() {
+    if (disabled || lock.current) return;
+    setDecisions(list => {
+      if (!list.length) return list;
+      const last = list[list.length - 1];
+      return Object.hasOwn(reviewed, last.id) ? list : list.slice(0, -1);
+    });
+    setRevealed(false);
+  }
+
+  function skipCard() {
+    if (!card || disabled || lock.current) return;
+    pushDecision(card.id, 'left');
     setRevealed(false);
   }
 
@@ -107,7 +129,7 @@ export default function FlashcardsPage() {
 
   function changeMode(next: Mode) {
     savedMode = next; setMode(next);
-    savedIndex = 0; setIndex(0);
+    setDecisions([]);
     setRevealed(false);
   }
 
@@ -132,21 +154,26 @@ export default function FlashcardsPage() {
 
   function rate(rating: Rating) {
     if (!card || !revealed) return;
+    const target = card;
+    pushDecision(target.id, rating === 'Good' || rating === 'Easy' ? 'right' : 'left');
     void mutate(async () => {
-      const response = await fetch(`/flashcards/${encodeURIComponent(card.id)}/review`, json({ rating: rating.toLowerCase() }));
-      if (!response.ok) throw new Error('review failed');
-      const { review } = await response.json();
-      if (!review || !Number.isFinite(review.due) || !Number.isInteger(review.reps)) throw new Error('invalid review');
-      updateRatings({ ...reviewed, [card.id]: rating });
-      setCards(previous => previous.map(item => item.id === card.id ? {
-        ...item, due: review.due, reps: review.reps, interval_days: review.interval_days, stability: review.stability,
-        difficulty: review.difficulty, state: review.state, lapses: review.lapses, retrievability: review.retrievability
-      } : item));
-      const cardLeavesMode = mode === 'new' || (mode === 'due' && review.due > Date.now());
-      savedIndex = cardLeavesMode ? Math.min(activeIndex, Math.max(0, deck.length - 2)) : (activeIndex + 1) % deck.length;
-      setIndex(savedIndex); setRevealed(false);
-      cardRef.current?.focus();
-      void fetch('/learning/events', json({ kind: 'flashcard', topic: card.tag || 'General', score: ['Good', 'Easy'].includes(rating) ? 1 : 0, total: 1, detail: `Reviewed card · ${rating} · FSRS ${review.state || 'review'} · retention ${Math.round((review.retrievability ?? 0) * 100)}%` })).catch(() => {});
+      try {
+        const response = await fetch(`/flashcards/${encodeURIComponent(target.id)}/review`, json({ rating: rating.toLowerCase() }));
+        if (!response.ok) throw new Error('review failed');
+        const { review } = await response.json();
+        if (!review || !Number.isFinite(review.due) || !Number.isInteger(review.reps)) throw new Error('invalid review');
+        updateRatings({ ...reviewed, [target.id]: rating });
+        setCards(previous => previous.map(item => item.id === target.id ? {
+          ...item, due: review.due, reps: review.reps, interval_days: review.interval_days, stability: review.stability,
+          difficulty: review.difficulty, state: review.state, lapses: review.lapses, retrievability: review.retrievability
+        } : item));
+        setRevealed(false);
+        cardRef.current?.focus();
+        void fetch('/learning/events', json({ kind: 'flashcard', topic: target.tag || 'General', score: ['Good', 'Easy'].includes(rating) ? 1 : 0, total: 1, detail: `Reviewed card · ${rating} · FSRS ${review.state || 'review'} · retention ${Math.round((review.retrievability ?? 0) * 100)}%` })).catch(() => {});
+      } catch (error) {
+        setDecisions(list => list.filter(item => item.id !== target.id));
+        throw error;
+      }
     }, 'Could not save the review. Try again.');
   }
 
@@ -155,8 +182,10 @@ export default function FlashcardsPage() {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.repeat || dialog || !card || done || disabled || lock.current) return;
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]')) return;
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-        event.preventDefault(); move(event.key === 'ArrowLeft' ? -1 : 1);
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault(); undoLast();
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault(); skipCard();
       } else if (event.key === ' ' || event.key.toLowerCase() === 'f') {
         if (target?.closest('button, a, summary, [role="button"]') && (event.key === ' ' || target !== cardRef.current)) return;
         event.preventDefault(); reveal();
@@ -379,9 +408,12 @@ export default function FlashcardsPage() {
           {cards.length > 0 && <div className="study-row study-modes" role="group" aria-label="Review mode">
             {modes.map(([id, label]) => <button type="button" className="action secondary" aria-pressed={mode === id} disabled={working} key={id} onClick={() => changeMode(id)}>{label} ({id === 'all' ? cards.length : id === 'due' ? due : newCount})</button>)}
           </div>}
-          {loading ? <p className="sn-hint" role="status">Loading flashcards…</p> : !error || cards.length > 0 ? (
+          {loading ? <div className="fc-loading" role="status">
+              <p className="sn-hint fc-loading-line"><Loader variant="dither" size={22} label="Loading flashcards" /> Loading flashcards…</p>
+              <div className="fc-loading-skeleton" aria-hidden="true"><Skeleton className="fc-skeleton-card" /><Skeleton className="fc-skeleton-row" /><Skeleton className="fc-skeleton-row is-short" /></div>
+            </div> : !error || cards.length > 0 ? (
             <>
-              {deck.length > 0 && <div className="card-progress"><span>{reviewedCount} of {deck.length} reviewed</span><span>{due} due today</span><progress aria-label="Cards reviewed" max={deck.length} value={reviewedCount} /></div>}
+              {deck.length > 0 && <div className="card-progress"><span>{reviewedCount} of {deck.length} reviewed</span><span>{due} due today</span><Progress aria-label="Cards reviewed" value={deck.length ? (reviewedCount / deck.length) * 100 : 0} /></div>}
               {done ? (
                 <section className="sn-panel deck-done">
                   <div><h2>Deck reviewed</h2><p>{due ? `${due} card${due === 1 ? ' is' : 's are'} still due today.` : 'Nothing else is due today.'}</p></div>
@@ -390,36 +422,66 @@ export default function FlashcardsPage() {
                 </section>
               ) : card ? (
                 <>
-                  <button ref={cardRef} className={`study-recall${revealed ? ' is-revealed' : ''}`} type="button" aria-label={revealed ? 'Show question' : 'Reveal answer'} aria-describedby="activeCardText" aria-pressed={revealed} onClick={reveal}>
-                    <span className="recall-top"><span>{revealed ? 'Answer' : 'Question'} · <span className="type-badge">{card.type === 'occlusion' ? 'Occlusion' : card.type === 'cloze' ? 'Cloze' : 'Basic'}</span></span><span>{card.tag} · {activeIndex + 1} of {deck.length}</span></span>
-                    {card.type === 'occlusion' && card.occlusion ? (
-                      <div id="activeCardText" className="recall-body" aria-live="polite">
-                        <span className="occlusion-prompt">{card.question}</span>
-                        <span className="occlusion-stage">
-                          <img src={card.occlusion.image} alt="Occlusion diagram" />
-                          {!revealed && card.occlusion.regions.map((region, position) => <span key={position} className="occlusion-mask" style={{ left: `${region.x * 100}%`, top: `${region.y * 100}%`, width: `${region.w * 100}%`, height: `${region.h * 100}%` }} />)}
-                        </span>
-                        {revealed && <span className="occlusion-answer">{card.answer}</span>}
-                      </div>
-                    ) : card.type === 'cloze' ? (
-                      <strong id="activeCardText" key={String(revealed)} aria-live="polite">
-                        {clozeParts.map((part, position) => part.kind === 'text'
-                          ? <span key={position}>{part.text}</span>
-                          : <span key={position} className={revealed ? 'cloze-answer' : 'cloze-blank'}>{revealed ? part.text : part.hint ? `[${part.hint}]` : '[…]'}</span>)}
-                      </strong>
-                    ) : (
-                      <strong id="activeCardText" key={String(revealed)} aria-live="polite">{revealed ? card.answer : card.question}</strong>
-                    )}
-                    <small>{revealed ? 'How well did you know it?' : card.type === 'occlusion' ? 'Picture what sits under each mask, then turn the card' : 'Think of the answer, then turn the card'}</small>
-                  </button>
+                  <div className="fc-deck" key={`${mode}:${cards.length}`}>
+                    <SwipeDeck
+                      items={deck.map(item => ({ ...item, label: item.question || item.answer }))}
+                      value={deckDecisions}
+                      disabled={disabled || !revealed}
+                      leftLabel="Again"
+                      rightLabel="Easy"
+                      threshold={110}
+                      aria-label="Flashcard deck"
+                      cardClassName="fc-deck-card"
+                      onSwipe={(_item, direction) => rate(direction === 'right' ? 'Easy' : 'Again')}
+                      renderCard={item => {
+                        const isTop = item.id === card?.id;
+                        const show = isTop && revealed;
+                        const parts = item.type === 'cloze' ? parse_cloze(item.question) : [];
+                        return (
+                          <button
+                            key={item.id}
+                            ref={isTop ? cardRef : undefined}
+                            className={`study-recall${show ? ' is-revealed' : ''}`}
+                            type="button"
+                            tabIndex={isTop ? 0 : -1}
+                            aria-label={show ? 'Show question' : 'Reveal answer'}
+                            aria-describedby={isTop ? 'activeCardText' : undefined}
+                            aria-pressed={show}
+                            onClick={() => { if (isTop) reveal(); }}
+                          >
+                            <span className="recall-top"><span>{show ? 'Answer' : 'Question'} · <span className="type-badge">{item.type === 'occlusion' ? 'Occlusion' : item.type === 'cloze' ? 'Cloze' : 'Basic'}</span></span><span>{item.tag} · {deck.length - remaining.length + 1} of {deck.length}</span></span>
+                            {item.type === 'occlusion' && item.occlusion ? (
+                              <div id={isTop ? 'activeCardText' : undefined} className="recall-body" aria-live="polite">
+                                <span className="occlusion-prompt">{item.question}</span>
+                                <span className="occlusion-stage">
+                                  <img src={item.occlusion.image} alt="Occlusion diagram" />
+                                  {!show && item.occlusion.regions.map((region, position) => <span key={position} className="occlusion-mask" style={{ left: `${region.x * 100}%`, top: `${region.y * 100}%`, width: `${region.w * 100}%`, height: `${region.h * 100}%` }} />)}
+                                </span>
+                                {show && <span className="occlusion-answer">{item.answer}</span>}
+                              </div>
+                            ) : item.type === 'cloze' ? (
+                              <strong id={isTop ? 'activeCardText' : undefined} key={String(show)} aria-live="polite">
+                                {parts.map((part, position) => part.kind === 'text'
+                                  ? <span key={position}>{part.text}</span>
+                                  : <span key={position} className={show ? 'cloze-answer' : 'cloze-blank'}>{show ? part.text : part.hint ? `[${part.hint}]` : '[…]'}</span>)}
+                              </strong>
+                            ) : (
+                              <strong id={isTop ? 'activeCardText' : undefined} key={String(show)} aria-live="polite">{show ? item.answer : item.question}</strong>
+                            )}
+                            <small>{show ? 'How well did you know it?' : item.type === 'occlusion' ? 'Picture what sits under each mask, then turn the card' : 'Think of the answer, then turn the card'}</small>
+                          </button>
+                        );
+                      }}
+                    />
+                  </div>
                   {revealed ? <div className="study-row card-ratings" role="group" aria-label="Rate your recall">
                     {ratings.map((rating, position) => <button type="button" key={rating} className="action secondary" disabled={disabled} onClick={() => rate(rating)}>{rating}<kbd aria-hidden="true">{position + 1}</kbd></button>)}
                   </div> : <button className="action primary" type="button" disabled={disabled} onClick={() => { reveal(); cardRef.current?.focus(); }}>Show answer <kbd aria-hidden="true">Space</kbd></button>}
-                  <div className="study-row sn-hint"><span>{dueLabel(card, now)}</span>{retentionLabel(card) && <span>{retentionLabel(card)}</span>}{card.reps > 0 && <span>Reviewed {card.reps} time{card.reps === 1 ? '' : 's'}</span>}</div>
+                  <div className="study-row sn-hint"><span>{dueLabel(card, now)}</span>{retentionLabel(card) && <span>{retentionLabel(card)}</span>}{card.reps > 0 && <span>Reviewed {card.reps} time{card.reps === 1 ? '' : 's'}</span>}<span>Drag the card left for Again, right for Easy</span></div>
                   <div className="study-row card-navigation">
-                    <button className="action secondary" type="button" disabled={disabled} onClick={() => move(-1)}><Icon name="left" size={16} /> Previous</button>
+                    <button className="action secondary" type="button" disabled={disabled || !decisions.length} onClick={undoLast}><Icon name="left" size={16} /> Previous</button>
                     <button className="action secondary" type="button" disabled={disabled} onClick={deleteCard}><Icon name="trash" size={16} /> Delete card</button>
-                    <button className="action primary" type="button" disabled={disabled} onClick={() => move(1)}>Next <Icon name="right" size={16} /></button>
+                    <button className="action primary" type="button" disabled={disabled} onClick={skipCard}>Next <Icon name="right" size={16} /></button>
                   </div>
                 </>
               ) : (

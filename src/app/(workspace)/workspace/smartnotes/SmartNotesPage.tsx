@@ -21,6 +21,7 @@ import SourceUpdatesButton from './SourceUpdatesModal';
 import { clearNotesResult, isFileId, notesJob, pdfPath, resumeNotesJob, startNotesJob } from './notes-job';
 import { accentHex, appearanceKey, defaultAppearance, defaultGuides, designs, details, guideHint, guideKey, lengths, noteInput, palettes, papers, previewAccent, readAppearance, readGuides, saveSetting, swatches, type Appearance, type Guide } from './notes-settings';
 import { sn } from './styles';
+import { GenStatus } from '../_studio/gen-status';
 
 const notesKey = 'pagelm-access-notes';
 const blockDocKey = 'pagelm.smartnotes.blockdoc.v1';
@@ -469,6 +470,7 @@ export default function SmartNotesPage() {
           <div className="sn-actions">
             <small>The PDF font supports Latin, Greek, Cyrillic and many symbols. Other scripts may not render.</small>
             <button className="action primary" type="submit" disabled={disabled}>{job.busy ? 'Generating…' : 'Generate PDF'}</button>
+            {job.busy && <GenStatus label="Generating study notes" />}
           </div>
           {job.error && <div className="notes-result is-error"><p role="alert">{job.error}</p></div>}
           {job.status && (

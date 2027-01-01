@@ -1,6 +1,8 @@
 'use client';
 
 import { useId, useRef, useState, type ReactNode, type KeyboardEvent } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { SPRING_LAYOUT } from '../_studio/core';
 import PlannerCalendar from './PlannerCalendar';
 import type { Task } from './task-data';
 
@@ -12,6 +14,8 @@ export default function PlannerTabs({ tasks, children }: { tasks: Task[]; childr
   const [calendarVisited, setCalendarVisited] = useState(lastTab === 'calendar');
   const triggers = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
+  const uid = useId();
+  const reduce = useReducedMotion();
 
   function activate(value: typeof tabs[number]) {
     lastTab = value;
@@ -35,13 +39,15 @@ export default function PlannerTabs({ tasks, children }: { tasks: Task[]; childr
   }
 
   return <div className="studio-planner-tabs">
-    <div className="studio-tablist" role="tablist" aria-label="Planner view">
-      {tabs.map((value, index) => <button key={value} id={`${id}-${value}-tab`} type="button" role="tab"
-        className={`studio-tab${tab === value ? ' is-active' : ''}`} aria-selected={tab === value}
+    <div className="studio-tablist am-segments" role="tablist" aria-label="Planner view">
+      {tabs.map((value, index) => <motion.button key={value} id={`${id}-${value}-tab`} type="button" role="tab"
+        className={`studio-tab am-segment${tab === value ? ' is-active' : ''}`} aria-selected={tab === value}
         aria-controls={`${id}-${value}-panel`} tabIndex={tab === value ? 0 : -1}
+        whileTap={reduce ? undefined : { scale: 0.97 }}
         ref={node => { triggers.current[index] = node; }} onClick={() => activate(value)} onKeyDown={event => keydown(event, index)}>
-        {value === 'list' ? 'List' : 'Calendar'}
-      </button>)}
+        {tab === value && <motion.span layoutId={`planner-tab-${uid}`} transition={reduce ? { duration: 0 } : SPRING_LAYOUT} className="am-segment__bg" />}
+        <span className="am-segment__label">{value === 'list' ? 'List' : 'Calendar'}</span>
+      </motion.button>)}
     </div>
     <div className="studio-tabpanel" id={`${id}-list-panel`} role="tabpanel" aria-labelledby={`${id}-list-tab`} hidden={tab !== 'list'} tabIndex={0}>{children}</div>
     <div className="studio-tabpanel studio-calendar-panel" id={`${id}-calendar-panel`} role="tabpanel" aria-labelledby={`${id}-calendar-tab`} hidden={tab !== 'calendar'} tabIndex={0}>
