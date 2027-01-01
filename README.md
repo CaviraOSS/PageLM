@@ -73,6 +73,8 @@ Chat sends at most eight 2,000-character document excerpts to the model. Newly a
 
 Each chat can hold up to eight attachments and 1,600,000 UTF-8 bytes of extracted text in total, limiting the material read during retrieval. Set `PAGELM_CHAT_DOCUMENT_BYTES` to a positive integer to change the byte limit, using the same value on instances sharing storage. Existing attachments remain if the limit is lowered; remove attachments to free space. Chat text, SQLite overhead and temporary extraction files are outside this limit.
 
+In Chat, choose **Bar chart** or **Table** from the answer format menu to request editable data alongside the text reply. Use **Edit data** in the answer, or open the saved result under the notebook’s **Artifacts** tab. Bar charts support up to 24 values and have a **View data table** option; tables support up to 30 rows and six columns. Editing the data clears the artifact’s original citations, not the reply’s citations. Deleting the chat does not delete its saved artifacts.
+
 Planner attachments are limited to 128 MiB per user session across all tasks. Set `PAGELM_SOURCE_BYTES_PER_SESSION` to a positive integer to change the limit, and use the same value on every instance sharing storage. Existing attachments are kept if the limit is reduced; remove sources to free the session's quota. Use a filesystem quota to bound total storage across sessions.
 
 The planner can generate a summary, study guide, quiz or flashcards from a task's title, notes and steps. It sends those fields to the configured text model, but does not include attached files. Generated flashcards can be saved individually to the flashcard collection; other results remain in the dialog until it is closed.

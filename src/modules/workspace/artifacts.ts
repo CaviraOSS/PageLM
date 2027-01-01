@@ -4,12 +4,14 @@ import { z } from 'zod';
 import { hydrate_citations as evidence_hydrate_citations, parse_stored_citations_json, verify_stored_citations_before_commit_in_tx } from './evidence.ts';
 import { mindmap_schema } from '../ai/mindmap.ts';
 import { quiz_result_schema } from '../study/quiz.ts';
+import { chat_artifact_schemas } from './chat-artifacts.ts';
 import {
   WORKSPACE_PAYLOAD_DBS,
   are_sources_linked_to_notebook,
   cursor_where_desc_asc,
   ensure_default_notebook_in_tx,
   get_owned_artifact_row,
+  get_owned_notebook,
   get_owned_notebook_source,
   require_owned_notebook,
   resolve_scoped_sources,
@@ -46,7 +48,7 @@ export const ARTIFACT_CONTENT_MAX_BYTES = 256 * 1024;
 export const LEGACY_PROJECTION_BATCH = 200;
 
 export type ArtifactSummary = Omit<Artifact, 'citations'> & { citationCount: number };
-export type ArtifactDetail = Artifact & { payload: unknown; downloadUrl: string | null };
+export type ArtifactDetail = Artifact & { payload: unknown; downloadUrl: string | null; notebookArchived?: true };
 export type ArtifactListInput = { notebookId?: UUID | null; kind?: ArtifactKind | null; cursor?: string | null; limit?: number | string | null };
 export type ArtifactListResult = { items: ArtifactSummary[]; nextCursor: string | null };
 export type ArtifactScopeInput = { notebookId?: UUID; sourceIds?: readonly UUID[] };
@@ -135,6 +137,7 @@ const clean_description = (raw: unknown): string => {
 const LEGACY_LABEL: Record<ArtifactKind, string> = {
   smartnotes: 'SmartNotes', podcast: 'Podcast', mindmap: 'Mind map', flashcards: 'Flashcard',
   exam: 'Exam', quiz: 'Quiz', report: 'Report', video: 'Video',
+  chart: 'Bar chart', table: 'Table',
 };
 
 export const fallback_title = (kind: ArtifactKind, created: number): string =>
@@ -346,7 +349,8 @@ export const get_artifact = (owner: string, id: string): ArtifactDetail => with_
   if (!row) throw new WorkspaceError('not_found', 'artifact not found');
   const adapter = adapters.get(row.kind) ?? null;
   const store = adapter?.payloadDb && adapter.open ? adapter.open() : db;
-  return { ...map_artifact_row(db, row), ...artifact_payload(store, row, adapter) };
+  const archived = (row.kind === 'chart' || row.kind === 'table') && get_owned_notebook(db, owner, row.notebookId)?.archivedAt != null;
+  return { ...map_artifact_row(db, row), ...artifact_payload(store, row, adapter), ...(archived ? { notebookArchived: true } : {}) };
 });
 
 export const find_artifact_by_payload = (owner: string, kind: ArtifactKind, payloadId: string): Artifact | null => {
@@ -548,3 +552,5 @@ const catalog_content = <T extends z.ZodType>(schema: T) => (content: unknown): 
 register_payload_adapter('mindmap', { ...CATALOG_ADAPTER, validateContent: catalog_content(mindmap_schema) });
 // Quizzes are generated artifacts: validated on save, but only title and description edits afterwards.
 register_payload_adapter('quiz', { ...CATALOG_ADAPTER, editable: false, validateContent: catalog_content(quiz_result_schema) });
+register_payload_adapter('chart', { ...CATALOG_ADAPTER, validateContent: catalog_content(chat_artifact_schemas.chart) });
+register_payload_adapter('table', { ...CATALOG_ADAPTER, validateContent: catalog_content(chat_artifact_schemas.table) });

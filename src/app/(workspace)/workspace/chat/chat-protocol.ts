@@ -1,7 +1,8 @@
 import type { CitationItem } from '../../_components/workspace-api.ts';
+import type { ChatArtifactRef } from '../../../../modules/workspace/chat-artifacts.ts';
 
-export type ChatMessage = { seq?: number; role: 'user' | 'assistant'; content: string; citations?: CitationItem[] };
-export type ChatEvent = { type?: string; seq?: number; text?: string; value?: string; answer?: string; error?: string; code?: string; reset?: boolean; citations?: CitationItem[] };
+export type ChatMessage = { seq?: number; role: 'user' | 'assistant'; content: string; citations?: CitationItem[]; artifact?: ChatArtifactRef };
+export type ChatEvent = { type?: string; seq?: number; text?: string; value?: string; answer?: string; error?: string; code?: string; reset?: boolean; citations?: CitationItem[]; artifact?: unknown };
 export type ChatTurn = {
   messages: ChatMessage[];
   partial: string;
@@ -12,6 +13,12 @@ export type ChatTurn = {
 };
 
 export const chatIdPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+
+export function chatArtifactRef(value: unknown): ChatArtifactRef | undefined {
+  if (!value || typeof value !== 'object' || !('kind' in value) || (value.kind !== 'chart' && value.kind !== 'table')) return;
+  const id = 'id' in value && typeof value.id === 'string' && chatIdPattern.test(value.id) ? value.id : undefined;
+  return { kind: value.kind, ...(id ? { id } : {}) };
+}
 
 export function chatSocketUrl(stream: string, id: string, origin: string) {
   const url = new URL(stream, origin);
@@ -63,9 +70,16 @@ export function applyChatEvent<T extends ChatTurn>(state: T, item: ChatEvent): T
     case 'answer': {
       if (typeof item.answer !== 'string' || state.received) return state;
       const last = state.messages.at(-1);
-      const messages: ChatMessage[] = last?.role === 'assistant' && last.content === item.answer
+      const seq = typeof item.seq === 'number' && Number.isSafeInteger(item.seq) ? item.seq : undefined;
+      const artifact = chatArtifactRef(item.artifact);
+      const duplicate = seq !== undefined ? state.messages.some(message => message.seq === seq)
+        : last?.role === 'assistant' && last.content === item.answer;
+      const messages: ChatMessage[] = duplicate
         ? state.messages
-        : [...state.messages, { role: 'assistant', content: item.answer, ...(Array.isArray(item.citations) ? { citations: item.citations } : {}) }];
+        : [...state.messages, {
+          role: 'assistant', content: item.answer, ...(seq === undefined ? {} : { seq }),
+          ...(Array.isArray(item.citations) ? { citations: item.citations } : {}), ...(artifact ? { artifact } : {}),
+        }];
       return { ...state, messages, partial: '', phase: '', received: true };
     }
     case 'error':

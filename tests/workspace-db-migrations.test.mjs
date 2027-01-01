@@ -42,7 +42,7 @@ test('fresh DB migration creates all tables, columns, indexes, and verifies fore
     assert.equal(schema.get_workspace_schema_version(db), schema.WORKSPACE_SCHEMA_VERSION);
 
     const migrations = db.prepare('SELECT version, applied FROM workspace_migrations ORDER BY version').all();
-    assert.deepEqual(migrations.map(m => Number(m.version)), [1, 2]);
+    assert.deepEqual(migrations.map(m => Number(m.version)), [1, 2, 3]);
     for (const row of migrations) {
       assert.ok(Number.isSafeInteger(Number(row.applied)) && Number(row.applied) > 0);
     }
@@ -77,7 +77,7 @@ test('fresh DB migration creates all tables, columns, indexes, and verifies fore
 
     const integrity = schema.inspect_workspace_integrity(db);
     assert.equal(integrity.ok, true);
-    assert.equal(integrity.schemaVersion, 2);
+    assert.equal(integrity.schemaVersion, 3);
     assert.equal(integrity.foreignKeyViolations, 0);
     assert.equal(integrity.orphanDocuments, 0);
     assert.equal(integrity.nullIdDocuments, 0);
@@ -236,7 +236,7 @@ test('restart idempotence, unknown higher schema version rejection, and schema c
   try {
     const status = schema.ensure_workspace_schema(db2, { now: () => 999999 });
     assert.deepEqual(status.applied, []);
-    assert.deepEqual(status.existing, [1, 2]);
+    assert.deepEqual(status.existing, [1, 2, 3]);
     const afterRows = db2.prepare('SELECT version, applied FROM workspace_migrations ORDER BY version').all();
     assert.deepEqual(afterRows, initialRows);
 
@@ -244,11 +244,11 @@ test('restart idempotence, unknown higher schema version rejection, and schema c
     db2.prepare('INSERT INTO workspace_migrations (version, applied) VALUES (?, ?)').run(99, 555);
     assert.throws(
       () => schema.ensure_workspace_schema(db2),
-      err => err instanceof schema.WorkspaceSchemaVersionError && err.foundVersion === 99 && err.maxSupported === 2
+      err => err instanceof schema.WorkspaceSchemaVersionError && err.foundVersion === 99 && err.maxSupported === 3
     );
     db2.prepare('DELETE FROM workspace_migrations WHERE version = 99').run();
 
-    // Corrupted schema (missing table while migrations table claims v2) fails validation.
+    // A missing table in a fully migrated database fails validation.
     db2.exec('DROP TABLE artifact_cards');
     assert.throws(
       () => schema.ensure_workspace_schema(db2),
@@ -307,10 +307,10 @@ test('failpoint crash/rollback leaves no partial migration DDL and resumes clean
     check2.close();
   }
 
-  // Clean recovery completes migration 2.
+  // Clean recovery completes the remaining migrations.
   const db3 = schema.open_workspace_db(file);
   try {
-    assert.equal(schema.get_workspace_schema_version(db3), 2);
+    assert.equal(schema.get_workspace_schema_version(db3), 3);
     schema.validate_workspace_schema(db3);
   } finally {
     db3.close();
@@ -768,7 +768,7 @@ test('concurrent multi-process initialization yields stable schema, default note
 
   const verify = schema.open_workspace_db(file);
   try {
-    assert.equal(schema.get_workspace_schema_version(verify), 2);
+    assert.equal(schema.get_workspace_schema_version(verify), 3);
     assert.equal(Number(verify.prepare('SELECT COUNT(*) AS n FROM notebooks WHERE owner = ? AND is_default = 1').get(owner).n), 1);
     assert.equal(schema.inspect_workspace_integrity(verify).ok, true);
   } finally {

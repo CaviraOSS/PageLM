@@ -58,6 +58,9 @@ export type Citation = StoredCitation & {
   available: boolean;
 };
 
+export const CHAT_ARTIFACT_KINDS = ['chart', 'table'] as const;
+export type ChatArtifactKind = (typeof CHAT_ARTIFACT_KINDS)[number];
+
 export const ARTIFACT_KINDS = [
   'smartnotes',
   'podcast',
@@ -67,6 +70,7 @@ export const ARTIFACT_KINDS = [
   'quiz',
   'report',
   'video',
+  ...CHAT_ARTIFACT_KINDS,
 ] as const;
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 
@@ -357,6 +361,8 @@ export const ARTIFACT_CONFIG_SETTING_ALLOWLIST: Readonly<Record<ArtifactKind, re
   quiz: ['questionCount', 'difficulty', 'types', 'mode'],
   report: ['kind', 'length', 'tone', 'format'],
   video: ['style', 'duration', 'slideCount', 'narration', 'voice'],
+  chart: [],
+  table: [],
 });
 
 const FORBIDDEN_CONFIG_KEY_PATTERN = /(?:^|_|-)(?:key|api_?key|token|secret|password|passwd|auth|cookie|credential|path|file_?path|raw|prompt|content|body|source_?text|excerpt)(?:$|_|-)/i;

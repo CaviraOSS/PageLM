@@ -133,28 +133,39 @@ export default function Composer({ id, established, session, onSubmitted }: {
       <div className="react-composer-controls">
         <input ref={upload} type="file" multiple hidden accept=".txt,.md,.pdf,.docx"
           onChange={event => { if (event.target.files) addFiles(event.target.files); event.target.value = ''; }} />
-        <button type="button" className="chat-square" aria-label="Attach files" title="Attach files" disabled={blocked} onClick={() => upload.current?.click()}><Icon name="plus" size={18} /></button>
-        <select aria-label="Answer mode" value={mode} onChange={event => setMode(event.target.value as ChatMode)}>
-          <option>Chat</option><option>Explain</option><option>Summarize</option>
-        </select>
-        <select aria-label="Answer length" value={length} onChange={event => setLength(event.target.value as ChatLength)}>
-          <option>Short</option><option>Medium</option><option>Detailed</option>
-        </select>
-        <button type="button" className="chat-square" aria-label="LongMemory settings" title="LongMemory settings" onClick={() => openDialog('memory')}><Icon name="brain" size={17} /></button>
-        <button type="button" className="chat-square" aria-pressed={web} aria-label="Search the web" title="Search the web" onClick={() => setWeb(!web)}><Icon name="globe" size={17} /></button>
-        <button type="button" className="chat-square" aria-label="Studio shortcuts" title="Studio shortcuts" onClick={() => openStudio(session.draft.trim() || session.messages.findLast(message => message.role === 'user')?.content || '')}><Icon name="studio" size={17} /></button>
-        <button type="button" className="chat-model-trigger" title={models.data?.activeModel || 'Switch model'}
-          aria-label="Switch model" onClick={() => openDialog('model')}>{models.data?.activeModel || 'Model'}</button>
-        {canDictate && <button type="button" className="chat-square chat-dictation" aria-label={listening ? 'Stop dictation' : 'Dictate message'}
-          aria-pressed={listening} disabled={blocked} onClick={() => {
-            if (listening) { recognition.current?.abort(); setListening(false); }
-            else try { recognition.current?.start(); setListening(true); } catch { toast('Could not start dictation.'); }
-          }}><Icon name="mic" size={18} /></button>}
-        {session.pending
-          ? <button type="button" className="chat-square chat-send" title={session.uploading ? 'Cancel upload' : 'Stop receiving answer'}
-            aria-label={session.uploading ? 'Cancel upload' : 'Stop receiving answer'} onClick={() => chat.pause(id)}>■</button>
-          : <button type="submit" id="sendButton" className="send chat-square chat-send" aria-label="Send message"
-            disabled={blocked || (!session.draft.trim() && !session.files.length && !sourceIds.length)}><Icon name="send" size={18} /></button>}
+        <div className="react-composer-options">
+          <button type="button" className="chat-square" aria-label="Attach files" title="Attach files" disabled={blocked} onClick={() => upload.current?.click()}><Icon name="plus" size={18} /></button>
+          <select aria-label="Answer mode" value={mode} onChange={event => setMode(event.target.value as ChatMode)}>
+            <option>Chat</option><option>Explain</option><option>Summarize</option>
+          </select>
+          <select aria-label="Answer length" value={length} onChange={event => setLength(event.target.value as ChatLength)}>
+            <option>Short</option><option>Medium</option><option>Detailed</option>
+          </select>
+          <select aria-label="Answer format" title="Choose a lesson, editable bar chart, or editable table" disabled={blocked} value={session.artifactKind ?? ''}
+            onChange={event => {
+              const value = event.target.value;
+              chat.saveDraft(id, { artifactKind: value === 'chart' || value === 'table' ? value : undefined });
+            }}>
+            <option value="">Lesson</option><option value="chart">Bar chart</option><option value="table">Table</option>
+          </select>
+        </div>
+        <div className="react-composer-tools">
+          <button type="button" className="chat-square" aria-label="LongMemory settings" title="LongMemory settings" onClick={() => openDialog('memory')}><Icon name="brain" size={17} /></button>
+          <button type="button" className="chat-square" aria-pressed={web} aria-label="Search the web" title="Search the web" onClick={() => setWeb(!web)}><Icon name="globe" size={17} /></button>
+          <button type="button" className="chat-square" aria-label="Studio shortcuts" title="Studio shortcuts" onClick={() => openStudio(session.draft.trim() || session.messages.findLast(message => message.role === 'user')?.content || '')}><Icon name="studio" size={17} /></button>
+          <button type="button" className="chat-model-trigger" title={models.data?.activeModel || 'Switch model'}
+            aria-label="Switch model" onClick={() => openDialog('model')}>{models.data?.activeModel || 'Model'}</button>
+          {canDictate && <button type="button" className="chat-square chat-dictation" aria-label={listening ? 'Stop dictation' : 'Dictate message'}
+            aria-pressed={listening} disabled={blocked} onClick={() => {
+              if (listening) { recognition.current?.abort(); setListening(false); }
+              else try { recognition.current?.start(); setListening(true); } catch { toast('Could not start dictation.'); }
+            }}><Icon name="mic" size={18} /></button>}
+          {session.pending
+            ? <button type="button" className="chat-square chat-send" title={session.uploading ? 'Cancel upload' : 'Stop receiving answer'}
+              aria-label={session.uploading ? 'Cancel upload' : 'Stop receiving answer'} onClick={() => chat.pause(id)}>■</button>
+            : <button type="submit" id="sendButton" className="send chat-square chat-send" aria-label="Send message"
+              disabled={blocked || (!session.draft.trim() && !session.files.length && !sourceIds.length)}><Icon name="send" size={18} /></button>}
+        </div>
       </div>
     </form>
   </div>;

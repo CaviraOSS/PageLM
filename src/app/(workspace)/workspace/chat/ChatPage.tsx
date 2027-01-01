@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { Icon, Mark } from '../../_components/Icon';
 import { chatLoaders, useWorkspace } from '../../_components/WorkspaceProvider';
 import Composer from './Composer';
+import ChatArtifact from './ChatArtifact';
 import LessonView, { lessonHeading } from './LessonView';
 import type { ChatSession } from './chat-store';
 import { lessonText } from './lesson-text';
@@ -178,6 +179,7 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
                 <div className="assistant-id"><Mark size={21} />PageLM</div>
                 <div className="lesson"><LessonView raw={message.content} /></div>
                 {!!message.citations?.length && <CitationList citations={message.citations} />}
+                {message.artifact && <ChatArtifact reference={message.artifact} />}
                 <AnswerActions raw={message.content} prompt={session.messages[index - 1]?.content ?? ''} />
               </article>)}
             {session.partial && <article className="message assistant react-chat-answer"><div className="assistant-id"><Mark size={21} />PageLM</div>

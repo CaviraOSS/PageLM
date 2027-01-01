@@ -13,15 +13,16 @@ export type ParsedUpload = {
   length?: string;
   memory?: string;
   web?: string;
+  artifactKind?: string;
   files: file[];
 };
 
-const ALLOWED_FIELDS = new Set(['q', 'chatId', 'notebookId', 'sourceIds', 'mode', 'length', 'memory', 'web']);
+const ALLOWED_FIELDS = new Set(['q', 'chatId', 'notebookId', 'sourceIds', 'mode', 'length', 'memory', 'web', 'artifactKind']);
 
 export const parse_upload = (headers: IncomingHttpHeaders, stream: Readable): Promise<ParsedUpload> => new Promise((resolve, reject) => {
   let parser: ReturnType<typeof busboy>;
   // Busboy signals size and part limits when reached, so allow one extra byte or part.
-  try { parser = busboy({ headers, limits: { fileSize: 1048577, files: 4, fields: 8, parts: 13, fieldSize: 40001, fieldNameSize: 32 } }); }
+  try { parser = busboy({ headers, limits: { fileSize: 1048577, files: 4, fields: ALLOWED_FIELDS.size, parts: ALLOWED_FIELDS.size + 5, fieldSize: 40001, fieldNameSize: 32 } }); }
   catch { reject(new Error('invalid multipart request')); return; }
   const fields: Record<string, string> = Object.create(null), files: file[] = [];
   let invalid = false, size = 0;
@@ -67,6 +68,7 @@ export const parse_upload = (headers: IncomingHttpHeaders, stream: Readable): Pr
     length: fields.length || undefined,
     memory: fields.memory || undefined,
     web: fields.web || undefined,
+    artifactKind: fields.artifactKind,
     files,
   }));
   stream.pipe(parser);

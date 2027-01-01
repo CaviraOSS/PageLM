@@ -89,15 +89,7 @@ export type SourceEvidenceResponse = {
   excerpt: string | null;
 };
 
-export type ArtifactKind =
-  | 'smartnotes'
-  | 'podcast'
-  | 'mindmap'
-  | 'flashcards'
-  | 'exam'
-  | 'quiz'
-  | 'report'
-  | 'video';
+export type ArtifactKind = import('../../../modules/workspace/contracts.ts').ArtifactKind;
 
 export type ArtifactConfigV1 = {
   version: 1;
@@ -135,6 +127,7 @@ export type ArtifactDetailItem = Omit<ArtifactSummaryItem, 'citationCount'> & {
   citations: CitationItem[];
   payload: unknown;
   downloadUrl: string | null;
+  notebookArchived?: true;
 };
 
 export type NotebookProgressResponse = {
@@ -236,4 +229,6 @@ export const ARTIFACT_KIND_LABELS: Record<ArtifactKind, string> = {
   quiz: 'Quiz',
   report: 'Report',
   video: 'Video',
+  chart: 'Bar chart',
+  table: 'Table',
 };

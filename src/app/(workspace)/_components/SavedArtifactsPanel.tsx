@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Icon } from './Icon';
 import { CitationList } from './CitationLink';
+import ChatDataView, { parseChatData } from './ChatDataView';
 import { useWorkspace } from './WorkspaceProvider';
 import {
   ARTIFACT_KIND_LABELS,
@@ -26,6 +27,8 @@ const ALL_KINDS: ArtifactKind[] = [
   'quiz',
   'report',
   'video',
+  'chart',
+  'table',
 ];
 
 const EDITABLE_KINDS = new Set<ArtifactKind>(['mindmap', 'report', 'video']);
@@ -99,6 +102,12 @@ function exportArtifact(detail: ArtifactDetailItem) {
 }
 
 function PayloadPreview({ detail }: { detail: ArtifactDetailItem }) {
+  if (detail.kind === 'chart' || detail.kind === 'table') {
+    const content = parseChatData(detail.kind, detail.payload);
+    return content ? <div className="artifact-preview-box">
+      <ChatDataView title={detail.title} content={content} />
+    </div> : <p className="artifact-muted">Data is unavailable.</p>;
+  }
   const payload = detail.payload as Record<string, unknown> | null;
   if (detail.kind === 'smartnotes') {
     return (

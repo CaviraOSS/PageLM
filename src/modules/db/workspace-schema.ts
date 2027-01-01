@@ -1,7 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { open_db, verify_foreign_keys_on } from './sqlite.ts';
+import { CHAT_ARTIFACT_KINDS } from '../workspace/contracts.ts';
 
-export const WORKSPACE_SCHEMA_VERSION = 2 as const;
+export const WORKSPACE_SCHEMA_VERSION = 3 as const;
 
 export type WorkspaceMigrationPhase = 'before' | 'after_ddl' | 'before_record';
 
@@ -80,10 +81,15 @@ const MIGRATION_002_COLUMNS: Record<string, readonly string[]> = {
   artifact_cards: ['owner', 'artifact_id', 'card_id'],
 };
 
+const MIGRATION_003_COLUMNS: Record<string, readonly string[]> = {
+  messages: [...MIGRATION_002_COLUMNS.messages, 'artifact_kind', 'artifact_id'],
+};
+
 export const EXPECTED_WORKSPACE_TABLES: Readonly<Record<string, readonly string[]>> = Object.freeze({
   ...BASELINE_COLUMNS,
   ...MIGRATION_001_COLUMNS,
   ...MIGRATION_002_COLUMNS,
+  ...MIGRATION_003_COLUMNS,
 });
 
 const table_columns = (db: DatabaseSync, table: string): Set<string> => {
@@ -173,6 +179,53 @@ type MigrationDef = {
   columns: Record<string, readonly string[]>;
   apply: (db: DatabaseSync) => void;
 };
+
+const chat_artifact_kinds_sql = CHAT_ARTIFACT_KINDS.map(kind => `'${kind}'`).join(',');
+const artifact_tables_sql = (withChatArtifacts: boolean) => `
+  CREATE TABLE IF NOT EXISTS artifacts (
+    id TEXT PRIMARY KEY NOT NULL,
+    owner TEXT NOT NULL,
+    notebook_id TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('smartnotes','podcast','mindmap','flashcards','exam','quiz','report','video'${withChatArtifacts ? ',' + chat_artifact_kinds_sql : ''})),
+    payload_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    legacy INTEGER NOT NULL CHECK(legacy IN (0,1)),
+    config_json TEXT NOT NULL CHECK(json_valid(config_json)),
+    payload_json TEXT CHECK(payload_json IS NULL OR json_valid(payload_json)),
+    citations_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(citations_json)),
+    revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1),
+    created INTEGER NOT NULL,
+    updated INTEGER NOT NULL,
+    deleted INTEGER,
+    UNIQUE(owner,id),
+    UNIQUE(owner,kind,payload_id),
+    FOREIGN KEY(owner,notebook_id) REFERENCES notebooks(owner,id)
+  );
+  CREATE INDEX IF NOT EXISTS artifacts_owner_book_updated ON artifacts(owner,notebook_id,deleted,updated DESC,id);
+  CREATE INDEX IF NOT EXISTS artifacts_owner_kind_updated ON artifacts(owner,kind,deleted,updated DESC,id);
+  CREATE TABLE IF NOT EXISTS artifact_sources (
+    owner TEXT NOT NULL,
+    artifact_id TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    ordinal INTEGER NOT NULL CHECK(ordinal>=0),
+    filename_at_generation TEXT NOT NULL,
+    source_revision INTEGER NOT NULL CHECK(source_revision>=1),
+    instructions_rev INTEGER NOT NULL CHECK(instructions_rev>=1),
+    PRIMARY KEY(owner,artifact_id,source_id),
+    UNIQUE(owner,artifact_id,ordinal),
+    FOREIGN KEY(owner,artifact_id) REFERENCES artifacts(owner,id) ON DELETE CASCADE,
+    FOREIGN KEY(owner,source_id) REFERENCES library_sources(owner,id)
+  );
+  CREATE TABLE IF NOT EXISTS artifact_cards (
+    owner TEXT NOT NULL,
+    artifact_id TEXT NOT NULL,
+    card_id TEXT NOT NULL,
+    PRIMARY KEY(owner,artifact_id,card_id),
+    UNIQUE(owner,card_id),
+    FOREIGN KEY(owner,artifact_id) REFERENCES artifacts(owner,id) ON DELETE CASCADE
+  );
+`;
 
 const MIGRATIONS: readonly MigrationDef[] = [
   {
@@ -295,50 +348,28 @@ const MIGRATIONS: readonly MigrationDef[] = [
       if (!table_columns(db, 'messages').has('citations_json')) {
         db.exec('ALTER TABLE messages ADD COLUMN citations_json TEXT CHECK(citations_json IS NULL OR json_valid(citations_json))');
       }
+      db.exec(artifact_tables_sql(false));
+    },
+  },
+  {
+    version: 3,
+    columns: MIGRATION_003_COLUMNS,
+    apply(db) {
       db.exec(`
-        CREATE TABLE IF NOT EXISTS artifacts (
-          id TEXT PRIMARY KEY NOT NULL,
-          owner TEXT NOT NULL,
-          notebook_id TEXT NOT NULL,
-          kind TEXT NOT NULL CHECK(kind IN ('smartnotes','podcast','mindmap','flashcards','exam','quiz','report','video')),
-          payload_id TEXT NOT NULL,
-          title TEXT NOT NULL,
-          description TEXT NOT NULL DEFAULT '',
-          legacy INTEGER NOT NULL CHECK(legacy IN (0,1)),
-          config_json TEXT NOT NULL CHECK(json_valid(config_json)),
-          payload_json TEXT CHECK(payload_json IS NULL OR json_valid(payload_json)),
-          citations_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(citations_json)),
-          revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1),
-          created INTEGER NOT NULL,
-          updated INTEGER NOT NULL,
-          deleted INTEGER,
-          UNIQUE(owner,id),
-          UNIQUE(owner,kind,payload_id),
-          FOREIGN KEY(owner,notebook_id) REFERENCES notebooks(owner,id)
-        );
-        CREATE INDEX IF NOT EXISTS artifacts_owner_book_updated ON artifacts(owner,notebook_id,deleted,updated DESC,id);
-        CREATE INDEX IF NOT EXISTS artifacts_owner_kind_updated ON artifacts(owner,kind,deleted,updated DESC,id);
-        CREATE TABLE IF NOT EXISTS artifact_sources (
-          owner TEXT NOT NULL,
-          artifact_id TEXT NOT NULL,
-          source_id TEXT NOT NULL,
-          ordinal INTEGER NOT NULL CHECK(ordinal>=0),
-          filename_at_generation TEXT NOT NULL,
-          source_revision INTEGER NOT NULL CHECK(source_revision>=1),
-          instructions_rev INTEGER NOT NULL CHECK(instructions_rev>=1),
-          PRIMARY KEY(owner,artifact_id,source_id),
-          UNIQUE(owner,artifact_id,ordinal),
-          FOREIGN KEY(owner,artifact_id) REFERENCES artifacts(owner,id) ON DELETE CASCADE,
-          FOREIGN KEY(owner,source_id) REFERENCES library_sources(owner,id)
-        );
-        CREATE TABLE IF NOT EXISTS artifact_cards (
-          owner TEXT NOT NULL,
-          artifact_id TEXT NOT NULL,
-          card_id TEXT NOT NULL,
-          PRIMARY KEY(owner,artifact_id,card_id),
-          UNIQUE(owner,card_id),
-          FOREIGN KEY(owner,artifact_id) REFERENCES artifacts(owner,id) ON DELETE CASCADE
-        );
+        ALTER TABLE artifacts RENAME TO artifacts_v2;
+        ALTER TABLE artifact_sources RENAME TO artifact_sources_v2;
+        ALTER TABLE artifact_cards RENAME TO artifact_cards_v2;
+        DROP INDEX artifacts_owner_book_updated;
+        DROP INDEX artifacts_owner_kind_updated;
+        ${artifact_tables_sql(true)}
+        INSERT INTO artifacts SELECT * FROM artifacts_v2;
+        INSERT INTO artifact_sources SELECT * FROM artifact_sources_v2;
+        INSERT INTO artifact_cards SELECT * FROM artifact_cards_v2;
+        DROP TABLE artifact_sources_v2;
+        DROP TABLE artifact_cards_v2;
+        DROP TABLE artifacts_v2;
+        ALTER TABLE messages ADD COLUMN artifact_kind TEXT CHECK(artifact_kind IS NULL OR (role = 'assistant' AND artifact_kind IN (${chat_artifact_kinds_sql})));
+        ALTER TABLE messages ADD COLUMN artifact_id TEXT REFERENCES artifacts(id) ON DELETE SET NULL CHECK(artifact_id IS NULL OR artifact_kind IS NOT NULL);
       `);
     },
   },

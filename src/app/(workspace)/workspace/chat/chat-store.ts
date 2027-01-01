@@ -1,4 +1,5 @@
 import { applyChatEvent, chatIdPattern, chatSocketUrl, type ChatEvent, type ChatMessage, type ChatTurn } from './chat-protocol.ts';
+import type { ChatArtifactKind } from '../../../../modules/workspace/contracts.ts';
 
 export type ChatMode = 'Chat' | 'Explain' | 'Summarize';
 export type ChatLength = 'Short' | 'Medium' | 'Detailed';
@@ -24,6 +25,7 @@ export type ChatSession = ChatTurn & {
   files: File[];
   notebookId?: string;
   sourceSelections?: Record<string, string[]>;
+  artifactKind?: ChatArtifactKind;
   scroll: number | null;
 };
 const empty: ChatSession = {
@@ -31,7 +33,7 @@ const empty: ChatSession = {
   documents: [], title: 'New chat', before: null, loading: false, loaded: false, historyLoading: false,
   uploading: false, suspended: false, draft: '', files: [], scroll: null,
 };
-type Draft = Pick<ChatSession, 'draft' | 'files' | 'sourceSelections'>;
+type Draft = Pick<ChatSession, 'draft' | 'files' | 'sourceSelections' | 'artifactKind'>;
 const activeKey = 'pagelm-access-chat-jobs';
 const currentDraftKey = 'pagelm-access-current-draft';
 
@@ -115,7 +117,7 @@ export function createChatStore() {
         const request = store.get(id);
         request.onsuccess = () => {
           const value = request.result as Draft | undefined;
-          if (value && !read(id).draft && !read(id).files.length && !read(id).pending) update(id, value);
+          if (value && !read(id).draft && !read(id).files.length && !read(id).artifactKind && !read(id).pending) update(id, value);
           resolve();
         };
         request.onerror = () => resolve();
@@ -127,9 +129,9 @@ export function createChatStore() {
 
   function saveDraft(id: string, patch: Partial<Draft>) {
     update(id, patch);
-    const { draft, files, sourceSelections } = read(id);
+    const { draft, files, sourceSelections, artifactKind } = read(id);
     draftTransaction('readwrite', store => {
-      if (draft || files.length || Object.values(sourceSelections ?? {}).some(ids => ids.length)) store.put({ draft, files, sourceSelections }, id);
+      if (draft || files.length || artifactKind || Object.values(sourceSelections ?? {}).some(ids => ids.length)) store.put({ draft, files, sourceSelections, artifactKind }, id);
       else store.delete(id);
     });
   }
@@ -255,7 +257,8 @@ export function createChatStore() {
     uploads.set(id, controller);
     const q = state.draft.trim() || 'Review the attached material';
     const options = { q, mode, length, memory, web, ...(existing ? { chatId: id } : {}),
-      ...(notebookId ? { notebookId } : {}), ...(sourceIds?.length ? { sourceIds } : {}) };
+      ...(notebookId ? { notebookId } : {}), ...(sourceIds?.length ? { sourceIds } : {}),
+      ...(state.artifactKind ? { artifactKind: state.artifactKind } : {}) };
     update(id, { pending: true, uploading: true, error: '', suspended: false, phase: state.files.length ? 'Reading your files…' : 'Starting answer…' });
     try {
       await connect();
@@ -271,7 +274,7 @@ export function createChatStore() {
       if (!response.ok) throw new Error(requestError(data));
       if (!chatIdPattern.test(data.chatId) || (existing && data.chatId !== id)) throw new Error('Invalid session response.');
       chatSocketUrl(data.stream, data.chatId, location.origin);
-      saveDraft(id, { draft: '', files: [], sourceSelections: {} });
+      saveDraft(id, { draft: '', files: [], sourceSelections: {}, artifactKind: undefined });
       update(id, { pending: false, uploading: false, phase: '' });
       update(data.chatId, {
         messages: [...state.messages, { role: 'user', content: q }], documents: data.documents,

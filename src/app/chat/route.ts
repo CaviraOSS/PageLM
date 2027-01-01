@@ -7,7 +7,7 @@ import { start_chat, type ChatUploadFile } from '../../modules/next/chat.ts';
 import { allowed, get_session, read_body, reply } from '../../modules/next/http.ts';
 import { realtime_jobs } from '../../modules/realtime/jobs.ts';
 import { parse_upload } from '../../modules/documents/upload.ts';
-import { uuid_schema, WORKSPACE_LIMITS } from '../../modules/workspace/contracts.ts';
+import { CHAT_ARTIFACT_KINDS, uuid_schema, WORKSPACE_LIMITS } from '../../modules/workspace/contracts.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,6 +23,7 @@ const input = z.object({
   length: z.enum(['Short', 'Medium', 'Detailed']).optional(),
   memory: z.boolean().optional(),
   web: z.boolean().optional(),
+  artifactKind: z.enum(CHAT_ARTIFACT_KINDS).optional(),
 }).strict();
 let jobs: ReturnType<typeof realtime_jobs> | undefined;
 
@@ -54,6 +55,7 @@ export async function POST(req: NextRequest) {
         ...(data.length ? { length: data.length } : {}),
         ...(data.memory ? { memory: data.memory === 'true' } : {}),
         ...(data.web !== undefined ? { web: data.web === 'true' } : {}),
+        ...(data.artifactKind !== undefined ? { artifactKind: data.artifactKind } : {}),
       };
       if (!input.safeParse(body).success) return reply({ error: 'invalid request' }, 400);
       globalThis.__pagelm_extract_worker = join(process.cwd(), 'dist', 'modules', 'documents', 'extract_worker.js');
