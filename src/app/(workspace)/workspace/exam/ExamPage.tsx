@@ -6,6 +6,7 @@ import { Icon } from '../../_components/Icon';
 import SourcePicker from '../../_components/SourcePicker';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import PresetBrowser from './PresetBrowser';
+import MistakeNotebook from './MistakeNotebook';
 import ExamResults from './ExamResults';
 import ExamTaking, { ExamGrading } from './ExamTaking';
 import { STYLES as C } from './styles';
@@ -78,7 +79,7 @@ function scoreTone(percentage: number) {
 export default function ExamPage({ model }: { model: ExamModel }) {
   const { activeNotebookId, ready } = useWorkspace();
   const [stage, setStage] = useState<'setup' | 'taking' | 'grading' | 'results'>('setup');
-  const [mode, setMode] = useState<'presets' | 'create'>('presets');
+  const [mode, setMode] = useState<'presets' | 'create' | 'mistakes'>('presets');
 
   const [topic, setTopic] = useState('');
   const [material, setMaterial] = useState('');
@@ -448,7 +449,7 @@ export default function ExamPage({ model }: { model: ExamModel }) {
   const header = {
     setup: {
       title: 'ExamLab',
-      description: 'Create a timed exam, answer it, and review a full breakdown of your attempt.'
+      description: 'Create a timed exam, review your saved mistakes, and start focused revision.'
     },
     taking: {
       title: 'ExamLab',
@@ -469,10 +470,11 @@ export default function ExamPage({ model }: { model: ExamModel }) {
       {stage === 'setup' && (
         <div className={C.wrap}>
           <div className={C.segmentGroup} role="group" aria-label="ExamLab mode">
-            <button type="button" className={`${C.segment} ${mode === 'presets' ? C.segmentActive : ''}`} aria-pressed={mode === 'presets'} disabled={generating} onClick={() => setMode('presets')}>Presets</button>
-            <button type="button" className={`${C.segment} ${mode === 'create' ? C.segmentActive : ''}`} aria-pressed={mode === 'create'} onClick={() => setMode('create')}>Create</button>
+            <button type="button" className={`${C.segment} ${mode === 'presets' ? C.segmentActive : ''}`} aria-pressed={mode === 'presets'} disabled={generating} data-exam-mode="presets" onClick={() => setMode('presets')}>Presets</button>
+            <button type="button" className={`${C.segment} ${mode === 'create' ? C.segmentActive : ''}`} aria-pressed={mode === 'create'} data-exam-mode="create" onClick={() => setMode('create')}>Create</button>
+            <button type="button" className={`${C.segment} ${mode === 'mistakes' ? C.segmentActive : ''}`} aria-pressed={mode === 'mistakes'} disabled={generating} data-exam-mode="mistakes" onClick={() => setMode('mistakes')}>Mistakes</button>
           </div>
-          {mode === 'presets' ? <PresetBrowser onStart={beginExam} onOpenModels={model.openModels} /> : <form className={C.card} onSubmit={generate}>
+          {mode === 'presets' ? <PresetBrowser onStart={beginExam} onOpenModels={model.openModels} /> : mode === 'mistakes' ? <MistakeNotebook onStart={beginExam} onOpenModels={model.openModels} /> : <form className={C.card} onSubmit={generate}>
             <p className={C.eyebrow}>New exam</p>
             <h2 className={C.heading}>Build your exam</h2>
             <p className={C.sub}>

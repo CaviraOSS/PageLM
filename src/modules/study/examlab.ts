@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { parse_json_text, study_model, type routed_ask } from '../ai/route.ts';
@@ -12,7 +12,7 @@ import { WorkspaceError } from '../workspace/contracts.ts';
 import { with_workspace_db } from '../workspace/db.ts';
 import { read_generation_evidence } from '../workspace/generation-evidence.ts';
 import { find_artifact_by_payload, register_payload_adapter, save_artifact, type ArtifactScopeInput } from '../workspace/artifacts.ts';
-import { load_exam_presets, public_summary, record_id, type marking, type preset_catalog, type preset_record, type preset_summary } from './exam-presets.ts';
+import { load_exam_presets, public_summary, record_id, type bank_question, type marking, type preset_catalog, type preset_record, type preset_summary } from './exam-presets.ts';
 
 export type question_type = 'mcq' | 'short' | 'free';
 export type difficulty = 'easy' | 'medium' | 'hard' | 'adaptive';
@@ -140,6 +140,64 @@ export type attempt_summary = {
   submittedAt: number;
 };
 
+export type mistake_record = {
+  key: string;
+  concept: string;
+  type: question_type;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  correctAnswer: string;
+  rubric: string[];
+  explanation: string;
+  hint: string;
+  points: number;
+  sourceId?: string;
+  missedCount: number;
+  attemptsSeen: number;
+  lastVerdict: verdict;
+  lastAttemptId: string;
+  lastAttemptTitle: string;
+  lastTopic: string;
+  lastSeenAt: number;
+  lastMissedAt: number;
+  lastMissed: {
+    attemptId: string;
+    attemptTitle: string;
+    submittedAt: number;
+    userAnswer: number | string | null;
+    verdict: verdict;
+    earned: number;
+    points: number;
+    feedback: string;
+    matched: string[];
+    missing: string[];
+  };
+};
+
+export type mistake_concept = {
+  concept: string;
+  missedQuestions: number;
+  missedTotal: number;
+  lastMissedAt: number;
+  bankQuestionCount: number;
+};
+
+export type mistake_notebook = {
+  mistakes: mistake_record[];
+  concepts: mistake_concept[];
+  summary: {
+    attempts: number;
+    missedAttempts: number;
+    mistakes: number;
+    missed: number;
+    concepts: number;
+    bankQuestions: number;
+    truncated: boolean;
+  };
+  revision: { aiAvailable: boolean; offlineAvailable: boolean; bankAvailable: boolean };
+};
+
 export class ExamLabError extends Error {
   constructor(readonly code: string, readonly status: number, message?: string) {
     super(message || code);
@@ -167,6 +225,15 @@ export const examlab_input = z.object({
 
 export const preset_start_input = z.object({
   presetId: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/),
+  notebookId: z.uuid().optional(),
+  sourceIds: z.array(z.uuid()).min(1).max(8).optional()
+}).strict();
+
+export const revision_input = z.object({
+  mode: z.enum(['missed', 'bank', 'generate']).default('missed'),
+  concepts: z.array(z.string().trim().min(1).max(160)).min(1).max(8),
+  count: z.number().int().min(1).max(20).optional(),
+  types: z.array(z.enum(question_types)).min(1).max(3).refine(values => new Set(values).size === values.length).optional(),
   notebookId: z.uuid().optional(),
   sourceIds: z.array(z.uuid()).min(1).max(8).optional()
 }).strict();
@@ -509,7 +576,7 @@ export const list_sources = (token: string) => {
 export const generate_exam = async (
   token: string,
   raw_input: unknown,
-  options: { ask?: routed_ask; context?: string; now?: number } = {}
+  options: { ask?: routed_ask; context?: string; now?: number; title?: string } = {}
 ): Promise<public_exam> => {
   const parsed = examlab_input.safeParse(raw_input);
   if (!parsed.success) throw new ExamLabError('invalid exam settings', 400);
@@ -562,7 +629,7 @@ export const generate_exam = async (
   } catch { throw new ExamLabError('generation_failed', 502, 'The AI model returned an invalid exam. Try again.'); }
   const record: exam_record = {
     id: randomUUID(),
-    title: normalized.title || topic || 'Practice exam',
+    title: options.title || normalized.title || topic || 'Practice exam',
     topic: topic || 'General',
     difficulty: input.difficulty,
     timeLimitSec: input.timeLimitMin * 60,
@@ -576,7 +643,7 @@ export const generate_exam = async (
 
 const default_points = (type: question_type) => type === 'mcq' ? 1 : type === 'short' ? 2 : 3;
 const points_for = (scheme: marking | null, type: question_type) => scheme ? scheme.correct : default_points(type);
-const types_of = (questions: exam_question[]) => question_types.filter(type => questions.some(question => question.type === type));
+const types_of = (questions: { type: question_type }[]) => question_types.filter(type => questions.some(question => question.type === type));
 const topic_of = (values: string[]) => [...new Set(values.map(value => value.trim()).filter(Boolean))].slice(0, 6).join(', ').slice(0, 160);
 
 export const start_preset_exam = async (
@@ -939,6 +1006,336 @@ export const submit_exam = async (
     ).catch(() => {});
   }
   return attempt;
+};
+
+const MAX_MISTAKES = 500;
+const MAX_REVISION_ATTEMPTS = 100;
+
+const concept_key = (value: string) => value.trim().toLowerCase();
+const normalize_topic = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const topic_matches = (concept: string, topic: string) => {
+  const a = normalize_topic(concept);
+  const b = normalize_topic(topic);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const shorter = a.length <= b.length ? a : b;
+  const longer = a.length <= b.length ? b : a;
+  return shorter.length >= 4 && longer.includes(shorter);
+};
+
+const mistake_key = (item: graded_item) => item.sourceId
+  ? `bank:${item.sourceId}`
+  : `q:${createHash('sha256').update([item.type, item.concept, item.question, ...item.options].join('\u0000')).digest('hex').slice(0, 24)}`;
+
+type stored_attempt = { attempt: attempt_result; title: string; topic: string };
+
+const owner_attempts = (token: string): stored_attempt[] => {
+  const store = db();
+  try {
+    const rows = store.prepare(
+      `select a.payload as payload, e.title as title, e.topic as topic
+       from attempts a join exams e on e.id = a.exam_id and e.owner = a.owner
+       where a.owner = ? order by a.submitted desc, a.id desc limit ${MAX_REVISION_ATTEMPTS}`
+    ).all(owner_key(token));
+    const attempts: stored_attempt[] = [];
+    for (const row of rows) {
+      try {
+        const attempt = JSON.parse(String(row.payload)) as attempt_result;
+        if (!attempt || !Array.isArray(attempt.items)) continue;
+        attempts.push({ attempt, title: String(row.title), topic: String(row.topic) });
+      } catch { /* skip corrupted legacy payloads rather than hiding usable attempts */ }
+    }
+    return attempts;
+  } finally { store.close(); }
+};
+
+type collected_mistakes = {
+  mistakes: mistake_record[];
+  total_mistakes: number;
+  seen_source_ids: Set<string>;
+  attempts: number;
+  missed_attempts: number;
+};
+
+const collect_mistakes = (token: string): collected_mistakes => {
+  const attempts = owner_attempts(token);
+  const seen_source_ids = new Set<string>();
+  const missed_attempts = new Set<string>();
+  type accumulator = {
+    key: string;
+    item: graded_item;
+    latestAttemptId: string;
+    latestAttemptTitle: string;
+    latestTopic: string;
+    latestSeenAt: number;
+    latestVerdict: verdict;
+    seen: Set<string>;
+    missedCount: number;
+    latestMissed?: mistake_record['lastMissed'];
+  };
+  const accumulated = new Map<string, accumulator>();
+  for (const { attempt, title, topic } of attempts) {
+    for (const item of attempt.items) {
+      if (!item || typeof item !== 'object' || typeof item.question !== 'string') continue;
+      if (item.sourceId) seen_source_ids.add(item.sourceId);
+      const key = mistake_key(item);
+      let entry = accumulated.get(key);
+      if (!entry) {
+        entry = {
+          key, item,
+          latestAttemptId: attempt.id,
+          latestAttemptTitle: title,
+          latestTopic: topic,
+          latestSeenAt: attempt.submittedAt,
+          latestVerdict: item.verdict,
+          seen: new Set(),
+          missedCount: 0
+        };
+        accumulated.set(key, entry);
+      }
+      entry.seen.add(attempt.id);
+      if (item.verdict !== 'correct') {
+        entry.missedCount++;
+        missed_attempts.add(attempt.id);
+        if (!entry.latestMissed) {
+          entry.latestMissed = {
+            attemptId: attempt.id,
+            attemptTitle: title,
+            submittedAt: attempt.submittedAt,
+            userAnswer: item.userAnswer ?? null,
+            verdict: item.verdict,
+            earned: item.earned,
+            points: item.points,
+            feedback: typeof item.feedback === 'string' ? item.feedback : '',
+            matched: Array.isArray(item.matched) ? item.matched : [],
+            missing: Array.isArray(item.missing) ? item.missing : []
+          };
+        }
+      }
+    }
+  }
+  const all: mistake_record[] = [];
+  for (const entry of accumulated.values()) {
+    if (!entry.latestMissed) continue;
+    all.push({
+      key: entry.key,
+      concept: entry.item.concept,
+      type: entry.item.type,
+      question: entry.item.question,
+      options: [...entry.item.options],
+      correctIndex: entry.item.correctIndex,
+      correctAnswer: entry.item.correctAnswer,
+      rubric: [...entry.item.rubric],
+      explanation: entry.item.explanation,
+      hint: entry.item.hint,
+      points: entry.item.points,
+      ...(entry.item.sourceId ? { sourceId: entry.item.sourceId } : {}),
+      missedCount: entry.missedCount,
+      attemptsSeen: entry.seen.size,
+      lastVerdict: entry.latestVerdict,
+      lastAttemptId: entry.latestAttemptId,
+      lastAttemptTitle: entry.latestAttemptTitle,
+      lastTopic: entry.latestTopic,
+      lastSeenAt: entry.latestSeenAt,
+      lastMissedAt: entry.latestMissed.submittedAt,
+      lastMissed: entry.latestMissed
+    });
+  }
+  all.sort((a, b) => b.lastMissedAt - a.lastMissedAt || b.missedCount - a.missedCount || a.concept.localeCompare(b.concept) || a.key.localeCompare(b.key));
+  return {
+    mistakes: all.slice(0, MAX_MISTAKES),
+    total_mistakes: all.length,
+    seen_source_ids,
+    attempts: attempts.length,
+    missed_attempts: missed_attempts.size
+  };
+};
+
+type bank_catalog_item = { summary: preset_summary; question: bank_question };
+
+const bank_items = (catalog: preset_catalog): bank_catalog_item[] => {
+  const items: bank_catalog_item[] = [];
+  for (const entry of catalog.presets) {
+    if (entry.record.kind !== 'bank') continue;
+    const summary = public_summary(entry);
+    for (const question of entry.record.questions) items.push({ summary, question });
+  }
+  return items;
+};
+
+const fresh_bank_matches = (items: bank_catalog_item[], seen_source_ids: Set<string>, concepts: string[]) =>
+  items.filter(({ question }) => !seen_source_ids.has(question.id) && concepts.some(concept => topic_matches(concept, question.topic)));
+
+export const list_mistakes = async (token: string): Promise<mistake_notebook> => {
+  const collected = collect_mistakes(token);
+  const catalog = await load_exam_presets({ log: false });
+  const fresh = fresh_bank_matches(bank_items(catalog), collected.seen_source_ids, collected.mistakes.map(item => item.concept));
+  type concept_accumulator = { concept: string; keys: Set<string>; missedQuestions: number; missedTotal: number; lastMissedAt: number; bankIds: Set<string> };
+  const concepts = new Map<string, concept_accumulator>();
+  for (const mistake of collected.mistakes) {
+    const key = concept_key(mistake.concept);
+    let entry = concepts.get(key);
+    if (!entry) {
+      entry = { concept: mistake.concept, keys: new Set(), missedQuestions: 0, missedTotal: 0, lastMissedAt: 0, bankIds: new Set() };
+      concepts.set(key, entry);
+    }
+    entry.keys.add(mistake.key);
+    entry.missedQuestions = entry.keys.size;
+    entry.missedTotal += mistake.missedCount;
+    entry.lastMissedAt = Math.max(entry.lastMissedAt, mistake.lastMissedAt);
+    for (const item of fresh) {
+      if (topic_matches(mistake.concept, item.question.topic)) entry.bankIds.add(item.question.id);
+    }
+  }
+  const conceptList: mistake_concept[] = [...concepts.values()].map(entry => ({
+    concept: entry.concept,
+    missedQuestions: entry.missedQuestions,
+    missedTotal: entry.missedTotal,
+    lastMissedAt: entry.lastMissedAt,
+    bankQuestionCount: entry.bankIds.size
+  })).sort((a, b) => b.missedQuestions - a.missedQuestions || b.missedTotal - a.missedTotal || b.lastMissedAt - a.lastMissedAt || a.concept.localeCompare(b.concept));
+  const bankQuestionIds = new Set<string>();
+  for (const item of fresh) if (collected.mistakes.some(mistake => topic_matches(mistake.concept, item.question.topic))) bankQuestionIds.add(item.question.id);
+  const missedTotal = collected.mistakes.reduce((sum, item) => sum + item.missedCount, 0);
+  const provider = provider_state();
+  return {
+    mistakes: collected.mistakes,
+    concepts: conceptList,
+    summary: {
+      attempts: collected.attempts,
+      missedAttempts: collected.missed_attempts,
+      mistakes: collected.mistakes.length,
+      missed: missedTotal,
+      concepts: conceptList.length,
+      bankQuestions: bankQuestionIds.size,
+      truncated: collected.total_mistakes > collected.mistakes.length
+    },
+    revision: {
+      aiAvailable: provider.available,
+      offlineAvailable: collected.mistakes.length > 0,
+      bankAvailable: bankQuestionIds.size > 0
+    }
+  };
+};
+
+const revision_scope = (input: z.infer<typeof revision_input>): ArtifactScopeInput | undefined =>
+  input.notebookId ? { notebookId: input.notebookId } : undefined;
+
+const title_for_revision = (prefix: string, concepts: string[]) =>
+  clean_catalog_text(`${prefix}: ${concepts.join(', ')}`, 160, prefix);
+
+export const start_revision_exam = async (
+  token: string,
+  raw_input: unknown,
+  options: { ask?: routed_ask; now?: number; catalog?: preset_catalog; context?: string } = {}
+): Promise<public_exam> => {
+  const parsed = revision_input.safeParse(raw_input);
+  if (!parsed.success) throw new ExamLabError('invalid_revision', 400, 'Choose at least one missed concept to revise.');
+  const input = parsed.data;
+  if (input.mode !== 'generate' && input.sourceIds?.length) {
+    throw new ExamLabError('invalid_revision', 400, 'Offline revision does not use notebook sources.');
+  }
+  const now = options.now ?? Date.now();
+  const concepts = [...new Map(input.concepts.map(concept => [concept_key(concept), clean_catalog_text(concept, 160, 'Concept')])).values()];
+  if (input.mode === 'missed') {
+    const collected = collect_mistakes(token);
+    const wanted = new Set(input.concepts.map(concept_key));
+    const matching = collected.mistakes.filter(item => wanted.has(concept_key(item.concept)));
+    if (!matching.length) throw new ExamLabError('no_mistakes', 404, 'No saved mistakes match the selected concepts.');
+    const selected = matching.slice(0, input.count ?? 10);
+    const questions: exam_question[] = selected.map((item, index) => ({
+      id: index + 1,
+      type: item.type,
+      concept: item.concept,
+      question: item.question,
+      options: [...item.options],
+      correctIndex: item.correctIndex,
+      answer: item.correctAnswer,
+      rubric: [...item.rubric],
+      hint: item.hint,
+      explanation: item.explanation,
+      points: item.points,
+      ...(item.sourceId ? { sourceId: item.sourceId } : {})
+    }));
+    const labels = [...new Set(selected.map(item => item.concept))];
+    const record: exam_record = {
+      id: randomUUID(),
+      title: title_for_revision('Retry missed', labels),
+      topic: clean_catalog_text(topic_of(labels), 160, 'Revision'),
+      difficulty: null,
+      timeLimitSec: 0,
+      types: types_of(questions),
+      createdAt: now,
+      questions
+    };
+    save_exam(token, record, revision_scope(input));
+    return public_exam(record, now);
+  }
+  if (input.mode === 'bank') {
+    const catalog = options.catalog ?? await load_exam_presets({ log: false });
+    const collected = collect_mistakes(token);
+    const matches = fresh_bank_matches(bank_items(catalog), collected.seen_source_ids, input.concepts);
+    if (!matches.length) {
+      throw new ExamLabError('no_bank_questions', 404, 'No fresh local-bank questions match the selected concepts. Retry saved mistakes or use AI revision with a provider.');
+    }
+    const selected = matches.slice(0, input.count ?? 10);
+    const questions: exam_question[] = selected.map(({ question }, index) => ({
+      id: index + 1,
+      type: 'mcq',
+      sourceId: question.id,
+      concept: question.topic.slice(0, 160) || 'General',
+      question: question.prompt,
+      options: [...question.options],
+      correctIndex: question.answer,
+      answer: question.options[question.answer],
+      rubric: [],
+      hint: question.hint,
+      explanation: question.explanation,
+      points: 1
+    }));
+    const record: exam_record = {
+      id: randomUUID(),
+      title: title_for_revision('Bank revision', concepts),
+      topic: clean_catalog_text(topic_of(selected.map(item => item.question.topic)) || concepts.join(', '), 160, 'Revision'),
+      difficulty: null,
+      timeLimitSec: 0,
+      types: ['mcq'],
+      createdAt: now,
+      questions
+    };
+    save_exam(token, record, revision_scope(input));
+    return public_exam(record, now);
+  }
+  if (!options.ask && !provider_state().available) {
+    throw new ExamLabError('no_provider', 400, 'No AI provider is configured. Add an API key or local model in Settings → AI models, then try again.');
+  }
+  const collected = collect_mistakes(token);
+  const wanted = new Set(input.concepts.map(concept_key));
+  const relevant = collected.mistakes.filter(item => wanted.has(concept_key(item.concept)));
+  const types = input.types ?? (relevant.length ? types_of(relevant) : ['mcq', 'short', 'free'] as question_type[]);
+  const focus = concepts.join(', ');
+  const topic = clean_catalog_text(`Focused revision: ${focus}`, 400, 'Focused revision');
+  const material = clean_catalog_text(
+    `Focused revision on previously missed concepts: ${focus}. Write new questions that re-test these concepts with different wording and examples; do not copy earlier questions.`,
+    20000,
+    `Focused revision on ${focus}.`
+  );
+  const input_payload: Record<string, unknown> = {
+    topic,
+    material,
+    questionCount: input.count ?? 5,
+    difficulty: 'medium',
+    timeLimitMin: 0,
+    types,
+    ...(input.notebookId ? { notebookId: input.notebookId } : {}),
+    ...(input.sourceIds?.length ? { sourceIds: input.sourceIds } : {})
+  };
+  return generate_exam(token, input_payload, {
+    ask: options.ask,
+    now,
+    context: options.context,
+    title: clean_catalog_text(`Focused revision: ${focus}`, 160, 'Focused revision')
+  });
 };
 
 export const list_history = (token: string): attempt_summary[] => {

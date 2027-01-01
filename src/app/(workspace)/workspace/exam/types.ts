@@ -146,6 +146,65 @@ export type AttemptSummary = {
   submittedAt: number;
 };
 
+export type MistakeEntry = {
+  key: string;
+  concept: string;
+  type: QuestionType;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  correctAnswer: string;
+  rubric: string[];
+  explanation: string;
+  hint: string;
+  points: number;
+  sourceId?: string;
+  missedCount: number;
+  attemptsSeen: number;
+  lastVerdict: Verdict;
+  lastAttemptId: string;
+  lastAttemptTitle: string;
+  lastTopic: string;
+  lastSeenAt: number;
+  lastMissedAt: number;
+  lastMissed: {
+    attemptId: string;
+    attemptTitle: string;
+    submittedAt: number;
+    userAnswer: number | string | null;
+    verdict: Verdict;
+    earned: number;
+    points: number;
+    feedback: string;
+    matched: string[];
+    missing: string[];
+  };
+};
+
+export type MistakeConcept = {
+  concept: string;
+  missedQuestions: number;
+  missedTotal: number;
+  lastMissedAt: number;
+  bankQuestionCount: number;
+};
+
+export type MistakeNotebookResponse = {
+  ok: true;
+  mistakes: MistakeEntry[];
+  concepts: MistakeConcept[];
+  summary: {
+    attempts: number;
+    missedAttempts: number;
+    mistakes: number;
+    missed: number;
+    concepts: number;
+    bankQuestions: number;
+    truncated: boolean;
+  };
+  revision: { aiAvailable: boolean; offlineAvailable: boolean; bankAvailable: boolean };
+};
+
 export type SourceItem = {
   id: string;
   chatId: string;
