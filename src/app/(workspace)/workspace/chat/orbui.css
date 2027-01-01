@@ -1,0 +1,105 @@
+/* OrbUI free components (https://orbui.dev, MIT) adapted to PageLM's AMOLED tokens.
+   The original OrbUI token ladder is mapped here instead of importing Tailwind theme overrides,
+   so these rules stay scoped to `.pagelm-orbui` wrappers and never touch the workspace palette. */
+
+.pagelm-orbui {
+  --surface-sunken: #000000;
+  --surface-app: #000000;
+  --surface-panel: #080808;
+  --surface-raised: #101010;
+  --surface-raised-hover: #151515;
+  --surface-selected: #151515;
+  --text-primary: #f5f5f5;
+  --text-secondary: #b5b5b5;
+  --text-tertiary: #858585;
+  --text-muted: #737373;
+  --text-disabled: #4a4a4a;
+  --border-subtle: #252525;
+  --border-default: #363636;
+  --border-strong: #4a4a4a;
+  --accent: #f5f5f5;
+  --shimmer-highlight: #f5f5f5;
+  --shimmer-base: #858585;
+  --card-bg: #101010;
+  color: var(--text-primary);
+}
+
+.pagelm-orbui .orb-canvas { display: block; flex: none; }
+.pagelm-orbui .orb-streaming { white-space: pre-wrap; }
+.pagelm-orbui .orb-streaming-caret {
+  margin-left: 2px;
+  display: inline-block;
+  height: 1.05em;
+  width: 2px;
+  transform: translateY(0.18em);
+  border-radius: 9999px;
+  background: currentColor;
+}
+.pagelm-orbui .orb-number { display: inline-flex; font-variant-numeric: tabular-nums; line-height: 1; }
+.pagelm-orbui .orb-digit { position: relative; display: inline-block; height: 1em; width: 1ch; overflow: hidden; line-height: 1; }
+.pagelm-orbui .orb-digit-strip { position: absolute; inset-inline: 0; top: 0; display: flex; flex-direction: column; }
+.pagelm-orbui .orb-digit-cell { display: block; height: 1em; text-align: center; line-height: 1; }
+.pagelm-orbui .orb-shimmer {
+  display: inline-block;
+  background-size: 250% 100%, auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  background-repeat: no-repeat, padding-box;
+}
+.pagelm-orbui .orb-shimmer-static { color: var(--text-muted); }
+
+.pagelm-orbui .orb-status {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--surface-panel) 80%, transparent);
+  color: var(--text-tertiary);
+}
+.pagelm-orbui .orb-status[data-size="sm"] { height: 36px; gap: 8px; padding-left: 6px; padding-right: 14px; font-size: 13px; }
+.pagelm-orbui .orb-status[data-size="md"] { height: 48px; gap: 10px; padding-left: 8px; padding-right: 20px; font-size: 15px; }
+.pagelm-orbui .orb-status[data-size="lg"] { height: 64px; gap: 14px; padding-left: 12px; padding-right: 28px; font-size: 20px; }
+.pagelm-orbui .orb-status-icon { display: grid; flex: none; place-items: center; }
+.pagelm-orbui .orb-status[data-size="sm"] .orb-status-icon { width: 24px; height: 24px; }
+.pagelm-orbui .orb-status[data-size="md"] .orb-status-icon { width: 32px; height: 32px; }
+.pagelm-orbui .orb-status[data-size="lg"] .orb-status-icon { width: 44px; height: 44px; }
+.pagelm-orbui .orb-status-label { position: relative; display: inline-flex; align-items: baseline; white-space: nowrap; }
+.pagelm-orbui .orb-status-text { display: block; }
+.pagelm-orbui .orb-ellipsis { margin-left: 1px; display: inline-flex; }
+.pagelm-orbui .orb-ellipsis-dot { color: var(--text-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pagelm-orbui .orb-canvas { animation: none; }
+}
+
+/* PageLM layout hooks for the sourced OrbUI pieces. */
+.chat-hero-agent-orb { display: grid; place-items: center; color: var(--text-primary, #f5f5f5); }
+.chat-loader-pill { background: #080808; }
+.chat-status-row { display: flex; padding: 8px 0; }
+.stream-skeleton-orb { display: inline-flex; vertical-align: -4px; margin-right: 8px; }
+.streaming-plain .orb-streaming { white-space: pre-wrap; }
+.pagelm-orbui .citation-list-count {
+  display: inline-flex;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border: 1px solid #252525;
+  border-radius: 999px;
+  background: #080808;
+  color: #b5b5b5;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.chat-research-live-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.chat-research-live-pill { background: #080808; }
+.chat-research-reasoning { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.chat-research-reasoning .orb-canvas { flex: none; margin-top: 2px; }
+.nb-state { display: flex; padding: 18px 0; }
+.nb-empty { display: grid; justify-items: center; gap: 10px; }
+.nb-empty-orb { display: grid; place-items: center; color: #f5f5f5; }
+.nb-count { color: #f5f5f5; font-weight: 600; }
+.source-total { color: #f5f5f5; font-weight: 600; }
+.source-loading { display: flex; padding: 16px 0; }
+.source-empty-mark .orb-canvas { width: 46px; height: 46px; }
+.sessions-count { color: #f5f5f5; font-weight: 600; }
+.sessions-empty-orb { display: grid; place-items: center; color: #f5f5f5; }

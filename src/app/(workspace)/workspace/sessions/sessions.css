@@ -234,3 +234,20 @@
 }
 :is(.perf-lite, .optical-still) .sessions-page .history-row,
 :is(.perf-lite, .optical-still) .sessions-page .sessions-empty { animation: none; }
+
+/* Bencho Seek (MIT) drives the session search field. */
+.sessions-page .sessions-seek-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+}
+.sessions-page .sessions-seek {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  max-width: 100%;
+}
+.sessions-page .sessions-seek .sek { justify-items: start; }
+.sessions-page .sessions-search-clear { flex: none; margin-left: 4px; }

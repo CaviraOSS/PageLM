@@ -6,6 +6,9 @@ import { useRouter } from 'next/navigation';
 import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
 import SavedArtifactsPanel from '../../_components/SavedArtifactsPanel';
+import { StatusPill } from '../chat/_orbui/components/status-pill';
+import { ThinkingSphere } from '../chat/_orbui/components/thinking-sphere';
+import '../chat/orbui.css';
 import './notebooks.css';
 import {
   MAX_STUDIO_SCOPE_SOURCES,
@@ -871,7 +874,9 @@ export default function NotebookDetailPage({ notebookId }: { notebookId: string 
     >
       <div className="nb-shell" data-notebook-detail={notebookId}>
         {loading ? (
-          <p className="artifact-muted" role="status">Loading notebook…</p>
+          <div className="nb-state pagelm-orbui" role="status">
+            <StatusPill size="sm" icon={<ThinkingSphere size={24} />} label="Loading notebook" active />
+          </div>
         ) : !notebook ? (
           <div className="evidence-state evidence-unavailable" role="alert">
             <Icon name="info" size={20} />
@@ -953,7 +958,9 @@ export default function NotebookDetailPage({ notebookId }: { notebookId: string 
                   </div>
                 )}
                 {chatsLoading ? (
-                  <p className="artifact-muted" role="status">Loading chats…</p>
+                  <div className="nb-state pagelm-orbui" role="status">
+                    <StatusPill size="sm" icon={<ThinkingSphere size={24} />} label="Loading chats" active />
+                  </div>
                 ) : chats.length === 0 ? (
                   <div className="artifact-empty">
                     <Icon name="learn" size={20} />
@@ -1119,7 +1126,9 @@ export default function NotebookDetailPage({ notebookId }: { notebookId: string 
                 )}
 
                 {sourcesLoading ? (
-                  <p className="artifact-muted" role="status">Loading sources…</p>
+                  <div className="nb-state pagelm-orbui" role="status">
+                    <StatusPill size="sm" icon={<ThinkingSphere size={24} />} label="Loading sources" active />
+                  </div>
                 ) : sources.length === 0 ? (
                   <div className="artifact-empty">
                     <Icon name="file" size={20} />

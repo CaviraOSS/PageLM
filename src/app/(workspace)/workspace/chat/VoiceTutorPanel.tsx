@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '../../_components/Icon';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import { VoiceOrb } from './_beui/components/agents/voice-orb';
+import { StreamingText } from './_orbui/components/streaming-text';
+import './orbui.css';
 import { readStoredChatControls } from './chat-preferences';
 import type { CitationItem } from '../../_components/workspace-api';
 import type { ClaimVerificationReport } from '../../../../modules/ai/claim-verifier';
@@ -448,7 +450,7 @@ export default function VoiceTutorPanel({
   }
 
   return (
-    <section className="chat-voice-panel" aria-label="Real-time Voice Tutor">
+    <section className="chat-voice-panel pagelm-orbui" aria-label="Real-time Voice Tutor">
       <div className="chat-voice-header">
         <div className="chat-voice-identity">
           <span className={`chat-voice-orb-slot pagelm-beui is-${phase}`}>
@@ -538,9 +540,9 @@ export default function VoiceTutorPanel({
             </div>
           ))}
           {interimText && (
-            <div className="chat-voice-turn is-interim">
+            <div className="chat-voice-turn is-interim pagelm-orbui">
               <span className="chat-voice-turn-role">Live</span>
-              <p>{interimText}</p>
+              <p><StreamingText text={interimText} streaming by="word" /></p>
             </div>
           )}
         </div>

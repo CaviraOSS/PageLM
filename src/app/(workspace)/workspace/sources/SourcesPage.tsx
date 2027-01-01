@@ -9,6 +9,11 @@ import { useTasks } from '../planner/useTasks';
 import { SourceFileIcon, SourceMeta, SourceTaskLine } from './SourceReader';
 import UploadQueue, { type UploadPicker } from './UploadQueue';
 import { Tabs, TabsList, TabsTrigger } from '../chat/_beui/components/motion/tabs';
+import { AnimatedNumber } from '../chat/_orbui/components/animated-number';
+import { AgentStateOrb } from '../chat/_orbui/components/agent-state-orb';
+import { StatusPill } from '../chat/_orbui/components/status-pill';
+import { ThinkingSphere } from '../chat/_orbui/components/thinking-sphere';
+import '../chat/orbui.css';
 import './sources.css';
 
 const SourceReader = dynamic(() => import('./SourceReader'), { ssr: false });
@@ -182,7 +187,9 @@ export default function SourcesPage({ ready, layout, toast, onStudy, query }: So
       <div className="page">
         <header className="page-head">
           <div><h1>{layout === 'workspace' ? 'Sources' : 'Library'}</h1>
-            <p>{mode === 'library' ? 'Import, annotate, compare and search your owner-scoped source library' : total ? `${total} study material${total === 1 ? '' : 's'} ready for active recall` : '0 study materials'}</p></div>
+            <p>{mode === 'library' ? 'Import, annotate, compare and search your owner-scoped source library'
+              : total ? <><span className="pagelm-orbui source-total"><AnimatedNumber value={total} /></span> study material{total === 1 ? '' : 's'} ready for active recall</>
+              : '0 study materials'}</p></div>
           <button className="action primary" type="button" disabled={busy || (mode === 'library' && loading)} onClick={openAddFiles}><Icon name="plus" size={18} /> Add files</button>
         </header>
         <div className="sources-mode-row">
@@ -269,10 +276,10 @@ export default function SourcesPage({ ready, layout, toast, onStudy, query }: So
             </div>
           </div>
           <div className="list source-list" id="libraryList">
-            {loading ? <p role="status">Loading sources…</p> : !total && error
+            {loading ? <div className="pagelm-orbui source-loading" role="status"><StatusPill size="sm" icon={<ThinkingSphere size={24} />} label="Loading sources" active /></div> : !total && error
               ? <button className="action secondary" type="button" onClick={() => void reload()}>Try again</button>
-              : !visible.length ? <div className="source-empty">
-                <span className="source-empty-mark"><Icon name={total ? 'search' : 'file'} size={26} /></span>
+              : !visible.length ? <div className="source-empty pagelm-orbui">
+                <span className="source-empty-mark"><AgentStateOrb action={total ? 'searching' : 'working'} size={46} /></span>
                 <strong>{total ? 'No matching materials' : 'Your source shelf is empty'}</strong>
                 <p>{total ? 'Try a different search or clear the filter.' : 'Attach a PDF, DOCX, TXT or Markdown file to a planner task, then turn it into quizzes, flashcards or SmartNotes.'}</p>
                 {chips.length > 0 && <button className="action secondary" type="button" onClick={clearFilters}>Clear filters</button>}

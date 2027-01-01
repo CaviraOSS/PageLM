@@ -32,11 +32,13 @@ import type { ChatBranchLink, ChatSession } from './chat-store';
 import type { CustomTutorPersona } from '../../../../modules/ai/custom-tutors';
 import type { ChainedToolResult } from '../../../../modules/ai/tool-chaining';
 import { lessonText } from './lesson-text';
-import { CitationList } from '../../_components/CitationLink';
+import ChatCitationList from './ChatCitationList';
 import { TextReveal } from './_beui/components/motion/text-reveal';
-import { TextShimmer } from './_beui/components/motion/text-shimmer';
-import { VoiceOrb } from './_beui/components/agents/voice-orb';
+import { AgentStateOrb } from './_orbui/components/agent-state-orb';
+import { StatusPill } from './_orbui/components/status-pill';
+import { ThinkingSphere } from './_orbui/components/thinking-sphere';
 import './chat-upgrades.css';
+import './orbui.css';
 
 const pendingTempCleanups = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -603,8 +605,9 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
       }
     }}
   />;
-  const progress = session.phase && !session.partial && <div className="pagelm-beui react-chat-state chat-loader" data-chat-loader={loader} role="status">
-    <span className="chat-loader-mark" aria-hidden="true" /><TextShimmer className="chat-loader-phase">{session.phase}</TextShimmer>
+  const progress = session.phase && !session.partial && <div className="pagelm-beui pagelm-orbui react-chat-state chat-loader" data-chat-loader={loader} role="status">
+    <span className="chat-loader-mark" aria-hidden="true" />
+    <StatusPill className="chat-loader-pill" size="sm" icon={<ThinkingSphere size={24} />} label={session.phase} active />
   </div>;
 
   function insertHomePrompt(draft: string) {
@@ -686,7 +689,9 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
               </div>
             )}
 
-            {session.loading && !session.loaded && <p role="status">Loading session…</p>}
+            {session.loading && !session.loaded && <div className="pagelm-orbui chat-status-row" role="status">
+              <StatusPill size="sm" icon={<ThinkingSphere size={24} />} label="Loading session" active />
+            </div>}
             {!!session.before && <button type="button" className="chat-link" disabled={session.historyLoading} onClick={() => void earlier()}>{session.historyLoading ? 'Loading earlier messages…' : 'Load earlier messages'}</button>}
             <VirtualList
               items={session.messages}
@@ -754,7 +759,7 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
                       </div>
                     )}
 
-                    {!!message.citations?.length && <CitationList citations={message.citations} />}
+                    {!!message.citations?.length && <ChatCitationList citations={message.citations} />}
                     {message.artifact && <ChatArtifact reference={message.artifact} />}
                     {chainedAction && (
                       <ChainedActionCard
@@ -795,8 +800,8 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
         </div>
         : <div className="react-chat-scroll" id="workspaceHomeScroll">
           <section className="react-chat-welcome">
-            <div className="chat-hero pagelm-beui">
-              {!lite && prefs.motion && <VoiceOrb className="chat-hero-orb" activity={0.26} colors={['#b8c7ff', '#ffffff', '#0a0d18']} aria-label="PageLM" />}
+            <div className="chat-hero pagelm-beui pagelm-orbui">
+              {!lite && prefs.motion && <div className="chat-hero-orb chat-hero-agent-orb"><AgentStateOrb action="thinking" size={72} /></div>}
               <p className="chat-hero-eyebrow"><span className="chat-hero-signal" aria-hidden="true" />PageLM study workspace</p>
               <TextReveal as="h1" className="chat-hero-title" text="What do you want to understand?" split="word" stagger={0.055} blur={14} />
               <p className="chat-hero-sub">Ask across your sources, then turn the answer into notes, flashcards or a quiz.</p>

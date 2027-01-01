@@ -5,6 +5,10 @@ import { Icon } from '../../_components/Icon';
 import { fuzzySearchAsync, fuzzySearchSync } from '../../_components/client-compute';
 import VirtualList from '../../_components/VirtualList';
 import type { SessionSummary } from '../../_components/Navigation';
+import { Seek } from '../chat/_bencho/Seek';
+import { AnimatedNumber } from '../chat/_orbui/components/animated-number';
+import { AgentStateOrb } from '../chat/_orbui/components/agent-state-orb';
+import '../chat/orbui.css';
 import './sessions.css';
 
 export type SessionsModel = {
@@ -57,7 +61,10 @@ export default function SessionsPage({ model }: { model: SessionsModel }) {
         <div className="page-head">
           <div>
             <h1>{model.title}</h1>
-            <p>Pick up an earlier conversation.</p>
+            <p>
+              <span className="pagelm-orbui sessions-count"><AnimatedNumber value={model.sessions.length} /></span>
+              {' '}session{model.sessions.length === 1 ? '' : 's'} saved · Pick up an earlier conversation.
+            </p>
           </div>
           <button type="button" className="action primary sessions-new" data-action="new" onClick={() => model.newSession()}>
             <Icon name="plus" size={17} />
@@ -66,22 +73,23 @@ export default function SessionsPage({ model }: { model: SessionsModel }) {
         </div>
 
         <div className="session-stack">
-          <label className="search-field sessions-search">
-            <Icon name="search" size={18} />
-            <input
-              type="search"
-              id="historySearch"
-              aria-label="Find a session"
-              placeholder="Find a session"
-              value={filter}
-              onChange={event => setFilter(event.target.value)}
-            />
+          <div className="sessions-seek-row">
+            <div className="sessions-seek pagelm-bencho">
+              <Seek
+                inputId="historySearch"
+                label="Find a session"
+                placeholder="Find a session"
+                value={filter}
+                onChange={setFilter}
+                defaultOpen={Boolean(filter)}
+              />
+            </div>
             {filter && (
               <button type="button" className="sessions-search-clear" aria-label="Clear search" onClick={() => setFilter('')}>
                 <Icon name="close" size={15} />
               </button>
             )}
-          </label>
+          </div>
 
           <div className="list sessions-list" id="historyList">
             {sessions.length ? (
@@ -121,8 +129,10 @@ export default function SessionsPage({ model }: { model: SessionsModel }) {
                 )}
               />
             ) : (
-              <div className="sessions-empty" role="status">
-                <Icon name="history" size={22} />
+              <div className="sessions-empty pagelm-orbui" role="status">
+                <span className="sessions-empty-orb" aria-hidden="true">
+                  <AgentStateOrb action={filter.trim() ? 'searching' : 'working'} size={48} />
+                </span>
                 <p>{filter.trim() ? 'No matching sessions.' : 'No sessions yet. Start a chat to see it here.'}</p>
               </div>
             )}
