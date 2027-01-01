@@ -28,3 +28,6 @@ public/assets/workspace/vendor/pdf.worker.min.mjs
 /src/app/(workspace)/_runtime/runtime.generated.js
 
 /src/app/(workspace)/_runtime/assets.generated.ts
+
+# TypeScript incremental builds
+*.tsbuildinfo

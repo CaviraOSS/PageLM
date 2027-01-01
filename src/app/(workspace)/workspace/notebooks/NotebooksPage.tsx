@@ -4,6 +4,9 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
+import { TiltCard } from '../chat/_beui/components/motion/tilt-card';
+import { Badge } from '../_studio/shadcn/ui/badge';
+import './notebooks.css';
 import {
   apiRequest,
   formatShortDate,
@@ -159,18 +162,19 @@ export default function NotebooksPage() {
             <p>No notebooks found.</p>
           </div>
         ) : (
-          <div className="nb-grid">
+          <div className="nb-grid pagelm-beui">
             {items.map(nb => {
               const isActive = nb.id === activeNotebookId;
               const isArchived = Boolean(nb.archivedAt);
               return (
-                <article key={nb.id} className={"nb-card" + (isActive ? " active" : "") + (isArchived ? " archived" : "")} data-notebook-card={nb.id}>
+                <TiltCard key={nb.id} className="nb-tilt" max={6} glare={false}>
+                <article className={"nb-card" + (isActive ? " active" : "") + (isArchived ? " archived" : "")} data-notebook-card={nb.id}>
                   <div className="nb-card-top">
                     <div className="nb-badges">
-                      {nb.isDefault && <span className="sp-tag sp-tag-accent">Default</span>}
-                      {!nb.isDefault && nb.subject && <span className="sp-tag">{nb.subject}</span>}
-                      {isActive && !isArchived && <span className="sp-tag sp-tag-good">Active</span>}
-                      {isArchived && <span className="sp-tag sp-tag-warn">Archived</span>}
+                      {nb.isDefault && <Badge variant="outline" className="nb-badge nb-badge-accent">Default</Badge>}
+                      {!nb.isDefault && nb.subject && <Badge variant="outline" className="nb-badge">{nb.subject}</Badge>}
+                      {isActive && !isArchived && <Badge variant="outline" className="nb-badge nb-badge-good">Active</Badge>}
+                      {isArchived && <Badge variant="outline" className="nb-badge nb-badge-warn">Archived</Badge>}
                     </div>
                     <span className="artifact-row-date">{formatShortDate(nb.updatedAt)}</span>
                   </div>
@@ -218,6 +222,7 @@ export default function NotebooksPage() {
                     )}
                   </div>
                 </article>
+                </TiltCard>
               );
             })}
           </div>

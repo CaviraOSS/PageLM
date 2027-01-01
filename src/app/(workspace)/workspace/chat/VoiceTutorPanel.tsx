@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '../../_components/Icon';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
+import { VoiceOrb } from './_beui/components/agents/voice-orb';
 import { readStoredChatControls } from './chat-preferences';
 import type { CitationItem } from '../../_components/workspace-api';
 import type { ClaimVerificationReport } from '../../../../modules/ai/claim-verifier';
@@ -450,7 +451,15 @@ export default function VoiceTutorPanel({
     <section className="chat-voice-panel" aria-label="Real-time Voice Tutor">
       <div className="chat-voice-header">
         <div className="chat-voice-identity">
-          <span className={`chat-voice-orb is-${phase}`} style={{ transform: `scale(${1 + micLevel * 0.35})` }} aria-hidden="true" />
+          <span className={`chat-voice-orb-slot pagelm-beui is-${phase}`}>
+            <VoiceOrb
+              className="chat-voice-orb-canvas"
+              activity={Math.min(1, micLevel * 2.4 + (phase === 'listening' ? 0.3 : phase === 'speaking' ? 0.42 : phase === 'thinking' || phase === 'transcribing' ? 0.34 : 0.12))}
+              colors={['#b8c7ff', '#ffffff', '#0a0d18']}
+              speed={phase === 'idle' ? 0.6 : 1}
+              aria-label={`Voice tutor ${phase}`}
+            />
+          </span>
           <div>
             <strong>Voice Tutor {activeTutorName ? `· ${activeTutorName}` : ''}</strong>
             <span className="chat-voice-phase-label">

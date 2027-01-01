@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
 import SavedArtifactsPanel from '../../_components/SavedArtifactsPanel';
+import './notebooks.css';
 import {
   MAX_STUDIO_SCOPE_SOURCES,
   STUDIO_SOURCE_WORKFLOWS,

@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
-import { Cpu, Paperclip, Mic, MicOff, X } from 'lucide-react';
+import { Paperclip, Mic, MicOff, X } from 'lucide-react';
 import { Icon } from '../../_components/Icon';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import SourcePicker from '../../_components/SourcePicker';
@@ -22,9 +22,10 @@ import {
 import { PromptInput } from './_beui/components/agents/prompt-input';
 import { Button } from './_beui/components/motion/button';
 import {
-  DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
+  DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuRadioGroup,
   DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger,
 } from './_beui/components/motion/dropdown-menu';
+import { Tooltip } from './_beui/components/motion/tooltip';
 
 const modelsUrl = '/api/v1/models';
 const studioCommands = SLASH_COMMAND_ITEMS.map(({ cmd, desc }) => ({ value: cmd.slice(1), label: cmd.slice(1), description: desc }));
@@ -50,30 +51,6 @@ function ChoiceMenu<T extends string>({ label, value, values, onChange, disabled
       </DropdownMenuRadioGroup>
     </DropdownMenuSubContent>
   </DropdownMenuSub>;
-}
-
-function ModelChoices({ provider, activeModel, onChange, onBrowse }: {
-  provider?: string;
-  activeModel: string;
-  onChange: (model: string) => void;
-  onBrowse: () => void;
-}) {
-  const catalog = useSettingsResource<{ models: { id: string; name?: string }[] }>(
-    provider ? `${modelsUrl}?provider=${encodeURIComponent(provider)}` : null, 'Could not load models.', true,
-  );
-  const choices = [...(catalog.data?.models ?? [])];
-  if (activeModel && !choices.some(option => option.id === activeModel)) choices.unshift({ id: activeModel });
-  return <>
-    <DropdownMenuRadioGroup value={activeModel} onValueChange={onChange}>
-      {choices.map(({ id, name }) => <DropdownMenuRadioItem key={id} value={id} textValue={name || id} closeOnSelect>
-        <span className="min-w-0 truncate">{name || id}</span>
-      </DropdownMenuRadioItem>)}
-    </DropdownMenuRadioGroup>
-    {catalog.loading && <DropdownMenuLabel>Loading models…</DropdownMenuLabel>}
-    {catalog.error && <DropdownMenuLabel>{catalog.error}</DropdownMenuLabel>}
-    {choices.length > 0 && <DropdownMenuSeparator />}
-    <DropdownMenuItem onSelect={onBrowse}>Browse providers…</DropdownMenuItem>
-  </>;
 }
 
 const types: Record<string, string> = {
@@ -158,6 +135,10 @@ export default function Composer({
   const models = useSettingsResource<{ activeModel?: string; activeProvider?: string }>(ready ? modelsUrl : null, 'Could not load model settings.', true);
   const provider = models.data?.activeProvider;
   const activeModel = models.data?.activeModel ?? '';
+  const [loadCatalog, setLoadCatalog] = useState(false);
+  const catalog = useSettingsResource<{ models: { id: string; name?: string }[] }>(
+    loadCatalog && provider ? `${modelsUrl}?provider=${encodeURIComponent(provider)}` : null, 'Could not load models.', true,
+  );
   const [changingModel, setChangingModel] = useState(false);
   const modelPending = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -325,6 +306,8 @@ export default function Composer({
   }
 
   const actions = [{ value: 'attach', label: 'Attach files', description: 'PDF, DOCX, TXT or Markdown', icon: <Paperclip className="size-4" />, disabled: blocked }];
+  const modelChoices = (catalog.data?.models ?? []).map(({ id, name }) => ({ value: id, label: name || id }));
+  if (activeModel && !modelChoices.some(option => option.value === activeModel)) modelChoices.unshift({ value: activeModel, label: activeModel });
   const activeOptions = [
     isTemporary && 'Temporary chat',
     researching && 'Deep Research',
@@ -336,7 +319,7 @@ export default function Composer({
   const sourcesOpen = activeDrawer === 'sources';
 
   return <div className="react-composer-zone">
-    {activeDrawer && !sourcesOpen && <div ref={drawer}>
+    {activeDrawer && !sourcesOpen && <div ref={drawer} className="composer-drawer">
     {activeDrawer === 'prompts' && (
       <PromptLibraryDrawer
         currentDraft={session.draft}
@@ -391,7 +374,6 @@ export default function Composer({
           readOnly={blocked || changingModel}
           aria-label="Message PageLM" aria-describedby="composer-shortcuts"
           labels={{ addToPrompt: 'Prompt tools', send: 'Send message', stop: stopLabel }}
-          actionText="Tools" sendText={established ? undefined : 'Send'} stopText={established ? undefined : 'Stop'}
           onValueChange={draft => chat.saveDraft(id, { draft })}
           hasContext={!!(session.quotes.length || session.files.length || sourceIds.length)}
           loading={session.pending} onSubmit={send} onStop={() => chat.pause(id)}
@@ -406,7 +388,21 @@ export default function Composer({
             },
           }}
           commands={/^\s*\/[\w-]*$/.test(session.draft) ? studioCommands : undefined}
+          model={activeModel} models={modelChoices} onModelMenuOpen={() => setLoadCatalog(true)} onModelChange={switchModel}
+          modelMenuFooter={<>
+            {catalog.loading && <DropdownMenuSeparator />}
+            {catalog.loading && <div className="composer-model-note" role="status">Loading models…</div>}
+            {catalog.error && <div className="composer-model-note" role="alert">{catalog.error}</div>}
+            {catalog.data && modelChoices.length > 0 && <DropdownMenuSeparator />}
+            <DropdownMenuItem onSelect={() => openDialog('model')}>Browse providers…</DropdownMenuItem>
+          </>}
           actions={actions} onAction={() => upload.current?.click()}
+          leadingAction={canDictate && <Tooltip content={listening ? 'Stop dictation' : 'Dictate message'} side="top">
+            <Button variant="ghost" size="icon" disabled={blocked} data-prompt-dictate
+              aria-label={listening ? 'Stop dictation' : 'Dictate message'} aria-pressed={listening} onClick={toggleDictation}>
+              {listening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
+            </Button>
+          </Tooltip>}
           actionMenu={<>
             {notebookId && <DropdownMenuItem onSelect={() => setActiveDrawer('sources')} disabled={blocked}>
               <Icon name="book" size={16} /> Notebook sources
@@ -415,15 +411,6 @@ export default function Composer({
               {listening ? <MicOff size={16} /> : <Mic size={16} />} {listening ? 'Stop dictation' : 'Dictate message'}
             </DropdownMenuItem>}
             <DropdownMenuSeparator />
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger textValue="Model" disabled={changingModel}>
-                <Cpu size={16} />
-                <span className="min-w-0 truncate">{activeModel ? `Model: ${activeModel}` : 'Choose model'}</span>
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                <ModelChoices provider={provider} activeModel={activeModel} onChange={switchModel} onBrowse={() => openDialog('model')} />
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger><Icon name="settings" size={16} /> Answer options</DropdownMenuSubTrigger>
               <DropdownMenuSubContent>

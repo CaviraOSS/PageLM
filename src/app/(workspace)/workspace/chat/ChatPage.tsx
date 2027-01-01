@@ -33,6 +33,9 @@ import type { CustomTutorPersona } from '../../../../modules/ai/custom-tutors';
 import type { ChainedToolResult } from '../../../../modules/ai/tool-chaining';
 import { lessonText } from './lesson-text';
 import { CitationList } from '../../_components/CitationLink';
+import { TextReveal } from './_beui/components/motion/text-reveal';
+import { TextShimmer } from './_beui/components/motion/text-shimmer';
+import { VoiceOrb } from './_beui/components/agents/voice-orb';
 import './chat-upgrades.css';
 
 const pendingTempCleanups = new Map<string, ReturnType<typeof setTimeout>>();
@@ -276,7 +279,7 @@ type SelectionAnchor = {
 };
 
 export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
-  const { chat, contextOpen, destination, navigate, openDialog, prefs, ready, toast, activeNotebookId } = useWorkspace();
+  const { chat, contextOpen, destination, navigate, openDialog, prefs, ready, toast, activeNotebookId, lite } = useWorkspace();
   const draftKey = useSyncExternalStore(chat.subscribe, chat.getDraftKey, chat.getServerDraftKey);
   const key = sessionId || draftKey;
   const session = useSyncExternalStore(chat.subscribe, () => chat.read(key), chat.getServerSession);
@@ -600,8 +603,8 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
       }
     }}
   />;
-  const progress = session.phase && !session.partial && <div className="react-chat-state chat-loader" data-chat-loader={loader} role="status">
-    <span className="chat-loader-mark" aria-hidden="true" /><span>{session.phase}</span>
+  const progress = session.phase && !session.partial && <div className="pagelm-beui react-chat-state chat-loader" data-chat-loader={loader} role="status">
+    <span className="chat-loader-mark" aria-hidden="true" /><TextShimmer className="chat-loader-phase">{session.phase}</TextShimmer>
   </div>;
 
   function insertHomePrompt(draft: string) {
@@ -792,7 +795,12 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
         </div>
         : <div className="react-chat-scroll" id="workspaceHomeScroll">
           <section className="react-chat-welcome">
-            <h1>Start with a question</h1>
+            <div className="chat-hero pagelm-beui">
+              {!lite && prefs.motion && <VoiceOrb className="chat-hero-orb" activity={0.26} colors={['#b8c7ff', '#ffffff', '#0a0d18']} aria-label="PageLM" />}
+              <p className="chat-hero-eyebrow"><span className="chat-hero-signal" aria-hidden="true" />PageLM study workspace</p>
+              <TextReveal as="h1" className="chat-hero-title" text="What do you want to understand?" split="word" stagger={0.055} blur={14} />
+              <p className="chat-hero-sub">Ask across your sources, then turn the answer into notes, flashcards or a quiz.</p>
+            </div>
             {composer}
             {progress}
             {session.pending && !!session.liveResearchSteps?.length && <LiveResearchStepsCard steps={session.liveResearchSteps} />}
