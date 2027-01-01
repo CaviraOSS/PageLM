@@ -135,18 +135,9 @@
   .nb-shell .nb-card, .nb-shell .nb-create-card { border-radius: 16px; }
 }
 
-/* shadcn Badge (registry: shadcn/ui) inside notebook cards */
-.nb-shell .nb-badge {
-  height: auto;
-  padding: 2px 9px;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.03);
-  color: #a9a9b4;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.6;
-}
+/* Shared shadcn/ui Badge (installed through the CLI in _studio/shadcn) with
+   notebook tone overrides. */
+.nb-shell .nb-badge { font-size: 11px; font-weight: 500; }
 .nb-shell .nb-badge-accent { border-color: rgb(184 199 255 / 0.4); background: rgb(184 199 255 / 0.08); color: #c9d3ff; }
 .nb-shell .nb-badge-good { border-color: rgb(150 226 190 / 0.32); background: rgb(150 226 190 / 0.07); color: #a5d5bb; }
 .nb-shell .nb-badge-warn { border-color: rgb(240 197 147 / 0.32); background: rgb(240 197 147 / 0.07); color: #f0c593; }

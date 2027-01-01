@@ -5,7 +5,7 @@ import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import { TiltCard } from '../chat/_beui/components/motion/tilt-card';
-import { Badge } from '../chat/_beui/components/ui/badge';
+import { Badge } from '../_studio/shadcn/ui/badge';
 import './notebooks.css';
 import {
   apiRequest,
