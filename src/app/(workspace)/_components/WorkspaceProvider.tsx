@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { workspaceDestination, workspacePath } from './routes';
 import { createChatStore } from '../workspace/chat/chat-store';
 import { apiRequest, type NotebookSummary } from './workspace-api';
+import type { BackgroundMode } from './background-mode';
 
 export const layouts = [
   ['workspace', 'Workspace', 'Floating sidebar and bottom composer'],
@@ -23,7 +24,7 @@ export const chatLoaders = [
 ] as const;
 export type Preferences = {
   layout: Layout;
-  material: 'dither' | 'glass' | 'grain' | 'hybrid';
+  material: BackgroundMode;
   performance: 'auto' | 'full' | 'lite';
   color: keyof typeof workspaceColors;
   intensity: number;
@@ -34,7 +35,7 @@ export type Preferences = {
 const prefsKey = 'pagelm-access-prefs';
 const activeNotebookKey = 'pagelm-active-notebook';
 const defaultPreferences: Preferences = {
-  layout: 'workspace', material: 'dither', intensity: 80, color: 'blue',
+  layout: 'workspace', material: 'dither-amoled', intensity: 80, color: 'blue',
   motion: true, focus: false, performance: 'auto', loader: '04',
 };
 export type DialogName = 'appearance' | 'layout' | 'search' | 'model' | 'models' | 'instructions' | 'usage' | 'cost' | 'tour' | 'chat-studio' | 'memory';
@@ -140,7 +141,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const { layout, material, intensity, color, motion, focus, performance, loader } = saved;
       setPrefs({
         layout: layouts.some(option => option[0] === layout) ? layout! : defaultPreferences.layout,
-        material: material && ['dither', 'glass', 'grain', 'hybrid'].includes(material) ? material : defaultPreferences.material,
+        material: material === 'dither' ? material : defaultPreferences.material,
         intensity: typeof intensity === 'number' && Number.isFinite(intensity) ? Math.max(0, Math.min(100, intensity)) : defaultPreferences.intensity,
         color: color && Object.hasOwn(workspaceColors, color) ? color : defaultPreferences.color,
         motion: motion !== false, focus: focus === true,

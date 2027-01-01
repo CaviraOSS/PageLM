@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Icon } from './Icon';
-import { paintMaterial } from './material';
+import BackgroundSettings from './BackgroundSettings';
 import { studioLabRoutes, workspaceRoutes } from './routes';
 import { chatLoaders, layouts, useWorkspace, workspaceColors, type DialogName, type Preferences } from './WorkspaceProvider';
 import type { useWorkspaceFont } from './useWorkspaceFont';
@@ -108,22 +108,11 @@ function LayoutSettings() {
   </div>;
 }
 
-function MaterialPreview({ kind, color }: { kind: string; color: string }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { if (canvas.current) paintMaterial(canvas.current, kind, 0, 0.8, color, true); }, [kind, color]);
-  return <canvas ref={canvas} width={160} height={54} aria-hidden="true" />;
-}
-
 function Appearance({ font }: { font: ReturnType<typeof useWorkspaceFont> }) {
   const { prefs, setPreferences, openDialog, toast } = useWorkspace();
   return <div className="react-appearance">
     <section><h3>Navigation layout</h3><LayoutSettings /></section>
-    <section><h3>Background material</h3>
-      <div className="react-material-choices">{(['dither', 'glass', 'grain', 'hybrid'] as const).map(kind => <button type="button" key={kind}
-        aria-pressed={kind === prefs.material} onClick={() => setPreferences({ material: kind })}>
-        <MaterialPreview kind={kind} color={prefs.color} /><span>{kind}</span>
-      </button>)}</div>
-    </section>
+    <BackgroundSettings />
     <section className="react-appearance-controls">
       <label>Accent color<select value={prefs.color} onChange={event => setPreferences({ color: event.target.value as Preferences['color'] })}>
         {Object.keys(workspaceColors).map(color => <option key={color} value={color}>{color[0].toUpperCase() + color.slice(1)}</option>)}
@@ -135,7 +124,7 @@ function Appearance({ font }: { font: ReturnType<typeof useWorkspaceFont> }) {
       <label>Answer loader<select value={prefs.loader} onChange={event => setPreferences({ loader: event.target.value as Preferences['loader'] })}>
         {chatLoaders.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
-      <label><input type="checkbox" checked={prefs.motion} onChange={event => setPreferences({ motion: event.target.checked })} /> Animate material</label>
+      <label><input type="checkbox" checked={prefs.motion} onChange={event => setPreferences({ motion: event.target.checked })} /> Interface motion</label>
       <label><input type="checkbox" checked={prefs.focus} onChange={event => setPreferences({ focus: event.target.checked })} /> Focus blackout</label>
     </section>
     <section className="react-font-settings"><h3>Workspace font</h3>
