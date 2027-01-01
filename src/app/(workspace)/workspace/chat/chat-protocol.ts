@@ -1,8 +1,33 @@
 import type { CitationItem } from '../../_components/workspace-api.ts';
-import type { ChatArtifactRef } from '../../../../modules/workspace/chat-artifacts.ts';
+import type { ChatFormatArtifactKind } from '../../../../modules/workspace/contracts.ts';
 
-export type ChatMessage = { seq?: number; role: 'user' | 'assistant'; content: string; citations?: CitationItem[]; artifact?: ChatArtifactRef };
-export type ChatEvent = { type?: string; seq?: number; text?: string; value?: string; answer?: string; error?: string; code?: string; reset?: boolean; citations?: CitationItem[]; artifact?: unknown };
+export type ChatArtifactReference = {
+  kind: ChatFormatArtifactKind;
+  id?: string;
+  ephemeralChatId?: string;
+};
+
+export type ChatMessage = {
+  seq?: number;
+  role: 'user' | 'assistant';
+  content: string;
+  citations?: CitationItem[];
+  artifact?: ChatArtifactReference;
+};
+
+export type ChatEvent = {
+  type?: string;
+  seq?: number;
+  text?: string;
+  value?: string;
+  answer?: string;
+  error?: string;
+  code?: string;
+  reset?: boolean;
+  citations?: CitationItem[];
+  artifact?: unknown;
+};
+
 export type ChatTurn = {
   messages: ChatMessage[];
   partial: string;
@@ -14,10 +39,18 @@ export type ChatTurn = {
 
 export const chatIdPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
-export function chatArtifactRef(value: unknown): ChatArtifactRef | undefined {
-  if (!value || typeof value !== 'object' || !('kind' in value) || (value.kind !== 'chart' && value.kind !== 'table')) return;
+export function chatArtifactRef(value: unknown): ChatArtifactReference | undefined {
+  if (!value || typeof value !== 'object' || !('kind' in value)) return;
+  if (value.kind !== 'chart' && value.kind !== 'table' && value.kind !== 'diagram') return;
   const id = 'id' in value && typeof value.id === 'string' && chatIdPattern.test(value.id) ? value.id : undefined;
-  return { kind: value.kind, ...(id ? { id } : {}) };
+  const ephemeralChatId = 'ephemeralChatId' in value && typeof value.ephemeralChatId === 'string' && chatIdPattern.test(value.ephemeralChatId)
+    ? value.ephemeralChatId
+    : undefined;
+  return {
+    kind: value.kind,
+    ...(id ? { id } : {}),
+    ...(ephemeralChatId ? { ephemeralChatId } : {}),
+  };
 }
 
 export function chatSocketUrl(stream: string, id: string, origin: string) {
@@ -38,15 +71,12 @@ function chatError({ error, code }: ChatEvent) {
     case 'rate_limit': return 'The model provider is rate limiting requests. Wait a moment and try again.';
     case 'not_found': return 'The selected model or endpoint was not found. Check your model settings.';
     case 'unavailable': return 'The model provider is temporarily unavailable. Try again shortly.';
-    case 'network': return 'Could not reach the model provider. Check your connection and endpoint settings.';
-    case 'incomplete': return 'The model response was incomplete. Try a shorter question or another model.';
-    case 'invalid': return 'The model returned an unexpected answer. Try again or switch models.';
-    case 'request': return 'The model provider rejected the request. Check your model settings.';
-    default: return 'Could not generate the answer. Check your model settings.';
+    case 'invalid': return 'The model returned an incomplete lesson. Try asking again or switch models.';
+    default: return 'Could not generate an answer. Check your model settings and try again.';
   }
 }
 
-export function applyChatEvent<T extends ChatTurn>(state: T, item: ChatEvent): T {
+export function applyChatEvent(state: ChatTurn, item: ChatEvent): ChatTurn {
   switch (item.type) {
     case 'phase': {
       const phase = item.value === 'researching' ? 'Searching the web…' : item.value === 'upload_start'

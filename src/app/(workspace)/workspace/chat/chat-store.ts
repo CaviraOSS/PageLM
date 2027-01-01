@@ -1,9 +1,41 @@
 import { applyChatEvent, chatIdPattern, chatSocketUrl, type ChatEvent, type ChatMessage, type ChatTurn } from './chat-protocol.ts';
-import type { ChatArtifactKind } from '../../../../modules/workspace/contracts.ts';
+import type { ChatFormatArtifactKind } from '../../../../modules/workspace/contracts.ts';
 
 export type ChatMode = 'Chat' | 'Explain' | 'Summarize';
-export type ChatLength = 'Short' | 'Medium' | 'Detailed';
-export type ChatSummary = { id: string; title: string; at: number; notebookId?: string };
+export type ChatLength = 'Concise' | 'Balanced' | 'Detailed' | 'Short' | 'Medium';
+export type ChatAcademicLevel = 'High School' | 'Undergraduate' | 'Advanced';
+export type ChatQuote = { id: string; text: string; seq?: number };
+export type ChatBranchOrigin = {
+  chatId: string | null;
+  title: string;
+  parentSeq: number;
+  checkpointTurn: number;
+  preview: string;
+  available: boolean;
+};
+export type ChatBranchLink = {
+  chatId: string;
+  title: string;
+  parentSeq: number;
+  checkpointTurn: number;
+  preview: string;
+  createdAt: number;
+};
+export type ChatSubmitControls = {
+  level?: ChatAcademicLevel;
+  socratic?: boolean;
+  temporary?: boolean;
+  promptOverride?: string;
+};
+export type ChatSummary = {
+  id: string;
+  title: string;
+  at: number;
+  notebookId?: string;
+  temporary?: boolean;
+  branchOf?: ChatBranchOrigin;
+  branches?: ChatBranchLink[];
+};
 export type ChatDocument = { id: string; filename: string };
 type ChatResponse = {
   chat: ChatSummary;
@@ -23,19 +55,24 @@ export type ChatSession = ChatTurn & {
   suspended: boolean;
   draft: string;
   files: File[];
+  quotes: ChatQuote[];
   notebookId?: string;
   sourceSelections?: Record<string, string[]>;
-  artifactKind?: ChatArtifactKind;
+  artifactKind?: ChatFormatArtifactKind;
+  temporary?: boolean;
+  branchOf?: ChatBranchOrigin;
+  branches?: ChatBranchLink[];
   scroll: number | null;
 };
 const empty: ChatSession = {
   messages: [], partial: '', phase: '', error: '', received: false, pending: false,
   documents: [], title: 'New chat', before: null, loading: false, loaded: false, historyLoading: false,
-  uploading: false, suspended: false, draft: '', files: [], scroll: null,
+  uploading: false, suspended: false, draft: '', files: [], quotes: [], scroll: null,
 };
-type Draft = Pick<ChatSession, 'draft' | 'files' | 'sourceSelections' | 'artifactKind'>;
+type Draft = Pick<ChatSession, 'draft' | 'files' | 'quotes' | 'sourceSelections' | 'artifactKind' | 'temporary'>;
 const activeKey = 'pagelm-access-chat-jobs';
 const currentDraftKey = 'pagelm-access-current-draft';
+const UPLOAD_FORM_FIELDS = new Set(['q', 'chatId', 'notebookId', 'sourceIds', 'mode', 'length', 'memory', 'web', 'artifactKind']);
 
 function draftTransaction(mode: IDBTransactionMode, callback: (store: IDBObjectStore) => void, onFailure = () => {}) {
   if (typeof indexedDB === 'undefined') { onFailure(); return; }
@@ -93,6 +130,7 @@ export function createChatStore() {
   }
 
   function saveActive(id: string, url?: string) {
+    if (read(id).temporary) return;
     try {
       const active = JSON.parse(localStorage.getItem(activeKey) ?? '{}') as Record<string, string>;
       if (url) active[id] = url;
@@ -102,6 +140,7 @@ export function createChatStore() {
   }
 
   function restoreActive(id: string) {
+    if (read(id).temporary) return undefined;
     try {
       const active = JSON.parse(localStorage.getItem(activeKey) ?? '{}') as Record<string, unknown>;
       return typeof active[id] === 'string' ? active[id] : undefined;
@@ -117,7 +156,13 @@ export function createChatStore() {
         const request = store.get(id);
         request.onsuccess = () => {
           const value = request.result as Draft | undefined;
-          if (value && !read(id).draft && !read(id).files.length && !read(id).artifactKind && !read(id).pending) update(id, value);
+          const current = read(id);
+          if (value && !current.temporary && !current.draft && !current.files.length && !current.quotes.length && !current.artifactKind && !current.pending) {
+            update(id, {
+              ...value,
+              quotes: Array.isArray(value.quotes) ? value.quotes : [],
+            });
+          }
           resolve();
         };
         request.onerror = () => resolve();
@@ -129,11 +174,35 @@ export function createChatStore() {
 
   function saveDraft(id: string, patch: Partial<Draft>) {
     update(id, patch);
-    const { draft, files, sourceSelections, artifactKind } = read(id);
+    const { draft, files, quotes, sourceSelections, artifactKind, temporary } = read(id);
     draftTransaction('readwrite', store => {
-      if (draft || files.length || artifactKind || Object.values(sourceSelections ?? {}).some(ids => ids.length)) store.put({ draft, files, sourceSelections, artifactKind }, id);
-      else store.delete(id);
+      if (temporary) {
+        store.delete(id);
+        return;
+      }
+      if (draft || files.length || quotes.length || artifactKind || Object.values(sourceSelections ?? {}).some(ids => ids.length)) {
+        store.put({ draft, files, quotes, sourceSelections, artifactKind }, id);
+      } else {
+        store.delete(id);
+      }
     });
+  }
+
+  function addQuote(id: string, rawText: string, seq?: number) {
+    const cleaned = rawText.replace(/\s+/g, ' ').trim().slice(0, 480);
+    if (!cleaned) return;
+    const current = read(id).quotes;
+    if (current.some(item => item.text === cleaned)) return;
+    const nextQuote: ChatQuote = {
+      id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `q-${Date.now()}`,
+      text: cleaned,
+      ...(seq !== undefined ? { seq } : {}),
+    };
+    saveDraft(id, { quotes: [...current.slice(-3), nextQuote] });
+  }
+
+  function removeQuote(id: string, quoteId: string) {
+    saveDraft(id, { quotes: read(id).quotes.filter(item => item.id !== quoteId) });
   }
 
   async function refresh() {
@@ -173,7 +242,7 @@ export function createChatStore() {
           terminal = true;
           update(id, { pending: false });
           saveActive(id);
-          void refresh().catch(() => {});
+          if (!read(id).temporary) void refresh().catch(() => {});
           socket.close();
         }
       } catch { socket.close(); }
@@ -212,7 +281,17 @@ export function createChatStore() {
       if (!response.ok) throw new Error(sessionError(response.status));
       const data = await response.json() as ChatResponse;
       if (stale() || sockets.has(id)) return;
-      update(id, { title: data.chat.title, notebookId: data.chat.notebookId, messages: data.messages, documents: data.documents, before: data.before, loaded: true });
+      update(id, {
+        title: data.chat.title,
+        notebookId: data.chat.notebookId,
+        temporary: data.chat.temporary === true,
+        branchOf: data.chat.branchOf,
+        branches: data.chat.branches,
+        messages: data.messages,
+        documents: data.documents,
+        before: data.before,
+        loaded: true,
+      });
       const previous = data.messages.at(-1);
       const stream = data.stream ?? (previous?.role === 'user' ? restoreActive(id) : undefined);
       if (stream) watch(id, stream);
@@ -249,49 +328,202 @@ export function createChatStore() {
     } finally { update(id, { historyLoading: false }); }
   }
 
-  async function submit(id: string, mode: ChatMode, length: ChatLength, memory: boolean, web: boolean, notebookId?: string, sourceIds?: string[]) {
+  async function submit(
+    id: string,
+    mode: ChatMode,
+    length: ChatLength,
+    memory: boolean,
+    web: boolean,
+    notebookId?: string,
+    sourceIds?: string[],
+    controls?: ChatSubmitControls
+  ) {
     const state = read(id);
     const existing = chatIdPattern.test(id);
-    if (state.pending || deleting.has(id) || (existing && !state.loaded) || (!state.draft.trim() && !state.files.length && !sourceIds?.length)) return;
+    const overrideText = controls?.promptOverride?.trim();
+    const hasInput = !!(overrideText || state.draft.trim() || state.quotes.length || state.files.length || sourceIds?.length);
+    if (state.pending || deleting.has(id) || (existing && !state.loaded) || !hasInput) return;
     const controller = new AbortController();
     uploads.set(id, controller);
-    const q = state.draft.trim() || 'Review the attached material';
-    const options = { q, mode, length, memory, web, ...(existing ? { chatId: id } : {}),
-      ...(notebookId ? { notebookId } : {}), ...(sourceIds?.length ? { sourceIds } : {}),
-      ...(state.artifactKind ? { artifactKind: state.artifactKind } : {}) };
-    update(id, { pending: true, uploading: true, error: '', suspended: false, phase: state.files.length ? 'Reading your files…' : 'Starting answer…' });
+
+    const quotedBlock = !overrideText && state.quotes.length
+      ? state.quotes.map(item => `> "${item.text}"`).join('\n\n')
+      : '';
+    const baseQuestion = overrideText
+      || state.draft.trim()
+      || (quotedBlock ? 'Explain this quoted passage further.' : 'Review the attached material');
+    const q = [quotedBlock, baseQuestion].filter(Boolean).join('\n\n').slice(0, 10000);
+    const isTemporary = existing ? !!state.temporary : !!(controls?.temporary ?? state.temporary);
+    const effectiveMemory = isTemporary ? false : memory;
+
+    const options: Record<string, unknown> = {
+      q,
+      mode,
+      length,
+      memory: effectiveMemory,
+      web,
+      ...(existing ? { chatId: id } : {}),
+      ...(notebookId ? { notebookId } : {}),
+      ...(sourceIds?.length ? { sourceIds } : {}),
+      ...(state.artifactKind ? { artifactKind: state.artifactKind } : {}),
+      ...(controls?.level ? { level: controls.level } : {}),
+      ...(controls?.socratic ? { socratic: true } : {}),
+      ...(isTemporary ? { temporary: true } : {}),
+    };
+
+    const uploadingFiles = overrideText ? [] : state.files;
+    update(id, { pending: true, uploading: true, error: '', suspended: false, phase: uploadingFiles.length ? 'Reading your files…' : 'Starting answer…' });
     try {
       await connect();
-      const form = new FormData();
-      for (const [key, value] of Object.entries(options)) form.set(key, Array.isArray(value) ? JSON.stringify(value) : String(value));
-      for (const file of state.files) form.append('files', file);
       const signal = controller.signal;
-      const request: RequestInit = state.files.length
-        ? { method: 'POST', body: form, signal }
-        : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(options), signal };
+      let request: RequestInit;
+      if (uploadingFiles.length) {
+        const form = new FormData();
+        for (const [key, value] of Object.entries(options)) {
+          if (!UPLOAD_FORM_FIELDS.has(key)) continue;
+          form.set(key, Array.isArray(value) ? JSON.stringify(value) : String(value));
+        }
+        for (const file of uploadingFiles) form.append('files', file);
+        const headerControls: Record<string, unknown> = {
+          ...(controls?.level ? { level: controls.level } : {}),
+          ...(controls?.socratic ? { socratic: true } : {}),
+          ...(isTemporary ? { temporary: true } : {}),
+        };
+        request = {
+          method: 'POST',
+          ...(Object.keys(headerControls).length ? { headers: { 'x-pagelm-chat-controls': JSON.stringify(headerControls) } } : {}),
+          body: form,
+          signal,
+        };
+      } else {
+        request = {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(options),
+          signal,
+        };
+      }
       const response = await fetch('/chat', request);
-      const data = await response.json() as { chatId: string; notebookId?: string; documents: ChatDocument[]; stream: string; error?: string };
+      const data = await response.json() as { chatId: string; notebookId?: string; temporary?: boolean; documents: ChatDocument[]; stream: string; error?: string };
       if (!response.ok) throw new Error(requestError(data));
       if (!chatIdPattern.test(data.chatId) || (existing && data.chatId !== id)) throw new Error('Invalid session response.');
       chatSocketUrl(data.stream, data.chatId, location.origin);
-      saveDraft(id, { draft: '', files: [], sourceSelections: {}, artifactKind: undefined });
+      if (!overrideText) {
+        saveDraft(id, { draft: '', files: [], quotes: [], sourceSelections: {}, artifactKind: undefined, temporary: existing ? state.temporary : false });
+      }
       update(id, { pending: false, uploading: false, phase: '' });
+      const resolvedTemporary = data.temporary === true || isTemporary;
       update(data.chatId, {
-        messages: [...state.messages, { role: 'user', content: q }], documents: data.documents,
-        title: existing ? state.title : q.slice(0, 68), notebookId: data.notebookId, loaded: true,
-        loading: false, before: state.before, suspended: false,
+        messages: [...state.messages, { role: 'user', content: q }],
+        documents: data.documents,
+        title: existing ? state.title : q.replace(/^>\s*"[^"]*"\s*/g, '').slice(0, 68) || q.slice(0, 68),
+        notebookId: data.notebookId ?? state.notebookId,
+        temporary: resolvedTemporary,
+        branchOf: state.branchOf,
+        branches: state.branches,
+        loaded: true,
+        loading: false,
+        before: state.before,
+        suspended: false,
       });
       watch(data.chatId, data.stream);
-      void refresh().catch(() => {});
+      if (!resolvedTemporary) void refresh().catch(() => {});
       return data.chatId;
     } catch (error) {
-      update(id, { pending: false, uploading: false, phase: '',
-        error: controller.signal.aborted ? '' : (error as Error).message });
+      update(id, {
+        pending: false,
+        uploading: false,
+        phase: '',
+        error: controller.signal.aborted ? '' : (error as Error).message,
+      });
     } finally { uploads.delete(id); }
+  }
+
+  async function branchConversation(id: string, uptoSeq?: number) {
+    if (!chatIdPattern.test(id)) throw new Error('Conversation must be saved before branching.');
+    if (read(id).pending) throw new Error('Wait for the current answer to finish before branching.');
+    const response = await fetch(`/chats/${encodeURIComponent(id)}/branch`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(uptoSeq !== undefined ? { uptoSeq } : {}),
+    });
+    const data = await response.json().catch(() => ({})) as {
+      ok?: boolean;
+      chatId?: string;
+      chat?: ChatSummary;
+      error?: string;
+    };
+    if (!response.ok || !data.chatId || !chatIdPattern.test(data.chatId)) {
+      throw new Error(data.error === 'notebook is archived and read-only'
+        ? 'Restore this archived notebook before creating a branch.'
+        : data.error === 'chat limit reached'
+          ? 'You have reached the session limit.'
+          : 'Could not branch this conversation.');
+    }
+    const current = read(id);
+    if (data.chat?.branchOf) {
+      const nextLink: ChatBranchLink = {
+        chatId: data.chatId,
+        title: data.chat.title,
+        parentSeq: data.chat.branchOf.parentSeq,
+        checkpointTurn: data.chat.branchOf.checkpointTurn,
+        preview: data.chat.branchOf.preview,
+        createdAt: data.chat.at,
+      };
+      update(id, { branches: [nextLink, ...(current.branches ?? [])] });
+    }
+    if (!data.chat?.temporary) void refresh().catch(() => {});
+    return data.chatId;
+  }
+
+  function pause(id: string) {
+    uploads.get(id)?.abort();
+    clearTimeout(retries.get(id));
+    retries.delete(id);
+    const socket = sockets.get(id);
+    sockets.delete(id);
+    socket?.close();
+    update(id, { suspended: !!socket || !read(id).uploading, pending: false, partial: '', phase: '' });
+  }
+
+  function forget(id: string) {
+    clearTimeout(retries.get(id));
+    retries.delete(id);
+    const socket = sockets.get(id);
+    sockets.delete(id);
+    socket?.close();
+    entries.delete(id);
+    summaries = summaries.filter(item => item.id !== id);
+    revision++;
+    try {
+      const active = JSON.parse(localStorage.getItem(activeKey) ?? '{}') as Record<string, string>;
+      if (id in active) {
+        delete active[id];
+        localStorage.setItem(activeKey, JSON.stringify(active));
+      }
+    } catch {}
+    draftTransaction('readwrite', store => store.delete(id));
+    emit();
+  }
+
+  async function clearTemporary(id: string, options: { keepalive?: boolean } = {}) {
+    if (!chatIdPattern.test(id)) {
+      saveDraft(id, { temporary: false, draft: '', files: [], quotes: [] });
+      return;
+    }
+    uploads.get(id)?.abort();
+    forget(id);
+    try {
+      await fetch(`/chats/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        keepalive: options.keepalive ?? true,
+      });
+    } catch {}
   }
 
   return {
     read, refresh, connect, load, loadEarlier, submit, saveDraft, restoreDraft,
+    addQuote, removeQuote, branchConversation, clearTemporary,
     hasPending: () => [...entries.values()].some(item => item.pending),
     getDraftKey: () => draftKey,
     getServerDraftKey: () => '',
@@ -301,11 +533,18 @@ export function createChatStore() {
         if (value && /^draft-[0-9a-f-]{36}$/.test(value)) { draftKey = value; emit(); }
       } catch {}
     },
-    startDraft() {
-      if (!read(draftKey).pending) return;
-      draftKey = `draft-${crypto.randomUUID()}`;
-      try { localStorage.setItem(currentDraftKey, draftKey); } catch {}
-      emit();
+    startDraft(options?: { temporary?: boolean }) {
+      if (!read(draftKey).pending && options?.temporary === undefined) {
+        if (options === undefined) return;
+      }
+      if (read(draftKey).pending || options?.temporary !== undefined) {
+        draftKey = `draft-${crypto.randomUUID()}`;
+        try { localStorage.setItem(currentDraftKey, draftKey); } catch {}
+        if (options?.temporary) {
+          entries.set(draftKey, { ...empty, temporary: true });
+        }
+        emit();
+      }
     },
     restoreJobs(signal: AbortSignal) {
       try {
@@ -318,15 +557,7 @@ export function createChatStore() {
     getServerSummaries: () => emptySummaries,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     saveScroll(id: string, scroll: number) { entries.set(id, { ...read(id), scroll }); },
-    pause(id: string) {
-      uploads.get(id)?.abort();
-      clearTimeout(retries.get(id));
-      retries.delete(id);
-      const socket = sockets.get(id);
-      sockets.delete(id);
-      socket?.close();
-      update(id, { suspended: !!socket || !read(id).uploading, pending: false, partial: '', phase: '' });
-    },
+    pause,
     async removeDocument(id: string, doc: string) {
       if (read(id).pending) throw new Error('Wait for the answer to finish before removing this attachment.');
       if (deleting.has(id)) return;
@@ -338,19 +569,7 @@ export function createChatStore() {
         update(id, { documents: read(id).documents.filter(item => item.id !== doc) });
       } finally { deleting.delete(id); }
     },
-    forget(id: string) {
-      clearTimeout(retries.get(id));
-      retries.delete(id);
-      const socket = sockets.get(id);
-      sockets.delete(id);
-      socket?.close();
-      entries.delete(id);
-      summaries = summaries.filter(item => item.id !== id);
-      revision++;
-      saveActive(id);
-      draftTransaction('readwrite', store => store.delete(id));
-      emit();
-    },
+    forget,
     disconnect() {
       for (const timer of retries.values()) clearTimeout(timer);
       retries.clear();

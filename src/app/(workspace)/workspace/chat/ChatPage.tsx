@@ -1,14 +1,18 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Icon, Mark } from '../../_components/Icon';
 import { chatLoaders, useWorkspace } from '../../_components/WorkspaceProvider';
 import Composer from './Composer';
 import ChatArtifact from './ChatArtifact';
 import LessonView, { lessonHeading } from './LessonView';
-import type { ChatSession } from './chat-store';
+import { readStoredChatControls } from './chat-preferences';
+import type { ChatBranchLink, ChatSession } from './chat-store';
 import { lessonText } from './lesson-text';
 import { CitationList } from '../../_components/CitationLink';
+import './chat-upgrades.css';
+
+const pendingTempCleanups = new Map<string, ReturnType<typeof setTimeout>>();
 
 function shortHash(text: string) {
   let hash = 0;
@@ -16,7 +20,61 @@ function shortHash(text: string) {
   return (hash >>> 0).toString(36);
 }
 
-function AnswerActions({ raw, prompt }: { raw: string; prompt: string }) {
+function BranchGlyph({ size = 14 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="6" cy="5.5" r="2.3" />
+    <circle cx="6" cy="18.5" r="2.3" />
+    <circle cx="18" cy="8.5" r="2.3" />
+    <path d="M6 7.8v8.4" />
+    <path d="M18 10.8c0 3.2-3 4.2-12 4.2" />
+  </svg>;
+}
+
+function QuoteGlyph({ size = 14 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M10 8H5v6h4l-1.5 4H10l1.5-4V8Zm9 0h-5v6h4l-1.5 4H19l1.5-4V8Z" />
+  </svg>;
+}
+
+function CheckpointBranches({
+  branches,
+  onOpenBranch,
+}: {
+  branches: ChatBranchLink[];
+  onOpenBranch: (chatId: string) => void;
+}) {
+  if (!branches.length) return null;
+  return <div className="chat-checkpoint-branches" aria-label="Forked branches from this checkpoint">
+    {branches.map(branch => (
+      <button
+        key={branch.chatId}
+        type="button"
+        className="chat-branch-chip"
+        title={`Open branch: ${branch.title}`}
+        onClick={() => onOpenBranch(branch.chatId)}
+      >
+        <BranchGlyph size={13} />
+        <span>{branch.title}</span>
+      </button>
+    ))}
+  </div>;
+}
+
+function AnswerActions({
+  raw,
+  prompt,
+  seq,
+  canBranch,
+  branching,
+  onBranch,
+}: {
+  raw: string;
+  prompt: string;
+  seq?: number;
+  canBranch: boolean;
+  branching: boolean;
+  onBranch: (seq?: number) => void;
+}) {
   const { toast, navigate, openStudio } = useWorkspace();
   const [feedback, setFeedback] = useState('');
   const [speaking, setSpeaking] = useState(false);
@@ -57,6 +115,14 @@ function AnswerActions({ raw, prompt }: { raw: string; prompt: string }) {
       } catch {}
       toast('Saved to session notes.');
     }}><Icon name="notes" size={15} />Save to notes</button>
+    {seq !== undefined && <button
+      type="button"
+      disabled={!canBranch || branching}
+      title="Fork conversation from this checkpoint into a linked branch"
+      onClick={() => onBranch(seq)}
+    >
+      <BranchGlyph size={14} />{branching ? 'Branching…' : 'Branch from here'}
+    </button>}
     <button type="button" onClick={() => openStudio(lessonHeading(raw) || prompt)}><Icon name="studio" size={15} />Studio shortcuts</button>
     {([['cards', 'card', 'Flashcards'], ['quiz', 'quiz', 'Quiz'], ['mindmap', 'map', 'Mind map'], ['podcast', 'audio', 'Podcast']] as const).map(([route, icon, label]) =>
       <button key={route} type="button" onClick={() => navigate(route, new URLSearchParams({ topic: (lessonHeading(raw) || prompt).slice(0, 300) }))}><Icon name={icon} size={15} />{label}</button>)}
@@ -118,18 +184,34 @@ function ContextPanel({ id, session }: { id: string; session: ChatSession }) {
   </aside>;
 }
 
+type SelectionAnchor = {
+  text: string;
+  seq?: number;
+  top: number;
+  left: number;
+  below: boolean;
+};
+
 export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
-  const { chat, contextOpen, destination, layout, navigate, openDialog, prefs, ready } = useWorkspace();
+  const { chat, contextOpen, destination, layout, navigate, openDialog, prefs, ready, toast, activeNotebookId } = useWorkspace();
   const draftKey = useSyncExternalStore(chat.subscribe, chat.getDraftKey, chat.getServerDraftKey);
   const key = sessionId || draftKey;
   const session = useSyncExternalStore(chat.subscribe, () => chat.read(key), chat.getServerSession);
   const summaries = useSyncExternalStore(chat.subscribe, chat.getSummaries, chat.getServerSummaries);
   const scroll = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const inlineInputRef = useRef<HTMLInputElement>(null);
   const following = useRef(true);
   const initialized = useRef(false);
   const request = useRef<AbortController | null>(null);
   const currentDestination = useRef(destination);
   currentDestination.current = destination;
+
+  const [branchingSeq, setBranchingSeq] = useState<number | null>(null);
+  const [selection, setSelection] = useState<SelectionAnchor | null>(null);
+  const [inlineOpen, setInlineOpen] = useState(false);
+  const [inlinePrompt, setInlinePrompt] = useState('');
+
   useEffect(() => {
     if (!ready) return;
     const controller = new AbortController();
@@ -137,6 +219,32 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
     void chat.load(key, controller.signal);
     return () => controller.abort();
   }, [chat, ready, key]);
+
+  // Strict-Mode-safe ephemeral session lifecycle cleanup
+  useEffect(() => {
+    if (!sessionId) return;
+    const pendingTimer = pendingTempCleanups.get(sessionId);
+    if (pendingTimer) {
+      clearTimeout(pendingTimer);
+      pendingTempCleanups.delete(sessionId);
+    }
+    const onPageHide = () => {
+      if (chat.read(sessionId).temporary) {
+        void chat.clearTemporary(sessionId, { keepalive: true });
+      }
+    };
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      if (chat.read(sessionId).temporary) {
+        const timer = setTimeout(() => {
+          pendingTempCleanups.delete(sessionId);
+          void chat.clearTemporary(sessionId, { keepalive: true });
+        }, 250);
+        pendingTempCleanups.set(sessionId, timer);
+      }
+    };
+  }, [chat, sessionId]);
 
   useLayoutEffect(() => {
     const node = scroll.current;
@@ -147,6 +255,83 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
       following.current = node.scrollHeight - node.scrollTop - node.clientHeight < 160;
     } else if (following.current && !session.historyLoading) node.scrollTop = node.scrollHeight;
   }, [sessionId, session.loaded, session.scroll, session.messages, session.partial, session.historyLoading, session.phase]);
+
+  const dismissSelection = useCallback((clearDomSelection = false) => {
+    setSelection(null);
+    setInlineOpen(false);
+    setInlinePrompt('');
+    if (clearDomSelection) {
+      try { window.getSelection()?.removeAllRanges(); } catch {}
+    }
+  }, []);
+
+  const captureAssistantSelection = useCallback(() => {
+    if (inlineOpen) return;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) {
+      setSelection(null);
+      return;
+    }
+    const text = sel.toString().replace(/\s+/g, ' ').trim();
+    if (text.length < 2 || text.length > 1200) {
+      setSelection(null);
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    const common = range.commonAncestorContainer;
+    const hostElement = common.nodeType === Node.ELEMENT_NODE ? (common as Element) : common.parentElement;
+    const lessonContainer = hostElement?.closest?.('[data-assistant-lesson="true"]');
+    if (!lessonContainer || hostElement?.closest?.('input, textarea, button, select, .chat-data-editor')) {
+      setSelection(null);
+      return;
+    }
+    const rect = range.getBoundingClientRect();
+    if (!rect.width && !rect.height) {
+      setSelection(null);
+      return;
+    }
+    const rawSeq = lessonContainer.getAttribute('data-message-seq');
+    const seq = rawSeq && /^\d+$/.test(rawSeq) ? Number(rawSeq) : undefined;
+    const below = rect.top < 104;
+    const centerX = rect.left + rect.width / 2;
+    const vw = window.innerWidth || 1024;
+    const clampedLeft = Math.max(16, Math.min(vw - 16, centerX));
+    const top = below ? Math.min((window.innerHeight || 800) - 64, rect.bottom + 10) : Math.max(14, rect.top - 10);
+    setSelection({ text, seq, top, left: clampedLeft, below });
+  }, [inlineOpen]);
+
+  useEffect(() => {
+    if (!sessionId) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && selection) {
+        dismissSelection(false);
+      }
+    };
+    const onPointerDown = (event: MouseEvent) => {
+      if (!selection) return;
+      if (popoverRef.current?.contains(event.target as Node)) return;
+      if (inlineOpen) dismissSelection(false);
+    };
+    const onSelectionChange = () => {
+      if (inlineOpen) return;
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) setSelection(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('selectionchange', onSelectionChange);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('selectionchange', onSelectionChange);
+    };
+  }, [sessionId, selection, inlineOpen, dismissSelection]);
+
+  useEffect(() => {
+    if (inlineOpen) {
+      requestAnimationFrame(() => inlineInputRef.current?.focus());
+    }
+  }, [inlineOpen]);
 
   async function earlier() {
     const node = scroll.current;
@@ -159,29 +344,207 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
     });
   }
 
+  async function handleBranch(uptoSeq?: number) {
+    if (!sessionId || session.pending || branchingSeq !== null) return;
+    setBranchingSeq(uptoSeq ?? -1);
+    try {
+      const branchId = await chat.branchConversation(sessionId, uptoSeq);
+      toast('Branched conversation from checkpoint.');
+      navigate(`learn/${encodeURIComponent(branchId)}`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not branch conversation.');
+    } finally {
+      setBranchingSeq(null);
+    }
+  }
+
+  function handleAddQuote() {
+    if (!selection) return;
+    chat.addQuote(key, selection.text, selection.seq);
+    dismissSelection(true);
+    toast('Added quote to composer.');
+    document.getElementById('prompt')?.focus();
+  }
+
+  async function handleInlineFollowUp(event: FormEvent) {
+    event.preventDefault();
+    if (!selection || session.pending) return;
+    const question = inlinePrompt.trim() || 'Explain this passage in clearer detail.';
+    const snippet = selection.text;
+    const controls = readStoredChatControls();
+    const notebookId = sessionId ? session.notebookId : activeNotebookId;
+    const sourceIds = notebookId ? session.sourceSelections?.[notebookId] ?? [] : [];
+    const promptOverride = `> "${snippet}"\n\n${question}`;
+    dismissSelection(true);
+    following.current = true;
+    await chat.submit(
+      key,
+      controls.mode,
+      controls.length,
+      session.temporary ? false : controls.memory,
+      controls.web,
+      notebookId,
+      sourceIds,
+      {
+        level: controls.level,
+        socratic: controls.socratic,
+        temporary: !!session.temporary,
+        promptOverride,
+      }
+    );
+  }
+
+  async function exitTemporary() {
+    if (sessionId) {
+      const timer = pendingTempCleanups.get(sessionId);
+      if (timer) {
+        clearTimeout(timer);
+        pendingTempCleanups.delete(sessionId);
+      }
+      await chat.clearTemporary(sessionId);
+    } else {
+      await chat.clearTemporary(key);
+    }
+    toast('Temporary chat cleared.');
+    navigate('learn');
+  }
+
   const established = !!sessionId;
   const originalDestination = destination;
   const loader = chatLoaders.find(([value]) => value === prefs.loader)?.[0] ?? '04';
+  const canBranch = established && session.loaded && !session.pending && branchingSeq === null;
+  const branchesBySeq = new Map<number, ChatBranchLink[]>();
+  for (const link of session.branches ?? []) {
+    const list = branchesBySeq.get(link.parentSeq) ?? [];
+    list.push(link);
+    branchesBySeq.set(link.parentSeq, list);
+  }
+
   return <div className={`react-chat ${established ? 'react-chat-session' : 'react-chat-home'} ${contextOpen ? 'react-chat-with-context' : ''}`}>
     <section className="react-chat-main" aria-label={established ? 'Conversation' : 'New conversation'}>
       {established
-        ? <div className="react-chat-scroll" id="conversationScroll" ref={scroll} onScroll={event => {
-          const node = event.currentTarget;
-          following.current = node.scrollHeight - node.scrollTop - node.clientHeight < 160;
-          chat.saveScroll(sessionId, node.scrollTop);
-        }}>
+        ? <div
+            className="react-chat-scroll"
+            id="conversationScroll"
+            ref={scroll}
+            onMouseUp={() => requestAnimationFrame(captureAssistantSelection)}
+            onKeyUp={() => requestAnimationFrame(captureAssistantSelection)}
+            onTouchEnd={() => setTimeout(captureAssistantSelection, 60)}
+            onScroll={event => {
+              const node = event.currentTarget;
+              following.current = node.scrollHeight - node.scrollTop - node.clientHeight < 160;
+              chat.saveScroll(sessionId, node.scrollTop);
+              if (selection && !inlineOpen) setSelection(null);
+            }}
+          >
           <div className="transcript react-chat-transcript">
+            {session.temporary && <div className="chat-temp-banner" role="status">
+              <div className="chat-temp-banner-copy">
+                <strong>Temporary chat</strong>
+                <span>LongMemory capture is off and this conversation clears when closed.</span>
+              </div>
+              <button type="button" className="chat-link" onClick={() => void exitTemporary()}>
+                Clear & close
+              </button>
+            </div>}
+
+            {(session.branchOf || (session.branches && session.branches.length > 0)) && (
+              <div className="chat-lineage-bar" aria-label="Conversation branches">
+                {session.branchOf && (
+                  <div className="chat-lineage-row">
+                    <BranchGlyph size={15} />
+                    <span>Branched from</span>
+                    {session.branchOf.available && session.branchOf.chatId ? (
+                      <button
+                        type="button"
+                        className="chat-branch-parent-link"
+                        onClick={() => navigate(`learn/${encodeURIComponent(session.branchOf!.chatId!)}`)}
+                      >
+                        {session.branchOf.title}
+                      </button>
+                    ) : (
+                      <span className="chat-lineage-deleted">{session.branchOf.title}</span>
+                    )}
+                    <span className="chat-lineage-meta">
+                      · Checkpoint #{session.branchOf.checkpointTurn} (“{session.branchOf.preview}”)
+                    </span>
+                  </div>
+                )}
+                {session.branches && session.branches.length > 0 && (
+                  <div className="chat-lineage-row">
+                    <span className="chat-lineage-meta">
+                      {session.branches.length} linked branch{session.branches.length === 1 ? '' : 'es'}:
+                    </span>
+                    <div className="chat-lineage-chips">
+                      {session.branches.slice(0, 6).map(branch => (
+                        <button
+                          key={branch.chatId}
+                          type="button"
+                          className="chat-branch-chip"
+                          title={`Checkpoint #${branch.checkpointTurn}: ${branch.preview}`}
+                          onClick={() => navigate(`learn/${encodeURIComponent(branch.chatId)}`)}
+                        >
+                          <BranchGlyph size={12} />
+                          <span>{branch.title}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {session.loading && !session.loaded && <p role="status">Loading session…</p>}
             {!!session.before && <button type="button" className="chat-link" disabled={session.historyLoading} onClick={() => void earlier()}>{session.historyLoading ? 'Loading earlier messages…' : 'Load earlier messages'}</button>}
-            {session.messages.map((message, index) => message.role === 'user'
-              ? <div className="message user react-chat-user" key={message.seq ?? `local-${index}`}><div className="user-text">{message.content}</div></div>
-              : <article className="message assistant react-chat-answer" key={message.seq ?? `local-${index}`}>
-                <div className="assistant-id"><Mark size={21} />PageLM</div>
-                <div className="lesson"><LessonView raw={message.content} /></div>
-                {!!message.citations?.length && <CitationList citations={message.citations} />}
-                {message.artifact && <ChatArtifact reference={message.artifact} />}
-                <AnswerActions raw={message.content} prompt={session.messages[index - 1]?.content ?? ''} />
-              </article>)}
+            {session.messages.map((message, index) => {
+              const checkpointBranches = message.seq !== undefined ? (branchesBySeq.get(message.seq) ?? []) : [];
+              return message.role === 'user'
+                ? <div className="message user react-chat-user-wrap" key={message.seq ?? `local-${index}`}>
+                    <div className="react-chat-user"><div className="user-text">{message.content}</div></div>
+                    {message.seq !== undefined && (
+                      <div className="chat-user-checkpoint">
+                        <CheckpointBranches
+                          branches={checkpointBranches}
+                          onOpenBranch={targetId => navigate(`learn/${encodeURIComponent(targetId)}`)}
+                        />
+                        <button
+                          type="button"
+                          className="chat-checkpoint-btn"
+                          disabled={!canBranch}
+                          title="Fork conversation from this question checkpoint"
+                          onClick={() => void handleBranch(message.seq)}
+                        >
+                          <BranchGlyph size={13} />
+                          <span>{branchingSeq === message.seq ? 'Branching…' : 'Branch'}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                : <article className="message assistant react-chat-answer" key={message.seq ?? `local-${index}`}>
+                    <div className="assistant-id"><Mark size={21} />PageLM</div>
+                    <div
+                      className="lesson"
+                      data-assistant-lesson="true"
+                      data-message-seq={message.seq !== undefined ? String(message.seq) : undefined}
+                    >
+                      <LessonView raw={message.content} />
+                    </div>
+                    {!!message.citations?.length && <CitationList citations={message.citations} />}
+                    {message.artifact && <ChatArtifact reference={message.artifact} />}
+                    <CheckpointBranches
+                      branches={checkpointBranches}
+                      onOpenBranch={targetId => navigate(`learn/${encodeURIComponent(targetId)}`)}
+                    />
+                    <AnswerActions
+                      raw={message.content}
+                      prompt={session.messages[index - 1]?.content ?? ''}
+                      seq={message.seq}
+                      canBranch={canBranch}
+                      branching={branchingSeq === message.seq}
+                      onBranch={seq => void handleBranch(seq)}
+                    />
+                  </article>;
+            })}
             {session.partial && <article className="message assistant react-chat-answer"><div className="assistant-id"><Mark size={21} />PageLM</div>
               <div className="lesson streaming-lesson"><LessonView raw={session.partial} streaming /></div></article>}
             {session.suspended && <p className="react-chat-state">Answer updates paused. The server may still be working. <button type="button" className="chat-link" onClick={() => void chat.load(sessionId, request.current?.signal, true)}>Reconnect</button></p>}
@@ -210,14 +573,86 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
             </section>
           </section>
         </div>}
+
+      {established && selection && (
+        <div
+          ref={popoverRef}
+          className={`chat-selection-popover${selection.below ? ' is-below' : ''}${inlineOpen ? ' is-expanded' : ''}`}
+          style={{ top: `${selection.top}px`, left: `${selection.left}px` }}
+          role={inlineOpen ? 'dialog' : 'toolbar'}
+          aria-label="Selected response actions"
+        >
+          {!inlineOpen ? (
+            <div className="chat-selection-actions">
+              <button
+                type="button"
+                className="chat-selection-btn is-primary"
+                disabled={session.pending}
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => setInlineOpen(true)}
+              >
+                <Icon name="learn" size={14} />
+                <span>Ask follow-up</span>
+              </button>
+              <button
+                type="button"
+                className="chat-selection-btn"
+                onMouseDown={e => e.preventDefault()}
+                onClick={handleAddQuote}
+              >
+                <QuoteGlyph size={14} />
+                <span>Quote in composer</span>
+              </button>
+            </div>
+          ) : (
+            <form className="chat-selection-form" onSubmit={e => void handleInlineFollowUp(e)}>
+              <div className="chat-selection-excerpt">
+                “{selection.text.length > 96 ? selection.text.slice(0, 95) + '…' : selection.text}”
+              </div>
+              <div className="chat-selection-input-row">
+                <input
+                  ref={inlineInputRef}
+                  type="text"
+                  maxLength={1000}
+                  value={inlinePrompt}
+                  onChange={e => setInlinePrompt(e.target.value)}
+                  placeholder="Ask about this selected passage…"
+                  aria-label="Follow-up question about selected text"
+                />
+                <button type="submit" className="chat-selection-send" disabled={session.pending}>
+                  Ask
+                </button>
+                <button
+                  type="button"
+                  className="chat-selection-close"
+                  aria-label="Close inline follow-up"
+                  onClick={() => dismissSelection(false)}
+                >
+                  ×
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
+
       {session.phase && !session.partial && <div className="react-chat-state chat-loader" data-chat-loader={loader} role="status">
         <span className="chat-loader-mark" aria-hidden="true" /><span>{session.phase}</span>
       </div>}
       {!established && session.error && <div className="react-chat-error" role="alert">{session.error}</div>}
-      <Composer key={key} id={key} established={established} session={session} onSubmitted={id => {
-        following.current = true;
-        if (!sessionId && chat.getDraftKey() === key && currentDestination.current === originalDestination && ['/', '/workspace/chat'].includes(location.pathname)) navigate(`learn/${encodeURIComponent(id)}`);
-      }} />
+      <Composer
+        key={key}
+        id={key}
+        established={established}
+        session={session}
+        onExitTemporary={() => void exitTemporary()}
+        onSubmitted={id => {
+          following.current = true;
+          if (!sessionId && chat.getDraftKey() === key && currentDestination.current === originalDestination && ['/', '/workspace/chat'].includes(location.pathname)) {
+            navigate(`learn/${encodeURIComponent(id)}`);
+          }
+        }}
+      />
     </section>
     {contextOpen && <ContextPanel id={sessionId} session={session} />}
   </div>;

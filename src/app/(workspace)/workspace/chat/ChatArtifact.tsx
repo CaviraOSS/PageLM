@@ -5,11 +5,30 @@ import ChatDataView, { parseChatData, type ChatData } from '../../_components/Ch
 import { CitationList } from '../../_components/CitationLink';
 import { Icon } from '../../_components/Icon';
 import { ApiClientError, apiRequest, jsonInit, type ArtifactDetailItem } from '../../_components/workspace-api';
-import { CHAT_DATA_LIMITS, chat_artifact_title, type ChatArtifactRef } from '../../../../modules/workspace/chat-artifacts';
-import { chatArtifactRef } from './chat-protocol';
+import { CHAT_DATA_LIMITS, chat_artifact_title } from '../../../../modules/workspace/chat-artifacts';
+import { parse_diagram_artifact, type ChatFormatArtifactKind, type DiagramArtifactData } from '../../../../modules/workspace/contracts';
+import { chatArtifactRef, type ChatArtifactReference } from './chat-protocol';
+import { DiagramEditor, DiagramView } from './DiagramView';
 
 type Row = { key: number; cells: string[] };
 type Grid = { columns: string[]; rows: Row[] };
+type ParsedArtifactContent = ChatData | { kind: 'diagram'; data: DiagramArtifactData };
+
+function kindLabel(kind: ChatFormatArtifactKind) {
+  if (kind === 'diagram') return 'Diagram';
+  return kind === 'chart' ? 'Bar chart' : 'Table';
+}
+
+function parseArtifactPayload(kind: ChatFormatArtifactKind, detail: ArtifactDetailItem | null): ParsedArtifactContent | null {
+  if (!detail) return null;
+  if (kind === 'diagram') {
+    if (detail.kind !== 'mindmap') return null;
+    const diagram = parse_diagram_artifact(detail.payload);
+    return diagram ? { kind: 'diagram', data: diagram } : null;
+  }
+  if (detail.kind !== kind) return null;
+  return parseChatData(kind, detail.payload);
+}
 
 function ArtifactEditor({ content, detail, stale, saving, onCancel, onSave }: {
   content: ChatData;
@@ -98,7 +117,15 @@ function ArtifactEditor({ content, detail, stale, saving, onCancel, onSave }: {
   </form>;
 }
 
-function AttachedArtifact({ id, kind }: { id: string; kind: ChatArtifactRef['kind'] }) {
+function AttachedArtifact({
+  id,
+  kind,
+  ephemeralChatId,
+}: {
+  id: string;
+  kind: ChatFormatArtifactKind;
+  ephemeralChatId?: string;
+}) {
   const headingId = useId();
   const editButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
@@ -110,9 +137,11 @@ function AttachedArtifact({ id, kind }: { id: string; kind: ChatArtifactRef['kin
   const [stale, setStale] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
-  const endpoint = `/api/v1/artifacts/${encodeURIComponent(id)}`;
-  const label = kind === 'chart' ? 'Bar chart' : 'Table';
-  const content = useMemo(() => detail?.kind === kind ? parseChatData(kind, detail.payload) : null, [detail, kind]);
+  const endpoint = ephemeralChatId
+    ? `/chats/${encodeURIComponent(ephemeralChatId)}/artifacts/${encodeURIComponent(id)}`
+    : `/api/v1/artifacts/${encodeURIComponent(id)}`;
+  const label = kindLabel(kind);
+  const content = useMemo(() => parseArtifactPayload(kind, detail), [detail, kind]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -122,7 +151,7 @@ function AttachedArtifact({ id, kind }: { id: string; kind: ChatArtifactRef['kin
       setLoading(false);
     }).catch((err: unknown) => {
       if (controller.signal.aborted) return;
-      setError(err instanceof ApiClientError && err.status === 404 ? `${label} no longer available.` : `Could not load the ${label.toLowerCase()}.`);
+      setError(err instanceof ApiClientError && err.status === 404 ? `${label} no longer available.` : `Could not load the ${label.toLowerCase()}. `);
       setLoading(false);
     });
     return () => controller.abort();
@@ -150,7 +179,7 @@ function AttachedArtifact({ id, kind }: { id: string; kind: ChatArtifactRef['kin
     setRequest(value => value + 1);
   }
 
-  async function save(title: string, data: ChatData['data']) {
+  async function save(title: string, data: ParsedArtifactContent['data']) {
     if (!detail || saving || stale) return;
     setSaving(true);
     setError('');
@@ -179,21 +208,27 @@ function AttachedArtifact({ id, kind }: { id: string; kind: ChatArtifactRef['kin
   return <section className="chat-data-card" aria-labelledby={headingId}>
     <header className="chat-data-header">
       <div>
-        <div className="chat-data-kind">{label} <span aria-hidden="true">·</span> Saved to notebook</div>
+        <div className="chat-data-kind">
+          {label} <span aria-hidden="true">·</span> {ephemeralChatId ? 'Temporary chat' : 'Saved to notebook'}
+        </div>
         <h3 id={headingId}>{detail.title}</h3>
       </div>
-      {!editing && !detail.notebookArchived && <button type="button" ref={editButton} onClick={() => { setEditing(true); setStatus(''); }}>
-        <Icon name="edit" size={15} /> Edit data
+      {!editing && !detail.notebookArchived && <button type="button" className="chat-link" ref={editButton} onClick={() => { setEditing(true); setStatus(''); }}>
+        <Icon name="edit" size={15} /> {kind === 'diagram' ? 'Edit diagram' : 'Edit data'}
       </button>}
     </header>
     {editing ? <>
-      {detail.citations.length > 0 && <p className="chat-data-note">Changing the data removes this artifact’s citations, but keeps the answer’s citations.</p>}
-      <ArtifactEditor content={content} detail={detail} stale={stale} saving={saving} onCancel={stale ? reload : closeEditor} onSave={save} />
+      {detail.citations.length > 0 && <p className="chat-data-note">Changing the {kind === 'diagram' ? 'diagram' : 'data'} removes this artifact’s citations, but keeps the answer’s citations.</p>}
+      {content.kind === 'diagram'
+        ? <DiagramEditor data={content.data} initialTitle={detail.title} stale={stale} saving={saving} onCancel={stale ? reload : closeEditor} onSave={save} />
+        : <ArtifactEditor content={content} detail={detail} stale={stale} saving={saving} onCancel={stale ? reload : closeEditor} onSave={save} />}
     </>
-      : <ChatDataView title={detail.title} content={content} />}
+      : content.kind === 'diagram'
+        ? <DiagramView title={detail.title} data={content.data} />
+        : <ChatDataView title={detail.title} content={content} />}
     {error && <div className="chat-data-error">
       <p role="alert">{error}</p>
-      {stale && <button type="button" onClick={reload}>Discard edits and reload</button>}
+      {stale && <button type="button" className="chat-link" onClick={reload}>Discard edits and reload</button>}
     </div>}
     {detail.notebookArchived && <p className="chat-data-note">This notebook is archived.</p>}
     {detail.citations.length > 0 && <div className="chat-data-citations"><CitationList citations={detail.citations} /></div>}
@@ -201,11 +236,12 @@ function AttachedArtifact({ id, kind }: { id: string; kind: ChatArtifactRef['kin
   </section>;
 }
 
-export default function ChatArtifact({ reference }: { reference: ChatArtifactRef }) {
+export default function ChatArtifact({ reference }: { reference: ChatArtifactReference }) {
   const artifact = chatArtifactRef(reference);
   if (!artifact) return null;
   if (!artifact.id) {
-    return <p className="chat-data-note" role="status">No {artifact.kind === 'chart' ? 'bar chart' : 'table'} is available for this answer.</p>;
+    const name = artifact.kind === 'diagram' ? 'diagram' : artifact.kind === 'chart' ? 'bar chart' : 'table';
+    return <p className="chat-data-note" role="status">No {name} is available for this answer.</p>;
   }
-  return <AttachedArtifact key={artifact.id} id={artifact.id} kind={artifact.kind} />;
+  return <AttachedArtifact key={artifact.id} id={artifact.id} kind={artifact.kind} ephemeralChatId={artifact.ephemeralChatId} />;
 }

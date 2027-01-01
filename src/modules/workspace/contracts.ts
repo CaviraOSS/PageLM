@@ -575,3 +575,153 @@ export const parse_if_match_revision = (header: string | null | undefined): numb
   const value = Number(trimmed);
   return Number.isSafeInteger(value) && value >= 1 ? value : null;
 };
+
+export const CHAT_FORMAT_ARTIFACT_KINDS = ['chart', 'table', 'diagram'] as const;
+export type ChatFormatArtifactKind = (typeof CHAT_FORMAT_ARTIFACT_KINDS)[number];
+
+export const DIAGRAM_DIRECTIONS = ['TB', 'LR'] as const;
+export type DiagramDirection = (typeof DIAGRAM_DIRECTIONS)[number];
+
+export const DIAGRAM_NODE_SHAPES = ['rounded', 'box', 'diamond', 'pill'] as const;
+export type DiagramNodeShape = (typeof DIAGRAM_NODE_SHAPES)[number];
+
+export const DIAGRAM_LIMITS = Object.freeze({
+  titleMax: WORKSPACE_LIMITS.TITLE_MAX,
+  nodesMin: 2,
+  nodesMax: 16,
+  edgesMin: 1,
+  edgesMax: 28,
+  nodeIdMax: 24,
+  labelMax: 80,
+  detailMax: 140,
+  edgeLabelMax: 60,
+});
+
+export type DiagramNode = {
+  id: string;
+  label: string;
+  detail?: string;
+  shape?: DiagramNodeShape;
+};
+
+export type DiagramEdge = {
+  from: string;
+  to: string;
+  label?: string;
+};
+
+export type DiagramArtifactData = {
+  version: 1;
+  format: 'diagram';
+  direction: DiagramDirection;
+  nodes: DiagramNode[];
+  edges: DiagramEdge[];
+  summary?: string;
+  branches?: { title: string; description: string }[];
+};
+
+export const diagram_node_id_schema = z.string()
+  .trim()
+  .min(1)
+  .max(DIAGRAM_LIMITS.nodeIdMax)
+  .regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/, 'invalid diagram node id');
+
+const diagram_optional_line = (max: number) =>
+  z.string()
+    .trim()
+    .max(max)
+    .refine(value => !SINGLE_LINE_CTRL.test(value), 'control characters are not allowed')
+    .refine(value => !has_injected_html(value), 'HTML markup is not allowed');
+
+const diagram_branch_preview_schema = z.object({
+  title: safe_single_line(DIAGRAM_LIMITS.labelMax),
+  description: safe_single_line(1000),
+}).strict();
+
+export const diagram_artifact_schema: z.ZodType<DiagramArtifactData> = z.object({
+  version: z.literal(1),
+  format: z.literal('diagram'),
+  direction: z.enum(DIAGRAM_DIRECTIONS).optional(),
+  nodes: z.array(z.object({
+    id: diagram_node_id_schema,
+    label: safe_single_line(DIAGRAM_LIMITS.labelMax),
+    detail: diagram_optional_line(DIAGRAM_LIMITS.detailMax).optional(),
+    shape: z.enum(DIAGRAM_NODE_SHAPES).optional(),
+  }).strict()).min(DIAGRAM_LIMITS.nodesMin).max(DIAGRAM_LIMITS.nodesMax),
+  edges: z.array(z.object({
+    from: diagram_node_id_schema,
+    to: diagram_node_id_schema,
+    label: diagram_optional_line(DIAGRAM_LIMITS.edgeLabelMax).optional(),
+  }).strict()).min(DIAGRAM_LIMITS.edgesMin).max(DIAGRAM_LIMITS.edgesMax),
+  summary: safe_single_line(240).optional(),
+  branches: z.array(diagram_branch_preview_schema).max(DIAGRAM_LIMITS.nodesMax).optional(),
+}).strict().superRefine((value, ctx) => {
+  const ids = new Set<string>();
+  for (let i = 0; i < value.nodes.length; i++) {
+    const id = value.nodes[i].id;
+    if (ids.has(id)) {
+      ctx.addIssue({ code: 'custom', message: 'duplicate diagram node id', path: ['nodes', i, 'id'] });
+    }
+    ids.add(id);
+  }
+  const seenEdges = new Set<string>();
+  for (let i = 0; i < value.edges.length; i++) {
+    const edge = value.edges[i];
+    if (!ids.has(edge.from)) {
+      ctx.addIssue({ code: 'custom', message: 'edge source must reference an existing node', path: ['edges', i, 'from'] });
+    }
+    if (!ids.has(edge.to)) {
+      ctx.addIssue({ code: 'custom', message: 'edge target must reference an existing node', path: ['edges', i, 'to'] });
+    }
+    if (edge.from === edge.to) {
+      ctx.addIssue({ code: 'custom', message: 'self-loop edges are not allowed', path: ['edges', i, 'to'] });
+    }
+    const key = `${edge.from}->${edge.to}:${(edge.label ?? '').trim().toLowerCase()}`;
+    if (seenEdges.has(key)) {
+      ctx.addIssue({ code: 'custom', message: 'duplicate diagram edge', path: ['edges', i] });
+    }
+    seenEdges.add(key);
+  }
+}).transform((value): DiagramArtifactData => {
+  const direction: DiagramDirection = value.direction ?? 'TB';
+  const nodes: DiagramNode[] = value.nodes.map(node => ({
+    id: node.id,
+    label: node.label,
+    ...(node.detail ? { detail: node.detail } : {}),
+    ...(node.shape && node.shape !== 'rounded' ? { shape: node.shape } : node.shape === 'rounded' ? { shape: 'rounded' as const } : {}),
+  }));
+  const edges: DiagramEdge[] = value.edges.map(edge => ({
+    from: edge.from,
+    to: edge.to,
+    ...(edge.label ? { label: edge.label } : {}),
+  }));
+  const labelById = new Map(nodes.map(node => [node.id, node.label]));
+  const branches = nodes.map(node => {
+    const outgoing = edges
+      .filter(edge => edge.from === node.id)
+      .map(edge => {
+        const target = labelById.get(edge.to) ?? edge.to;
+        return edge.label ? `${edge.label} → ${target}` : `→ ${target}`;
+      });
+    const parts = [node.detail, outgoing.length ? outgoing.join('; ') : 'Terminal node'].filter(Boolean);
+    return {
+      title: node.label,
+      description: parts.join(' · ').slice(0, 1000),
+    };
+  });
+  const summary = `${direction === 'LR' ? 'Left-to-right' : 'Top-to-bottom'} diagram · ${nodes.length} nodes · ${edges.length} connection${edges.length === 1 ? '' : 's'}`;
+  return {
+    version: 1,
+    format: 'diagram',
+    direction,
+    nodes,
+    edges,
+    summary,
+    branches,
+  };
+});
+
+export const parse_diagram_artifact = (value: unknown): DiagramArtifactData | null => {
+  const parsed = diagram_artifact_schema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+};

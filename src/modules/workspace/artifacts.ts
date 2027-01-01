@@ -24,6 +24,7 @@ import {
 import {
   ARTIFACT_KINDS,
   WORKSPACE_LIMITS,
+  diagram_artifact_schema,
   WorkspaceError,
   encode_list_cursor,
   has_injected_html,
@@ -349,7 +350,7 @@ export const get_artifact = (owner: string, id: string): ArtifactDetail => with_
   if (!row) throw new WorkspaceError('not_found', 'artifact not found');
   const adapter = adapters.get(row.kind) ?? null;
   const store = adapter?.payloadDb && adapter.open ? adapter.open() : db;
-  const archived = (row.kind === 'chart' || row.kind === 'table') && get_owned_notebook(db, owner, row.notebookId)?.archivedAt != null;
+  const archived = (row.kind === 'chart' || row.kind === 'table' || (row.kind === 'mindmap' && parse_config(row.configJson).settings.style === 'diagram')) && get_owned_notebook(db, owner, row.notebookId)?.archivedAt != null;
   return { ...map_artifact_row(db, row), ...artifact_payload(store, row, adapter), ...(archived ? { notebookArchived: true } : {}) };
 });
 
@@ -549,7 +550,7 @@ const catalog_content = <T extends z.ZodType>(schema: T) => (content: unknown): 
   return parsed.data;
 };
 
-register_payload_adapter('mindmap', { ...CATALOG_ADAPTER, validateContent: catalog_content(mindmap_schema) });
+register_payload_adapter('mindmap', { ...CATALOG_ADAPTER, validateContent: catalog_content(z.union([mindmap_schema, diagram_artifact_schema])) });
 // Quizzes are generated artifacts: validated on save, but only title and description edits afterwards.
 register_payload_adapter('quiz', { ...CATALOG_ADAPTER, editable: false, validateContent: catalog_content(quiz_result_schema) });
 register_payload_adapter('chart', { ...CATALOG_ADAPTER, validateContent: catalog_content(chat_artifact_schemas.chart) });
