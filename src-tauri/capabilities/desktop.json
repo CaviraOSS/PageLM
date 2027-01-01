@@ -1,0 +1,64 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "desktop-capability",
+  "description": "Desktop-only capabilities for the PageLM shell: native window controls, tray actions, global shortcuts, dialogs and scoped filesystem access.",
+  "windows": ["main"],
+  "platforms": ["linux", "macOS", "windows"],
+  "local": true,
+  "remote": {
+    "urls": [
+      "https://pagelm.app",
+      "https://www.pagelm.app",
+      "https://app.pagelm.app"
+    ]
+  },
+  "permissions": [
+    "core:default",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-maximize",
+    "core:window:allow-unmaximize",
+    "core:window:allow-close",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-is-maximized",
+    "core:window:allow-is-fullscreen",
+    "core:window:allow-start-dragging",
+    "core:window:allow-set-focus",
+    "core:window:allow-show",
+    "core:window:allow-unminimize",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "notification:default",
+    "global-shortcut:allow-register",
+    "global-shortcut:allow-unregister",
+    "global-shortcut:allow-is-registered",
+    {
+      "identifier": "fs:allow-read-text-file",
+      "allow": [
+        { "path": "$APPLOCALDATA/pagelm/**" },
+        { "path": "$APPDATA/pagelm/**" }
+      ]
+    },
+    "allow-platform-describe",
+    "allow-platform-memory-usage",
+    "allow-platform-grant-paths",
+    "allow-platform-file-action",
+    "allow-platform-credential-status",
+    "allow-platform-credential-set",
+    "allow-platform-credential-get",
+    "allow-platform-credential-delete",
+    "allow-platform-notification-permission",
+    "allow-platform-notify",
+    "allow-platform-share",
+    "allow-platform-open-external",
+    "allow-platform-window-control",
+    "allow-platform-tray-update",
+    "allow-platform-shortcut-register",
+    "allow-platform-shortcut-unregister",
+    "allow-platform-shortcut-list",
+    "allow-platform-deep-link-validate",
+    "allow-platform-pending-deep-link"
+  ]
+}

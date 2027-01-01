@@ -1,0 +1,39 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile-capability",
+  "description": "Mobile-only capabilities for the PageLM shell: native share sheet, notifications, deep links and dialogs. Desktop tray, global shortcuts and window controls are not granted on mobile.",
+  "windows": ["main"],
+  "platforms": ["android", "iOS"],
+  "local": true,
+  "remote": {
+    "urls": [
+      "https://pagelm.app",
+      "https://www.pagelm.app",
+      "https://app.pagelm.app"
+    ]
+  },
+  "permissions": [
+    "core:default",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "notification:default",
+    "deep-link:allow-get-current",
+    "sharekit:allow-share-text",
+    "allow-platform-describe",
+    "allow-platform-memory-usage",
+    "allow-platform-grant-paths",
+    "allow-platform-file-action",
+    "allow-platform-credential-status",
+    "allow-platform-credential-set",
+    "allow-platform-credential-get",
+    "allow-platform-credential-delete",
+    "allow-platform-notification-permission",
+    "allow-platform-notify",
+    "allow-platform-share",
+    "allow-platform-open-external",
+    "allow-platform-deep-link-validate",
+    "allow-platform-pending-deep-link"
+  ]
+}

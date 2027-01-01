@@ -1,0 +1,13 @@
+{
+  "bundle": {
+    "targets": ["appimage", "deb", "rpm"],
+    "linux": {
+      "deb": {
+        "section": "education"
+      },
+      "rpm": {
+        "release": "1"
+      }
+    }
+  }
+}

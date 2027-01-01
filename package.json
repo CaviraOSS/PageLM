@@ -16,7 +16,14 @@
     "ship-it": "npm run build && npm start",
     "dev": "npm run build:studio && npm run build:backend && node next-server.mjs --dev",
     "lines": "node src/scripts/lines.js",
-    "storage:prune": "node src/scripts/prune-generated.mjs"
+    "storage:prune": "node src/scripts/prune-generated.mjs",
+    "tauri": "npx --yes @tauri-apps/cli@^2",
+    "tauri:dev": "npm run tauri -- dev",
+    "tauri:build": "npm run tauri -- build",
+    "tauri:check": "cargo check --manifest-path src-tauri/Cargo.toml",
+    "tauri:test": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "tauri:android:init": "npm run tauri -- android init",
+    "tauri:ios:init": "npm run tauri -- ios init"
   },
   "devDependencies": {
     "@formkit/auto-animate": "^0.11.0",
