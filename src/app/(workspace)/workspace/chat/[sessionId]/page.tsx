@@ -1,6 +1,6 @@
-import ChatPage from '../ChatPage';
+import Session from '../../../_design/Session';
 
 export default async function ConversationPage({ params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params;
-  return <ChatPage key={sessionId} sessionId={sessionId} />;
+  return <Session key={sessionId} sessionId={sessionId} />;
 }

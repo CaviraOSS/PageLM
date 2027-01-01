@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { MotionConfig } from 'motion/react';
 import { Icon } from './Icon';
 import BackgroundSettings from './BackgroundSettings';
@@ -9,12 +9,9 @@ import { chatLoaders, layouts, useWorkspace, workspaceColors, type DialogName, t
 import type { useWorkspaceFont } from './useWorkspaceFont';
 import { PerformanceTelemetrySection } from './LowResourceController';
 import PwaInstallBanner from './PwaInstallBanner';
-import { shouldStartTour } from '../../../../scripts/studio-ui/tour-policy.mjs';
 import { CommandPalette, type CommandItem } from './ui-kit/components/motion/command-palette';
 import { MorphingModal } from './ui-kit/components/motion/morphing-modal';
 import { Tabs, TabsList, TabsTrigger } from './ui-kit/components/motion/tabs';
-import { AnimatedToastStack } from './ui-kit/components/motion/animated-toast-stack';
-import { useAnimatedToastStack } from './ui-kit/components/motion/animated-toast-stack/use-animated-toast-stack';
 import { Card } from './ui-kit/components/motion/card';
 import { RadioGroup, RadioGroupItem } from './ui-kit/components/motion/radio';
 import { RangeSlider } from './ui-kit/components/motion/range-slider';
@@ -271,33 +268,12 @@ function SettingsTabs({ name }: { name: DialogName }) {
   </Tabs>;
 }
 
-function Toasts() {
-  const { notification } = useWorkspace();
-  const { toasts, showToast, dismissToast } = useAnimatedToastStack();
-  const previous = useRef('');
-  useEffect(() => {
-    if (notification && notification !== previous.current) {
-      showToast({ title: notification, status: 'neutral', duration: 3200 });
-    }
-    previous.current = notification;
-  }, [notification, showToast]);
-  return <AnimatedToastStack toasts={toasts} onDismiss={dismissToast} position="bottom-right" />;
-}
-
 export default function WorkspaceOverlays({ font, renderSettings }: {
   font: ReturnType<typeof useWorkspaceFont>;
   renderSettings: (name: DialogName) => ReactNode;
 }) {
-  const { dialog, openDialog, closeDialog, ready, setupRequired, prefs, lite } = useWorkspace();
-  const started = useRef(false);
+  const { dialog, openDialog, closeDialog, prefs, lite } = useWorkspace();
   const searchItems = useSearchItems();
-  useEffect(() => {
-    let seen = false;
-    try { seen = localStorage.getItem(tourKey) === 'done'; } catch {}
-    if (dialog || started.current || !shouldStartTour({ ready, setupOpen: setupRequired, seen })) return;
-    started.current = true;
-    openDialog('tour');
-  }, [dialog, openDialog, ready, setupRequired]);
   useEffect(() => {
     if (dialog === 'tour') try { localStorage.setItem(tourKey, 'done'); } catch {}
   }, [dialog]);
@@ -368,7 +344,6 @@ export default function WorkspaceOverlays({ font, renderSettings }: {
           </div>
         </MorphingModal>
       )}
-      <Toasts />
     </div>
   </MotionConfig>;
 }

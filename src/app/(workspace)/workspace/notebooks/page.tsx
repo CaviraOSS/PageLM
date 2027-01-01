@@ -1,5 +1,5 @@
-'use client';
-import NotebooksPage from './NotebooksPage';
+import { NotebooksView } from '../../_design/Library';
+
 export default function NotebooksRoutePage() {
-  return <NotebooksPage />;
+  return <NotebooksView />;
 }

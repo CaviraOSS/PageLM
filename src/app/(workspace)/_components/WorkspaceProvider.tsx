@@ -6,6 +6,26 @@ import { workspaceDestination, workspacePath } from './routes';
 import { createChatStore } from '../workspace/chat/chat-store';
 import { apiRequest, type NotebookSummary } from './workspace-api';
 import type { BackgroundMode } from './background-mode';
+import { isPlateId, type PlateId } from '../_design/art';
+
+// Ember inks for the Lantern design. Keys match the stored workspace colours so
+// existing preferences keep working; the values are tuned for lamplit artwork.
+export const emberColors: Record<keyof typeof workspaceColors, string> = {
+  amber: '#e8a646',
+  silver: '#c8cbd2',
+  blue: '#8fa6c6',
+  emerald: '#8fb49a',
+  rose: '#ce9494',
+  violet: '#a79dce',
+};
+export const emberNames: Record<keyof typeof workspaceColors, string> = {
+  amber: 'Lantern',
+  silver: 'Moon',
+  blue: 'Dusk',
+  emerald: 'Sage',
+  rose: 'Clay',
+  violet: 'Thistle',
+};
 
 export const layouts = [
   ['workspace', 'Workspace', 'Floating sidebar and bottom composer'],
@@ -31,6 +51,8 @@ export type Preferences = {
   motion: boolean;
   focus: boolean;
   loader: typeof chatLoaders[number][0];
+  /** Engraved plate shown behind the workspace. */
+  art: PlateId;
 };
 const prefsKey = 'pagelm-access-prefs';
 const prefsDefaultsKey = 'pagelm-prefs-defaults-v2';
@@ -39,7 +61,7 @@ const activeNotebookKey = 'pagelm-active-notebook';
 // Existing saved preferences are preserved via the prefsDefaultsKey sentinel.
 const defaultPreferences: Preferences = {
   layout: 'workspace', material: 'dither', intensity: 80, color: 'amber',
-  motion: true, focus: false, performance: 'auto', loader: '04',
+  motion: true, focus: false, performance: 'auto', loader: '04', art: 'ridge',
 };
 const legacyDefaultPreferences: Preferences = {
   ...defaultPreferences, material: 'dither-amoled', color: 'blue',
@@ -152,7 +174,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         defaults = legacyDefaultPreferences;
         migrate = true;
       }
-      const { layout, material, intensity, color, motion, focus, performance, loader } = saved;
+      const { layout, material, intensity, color, motion, focus, performance, loader, art } = saved;
       const next: Preferences = {
         layout: layouts.some(option => option[0] === layout) ? layout! : defaults.layout,
         material: material === 'dither' || material === 'dither-amoled' ? material : defaults.material,
@@ -162,6 +184,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         focus: typeof focus === 'boolean' ? focus : defaults.focus,
         performance: performance === 'lite' || performance === 'full' ? performance : 'auto',
         loader: chatLoaders.some(option => option[0] === loader) ? loader! : defaults.loader,
+        art: isPlateId(art) ? art : defaults.art,
       };
       setPrefs(next);
       if (migrate) {

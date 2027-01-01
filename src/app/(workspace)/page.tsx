@@ -1,5 +1,5 @@
-import ChatPage from './workspace/chat/ChatPage';
+import Home from './_design/Home';
 
 export default function HomePage() {
-  return <ChatPage />;
+  return <Home />;
 }
