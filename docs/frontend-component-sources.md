@@ -4,14 +4,23 @@ Component-first redesign manifest. Every major component added or rebuilt on the
 first-run setup screen is recorded here with its original library, demo URL,
 source location, licence, implementation path, original motion and the AMOLED
 adaptation made for PageLM. The setup screen (`/`, native first-run state
-`required`) is the scope of this wave.
+`required`) was the scope of wave 1; wave 2 adds the development-only component
+playground (`/dev/playground`, never built for production) that surfaces the
+shared AMOLED kit with the same source labels.
 
 Verification evidence: screenshots and browser captures are in
 `~/.capy/artifacts/captain-captain/renders/PAGE-54/` (application at 1440, 768
 and 390 px, reduced-motion pass, storage-error pass, and originals/ captures of
 the live demo pages). Automated checks ran in headless Chromium 159 against a
 production build served by `node next-server.mjs`, with a mocked Tauri
-`platform_setup_status` / `platform_setup_complete` bridge.
+`platform_setup_status` / `platform_setup_complete` bridge. Playground
+verification is in `~/.capy/artifacts/captain-captain/renders/PAGE-56/`
+(development server at 1440, 768 and 390 px, plus the production-build 404
+check).
+
+Run `npm run manifest:check` to validate this file (all columns filled, URLs
+well-formed, referenced `src/` files present); add `--json` to print the parsed
+manifest table.
 
 ## Manifest
 
@@ -35,6 +44,71 @@ production build served by `node next-server.mjs`, with a mocked Tauri
 | `/` loading / status | Plain loader | **Loader** (`dither`, `dots`) | beUI | https://beui.dev/components/motion/loader | `https://beui.dev/r/loader.json` | `.../components/motion/loader.tsx` (already vendored) | MIT, © Saurabh Chauhan | Seventeen loader variants with reduced-motion fallback | currentColor on AMOLED tokens | Seen in initial "Checking this device" state and the completion screen |
 | `/` Step 4 Ready | — | **Number Ticker** (`NumberTicker`) | beUI | https://beui.dev/components/motion/number-ticker | `https://beui.dev/r/number-ticker.json` | `.../components/motion/number-ticker.tsx` (already vendored) | MIT, © Saurabh Chauhan | Rolling digit columns to the new value | Used for the step percentage in the header | 25 → 50 → 75 → 100% across steps in screenshots |
 | `/` footer CTA | Old white pill button | **Magnetic Button** / **Stateful Button** | beUI | https://beui.dev/components/motion/button | `https://beui.dev/r/button-base.json` (+ magnetic/stateful variants) | `.../components/motion/button/index.tsx` | MIT, © Saurabh Chauhan | Magnetic pointer pull (hover-capable), press scale, stateful text cascade | AMOLED primary `#F5F5F5` on `#080808`; ghost back button uses `--muted-foreground` | Continue / Next / Back navigation across all steps at three widths; Retry button after storage error |
+| `/dev/playground` (development only) | New — component catalogue with per-specimen labels | **Playground** (composition around the shared kit, 39 specimens) | PageLM | n/a | `next.config.mjs` (`pageExtensions` adds `dev.tsx` only in dev), `src/app/dev/playground/` | `src/app/dev/playground/page.dev.tsx`, `Playground.tsx`, `playground.css` | Project code | Specimens are the live kit components; reduced-motion switch drives `MotionConfig`; jump-nav anchors the 14 categories | `.pg-shell` restates the AMOLED tokens (`#000000` canvas, `#080808`/`#101010`/`#151515`/`#1C1C1C` surfaces, `#252525`/`#363636` borders, `#F5F5F5`/`#B5B5B5`/`#858585` text); portals inherit the same tokens; Bencho blocks receive the setup token mapping | Dev server in Chromium at 1440/768/390: all categories render, interactive specimens respond, no console errors, no horizontal overflow; production build omits the route (404) |
+
+## Component playground (development only)
+
+The user-requested catalogue of the adapted AMOLED components lives at
+`/dev/playground` and is deliberately **not** part of production:
+
+- `next.config.mjs` appends `dev.tsx` to `pageExtensions` only when running the
+  development server (`--dev` or `NODE_ENV=development`). The page file is
+  `src/app/dev/playground/page.dev.tsx`, so production route scanning never sees
+  it and its module graph (including `Playground.tsx` and `playground.css`) is
+  never bundled. The page also calls `notFound()` unless
+  `NODE_ENV === 'development'` as a second guard.
+- It is absent from workspace navigation and touches no production route.
+- The playground links the same built workspace stylesheets the shell links and
+  wraps everything in `.pagelm-ui`, so every specimen renders the component the
+  app actually ships — no re-drawn demos, no duplicated component code.
+- Each specimen card shows the original component name, the source library
+  (beUI / Bencho / PageLM), its demo and registry URL, the implementation file
+  path, the original motion in one line, and an `onboarding` tag where the
+  component is part of the `/` setup screen.
+
+### Playground inventory
+
+| Specimen | Library | Demo URL | Exact source | Implementation file | Licence |
+| --- | --- | --- | --- | --- | --- |
+| Button | beUI | https://beui.dev/components/motion/button | https://beui.dev/r/button-base.json | `src/app/(workspace)/_components/ui-kit/components/motion/button/base.tsx` | MIT, © Saurabh Chauhan |
+| Magnetic Button | beUI | https://beui.dev/components/motion/button | https://beui.dev/r/button-magnetic.json | `src/app/(workspace)/_components/ui-kit/components/motion/button/magnetic.tsx` | MIT, © Saurabh Chauhan |
+| Metallic Button | beUI | https://beui.dev/components/motion/button | https://beui.dev/r/button-metallic.json | `src/app/(workspace)/_components/ui-kit/components/motion/button/metallic.tsx` | MIT, © Saurabh Chauhan |
+| Stateful Button | beUI | https://beui.dev/components/motion/button | https://beui.dev/r/button-stateful.json | `src/app/(workspace)/_components/ui-kit/components/motion/button/stateful.tsx` | MIT, © Saurabh Chauhan |
+| Input | beUI | https://beui.dev/components/motion/input | https://beui.dev/r/input.json | `src/app/(workspace)/_components/ui-kit/components/motion/input.tsx` | MIT, © Saurabh Chauhan |
+| Switch | beUI | https://beui.dev/components/motion/switch | https://beui.dev/r/switch.json | `src/app/(workspace)/_components/ui-kit/components/motion/switch.tsx` | MIT, © Saurabh Chauhan |
+| Dropdown Menu | beUI | https://beui.dev/components/motion/dropdown-menu | https://beui.dev/r/dropdown-menu.json | `src/app/(workspace)/_components/ui-kit/components/motion/dropdown-menu.tsx` | MIT, © Saurabh Chauhan |
+| Tooltip | beUI | https://beui.dev/components/motion/tooltip | https://beui.dev/r/tooltip.json | `src/app/(workspace)/_components/ui-kit/components/motion/tooltip.tsx` | MIT, © Saurabh Chauhan |
+| Tabs | beUI | https://beui.dev/components/motion/tabs | https://beui.dev/r/tabs.json | `src/app/(workspace)/_components/ui-kit/components/motion/tabs.tsx` | MIT, © Saurabh Chauhan |
+| Expandable Tabs | beUI | https://beui.dev/components/motion/expandable-tabs | https://beui.dev/r/expandable-tabs.json | `src/app/(workspace)/_components/ui-kit/components/motion/expandable-tabs.tsx` | MIT, © Saurabh Chauhan |
+| Radio Group | beUI | https://beui.dev/components/motion/radio | https://beui.dev/r/radio.json | `src/app/(workspace)/_components/ui-kit/components/motion/radio.tsx` | MIT, © Saurabh Chauhan |
+| Animated Color Selector | beUI | https://beui.dev/components/motion/color-selector | https://beui.dev/r/color-selector.json | `src/app/(workspace)/_components/ui-kit/components/motion/color-selector.tsx` | MIT, © Saurabh Chauhan |
+| Morphing Modal | beUI | https://beui.dev/components/motion/morphing-modal | https://beui.dev/r/morphing-modal.json | `src/app/(workspace)/_components/ui-kit/components/motion/morphing-modal.tsx` | MIT, © Saurabh Chauhan |
+| Drawer | beUI | https://beui.dev/components/motion/drawer | https://beui.dev/r/drawer.json | `src/app/(workspace)/_components/ui-kit/components/motion/drawer.tsx` | MIT, © Saurabh Chauhan |
+| Command Palette | beUI | https://beui.dev/components/motion/command-palette | https://beui.dev/r/command-palette.json | `src/app/(workspace)/_components/ui-kit/components/motion/command-palette.tsx` | MIT, © Saurabh Chauhan |
+| Animated Toast Stack | beUI | https://beui.dev/components/motion/animated-toast-stack | https://beui.dev/r/animated-toast-stack.json | `src/app/(workspace)/_components/ui-kit/components/motion/animated-toast-stack.tsx` | MIT, © Saurabh Chauhan |
+| Dock + Dock Item | beUI | https://beui.dev/components/motion/dock | https://beui.dev/r/dock.json | `src/app/(workspace)/_components/ui-kit/components/motion/dock.tsx` | MIT, © Saurabh Chauhan |
+| Shared Layout Background → PillTabs | beUI | https://beui.dev/components/motion/shared-layout-bg | https://beui.dev/r/shared-layout-bg.json | `src/app/(workspace)/workspace/_studio/pill-tabs.tsx` | MIT, © Saurabh Chauhan |
+| Segment tabs | beUI | https://beui.dev/components/motion/tabs | https://beui.dev/r/tabs.json | `src/app/(workspace)/workspace/_studio/pill-tabs.tsx` | MIT, © Saurabh Chauhan |
+| Loader | beUI | https://beui.dev/components/motion/loader | https://beui.dev/r/loader.json | `src/app/(workspace)/_components/ui-kit/components/motion/loader.tsx` | MIT, © Saurabh Chauhan |
+| Number Ticker | beUI | https://beui.dev/components/motion/number-ticker | https://beui.dev/r/number-ticker.json | `src/app/(workspace)/_components/ui-kit/components/motion/number-ticker.tsx` | MIT, © Saurabh Chauhan |
+| GenStatus + AgentProgress | beUI | https://beui.dev/components/motion/agent-progress | https://beui.dev/r/agent-progress.json | `src/app/(workspace)/workspace/_studio/gen-status.tsx` | MIT, © Saurabh Chauhan |
+| ThinkingShimmer + AnimatedNumber | beUI | https://beui.dev/components/motion/text-shimmer | https://beui.dev/r/text-shimmer.json | `src/app/(workspace)/workspace/_studio/motion-bits.tsx` | MIT, © Saurabh Chauhan |
+| Donut Chart | beUI | https://beui.dev/components/charts/donut-chart | https://beui.dev/r/charts/donut-chart.json | `src/app/(workspace)/workspace/_studio/donut-chart.tsx` | MIT, © Saurabh Chauhan |
+| Heat Calendar | beUI | https://beui.dev/components/charts/heat-calendar | https://beui.dev/r/charts/heat-calendar.json | `src/app/(workspace)/workspace/_studio/heat-calendar.tsx` | MIT, © Saurabh Chauhan |
+| Text Reveal | beUI | https://beui.dev/components/motion/text-reveal | https://beui.dev/r/text-reveal.json | `src/app/(workspace)/_components/ui-kit/components/motion/text-reveal.tsx` | MIT, © Saurabh Chauhan |
+| Text Shimmer | beUI | https://beui.dev/components/motion/text-shimmer | https://beui.dev/r/text-shimmer.json | `src/app/(workspace)/_components/ui-kit/components/motion/text-shimmer.tsx` | MIT, © Saurabh Chauhan |
+| Prompt Input | beUI | https://beui.dev/components/agents/prompt-input | https://beui.dev/r/prompt-input.json | `src/app/(workspace)/workspace/chat/_beui/components/agents/prompt-input.tsx` | MIT, © Saurabh Chauhan |
+| Voice Orb | beUI | https://beui.dev/components/agents/voice-orb | https://beui.dev/r/voice-orb.json | `src/app/(workspace)/workspace/chat/_beui/components/agents/voice-orb.tsx` | MIT, © Saurabh Chauhan |
+| Card (interactive) + Radio Group | beUI | https://beui.dev/components/motion/card | https://beui.dev/r/card.json | `src/app/(workspace)/_components/ui-kit/components/motion/card.tsx` | MIT, © Saurabh Chauhan |
+| Bouncy Accordion | beUI | https://beui.dev/components/motion/bouncy-accordion | https://beui.dev/r/bouncy-accordion.json | `src/app/(workspace)/_components/ui-kit/components/motion/bouncy-accordion.tsx` | MIT, © Saurabh Chauhan |
+| Swipe Deck | beUI | https://beui.dev/components/motion/swipe-deck | https://beui.dev/r/swipe-deck.json | `src/app/(workspace)/_components/ui-kit/components/motion/swipe-deck.tsx` | MIT, © Saurabh Chauhan |
+| Tilt Card | beUI | https://beui.dev/components/motion/tilt-card | https://beui.dev/r/tilt-card.json | `src/app/(workspace)/workspace/_studio/tilt-card.tsx` | MIT, © Saurabh Chauhan |
+| Action Node | Bencho | https://bencho.dev/blocks/action-node | https://bencho.dev/api/block-source?id=action-node | `src/app/(workspace)/_components/ui-kit/components/bencho/action-node.tsx` | MIT, © 2026 Lorenzo Cabra |
+| Checklist | Bencho | https://bencho.dev/blocks/checklist | https://bencho.dev/api/block-source?id=checklist | `src/app/(workspace)/_components/ui-kit/components/bencho/checklist.tsx` | MIT, © 2026 Lorenzo Cabra |
+| Slide to Confirm | Bencho | https://bencho.dev/blocks/slide-confirm | https://bencho.dev/api/block-source?id=slide-confirm | `src/app/(workspace)/_components/ui-kit/components/bencho/slide-confirm.tsx` | MIT, © 2026 Lorenzo Cabra |
+| DitherLayer | PageLM | n/a (beUI shader-background reference) | https://beui.dev/components/motion/shader-background | `src/app/(workspace)/_components/DitherLayer.tsx` | Project code |
+| Particle Morph | beUI | https://beui.dev/components/motion/particle-morph | https://beui.dev/r/particle-morph.json | `src/app/(workspace)/_components/ui-kit/components/motion/particle-morph.tsx` | MIT, © Saurabh Chauhan |
+| Wave Reveal | beUI | https://beui.dev/components/motion/wave-reveal | https://beui.dev/r/wave-reveal.json | `src/app/(workspace)/_components/ui-kit/components/motion/wave-reveal.tsx` | MIT, © Saurabh Chauhan |
 
 ## Kept contract
 
@@ -68,8 +142,8 @@ production build served by `node next-server.mjs`, with a mocked Tauri
   set and sourced components keep their upstream icons.
 - **Bencho Pro** blocks (including free-tier limits) were not copied; only
   MIT-listed blocks (`action-node`, `checklist`, `slide-confirm`) appear.
-- The component playground requested for this wave is not included here; it is
-  the next wave after onboarding.
+- The component playground is the dev-only `/dev/playground` route documented
+  above; it adds no new sourcing, only surfaces the vendored kit.
 
 ## Source notes
 

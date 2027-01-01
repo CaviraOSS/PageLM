@@ -11,6 +11,7 @@
     "build:backend": "tsc -p tsconfig.backend.json",
     "build:studio": "node scripts/build-studio-ui.mjs",
     "build": "npm run build:studio && npm run build:backend && next build",
+    "manifest:check": "node scripts/component-sources.mjs",
     "test": "npm run build && node --test tests/*.test.mjs",
     "start": "node next-server.mjs",
     "ship-it": "npm run build && npm start",
