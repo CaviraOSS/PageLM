@@ -2,9 +2,16 @@
 import { useEffect, useState } from 'react';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import { quiz } from '../quiz/quiz-model';
-import StudioPage from './StudioPage';
+import dynamic from 'next/dynamic';
+import { WorkspaceRouteSkeleton } from '../../_components/LowResourceController';
+import { EXTRA_STUDIO_TOOLS } from './StudioPage';
+
+const StudioPage = dynamic(() => import('./StudioPage'), {
+  loading: () => <WorkspaceRouteSkeleton title="Loading Studio Hub…" />,
+});
 
 const tools = [
+  ...EXTRA_STUDIO_TOOLS.map(({ route, label, icon, description }) => [route, label, icon, description]),
   ['notes', 'SmartNotes', 'notes', 'Summarise and edit your notes'],
   ['report', 'Report', 'file', 'Build a briefing, guide or FAQ'],
   ['video', 'Video overview', 'play', 'Turn a topic into a narrated slide deck'],

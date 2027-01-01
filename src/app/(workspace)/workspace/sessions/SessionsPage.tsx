@@ -1,7 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../../_components/Icon';
+import { fuzzySearchAsync, fuzzySearchSync } from '../../_components/client-compute';
+import VirtualList from '../../_components/VirtualList';
 import type { SessionSummary } from '../../_components/Navigation';
 
 export type SessionsModel = {
@@ -14,9 +16,39 @@ export type SessionsModel = {
 
 export default function SessionsPage({ model }: { model: SessionsModel }) {
   const [filter, setFilter] = useState('');
-  const sessions = model.sessions.filter(session =>
-    session.title.toLowerCase().includes(filter.toLowerCase()),
-  );
+  const [workerMatchIds, setWorkerMatchIds] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    const query = filter.trim();
+    if (!query || model.sessions.length < 48) {
+      setWorkerMatchIds(null);
+      return;
+    }
+    let cancelled = false;
+    const candidates = model.sessions.map(session => ({
+      id: session.id,
+      text: session.title,
+      secondary: session.when,
+    }));
+    void fuzzySearchAsync(candidates, query).then(matches => {
+      if (!cancelled) setWorkerMatchIds(matches.map(m => m.id));
+    });
+    return () => { cancelled = true; };
+  }, [filter, model.sessions]);
+
+  const sessions = useMemo(() => {
+    const query = filter.trim();
+    if (!query) return model.sessions;
+    if (workerMatchIds && model.sessions.length >= 48) {
+      const byId = new Map(model.sessions.map(s => [s.id, s]));
+      return workerMatchIds.map(id => byId.get(id)).filter((s): s is SessionSummary => Boolean(s));
+    }
+    const matches = fuzzySearchSync(
+      model.sessions.map(session => ({ id: session.id, text: session.title, secondary: session.when })),
+      query,
+    );
+    return matches.map(m => model.sessions[m.index]).filter((s): s is SessionSummary => Boolean(s));
+  }, [filter, model.sessions, workerMatchIds]);
 
   return (
     <div className="page-scroll [&:where(*,#tw-sheet-style)]:[height:100%] [&:where(*,#tw-sheet-style)]:[overflow:auto] [&:where(*,#tw-sheet-style)]:[scrollbar-width:thin] [&:where(*,#tw-sheet-style)]:[scrollbar-color:#393939_transparent] [&:where(*,#tw-sheet-style)]:[overscroll-behavior:contain] [@mediaprint]:[&:where(*,#tw-sheet-style)]:[overflow:visible]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[height:auto]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[max-height:none]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[position:static]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[background:transparent]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[padding:0px]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[border:0]! [@mediaprint]:[&:where(*,#tw-sheet-style)]:[box-shadow:none]! [&:where(*,#tw-sheet-style)]:[max-width:100%] [&:where(*,#tw-sheet-style)]:[min-width:0px] [&:where(*,#tw-sheet-style)]:[background:transparent] [&:where(*,#tw-sheet-style)_.practice-tile]:[background:#050505] [&:where(*,#tw-sheet-style)_.practice-tile]:[border-color:#ffffff1c] [&:where(*,#tw-sheet-style)_.practice-tile]:[box-shadow:none] [&:where(*,#tw-sheet-style)_.practice-tile]:[backdrop-filter:none] [&:where(*,#tw-sheet-style)_.practice-tile]:[-webkit-backdrop-filter:none] [&:where(*,#tw-sheet-style)_.practice-tile:hover]:[background:#0b0b0b] [&:where(*,#tw-sheet-style)_.practice-tile:hover]:[border-color:#ffffff4a] [&:where(*,#tw-sheet-style)_.practice-tile:hover]:[box-shadow:none] [&:where(*,#tw-sheet-style)_.live-card-form_input]:[background:#030303] [&:where(*,#tw-sheet-style)_.live-card-form_input]:[border-color:#ffffff24] [&:where(*,#tw-sheet-style)_.live-card-form_input]:[box-shadow:none] [&:where(*,#tw-sheet-style)_.live-card-form_select]:[background:#030303] [&:where(*,#tw-sheet-style)_.live-card-form_select]:[border-color:#ffffff24] [&:where(*,#tw-sheet-style)_.live-card-form_select]:[box-shadow:none] [&:where(*,#tw-sheet-style)_.live-card-form_textarea]:[background:#030303] [&:where(*,#tw-sheet-style)_.live-card-form_textarea]:[border-color:#ffffff24] [&:where(*,#tw-sheet-style)_.live-card-form_textarea]:[box-shadow:none]">
@@ -52,7 +84,12 @@ export default function SessionsPage({ model }: { model: SessionsModel }) {
 
           <div className="list [&:where(*,#tw-sheet-style)]:[border-top:1px_solid_var(--strong)] [&:where(*,#tw-sheet-amoled)]:[border-top:0]" id="historyList">
             {sessions.length ? (
-              sessions.map(session => (
+              <VirtualList
+                items={sessions}
+                getKey={session => session.id}
+                estimateSize={66}
+                threshold={24}
+                renderItem={session => (
                 <div className="library-row history-row [&:where(*,#tw-sheet-style)]:[display:flex] [&:where(*,#tw-sheet-style)]:[align-items:center] [&:where(*,#tw-sheet-style)]:[gap:14px] [&:where(*,#tw-sheet-style)]:[border-bottom:1px_solid_var(--line)] [&:where(*,#tw-sheet-style)>.source]:[border:0] [&:where(*,#tw-sheet-style)>.source]:[flex:1] [&:where(*,#tw-sheet-style)>.source]:[padding:16px_6px] [&:where(*,#tw-sheet-style)_.source_b]:[font-size:14px] [&:where(*,#tw-sheet-style)_.icon-button]:[color:#8e8e8e] [&:where(*,#tw-sheet-style)]:[border:0]! [&:where(*,#tw-sheet-amoled)]:[border:1px_solid_#1b1b20] [&:where(*,#tw-sheet-amoled)]:[border-radius:13px] [&:where(*,#tw-sheet-amoled)]:[background:#0a0a0c] [&:where(*,#tw-sheet-amoled)]:[margin-bottom:8px] [&:where(*,#tw-sheet-amoled)]:[gap:8px] [&:where(*,#tw-sheet-amoled)]:[padding:4px_8px_4px_4px] [&:where(*,#tw-sheet-amoled):hover]:[border-color:#2e2e36] [&:where(*,#tw-sheet-amoled):hover]:[background:#0e0e11] [&:where(*,#tw-sheet-amoled)_.source]:[background:transparent] [&:where(*,#tw-sheet-amoled)_.source]:[border:0] [&:where(*,#tw-sheet-amoled)_.source]:[border-radius:10px] [&:where(*,#tw-sheet-amoled)_.source]:[padding:9px_8px] [&:where(*,#tw-sheet-amoled)_.source]:[color:#ecece9] [&:where(*,#tw-sheet-amoled)_.source:hover]:[background:#111114] [@media(max-width:760px)]:[&:where(*,#tw-sheet-amoled)]:[flex-wrap:wrap] [&:where(*,#tw-sheet-style)>.row]:[border:0] [&:where(*,#tw-sheet-style)>.row]:[flex:1]" key={session.id}>
                   <button
                     type="button"
@@ -82,7 +119,8 @@ export default function SessionsPage({ model }: { model: SessionsModel }) {
                     <Icon name="trash" size={17} />
                   </button>
                 </div>
-              ))
+                )}
+              />
             ) : (
               <p style={{ color: '#aaa', padding: '14px 0' }}>
                 No matching sessions.

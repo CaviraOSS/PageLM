@@ -17,24 +17,95 @@ export type StudioModel = {
   go: (route: string) => void;
 };
 
-const SIMULATIONS_STUDIO_TOOL = {
-  route: 'simulations',
-  label: 'Simulations Lab',
-  icon: 'globe',
-  description: 'Interactive virtual lab, deterministic solvers & graph studio across 8 subjects',
-};
+export const EXTRA_STUDIO_TOOLS: { route: string; label: string; icon: string; description: string }[] = [
+  {
+    route: 'slides',
+    label: 'Slide Studio',
+    icon: 'slides',
+    description: 'Build presentation decks with formulas, diagrams & .pptx / HTML / Markdown export',
+  },
+  {
+    route: 'infographics',
+    label: 'Infographic Studio',
+    icon: 'infographics',
+    description: 'Synthesize visual posters, timelines, process blueprints & comparison matrices',
+  },
+  {
+    route: 'whiteboard',
+    label: 'Whiteboard',
+    icon: 'whiteboard',
+    description: 'Infinite visual canvas for freehand sketching, concept cards & study diagrams',
+  },
+  {
+    route: 'simulations',
+    label: 'Simulations Lab',
+    icon: 'globe',
+    description: 'Interactive virtual lab, deterministic solvers & graph studio across 8 subjects',
+  },
+  {
+    route: 'math-lab',
+    label: 'Math Lab',
+    icon: 'math',
+    description: 'Deterministic symbolic calculus, equation & matrix solver with step traces',
+  },
+  {
+    route: 'code-lab',
+    label: 'Code Lab',
+    icon: 'code',
+    description: 'Sandboxed coding exercises, test suites & step-by-step algorithm walkthroughs',
+  },
+  {
+    route: 'concept-atlas',
+    label: 'Concept Atlas',
+    icon: 'atlas',
+    description: 'Map cross-source concept dependencies, prerequisites & mastery heatmaps',
+  },
+  {
+    route: 'viva',
+    label: 'Viva Studio',
+    icon: 'viva',
+    description: 'Spoken & written Socratic oral defense with live examiner follow-ups & rubric',
+  },
+  {
+    route: 'answer-evaluator',
+    label: 'Answer Evaluator',
+    icon: 'evaluator',
+    description: 'Grade typed or photographed answers against explicit rubrics with gap logging',
+  },
+  {
+    route: 'courses',
+    label: 'Course Builder',
+    icon: 'courses',
+    description: 'Design multi-week syllabi, structured modules & source-grounded study plans',
+  },
+  {
+    route: 'assignments',
+    label: 'Assignment Studio',
+    icon: 'assignments',
+    description: 'Author problem sets, worksheets & marking keys grounded in notebook sources',
+  },
+  {
+    route: 'collab',
+    label: 'Collaboration & Classrooms',
+    icon: 'collab',
+    description: 'Study groups, shared decks, multiplayer quizzes, classrooms & voice rooms',
+  },
+];
 
 const studioGroups = [
-  { id: 'create', label: 'Create', routes: ['notes', 'report', 'video', 'mindmap'] },
-  { id: 'study', label: 'Study & review', routes: ['simulations', 'companion', 'transcript', 'learning'] },
-  { id: 'practice', label: 'Practise & listen', routes: ['exam', 'podcast', 'debate'] },
-  { id: 'organise', label: 'Plan & configure', routes: ['planner', 'models'] },
+  { id: 'create', label: 'Create & visual', routes: ['notes', 'slides', 'infographics', 'whiteboard', 'report', 'video', 'mindmap'] },
+  { id: 'study', label: 'STEM labs & study', routes: ['simulations', 'math-lab', 'code-lab', 'concept-atlas', 'companion', 'transcript', 'learning'] },
+  { id: 'practice', label: 'Practise, evaluate & speak', routes: ['exam', 'viva', 'answer-evaluator', 'podcast', 'debate'] },
+  { id: 'organise', label: 'Curriculum, collab & plan', routes: ['courses', 'assignments', 'collab', 'planner', 'models'] },
 ];
 
 const accents: Record<string, string> = {
-  notes: '#c5b3ef', report: '#e6be8a', video: '#e6a1a3', mindmap: '#9daeea',
-  simulations: '#7dd3c8', companion: '#e3c58b', transcript: '#8bc9df', learning: '#c8a7d8',
-  exam: '#e3ad87', podcast: '#7ca0ff', debate: '#e6a3bc',
+  notes: '#c5b3ef', slides: '#8fb4ff', infographics: '#f0a6ca', whiteboard: '#8be0b8',
+  report: '#e6be8a', video: '#e6a1a3', mindmap: '#9daeea',
+  simulations: '#7dd3c8', 'math-lab': '#f2c47e', 'code-lab': '#7cc6fe', 'concept-atlas': '#b7a6f6',
+  companion: '#e3c58b', transcript: '#8bc9df', learning: '#c8a7d8',
+  exam: '#e3ad87', viva: '#c6a4ff', 'answer-evaluator': '#8ed9a8', podcast: '#7ca0ff', debate: '#e6a3bc',
+  courses: '#8ad4c6', assignments: '#e8c28e', collab: '#92b6ff',
   planner: '#9bb8e5', models: '#c1c1c8', cards: '#c2b0ea', quiz: '#99d1ba',
 };
 
@@ -87,9 +158,11 @@ export default function StudioPage({ model }: { model: StudioModel }) {
   const { activeNotebookId } = useWorkspace();
   const [query, setQuery] = useState(model.query);
   const [category, setCategory] = useState(model.category);
-  const allTools = model.tools.some(tool => tool.route === SIMULATIONS_STUDIO_TOOL.route)
-    ? model.tools
-    : [SIMULATIONS_STUDIO_TOOL, ...model.tools];
+  const existingRoutes = new Set(model.tools.map(tool => tool.route));
+  const allTools = [
+    ...EXTRA_STUDIO_TOOLS.filter(tool => !existingRoutes.has(tool.route)),
+    ...model.tools,
+  ];
   const term = query.trim().toLowerCase();
   const visible = allTools.filter(tool =>
     (category === 'all' || toolGroup(tool.route) === category) &&

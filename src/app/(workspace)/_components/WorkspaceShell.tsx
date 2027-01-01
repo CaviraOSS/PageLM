@@ -13,6 +13,9 @@ import { FocusTimerProvider } from '../workspace/learning-profile/FocusTimer';
 import { PlannerReminders } from '../workspace/planner/PlannerReminders';
 import { ModelPicker, ProviderSettings } from './ProviderSettings';
 import SettingsTools from './SettingsTools';
+import LowResourceController from './LowResourceController';
+import NativeShellBridge from './NativeShellBridge';
+import { PwaRuntimeController } from './PwaInstallBanner';
 
 const asset_url = (path: string) => path + '?v=' + workspace_asset_version;
 
@@ -47,8 +50,8 @@ function WorkspaceChrome({ children }: { children: ReactNode }) {
   const current = summaries.find(session => session.id === active);
   const navigation: NavigationModel = {
     layout, layoutName: layouts.find(option => option[0] === layout)?.[1] ?? 'Workspace', route,
-    tab: ['learn', 'notebooks', 'library', 'history', 'practice', 'cards', 'quiz', 'notes'].includes(route) ? route : 'practice',
-    title: route === 'learn' ? current?.title ?? (sessionChat ? 'Session' : 'Home') : routeLabels[route],
+    tab: ['learn', 'notebooks', 'library', 'history', 'practice', 'cards', 'quiz', 'notes', 'collab'].includes(route) ? route : 'practice',
+    title: route === 'learn' ? current?.title ?? (sessionChat ? 'Session' : 'Home') : (routeLabels as Record<string, string>)[route] ?? 'Studio',
     onHome: route === 'learn' && !sessionChat, active, contextOpen, sources: sourceCount,
     activeNotebookTitle: activeNotebook?.title,
     activeNotebookId: activeNotebook?.id,
@@ -115,8 +118,20 @@ function WorkspaceChrome({ children }: { children: ReactNode }) {
     return () => { if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true }); };
   }, [sidebarOpen]);
 
+  useEffect(() => {
+    if (!ready || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('new') === '1') {
+      chat.startDraft();
+      navigate('learn');
+      requestAnimationFrame(() => document.getElementById('prompt')?.focus());
+    }
+  }, [ready, chat, navigate]);
+
   return (
-    <PlannerReminders ready={ready}><div className={surface} style={style}>
+    <PlannerReminders ready={ready}><NativeShellBridge title={navigation.title}><div className={surface} style={style}>
+      <LowResourceController />
+      <PwaRuntimeController />
       <link rel="stylesheet" href={asset_url("/assets/workspace/fonts.css")} />
       <link rel="stylesheet" href={asset_url("/assets/workspace/style.css")} />
       <link rel="stylesheet" href={asset_url("/assets/workspace/amoled.css")} />
@@ -177,6 +192,6 @@ function WorkspaceChrome({ children }: { children: ReactNode }) {
           openDialog('models');
         }} /> : name === 'instructions' || name === 'usage' || name === 'cost' ? <SettingsTools section={name} /> : null} />
       <noscript>JavaScript is required to use PageLM.</noscript>
-    </div></PlannerReminders>
+    </div></NativeShellBridge></PlannerReminders>
   );
 }

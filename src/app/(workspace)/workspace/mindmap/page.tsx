@@ -2,8 +2,14 @@
 import type { SourceScope } from '../../_components/useSourceScope';
 import { Suspense } from 'react';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
+import dynamic from 'next/dynamic';
+import { WorkspaceRouteSkeleton } from '../../_components/LowResourceController';
 import { createToolState, downloadToolText, toolFilename, useTopicPrefill } from '../studio/tool-state';
-import MindmapPage, { type MindmapModel } from './MindmapPage';
+import type { MindmapModel } from './MindmapPage';
+
+const MindmapPage = dynamic(() => import('./MindmapPage'), {
+  loading: () => <WorkspaceRouteSkeleton title="Loading Mind Map…" />,
+});
 
 type Mindmap = NonNullable<MindmapModel['map']>;
 const mindmap = createToolState({

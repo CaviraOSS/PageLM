@@ -3,17 +3,51 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Icon } from './Icon';
 import { paintMaterial } from './material';
-import { workspaceRoutes } from './routes';
+import { studioLabRoutes, workspaceRoutes } from './routes';
 import { chatLoaders, layouts, useWorkspace, workspaceColors, type DialogName, type Preferences } from './WorkspaceProvider';
 import type { useWorkspaceFont } from './useWorkspaceFont';
+import { fuzzySearchAsync, fuzzySearchSync } from './client-compute';
+import { PerformanceTelemetrySection } from './LowResourceController';
+import PwaInstallBanner from './PwaInstallBanner';
 import { shouldStartTour } from '../../../../scripts/studio-ui/tour-policy.mjs';
+
+export const studioLabRouteLabels: Record<keyof typeof studioLabRoutes, string> = {
+  simulations: 'Simulations Lab',
+  slides: 'Slide Studio',
+  infographics: 'Infographic Studio',
+  whiteboard: 'Whiteboard',
+  'concept-atlas': 'Concept Atlas',
+  assignments: 'Assignment Studio',
+  courses: 'Course Builder',
+  viva: 'Viva Studio',
+  'math-lab': 'Math Lab',
+  'answer-evaluator': 'Answer Evaluator',
+  'code-lab': 'Code Lab',
+  collab: 'Collaboration & Classrooms',
+};
+
+const routeSearchKeywords: Record<string, string> = {
+  simulations: 'Virtual Lab & Graph Studio · Physics Chemistry Math CS interactive simulations',
+  slides: 'Slide Studio · PowerPoint PPTX HTML Markdown presentation deck',
+  infographics: 'Infographic Studio · Visual poster timeline blueprint matrix SVG PNG',
+  whiteboard: 'Whiteboard · Infinite canvas diagram freehand sketch sticky cards',
+  'concept-atlas': 'Concept Atlas · Cross-source knowledge graph prerequisites mastery',
+  assignments: 'Assignment Studio · Problem sets worksheets rubric grading key',
+  courses: 'Course Builder · Multi-week syllabus curriculum modules schedule',
+  viva: 'Viva Studio · Oral exam defense Socratic examiner spoken rubric',
+  'math-lab': 'Math Lab · Symbolic calculus algebra matrix linear systems solver',
+  'answer-evaluator': 'Answer Evaluator · Handwritten OCR rubric partial-credit grading',
+  'code-lab': 'Code Lab · Sandboxed coding exercises test runner complexity',
+  collab: 'Collaboration & Classrooms · Study groups shared decks multiplayer quiz voice rooms',
+};
 
 export const routeLabels: Record<keyof typeof workspaceRoutes, string> = {
   learn: 'Chat', notebooks: 'Notebooks', history: 'Sessions', library: 'Sources', practice: 'Studio', cards: 'Flashcards',
   quiz: 'Practice quiz', notes: 'SmartNotes', report: 'Report', video: 'Video overview',
   learning: 'Learning profile', exam: 'ExamLab', planner: 'Homework planner', podcast: 'Podcast',
   mindmap: 'Mind map', debate: 'Debate', companion: 'Study companion', transcript: 'Voice transcribe', models: 'AI models',
-};
+  ...studioLabRouteLabels,
+} as Record<keyof typeof workspaceRoutes, string>;
 const titles: Record<DialogName, string> = {
   appearance: 'Settings', layout: 'Navigation layout', search: 'Search workspace', models: 'AI models',
   model: 'Switch model', instructions: 'Instructions', usage: 'Usage', cost: 'Cost', tour: 'Welcome to PageLM',
@@ -113,17 +147,20 @@ function Appearance({ font }: { font: ReturnType<typeof useWorkspaceFont> }) {
       }} /></label>
       {font.name && <button type="button" className="chat-link" onClick={() => { font.resetFont(); toast('Using system OPSans or Inter.'); }}>Reset font</button>}
     </section>
+    <PerformanceTelemetrySection />
+    <PwaInstallBanner onToast={toast} />
     <button type="button" className="chat-link" data-action="workspace-tour" onClick={() => openDialog('tour')}>Replay workspace tour</button>
   </div>;
 }
 
-type SearchResult = { key: string; label: string; detail: string; destination: string; query?: URLSearchParams };
+type SearchResult = { key: string; label: string; detail: string; keywords?: string; destination: string; query?: URLSearchParams };
 function Search() {
   const { chat, navigate, notebooks } = useWorkspace();
   const summaries = useSyncExternalStore(chat.subscribe, chat.getSummaries, chat.getServerSummaries);
   const [value, setValue] = useState('');
   const [active, setActive] = useState(0);
   const [sources, setSources] = useState<SearchResult[]>([]);
+  const [workerIndices, setWorkerIndices] = useState<number[] | null>(null);
   const field = useId();
   useEffect(() => {
     const controller = new AbortController();
@@ -139,12 +176,52 @@ function Search() {
   }, []);
   const entries: SearchResult[] = [
     { key: 'home', label: 'Home', detail: 'Workspace', destination: 'learn' },
-    ...Object.entries(routeLabels).filter(([key]) => key !== 'learn').map(([destination, label]) => ({ key: destination, destination, label, detail: 'Workspace' })),
+    ...Object.entries(routeLabels).filter(([key]) => key !== 'learn').map(([destination, label]) => ({
+      key: destination,
+      destination,
+      label,
+      detail: destination === 'collab' ? 'Collaboration' : Object.hasOwn(studioLabRoutes, destination) ? 'Studio Lab' : 'Workspace',
+      keywords: routeSearchKeywords[destination],
+    })),
     ...notebooks.map(item => ({ key: 'nb-' + item.id, label: item.title, detail: item.subject ? 'Notebook · ' + item.subject : 'Notebook', destination: 'notebooks/' + encodeURIComponent(item.id) })),
     ...summaries.map(item => ({ key: item.id, label: item.title, detail: 'Session', destination: 'learn/' + encodeURIComponent(item.id) })),
     ...sources,
   ];
-  const shown = entries.filter(entry => `${entry.label} ${entry.detail}`.toLowerCase().includes(value.trim().toLowerCase())).slice(0, 40);
+  useEffect(() => {
+    const trimmed = value.trim();
+    if (!trimmed || entries.length < 48) {
+      setWorkerIndices(null);
+      return;
+    }
+    let cancelled = false;
+    const candidates = entries.map(entry => ({
+      id: entry.key,
+      text: entry.label,
+      secondary: entry.keywords ? `${entry.detail} ${entry.keywords}` : entry.detail,
+    }));
+    void fuzzySearchAsync(candidates, trimmed, 40).then(matches => {
+      if (!cancelled) setWorkerIndices(matches.map(match => match.index));
+    });
+    return () => { cancelled = true; };
+  }, [value, notebooks.length, summaries.length, sources.length]);
+
+  const shown = (() => {
+    const trimmed = value.trim();
+    if (!trimmed) return entries.slice(0, 40);
+    if (workerIndices && entries.length >= 48) {
+      return workerIndices.map(idx => entries[idx]).filter((item): item is SearchResult => Boolean(item));
+    }
+    const syncMatches = fuzzySearchSync(
+      entries.map(entry => ({
+        id: entry.key,
+        text: entry.label,
+        secondary: entry.keywords ? `${entry.detail} ${entry.keywords}` : entry.detail,
+      })),
+      trimmed,
+      40,
+    );
+    return syncMatches.map(match => entries[match.index]).filter((item): item is SearchResult => Boolean(item));
+  })();
   const selected = shown[Math.min(active, Math.max(0, shown.length - 1))];
   return <div className="react-workspace-search">
     <label className="chat-sr" htmlFor={field}>Search sessions, sources and tools</label>
@@ -199,6 +276,10 @@ function StudioShortcuts() {
   const { studioTopic, navigate } = useWorkspace();
   const tools = [
     ['cards', 'card', 'purple'], ['quiz', 'quiz', 'teal'], ['notes', 'notes', 'amber'],
+    ['slides', 'slides', 'blue'], ['infographics', 'infographics', 'rose'], ['whiteboard', 'whiteboard', 'green'],
+    ['simulations', 'globe', 'teal'], ['math-lab', 'math', 'amber'], ['code-lab', 'code', 'blue'],
+    ['viva', 'viva', 'violet'], ['answer-evaluator', 'evaluator', 'green'], ['concept-atlas', 'atlas', 'purple'],
+    ['assignments', 'assignments', 'amber'], ['courses', 'courses', 'teal'], ['collab', 'collab', 'blue'],
     ['report', 'file', 'blue'], ['video', 'play', 'rose'], ['mindmap', 'map', 'green'],
     ['podcast', 'audio', 'violet'], ['debate', 'learn', 'silver'], ['exam', 'clock', 'blue'],
     ['planner', 'folder', 'amber'], ['companion', 'focus', 'teal'], ['transcript', 'mic', 'violet'],
@@ -209,7 +290,7 @@ function StudioShortcuts() {
       {tools.map(([route, icon, color], index) => <button key={route} className="chat-link" type="button"
         data-chat-studio-route={route} data-route-color={color} data-initial-focus={index === 0 || undefined}
         onClick={() => navigate(route, studioTopic ? new URLSearchParams({ topic: studioTopic }) : undefined)}>
-        <Icon name={icon} size={17} />{routeLabels[route]}
+        <Icon name={icon} size={17} />{(routeLabels as Record<string, string>)[route] ?? route}
       </button>)}
     </div>
   </>;

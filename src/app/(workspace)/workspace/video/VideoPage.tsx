@@ -6,8 +6,10 @@ import { useEffect, useState } from 'react';
 import type { video_document, video_summary } from '../../../../modules/study/video';
 import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
+import dynamic from 'next/dynamic';
 import { createStudioArtifacts, exportStudioText, SavedArtifacts, studioDate, useTopicPrefill, type StudioWorkspace } from '../report/studio-artifacts';
-import VideoPresentation from './VideoPresentation';
+
+const VideoPresentation = dynamic(() => import('./VideoPresentation'), { ssr: false });
 
 const styles = { editorial: 'Editorial', cinematic: 'Cinematic', classroom: 'Classroom', minimal: 'Minimal' };
 type Style = keyof typeof styles;

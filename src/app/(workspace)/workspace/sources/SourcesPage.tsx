@@ -1,11 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import dynamic from 'next/dynamic';
 import { Icon } from '../../_components/Icon';
+import { WorkspaceRouteSkeleton } from '../../_components/LowResourceController';
+import VirtualList from '../../_components/VirtualList';
 import { useTasks } from '../planner/useTasks';
-import SourceReader, { SourceFileIcon, SourceMeta, SourceTaskLine } from './SourceReader';
+import { SourceFileIcon, SourceMeta, SourceTaskLine } from './SourceReader';
 import UploadQueue, { type UploadPicker } from './UploadQueue';
-import LibraryWorkspace from './LibraryWorkspace';
+
+const SourceReader = dynamic(() => import('./SourceReader'), { ssr: false });
+const LibraryWorkspace = dynamic(() => import('./LibraryWorkspace'), {
+  loading: () => <WorkspaceRouteSkeleton title="Loading Source Library & PDF Reader…" />,
+});
 import { confirmSourceRemoval, sourceActions, sourceBytes, sourceDate, sourceGroup, sourcePath, sourceQuota, sourceRemoval, sourceSnippet, sourcesByTask, sourceTopic, sourceTypes, taskSources, taskStatuses, visibleSources, type Source, type SourceAction, type SourceFilter, type SourcePreview, type SourceSort, type SourceStudy } from './source-data';
 
 export type SourcesPageProps = {
@@ -274,7 +281,15 @@ export default function SourcesPage({ ready, layout, toast, onStudy, query }: So
                 return <section className="source-group" aria-label={task.title} key={id}>
                   <div className="source-group-head"><strong>{task.title}</strong><span>{bits.join(' · ')}</span></div>{items.map(renderCard)}
                 </section>;
-              }) : visible.map(renderCard)}
+              }) : (
+                <VirtualList
+                  items={visible}
+                  getKey={(item) => sourcePath(item)}
+                  estimateSize={118}
+                  threshold={20}
+                  renderItem={(item) => renderCard(item)}
+                />
+              )}
           </div>
           <p className="source-footnote">Attach files to a planner task to use them in chat, quizzes, flashcards and SmartNotes.</p>
         </div>

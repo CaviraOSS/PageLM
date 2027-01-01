@@ -13,14 +13,17 @@ import {
   type RefObject,
 } from 'react';
 import { Icon } from '../../_components/Icon';
-import PodcastPlayer, {
+import dynamic from 'next/dynamic';
+import {
   PodcastCover,
   type PlaybackHandle,
   type PlaybackSnapshot,
 } from './PodcastPlayer';
 import { podcastDesign } from './podcast-design';
 import { podcastRedesignCss } from './podcast-redesign-css';
-import AmllLyrics from './AmllLyrics';
+
+const PodcastPlayer = dynamic(() => import('./PodcastPlayer'), { ssr: false });
+const AmllLyrics = dynamic(() => import('./AmllLyrics'), { ssr: false });
 import SyncedTurnText from './SyncedTurnText';
 import {
   activeTurn,

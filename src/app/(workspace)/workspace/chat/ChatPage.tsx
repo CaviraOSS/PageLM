@@ -4,10 +4,21 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { Icon, Mark } from '../../_components/Icon';
 import { chatLoaders, useWorkspace } from '../../_components/WorkspaceProvider';
 import { apiRequest } from '../../_components/workspace-api';
+import dynamic from 'next/dynamic';
+import { WorkspaceRouteSkeleton } from '../../_components/LowResourceController';
+import VirtualList from '../../_components/VirtualList';
 import Composer from './Composer';
 import ChatArtifact from './ChatArtifact';
-import CanvasPane, { type CanvasOpenSeed } from './CanvasPane';
-import VoiceTutorPanel from './VoiceTutorPanel';
+import type { CanvasOpenSeed } from './CanvasPane';
+
+const CanvasPane = dynamic(() => import('./CanvasPane'), {
+  ssr: false,
+  loading: () => <WorkspaceRouteSkeleton title="Loading AI Canvas…" />,
+});
+const VoiceTutorPanel = dynamic(() => import('./VoiceTutorPanel'), {
+  ssr: false,
+  loading: () => <WorkspaceRouteSkeleton title="Loading Voice Tutor…" />,
+});
 import {
   ChainedActionCard,
   DeepResearchTraceCard,
@@ -646,7 +657,14 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
 
             {session.loading && !session.loaded && <p role="status">Loading session…</p>}
             {!!session.before && <button type="button" className="chat-link" disabled={session.historyLoading} onClick={() => void earlier()}>{session.historyLoading ? 'Loading earlier messages…' : 'Load earlier messages'}</button>}
-            {session.messages.map((message, index) => {
+            <VirtualList
+              items={session.messages}
+              scrollContainerRef={scroll}
+              getKey={(message, index) => message.seq ?? `local-${index}`}
+              estimateSize={220}
+              overscan={8}
+              threshold={30}
+              renderItem={(message, index) => {
               const checkpointBranches = message.seq !== undefined ? (branchesBySeq.get(message.seq) ?? []) : [];
               const seqKey = String(message.seq ?? shortHash(message.content));
               const chainedAction = localChainedCards[seqKey] ?? message.toolChain;
@@ -729,7 +747,8 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
                       onChainTool={(tool, rawContent, promptText, targetSeq) => void handleChainTool(tool, rawContent, promptText, targetSeq)}
                     />
                   </article>;
-            })}
+              }}
+            />
 
             {session.pending && session.liveResearchSteps && session.liveResearchSteps.length > 0 && (
               <LiveResearchStepsCard steps={session.liveResearchSteps} />

@@ -1,8 +1,13 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import dynamic from 'next/dynamic';
+import { WorkspaceRouteSkeleton } from '../../_components/LowResourceController';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
-import SourcesPage from './SourcesPage';
+
+const SourcesPage = dynamic(() => import('./SourcesPage'), {
+  loading: () => <WorkspaceRouteSkeleton title="Loading Sources…" />,
+});
 import type { SourceAction, SourceStudy } from './source-data';
 
 export default function Page() {

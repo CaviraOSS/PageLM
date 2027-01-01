@@ -1,7 +1,12 @@
 'use client';
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import dynamic from 'next/dynamic';
+import { WorkspaceRouteSkeleton } from '../../_components/LowResourceController';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
-import SessionsPage from './SessionsPage';
+
+const SessionsPage = dynamic(() => import('./SessionsPage'), {
+  loading: () => <WorkspaceRouteSkeleton title="Loading Sessions…" />,
+});
 
 export default function Page() {
   const { chat, ready, navigate, layout, toast } = useWorkspace();

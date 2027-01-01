@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
 import SavedArtifactsPanel from '../../_components/SavedArtifactsPanel';
@@ -27,6 +28,474 @@ import {
   type NotebookRecord,
   type NotebookSourceRecord,
 } from '../../_components/workspace-api';
+
+type ConnectedLoopSourceRef = {
+  sourceId: string;
+  filename: string;
+  revision: number;
+  page: number | null;
+  excerpt: string;
+};
+
+type ConnectedLoopRecommendation = {
+  type:
+    | 'review-flashcards'
+    | 'practice-quiz'
+    | 'smartnotes'
+    | 'read-source'
+    | 'math-lab'
+    | 'code-lab'
+    | 'answer-evaluator';
+  title: string;
+  reason: string;
+  route: string;
+  estimatedMinutes: number;
+  concept: string | null;
+  leverageScore: number;
+  provenance: {
+    notebookId: string;
+    notebookTitle: string;
+    sourceIds: string[];
+    sources: ConnectedLoopSourceRef[];
+    evidence: string[];
+  };
+};
+
+type PlannerProposalTask = {
+  title: string;
+  concept: string | null;
+  reason: string;
+  estMins: number;
+  priority: number;
+  dueInDays: number;
+  sourceRefs: ConnectedLoopSourceRef[];
+};
+
+type PlannerProposalRecord = {
+  id: string;
+  notebookId: string;
+  notebookTitle: string;
+  status: 'pending' | 'accepted' | 'rejected' | 'superseded';
+  summary: string;
+  tasks: PlannerProposalTask[];
+  createdAt: number;
+  updatedAt: number;
+  acceptedTaskIds?: string[];
+};
+
+type ConnectedLoopRun = {
+  id: string;
+  notebookId: string;
+  notebookTitle: string;
+  notebookSubject: string;
+  createdAt: number;
+  recommendation: ConnectedLoopRecommendation;
+  alternates: ConnectedLoopRecommendation[];
+  plannerProposal: PlannerProposalRecord | null;
+  mastery: {
+    concept: string;
+    accuracy: number | null;
+    attempts: number;
+    status: 'weak' | 'learning' | 'mastered' | 'unassessed';
+    dueCards: number;
+    retention: number | null;
+  }[];
+  forgetting: {
+    dueCards: number;
+    atRiskCards: number;
+    averageRetention: number | null;
+    lowRetentionConcepts: string[];
+  };
+  warnings: string[];
+};
+
+function ConnectedLearningNextStepPanel({
+  notebookId,
+  ready,
+  isArchived,
+  onActivateNotebook,
+  onNavigate,
+  onToast,
+}: {
+  notebookId: string;
+  ready: boolean;
+  isArchived: boolean;
+  onActivateNotebook: () => void;
+  onNavigate: (destination: string, query?: URLSearchParams) => void;
+  onToast: (message: string) => void;
+}) {
+  const router = useRouter();
+  const [run, setRun] = useState<ConnectedLoopRun | null>(null);
+  const [proposal, setProposal] = useState<PlannerProposalRecord | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [proposalBusy, setProposalBusy] = useState<'accept' | 'reject' | null>(null);
+  const [showAlternates, setShowAlternates] = useState(false);
+  const [loopError, setLoopError] = useState('');
+
+  const runDiagnosis = useCallback(
+    async (silent = false) => {
+      if (!ready || !notebookId || isArchived) return;
+      if (!silent) setRefreshing(true);
+      setLoopError('');
+      try {
+        const res = await apiRequest<{ ok: true; run: ConnectedLoopRun }>(
+          '/api/v1/studios/connected-loop',
+          jsonInit({ action: 'run', notebookId }, 'POST'),
+        );
+        setRun(res.run);
+        setProposal(res.run.plannerProposal);
+        if (!silent) onToast('Updated Connected Learning recommendation.');
+      } catch (err) {
+        if (!silent) {
+          setLoopError(err instanceof Error ? err.message : 'Could not analyze learning loop.');
+        }
+      } finally {
+        setRefreshing(false);
+      }
+    },
+    [ready, notebookId, isArchived, onToast],
+  );
+
+  useEffect(() => {
+    if (!ready || !notebookId) return;
+    let cancelled = false;
+    setLoading(true);
+    setLoopError('');
+    void (async () => {
+      try {
+        const overview = await apiRequest<{
+          ok: true;
+          runs: ConnectedLoopRun[];
+          proposals: PlannerProposalRecord[];
+        }>('/api/v1/studios/connected-loop');
+        if (cancelled) return;
+        const latestRun = overview.runs.find(item => item.notebookId === notebookId) ?? null;
+        const latestProposal =
+          overview.proposals.find(item => item.notebookId === notebookId && item.status !== 'superseded') ??
+          latestRun?.plannerProposal ??
+          null;
+        if (latestRun) {
+          setRun(latestRun);
+          setProposal(latestProposal);
+        } else if (!isArchived) {
+          const created = await apiRequest<{ ok: true; run: ConnectedLoopRun }>(
+            '/api/v1/studios/connected-loop',
+            jsonInit({ action: 'run', notebookId }, 'POST'),
+          );
+          if (!cancelled) {
+            setRun(created.run);
+            setProposal(created.run.plannerProposal);
+          }
+        }
+      } catch {
+        // Non-blocking if notebook has not initialized loop state yet
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, notebookId, isArchived]);
+
+  const launchRoute = (rawRoute: string) => {
+    onActivateNotebook();
+    if (rawRoute.startsWith('/')) {
+      router.push(rawRoute, { scroll: false });
+      return;
+    }
+    onNavigate(rawRoute);
+  };
+
+  const handleAcceptProposal = async () => {
+    if (!proposal || proposal.status !== 'pending' || proposalBusy) return;
+    setProposalBusy('accept');
+    setLoopError('');
+    try {
+      const res = await apiRequest<{
+        ok: true;
+        proposal: PlannerProposalRecord;
+        createdTaskIds: string[];
+      }>(
+        '/api/v1/studios/connected-loop',
+        jsonInit({ action: 'accept-plan', proposalId: proposal.id }, 'POST'),
+      );
+      setProposal(res.proposal);
+      onToast(
+        'Added ' +
+          res.createdTaskIds.length +
+          ' revision task' +
+          (res.createdTaskIds.length === 1 ? '' : 's') +
+          ' to your Homework Planner.',
+      );
+    } catch (err) {
+      setLoopError(err instanceof Error ? err.message : 'Could not accept Planner proposal.');
+    } finally {
+      setProposalBusy(null);
+    }
+  };
+
+  const handleRejectProposal = async () => {
+    if (!proposal || proposal.status !== 'pending' || proposalBusy) return;
+    setProposalBusy('reject');
+    setLoopError('');
+    try {
+      const res = await apiRequest<{ ok: true; proposal: PlannerProposalRecord }>(
+        '/api/v1/studios/connected-loop',
+        jsonInit({ action: 'reject-plan', proposalId: proposal.id }, 'POST'),
+      );
+      setProposal(res.proposal);
+      onToast('Dismissed Planner revision proposal.');
+    } catch (err) {
+      setLoopError(err instanceof Error ? err.message : 'Could not dismiss Planner proposal.');
+    } finally {
+      setProposalBusy(null);
+    }
+  };
+
+  const mastery = run?.mastery ?? [];
+  const masteredCount = mastery.filter(m => m.status === 'mastered').length;
+  const learningCount = mastery.filter(m => m.status === 'learning').length;
+  const weakCount = mastery.filter(m => m.status === 'weak').length;
+  const focusConcepts = mastery
+    .filter(m => m.status === 'weak' || m.status === 'learning')
+    .slice(0, 5);
+
+  return (
+    <section
+      className="nb-connected-loop-card"
+      data-connected-loop-card=""
+      aria-label="Connected Learning Next Step"
+    >
+      <div className="nb-loop-header">
+        <div className="nb-loop-title-row">
+          <span className="nb-loop-icon" aria-hidden="true">
+            <Icon name="spark" size={16} />
+          </span>
+          <div>
+            <h3>Connected Learning Next Step</h3>
+            <p className="artifact-muted">
+              Concept mastery, FSRS retention &amp; highest-leverage activity grounded in this notebook.
+            </p>
+          </div>
+        </div>
+        <div className="nb-loop-header-actions">
+          <button
+            type="button"
+            className="sp-btn"
+            onClick={() => {
+              onActivateNotebook();
+              onNavigate(
+                'concept-atlas',
+                new URLSearchParams({ notebook: notebookId }),
+              );
+            }}
+          >
+            <Icon name="atlas" size={14} /> Concept Atlas
+          </button>
+          {!isArchived && (
+            <button
+              type="button"
+              className="sp-btn"
+              disabled={refreshing || loading}
+              onClick={() => void runDiagnosis(false)}
+            >
+              {refreshing ? 'Analyzing…' : run ? 'Refresh next step' : 'Analyze notebook'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {loopError && (
+        <p className="source-picker-error" role="alert">
+          {loopError}
+        </p>
+      )}
+
+      {loading && !run ? (
+        <p className="artifact-muted" role="status">
+          Synthesizing mastery and retention signals…
+        </p>
+      ) : run ? (
+        <div className="nb-loop-body">
+          <div className="nb-loop-metrics" role="group" aria-label="Concept mastery summary">
+            <div className="nb-loop-metric">
+              <span>Mastered</span>
+              <strong className="is-mastered">{masteredCount}</strong>
+            </div>
+            <div className="nb-loop-metric">
+              <span>In progress</span>
+              <strong className="is-learning">{learningCount}</strong>
+            </div>
+            <div className="nb-loop-metric">
+              <span>Needs focus</span>
+              <strong className={weakCount > 0 ? 'is-weak' : ''}>{weakCount}</strong>
+            </div>
+            <div className="nb-loop-metric">
+              <span>Due cards</span>
+              <strong>{run.forgetting.dueCards}</strong>
+            </div>
+            {run.forgetting.averageRetention !== null && (
+              <div className="nb-loop-metric">
+                <span>Retention</span>
+                <strong>{Math.round(run.forgetting.averageRetention * 100)}%</strong>
+              </div>
+            )}
+          </div>
+
+          {focusConcepts.length > 0 && (
+            <div className="nb-loop-concepts" aria-label="Priority concepts">
+              {focusConcepts.map(item => (
+                <span
+                  key={item.concept}
+                  className={'nb-loop-concept-pill status-' + item.status}
+                >
+                  {item.concept}
+                  {item.accuracy !== null ? ' · ' + Math.round(item.accuracy * 100) + '%' : ''}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {run.recommendation?.title && (
+            <div className="nb-loop-recommendation" data-loop-recommendation="">
+              <div className="nb-loop-rec-main">
+                <div className="nb-loop-rec-badges">
+                  <span className="nb-loop-badge">Recommended next</span>
+                  {run.recommendation.estimatedMinutes > 0 && (
+                    <span className="nb-loop-meta">
+                      ~{run.recommendation.estimatedMinutes} min
+                    </span>
+                  )}
+                  {run.recommendation.concept && (
+                    <span className="nb-loop-meta">
+                      Concept: {run.recommendation.concept}
+                    </span>
+                  )}
+                </div>
+                <strong>{run.recommendation.title}</strong>
+                <p>{run.recommendation.reason}</p>
+              </div>
+              <div className="nb-loop-rec-actions">
+                <button
+                  type="button"
+                  className="sp-btn sp-btn-primary"
+                  data-launch-next-activity=""
+                  onClick={() => launchRoute(run.recommendation.route)}
+                >
+                  Launch activity <Icon name="right" size={14} />
+                </button>
+                {run.alternates.length > 0 && (
+                  <button
+                    type="button"
+                    className="sp-btn"
+                    aria-expanded={showAlternates}
+                    onClick={() => setShowAlternates(v => !v)}
+                  >
+                    {showAlternates ? 'Hide alternates' : '+' + run.alternates.length + ' more'}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {showAlternates && run.alternates.length > 0 && (
+            <ul className="nb-loop-alternates">
+              {run.alternates.slice(0, 3).map((alt, idx) => (
+                <li key={alt.route + '-' + idx} className="nb-loop-alt-row">
+                  <div>
+                    <strong>{alt.title}</strong>
+                    <span className="artifact-muted">
+                      ~{alt.estimatedMinutes} min · {alt.reason}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="sp-btn"
+                    onClick={() => launchRoute(alt.route)}
+                  >
+                    Open
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {proposal && proposal.tasks.length > 0 && (
+            <div
+              className={'nb-loop-proposal status-' + proposal.status}
+              data-planner-proposal={proposal.status}
+            >
+              <div className="nb-loop-proposal-head">
+                <div>
+                  <strong>
+                    Planner Revision Proposal
+                    {proposal.status === 'accepted'
+                      ? ' · Added to Planner'
+                      : proposal.status === 'rejected'
+                        ? ' · Dismissed'
+                        : ' · Reviewable'}
+                  </strong>
+                  <p className="artifact-muted">{proposal.summary}</p>
+                </div>
+                {proposal.status === 'pending' && !isArchived ? (
+                  <div className="nb-loop-proposal-btns">
+                    <button
+                      type="button"
+                      className="sp-btn sp-btn-primary"
+                      data-accept-proposal=""
+                      disabled={proposalBusy !== null}
+                      onClick={() => void handleAcceptProposal()}
+                    >
+                      <Icon name="check" size={14} />{' '}
+                      {proposalBusy === 'accept' ? 'Adding…' : 'Accept into Planner'}
+                    </button>
+                    <button
+                      type="button"
+                      className="sp-btn"
+                      data-reject-proposal=""
+                      disabled={proposalBusy !== null}
+                      onClick={() => void handleRejectProposal()}
+                    >
+                      {proposalBusy === 'reject' ? 'Dismissing…' : 'Reject'}
+                    </button>
+                  </div>
+                ) : proposal.status === 'accepted' ? (
+                  <button
+                    type="button"
+                    className="sp-btn"
+                    onClick={() => onNavigate('planner')}
+                  >
+                    Open Planner <Icon name="right" size={13} />
+                  </button>
+                ) : null}
+              </div>
+
+              {proposal.status !== 'rejected' && (
+                <ul className="nb-loop-proposal-tasks">
+                  {proposal.tasks.map((task, idx) => (
+                    <li key={task.title + '-' + idx}>
+                      <strong>{task.title}</strong>
+                      <span>
+                        {task.estMins} min · due in {task.dueInDays} day
+                        {task.dueInDays === 1 ? '' : 's'} — {task.reason}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="artifact-muted">
+          Add sources or complete a practice activity, then click Analyze notebook to generate a Connected Learning recommendation.
+        </p>
+      )}
+    </section>
+  );
+}
 
 type TabKey = NotebookTab;
 const TABS: { id: TabKey; label: string }[] = [
@@ -438,6 +907,15 @@ export default function NotebookDetailPage({ notebookId }: { notebookId: string 
             )}
 
             {error && <p className="source-picker-error" role="alert">{error}</p>}
+
+            <ConnectedLearningNextStepPanel
+              notebookId={notebook.id}
+              ready={ready}
+              isArchived={isArchived}
+              onActivateNotebook={() => setActiveNotebookId(notebook.id)}
+              onNavigate={navigate}
+              onToast={toast}
+            />
 
             <div className="nb-tabs" role="tablist" aria-label="Notebook sections">
               {TABS.map((entry, idx) => (

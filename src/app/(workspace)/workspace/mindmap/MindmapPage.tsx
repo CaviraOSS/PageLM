@@ -4,8 +4,10 @@ import SourcePicker from '../../_components/SourcePicker';
 import { useSourceScope, type SourceScope } from '../../_components/useSourceScope';
 import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
+import dynamic from 'next/dynamic';
 import { EmptyState, LoadingState } from '../../_components/PracticeState';
-import MarkmapView from './MarkmapView';
+
+const MarkmapView = dynamic(() => import('./MarkmapView'), { ssr: false });
 
 export type Mindmap = {
   topic: string;

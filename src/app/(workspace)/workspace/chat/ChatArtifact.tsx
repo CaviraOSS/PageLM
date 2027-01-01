@@ -8,9 +8,26 @@ import { ApiClientError, apiRequest, jsonInit, type ArtifactDetailItem } from '.
 import { CHAT_DATA_LIMITS, chat_artifact_title } from '../../../../modules/workspace/chat-artifacts';
 import { parse_diagram_artifact, type DiagramArtifactData } from '../../../../modules/workspace/contracts';
 import { parse_widget_artifact, type WidgetArtifactData } from './p2-client-helpers';
+import dynamic from 'next/dynamic';
+import { WorkspaceRouteSkeleton } from '../../_components/LowResourceController';
 import { chatArtifactRef, type ChatArtifactReference, type ChatExtendedArtifactKind } from './chat-protocol';
-import { DiagramEditor, DiagramView } from './DiagramView';
-import { WidgetEditor, WidgetView } from './WidgetView';
+
+const DiagramView = dynamic(() => import('./DiagramView').then(mod => mod.DiagramView), {
+  ssr: false,
+  loading: () => <WorkspaceRouteSkeleton title="Loading interactive diagram…" />,
+});
+const DiagramEditor = dynamic(() => import('./DiagramView').then(mod => mod.DiagramEditor), {
+  ssr: false,
+  loading: () => <WorkspaceRouteSkeleton title="Loading diagram editor…" />,
+});
+const WidgetView = dynamic(() => import('./WidgetView').then(mod => mod.WidgetView), {
+  ssr: false,
+  loading: () => <WorkspaceRouteSkeleton title="Loading interactive widget…" />,
+});
+const WidgetEditor = dynamic(() => import('./WidgetView').then(mod => mod.WidgetEditor), {
+  ssr: false,
+  loading: () => <WorkspaceRouteSkeleton title="Loading widget editor…" />,
+});
 
 type Row = { key: number; cells: string[] };
 type Grid = { columns: string[]; rows: Row[] };

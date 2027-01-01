@@ -49,6 +49,7 @@ const fullLabels: Record<string, string> = {
   quiz: 'Practice quiz',
   notes: 'SmartNotes',
   practice: 'All study tools',
+  collab: 'Collaboration & Classrooms',
   history: 'History',
 };
 
@@ -186,7 +187,13 @@ function workspaceItems(model: NavigationModel): {
       route: 'practice',
       label: 'Studio',
       icon: 'studio',
-      selected: !['learn', 'history', 'notebooks', 'library'].includes(model.route),
+      selected: !['learn', 'history', 'notebooks', 'library', 'collab'].includes(model.route),
+    },
+    {
+      route: 'collab',
+      label: 'Collab',
+      icon: 'collab',
+      selected: model.route === 'collab',
     },
   ];
 }
@@ -273,6 +280,7 @@ export function Rail({ model }: ModelProps) {
                 ['quiz', 'Practice quiz', 'quiz'],
                 ['notes', 'SmartNotes', 'notes'],
                 ['practice', 'All study tools', 'practice'],
+                ['collab', 'Collaboration', 'collab'],
               ] as Destination[]
             ).map(item => (
               <LegacyRailItem key={item[0]} model={model} item={item} />

@@ -1,7 +1,12 @@
 'use client';
 
+import dynamic from 'next/dynamic';
+import { WorkspaceRouteSkeleton } from '../../_components/LowResourceController';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
-import ExamPage from './ExamPage';
+
+const ExamPage = dynamic(() => import('./ExamPage'), {
+  loading: () => <WorkspaceRouteSkeleton title="Loading ExamLab…" />,
+});
 
 export default function Page() {
   const { navigate } = useWorkspace();

@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { Icon } from './Icon';
 import { CitationList } from './CitationLink';
 import ChatDataView, { parseChatData } from './ChatDataView';
+import { registerTransientObjectUrl } from './LowResourceController';
+import VirtualList from './VirtualList';
 import { useWorkspace } from './WorkspaceProvider';
 import {
   ARTIFACT_KIND_LABELS,
@@ -34,7 +36,7 @@ const ALL_KINDS: ArtifactKind[] = [
 const EDITABLE_KINDS = new Set<ArtifactKind>(['mindmap', 'report', 'video']);
 
 function downloadBlob(filename: string, text: string, mime = 'text/plain;charset=utf-8') {
-  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  const url = registerTransientObjectUrl(URL.createObjectURL(new Blob([text], { type: mime })));
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
@@ -443,31 +445,36 @@ export default function SavedArtifactsPanel({
               <p>No saved artifacts yet{kind ? " for " + ARTIFACT_KIND_LABELS[kind] : ""}.</p>
             </div>
           ) : (
-            <ul className="artifacts-list">
-              {items.map(item => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className={"artifact-row" + (selectedId === item.id ? " active" : "")}
-                    aria-pressed={selectedId === item.id}
-                    data-artifact-id={item.id}
-                    onClick={() => void openDetail(item.id)}
-                  >
-                    <div className="artifact-row-top">
-                      <span className="sp-tag">{ARTIFACT_KIND_LABELS[item.kind]}</span>
-                      <span className="artifact-row-date">{formatShortDate(item.updatedAt)}</span>
-                    </div>
-                    <strong className="artifact-row-title">{item.title}</strong>
-                    <span className="artifact-row-meta">
-                      {!notebookId && <>{notebookName(item.notebookId)} · </>}
-                      {item.provenance === 'recorded' ? 'Recorded' : 'Legacy'}
-                      {item.sources.length > 0 && <> · {item.sources.length} source{item.sources.length === 1 ? '' : 's'}</>}
-                      {item.citationCount > 0 && <> · {item.citationCount} citation{item.citationCount === 1 ? '' : 's'}</>}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <VirtualList
+              as="ul"
+              className="artifacts-list"
+              items={items}
+              getKey={item => item.id}
+              estimateSize={72}
+              threshold={20}
+              maxHeight={460}
+              renderItem={item => (
+                <button
+                  type="button"
+                  className={"artifact-row" + (selectedId === item.id ? " active" : "")}
+                  aria-pressed={selectedId === item.id}
+                  data-artifact-id={item.id}
+                  onClick={() => void openDetail(item.id)}
+                >
+                  <div className="artifact-row-top">
+                    <span className="sp-tag">{ARTIFACT_KIND_LABELS[item.kind]}</span>
+                    <span className="artifact-row-date">{formatShortDate(item.updatedAt)}</span>
+                  </div>
+                  <strong className="artifact-row-title">{item.title}</strong>
+                  <span className="artifact-row-meta">
+                    {!notebookId && <>{notebookName(item.notebookId)} · </>}
+                    {item.provenance === 'recorded' ? 'Recorded' : 'Legacy'}
+                    {item.sources.length > 0 && <> · {item.sources.length} source{item.sources.length === 1 ? '' : 's'}</>}
+                    {item.citationCount > 0 && <> · {item.citationCount} citation{item.citationCount === 1 ? '' : 's'}</>}
+                  </span>
+                </button>
+              )}
+            />
           )}
           {nextCursor && (
             <button

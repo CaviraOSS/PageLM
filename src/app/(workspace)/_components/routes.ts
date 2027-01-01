@@ -24,6 +24,17 @@ const coreWorkspaceRoutes = {
 
 export const studioLabRoutes = {
   simulations: 'simulations',
+  slides: 'slides',
+  infographics: 'infographics',
+  whiteboard: 'whiteboard',
+  'concept-atlas': 'concept-atlas',
+  assignments: 'assignments',
+  courses: 'courses',
+  viva: 'viva',
+  'math-lab': 'math-lab',
+  'answer-evaluator': 'answer-evaluator',
+  'code-lab': 'code-lab',
+  collab: 'collab',
 } as const;
 
 export const workspaceRoutes: typeof coreWorkspaceRoutes = {
@@ -35,6 +46,9 @@ export type WorkspaceRoute = keyof typeof workspaceRoutes;
 export type ExtendedWorkspaceRoute = WorkspaceRoute | keyof typeof studioLabRoutes;
 
 export function workspacePath(destination: string): string {
+  if (destination === '/' || destination.startsWith('/workspace/')) {
+    return destination;
+  }
   const [route, rest] = destination.split('/');
 
   // Chat lives at the root because of course it does. Blame history, not me.
