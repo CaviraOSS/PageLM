@@ -33,7 +33,7 @@ test('first-party workspace and embedded styles are built by Tailwind without Pr
     const source = read(`styles/workspace/${path}`);
     if (path === 'theme.css') assert.match(source, /@theme/);
     else if (path === 'fonts.css') assert.match(source, /@font-face/);
-    else if (['motion/react.css', 'motion/notes-react.css', 'motion/study-tools.css', 'motion/task-sources.css'].includes(path)) {
+    else if (['motion/react.css', 'motion/notes-react.css', 'motion/study-tools.css', 'motion/task-sources.css', 'motion/ui-kit.css'].includes(path)) {
       assert.match(source, /@layer components/);
       assert.doesNotMatch(source, /@apply\s|tailwindcss\/preflight/);
     } else if (path.startsWith('motion/')) assert.doesNotMatch(source, /(^|\n)\s*[.#[]/);

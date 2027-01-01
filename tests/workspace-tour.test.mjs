@@ -15,8 +15,8 @@ test('the React tour shares the persistent seen state and has keyboard dismissal
   assert.match(overlays, /pagelm\.workspace-tour\.v1/);
   assert.match(overlays, /localStorage\.getItem\(tourKey\) === 'done'/);
   assert.match(overlays, /shouldStartTour\(\{ ready, setupOpen: setupRequired, seen \}\)/);
-  assert.match(overlays, /dialog\.showModal\(\)/);
-  assert.match(overlays, /onCancel=.*close\(\)/);
+  assert.match(overlays, /<MorphingModal/);
+  assert.match(overlays, /viewId=\{dialog === 'search' \? null : dialog\}/);
+  assert.match(overlays, /onClose=\{closeDialog\}/);
   assert.match(overlays, /onClick=\{closeDialog\}>Skip tour/);
-  assert.match(overlays, /trigger\.focus/);
 });

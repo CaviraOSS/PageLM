@@ -1,15 +1,20 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { MotionConfig } from 'motion/react';
 import { Icon } from './Icon';
 import BackgroundSettings from './BackgroundSettings';
 import { studioLabRoutes, workspaceRoutes } from './routes';
 import { chatLoaders, layouts, useWorkspace, workspaceColors, type DialogName, type Preferences } from './WorkspaceProvider';
 import type { useWorkspaceFont } from './useWorkspaceFont';
-import { fuzzySearchAsync, fuzzySearchSync } from './client-compute';
 import { PerformanceTelemetrySection } from './LowResourceController';
 import PwaInstallBanner from './PwaInstallBanner';
 import { shouldStartTour } from '../../../../scripts/studio-ui/tour-policy.mjs';
+import { CommandPalette, type CommandItem } from './ui-kit/components/motion/command-palette';
+import { MorphingModal } from './ui-kit/components/motion/morphing-modal';
+import { Tabs, TabsList, TabsTrigger } from './ui-kit/components/motion/tabs';
+import { AnimatedToastStack } from './ui-kit/components/motion/animated-toast-stack';
+import { useAnimatedToastStack } from './ui-kit/components/motion/animated-toast-stack/use-animated-toast-stack';
 
 export const studioLabRouteLabels: Record<keyof typeof studioLabRoutes, string> = {
   simulations: 'Simulations Lab',
@@ -48,55 +53,19 @@ export const routeLabels: Record<keyof typeof workspaceRoutes, string> = {
   mindmap: 'Mind map', debate: 'Debate', companion: 'Study companion', transcript: 'Voice transcribe', models: 'AI models',
   ...studioLabRouteLabels,
 } as Record<keyof typeof workspaceRoutes, string>;
+
 const titles: Record<DialogName, string> = {
   appearance: 'Settings', layout: 'Navigation layout', search: 'Search workspace', models: 'AI models',
   model: 'Switch model', instructions: 'Instructions', usage: 'Usage', cost: 'Cost', tour: 'Welcome to PageLM',
   'chat-studio': 'Studio shortcuts',
   memory: 'LongMemory',
 };
+
 const settingsTabs = [
   ['appearance', 'Appearance'], ['models', 'AI models'], ['instructions', 'Instructions'], ['usage', 'Usage'], ['cost', 'Cost'],
 ] as const;
-const tourKey = 'pagelm.workspace-tour.v1';
 
-function WorkspaceDialog({ name, children, close }: { name: DialogName; children: ReactNode; close: () => void }) {
-  const target = useRef<HTMLDialogElement>(null);
-  const title = useId();
-  useEffect(() => {
-    const dialog = target.current;
-    if (!dialog) return;
-    const trigger = document.activeElement;
-    dialog.showModal();
-    const initial = dialog.querySelector<HTMLElement>('[data-initial-focus]');
-    initial?.focus();
-    return () => {
-      dialog.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
-    };
-  }, []);
-  return <dialog className={`react-workspace-dialog workspace-dialog-${name}`} ref={target} aria-labelledby={title}
-    onCancel={event => { event.preventDefault(); close(); }}
-    onClick={event => {
-      if (event.currentTarget !== event.target) return;
-      const rect = event.currentTarget.getBoundingClientRect();
-      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close();
-    }}
-    onKeyDown={event => {
-      if (event.key !== 'Tab') return;
-      const nodes = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
-        'a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]',
-      )).filter(node => node.tabIndex >= 0 && node.getClientRects().length > 0);
-      const first = nodes[0], last = nodes.at(-1);
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-    }}>
-    <header className="react-dialog-head">
-      <h2 id={title}>{titles[name]}</h2>
-      <button type="button" className="chat-square" aria-label="Close dialog" onClick={close}><Icon name="close" size={19} /></button>
-    </header>
-    {children}
-  </dialog>;
-}
+const tourKey = 'pagelm.workspace-tour.v1';
 
 function LayoutSettings() {
   const { layout, setPreferences, closeDialog, dialog } = useWorkspace();
@@ -142,15 +111,12 @@ function Appearance({ font }: { font: ReturnType<typeof useWorkspaceFont> }) {
   </div>;
 }
 
-type SearchResult = { key: string; label: string; detail: string; keywords?: string; destination: string; query?: URLSearchParams };
-function Search() {
+type SourceEntry = { key: string; label: string; detail: string; destination: string; query?: URLSearchParams };
+
+function useSearchItems() {
   const { chat, navigate, notebooks } = useWorkspace();
   const summaries = useSyncExternalStore(chat.subscribe, chat.getSummaries, chat.getServerSummaries);
-  const [value, setValue] = useState('');
-  const [active, setActive] = useState(0);
-  const [sources, setSources] = useState<SearchResult[]>([]);
-  const [workerIndices, setWorkerIndices] = useState<number[] | null>(null);
-  const field = useId();
+  const [sources, setSources] = useState<SourceEntry[]>([]);
   useEffect(() => {
     const controller = new AbortController();
     void fetch('/tasks', { cache: 'no-store', signal: controller.signal }).then(async response => {
@@ -163,77 +129,42 @@ function Search() {
     }).catch(() => {});
     return () => controller.abort();
   }, []);
-  const entries: SearchResult[] = [
-    { key: 'home', label: 'Home', detail: 'Workspace', destination: 'learn' },
-    ...Object.entries(routeLabels).filter(([key]) => key !== 'learn').map(([destination, label]) => ({
-      key: destination,
-      destination,
-      label,
-      detail: destination === 'collab' ? 'Collaboration' : Object.hasOwn(studioLabRoutes, destination) ? 'Studio Lab' : 'Workspace',
-      keywords: routeSearchKeywords[destination],
-    })),
-    ...notebooks.map(item => ({ key: 'nb-' + item.id, label: item.title, detail: item.subject ? 'Notebook · ' + item.subject : 'Notebook', destination: 'notebooks/' + encodeURIComponent(item.id) })),
-    ...summaries.map(item => ({ key: item.id, label: item.title, detail: 'Session', destination: 'learn/' + encodeURIComponent(item.id) })),
-    ...sources,
-  ];
-  useEffect(() => {
-    const trimmed = value.trim();
-    if (!trimmed || entries.length < 48) {
-      setWorkerIndices(null);
-      return;
-    }
-    let cancelled = false;
-    const candidates = entries.map(entry => ({
-      id: entry.key,
-      text: entry.label,
-      secondary: entry.keywords ? `${entry.detail} ${entry.keywords}` : entry.detail,
-    }));
-    void fuzzySearchAsync(candidates, trimmed, 40).then(matches => {
-      if (!cancelled) setWorkerIndices(matches.map(match => match.index));
-    });
-    return () => { cancelled = true; };
-  }, [value, notebooks.length, summaries.length, sources.length]);
 
-  const shown = (() => {
-    const trimmed = value.trim();
-    if (!trimmed) return entries.slice(0, 40);
-    if (workerIndices && entries.length >= 48) {
-      return workerIndices.map(idx => entries[idx]).filter((item): item is SearchResult => Boolean(item));
-    }
-    const syncMatches = fuzzySearchSync(
-      entries.map(entry => ({
-        id: entry.key,
-        text: entry.label,
-        secondary: entry.keywords ? `${entry.detail} ${entry.keywords}` : entry.detail,
-      })),
-      trimmed,
-      40,
-    );
-    return syncMatches.map(match => entries[match.index]).filter((item): item is SearchResult => Boolean(item));
-  })();
-  const selected = shown[Math.min(active, Math.max(0, shown.length - 1))];
-  return <div className="react-workspace-search">
-    <label className="chat-sr" htmlFor={field}>Search sessions, sources and tools</label>
-    <input id={field} type="search" role="combobox" aria-expanded="true" aria-controls={`${field}-results`}
-      aria-activedescendant={selected ? `${field}-${selected.key}` : undefined} data-initial-focus
-      placeholder="Search sessions, sources and tools" value={value} onChange={event => { setValue(event.target.value); setActive(0); }}
-      onKeyDown={event => {
-        if (event.key === 'Enter' && selected) { event.preventDefault(); navigate(selected.destination, selected.query); }
-        else if (shown.length && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-          event.preventDefault();
-          const index = event.key === 'Home' ? 0 : event.key === 'End' ? shown.length - 1
-            : (active + (event.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length;
-          setActive(index);
-          document.getElementById(`${field}-${shown[index].key}`)?.scrollIntoView({ block: 'nearest' });
-        }
-      }} />
-    <ul id={`${field}-results`} role="listbox" aria-label="Search results">
-      {shown.map(item => <li id={`${field}-${item.key}`} key={item.key} role="option" aria-selected={selected === item}>
-        <button type="button" tabIndex={-1} onClick={() => navigate(item.destination, item.query)}><span>{item.label}</span><small>{item.detail}</small></button>
-      </li>)}
-    </ul>
-    {!shown.length && <p role="status">No matching sessions, sources or tools.</p>}
-  </div>;
+  const pages: SourceEntry[] = Object.entries(routeLabels).map(([destination, label]) => ({
+    key: destination, destination, label,
+    detail: destination === 'collab' ? 'Collaboration' : Object.hasOwn(studioLabRoutes, destination) ? 'Studio Lab' : 'Workspace',
+  }));
+
+  return [
+    ...pages.map(entry => ({
+      id: entry.key,
+      label: entry.label,
+      group: 'Pages',
+      hint: entry.detail,
+      keywords: routeSearchKeywords[entry.key]?.split(/[·\s]+/).filter(Boolean),
+      onSelect: () => navigate(entry.destination),
+    })),
+    ...notebooks.map(item => ({
+      id: 'nb-' + item.id,
+      label: item.title,
+      group: 'Notebooks',
+      hint: item.subject ?? undefined,
+      onSelect: () => navigate('notebooks/' + encodeURIComponent(item.id)),
+    })),
+    ...summaries.map(item => ({
+      id: item.id,
+      label: item.title,
+      group: 'Sessions',
+      onSelect: () => navigate('learn/' + encodeURIComponent(item.id)),
+    })),
+    ...sources.map(entry => ({
+      id: entry.key,
+      label: entry.label,
+      group: 'Sources',
+      hint: entry.detail,
+      onSelect: () => navigate(entry.destination, entry.query),
+    })),
+  ] satisfies CommandItem[];
 }
 
 const steps = [
@@ -242,6 +173,7 @@ const steps = [
   ['Explore Studio', 'Turn a topic into a practice quiz, flashcards, Mind map, SmartNotes or podcast.'],
   ['Make it yours', 'Use Search to find a page from anywhere. In Settings, connect models and choose the layout or appearance.'],
 ] as const;
+
 function Tour() {
   const { closeDialog } = useWorkspace();
   const [page, setPage] = useState(0);
@@ -311,12 +243,35 @@ function MemorySettings() {
   </div>;
 }
 
+function SettingsTabs({ name }: { name: DialogName }) {
+  const { openDialog } = useWorkspace();
+  return <Tabs value={name} variant="segment" onValueChange={value => openDialog(value as DialogName)} className="pui-settings-tabs">
+    <TabsList>
+      {settingsTabs.map(([key, label]) => <TabsTrigger key={key} value={key}>{label}</TabsTrigger>)}
+    </TabsList>
+  </Tabs>;
+}
+
+function Toasts() {
+  const { notification } = useWorkspace();
+  const { toasts, showToast, dismissToast } = useAnimatedToastStack();
+  const previous = useRef('');
+  useEffect(() => {
+    if (notification && notification !== previous.current) {
+      showToast({ title: notification, status: 'neutral', duration: 3200 });
+    }
+    previous.current = notification;
+  }, [notification, showToast]);
+  return <AnimatedToastStack toasts={toasts} onDismiss={dismissToast} position="bottom-right" />;
+}
+
 export default function WorkspaceOverlays({ font, renderSettings }: {
   font: ReturnType<typeof useWorkspaceFont>;
   renderSettings: (name: DialogName) => ReactNode;
 }) {
-  const { dialog, notification, openDialog, closeDialog, ready, setupRequired } = useWorkspace();
+  const { dialog, openDialog, closeDialog, ready, setupRequired, prefs, lite } = useWorkspace();
   const started = useRef(false);
+  const searchItems = useSearchItems();
   useEffect(() => {
     let seen = false;
     try { seen = localStorage.getItem(tourKey) === 'done'; } catch {}
@@ -327,13 +282,46 @@ export default function WorkspaceOverlays({ font, renderSettings }: {
   useEffect(() => {
     if (dialog === 'tour') try { localStorage.setItem(tourKey, 'done'); } catch {}
   }, [dialog]);
-  return <>
-    {dialog && <WorkspaceDialog name={dialog} close={closeDialog}>
-      {settingsTabs.some(([key]) => key === dialog) && <nav className="react-settings-tabs" aria-label="Settings sections">{settingsTabs.map(([key, label]) =>
-        <button key={key} type="button" aria-current={dialog === key ? 'page' : undefined} onClick={() => openDialog(key)}>{label}</button>)}</nav>}
-      {dialog === 'appearance' ? <Appearance font={font} /> : dialog === 'layout' ? <LayoutSettings /> : dialog === 'search' ? <Search />
-        : dialog === 'tour' ? <Tour /> : dialog === 'chat-studio' ? <StudioShortcuts /> : dialog === 'memory' ? <MemorySettings /> : renderSettings(dialog)}
-    </WorkspaceDialog>}
-    <div id="toast" className="react-workspace-toast" role="status" aria-live="polite" hidden={!notification}>{notification}</div>
-  </>;
+
+  const settingsActive = dialog !== null && settingsTabs.some(([key]) => key === dialog);
+  const body = dialog === null || dialog === 'search' ? null
+    : dialog === 'appearance' ? <Appearance font={font} />
+    : dialog === 'layout' ? <LayoutSettings />
+    : dialog === 'tour' ? <Tour />
+    : dialog === 'chat-studio' ? <StudioShortcuts />
+    : dialog === 'memory' ? <MemorySettings />
+    : renderSettings(dialog);
+
+  return <MotionConfig reducedMotion={lite || !prefs.motion ? 'always' : 'user'}>
+    <div className="pagelm-ui" data-workspace-overlays="">
+      <CommandPalette
+        items={searchItems}
+        shortcut="k"
+        placeholder="Search sessions, sources and tools"
+        emptyMessage="No matching sessions, sources or tools."
+        recent="pagelm-command-recent"
+        open={dialog === 'search'}
+        onOpenChange={open => open ? openDialog('search') : closeDialog()}
+      />
+      <MorphingModal
+        viewId={dialog === 'search' ? null : dialog}
+        onClose={closeDialog}
+        placement="center"
+        ariaLabel={dialog && dialog !== 'search' ? titles[dialog] : undefined}
+        className="pui-dialog flex max-h-[min(88dvh,860px)] max-w-[min(760px,calc(100vw-24px))] flex-col rounded-[22px] border-white/10 bg-[#050507]"
+      >
+        <div className="pui-dialog-body">
+          <header className="pui-dialog-head">
+            <h2>{dialog && dialog !== 'search' ? titles[dialog] : ''}</h2>
+            <button type="button" className="pui-icon-btn" aria-label="Close dialog" onClick={closeDialog}>
+              <Icon name="close" size={18} />
+            </button>
+          </header>
+          {settingsActive && dialog && <SettingsTabs name={dialog} />}
+          <div className="pui-dialog-scroll">{body}</div>
+        </div>
+      </MorphingModal>
+      <Toasts />
+    </div>
+  </MotionConfig>;
 }

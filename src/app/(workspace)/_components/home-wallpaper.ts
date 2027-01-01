@@ -1,4 +1,5 @@
 import { useSyncExternalStore, type CSSProperties } from 'react';
+import { bayerThreshold, clamp01 } from './dither';
 
 const key = 'pagelm-home-wallpaper.v1';
 const maxStoredLength = 1_500_000;
@@ -6,7 +7,6 @@ const maxFileSize = 12 * 1024 * 1024;
 const maxImageEdge = 8192;
 const maxImagePixels = 24_000_000;
 const maxOutputEdge = 960;
-const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const listeners = new Set<() => void>();
 let snapshot: string | null | undefined;
 
@@ -117,28 +117,51 @@ export async function createHomeWallpaper(file: File, signal: AbortSignal) {
   try {
     signal.throwIfAborted();
     checkSize(image.width, image.height);
-    const scale = Math.min(1, maxOutputEdge / Math.max(image.width, image.height));
-    const width = canvas.width = Math.max(1, Math.round(image.width * scale));
-    const height = canvas.height = Math.max(1, Math.round(image.height * scale));
-    const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
-    if (!ctx) throw new Error('This browser couldn’t prepare the wallpaper.');
-    ctx.drawImage(image, 0, 0, width, height);
+    const render = (edge: number) => {
+      const scale = Math.min(1, edge / Math.max(image.width, image.height));
+      const width = canvas.width = Math.max(1, Math.round(image.width * scale));
+      const height = canvas.height = Math.max(1, Math.round(image.height * scale));
+      const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+      if (!ctx) throw new Error('This browser couldn’t prepare the wallpaper.');
+      ctx.drawImage(image, 0, 0, width, height);
 
-    const pixels = ctx.getImageData(0, 0, width, height);
-    for (let y = 0, index = 0; y < height; y++) {
-      for (let x = 0; x < width; x++, index += 4) {
-        const threshold = (bayer[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
-        for (let channel = 0; channel < 3; channel++) {
-          pixels.data[index + channel] = Math.floor(pixels.data[index + channel] / 51 + threshold) * 51;
+      const pixels = ctx.getImageData(0, 0, width, height);
+      const data = pixels.data;
+      // Ordered 8×8 Bayer over an AMOLED palette: deep shadows collapse to pure
+      // black, highlights keep a warm screen, and a soft vignette keeps the
+      // Home text column readable. Levels are powers of the same step so the
+      // dots read as one tonal screen instead of per-channel noise.
+      const levels = 7;
+      const step = 255 / levels;
+      for (let y = 0, index = 0; y < height; y++) {
+        const ny = y / height;
+        for (let x = 0; x < width; x++, index += 4) {
+          const nx = x / width;
+          const vignette = 0.62 + 0.38 * clamp01(Math.abs(nx - 0.5) * 1.6 + Math.abs(ny - 0.5) * 1.1);
+          const threshold = bayerThreshold(x, y);
+          for (let channel = 0; channel < 3; channel++) {
+            const value = (data[index + channel] * vignette) / step;
+            data[index + channel] = Math.max(0, Math.min(255, Math.round((Math.floor(value) + (value % 1 > threshold ? 1 : 0)) * step)));
+          }
+          // Push the darkest tones to true black so AMOLED panels stay black.
+          const luminance = (data[index] + data[index + 1] + data[index + 2]) / 3;
+          if (luminance < step * 0.75) {
+            data[index] = 0;
+            data[index + 1] = 0;
+            data[index + 2] = 0;
+          }
         }
       }
-    }
-    ctx.putImageData(pixels, 0, 0);
-
-    const wallpaper = canvas.toDataURL('image/png');
-    if (!wallpaper.startsWith('data:image/png;base64,')) throw new Error('This browser couldn’t prepare the wallpaper.');
-    if (wallpaper.length > maxStoredLength) throw new Error('This image is too detailed to save. Try a smaller image.');
-    return wallpaper;
+      ctx.putImageData(pixels, 0, 0);
+      const wallpaper = canvas.toDataURL('image/png');
+      if (!wallpaper.startsWith('data:image/png;base64,')) throw new Error('This browser couldn’t prepare the wallpaper.');
+      return wallpaper;
+    };
+    const full = render(maxOutputEdge);
+    if (full.length <= maxStoredLength) return full;
+    const reduced = render(Math.round(maxOutputEdge * 0.68));
+    if (reduced.length > maxStoredLength) throw new Error('This image is too detailed to save. Try a smaller image.');
+    return reduced;
   } finally {
     image.close();
     canvas.width = canvas.height = 0;

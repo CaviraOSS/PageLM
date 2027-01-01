@@ -131,7 +131,38 @@ const compile_composer = async () => {
   return sheet.toString();
 };
 
+const compile_ui_kit = async () => {
+  const kit_dir = resolve('src/app/(workspace)/_components');
+  const shell_files = ['Navigation.tsx', 'WorkspaceOverlays.tsx', 'SetupPage.tsx', 'BackgroundSettings.tsx'].map(name => join(kit_dir, name));
+  const paths = source_files.filter(path => path.startsWith(join(kit_dir, 'ui-kit') + sep) || shell_files.includes(path));
+  const scanner = new Scanner({ sources: [] });
+  const candidates = scanner.scanFiles(await Promise.all(paths.map(async path => ({
+    content: await readFile(path, 'utf8'),
+    extension: path.split('.').at(-1)
+  }))));
+  const kit = await readFile(join(source, 'motion', 'ui-kit.css'), 'utf8');
+  const compiler = await compile([
+    '@import "tailwindcss/theme.css" layer(theme);',
+    '@import "tailwindcss/utilities.css";',
+    kit
+  ].join('\n'), { loadStylesheet });
+  const sheet = postcss.parse(compiler.build(candidates));
+  sheet.walkRules(rule => {
+    for (let parent = rule.parent; parent && parent.type !== 'root'; parent = parent.parent) {
+      if (parent.type === 'rule' || /keyframes$/.test(parent.name ?? '')) return;
+    }
+    if (rule.selector.includes('.pagelm-ui')) return;
+    const shell = /\.(app|main-shell|workspace-bar|library-rail|island-|study-dock|mobile-nav|sidebar-scrim|setup-(page|header|layout|aside|kicker|lede|section|panel))/.test(rule.selector);
+    if (shell && !rule.selector.includes('.pagelm-ui')) return;
+    rule.selectors = rule.selectors.map(selector =>
+      selector === ':root' || selector === ':host' ? '.pagelm-ui' : `:where(.pagelm-ui) ${selector}`
+    );
+  });
+  return sheet.toString();
+};
+
 const widget_css = await compile_sheet('widget');
+const ui_kit_css = await compile_ui_kit();
 
 await mkdir(output, { recursive: true });
 await mkdir(lesson_output, { recursive: true });
@@ -148,7 +179,7 @@ await Promise.all([
     const css = sheet.bundle_only ? widget_css : await compile_sheet(sheet.id, sheet.source);
     if (!sheet.bundle_only) {
       await mkdir(dirname(sheet.output), { recursive: true });
-      await writeFile(sheet.output, sheet.id === 'react' ? `${css}\n${await compile_composer()}` : css);
+      await writeFile(sheet.output, sheet.id === 'react' ? `${css}\n${await compile_composer()}` : sheet.id === 'amoled' ? `${css}\n${ui_kit_css}` : css);
     }
   }),
   build({
