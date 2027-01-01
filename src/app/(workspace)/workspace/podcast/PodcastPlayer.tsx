@@ -16,7 +16,7 @@ import {
   type PodcastBookmark,
   type PodcastKeypoint,
 } from '../../../../modules/audio/podcast-study.ts';
-import type { PodcastModel } from './PodcastPage';
+import type { PodcastModel } from './podcast-types';
 
 const artworkBars = [20, 34, 50, 72, 92, 76, 54, 38, 62, 86, 100, 78, 52, 34, 22];
 const stageEqCount = 24;
@@ -30,12 +30,16 @@ export type PlaybackSnapshot = {
 export type PlaybackHandle = {
   seek: (seconds: number, autoPlay?: boolean) => void;
   toggle: () => void;
+  play: () => void;
+  pause: () => void;
 };
 
 type AudioGraph = {
   ctx: AudioContext;
   analyser: AnalyserNode;
   bins: Uint8Array<ArrayBuffer>;
+  wave: AnalyserNode;
+  waveBins: Uint8Array<ArrayBuffer>;
 };
 
 const audioGraphs = new WeakMap<HTMLAudioElement, AudioGraph>();
@@ -63,10 +67,15 @@ function attachAnalyser(audio: HTMLAudioElement): AudioGraph | null {
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 64;
     analyser.smoothingTimeConstant = 0.78;
+    const wave = ctx.createAnalyser();
+    wave.fftSize = 1024;
+    wave.smoothingTimeConstant = 0;
     source.connect(analyser);
+    source.connect(wave);
     analyser.connect(ctx.destination);
     const bins = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
-    const graph: AudioGraph = { ctx, analyser, bins };
+    const waveBins = new Uint8Array(new ArrayBuffer(wave.fftSize));
+    const graph: AudioGraph = { ctx, analyser, bins, wave, waveBins };
     audioGraphs.set(audio, graph);
     if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
     return graph;
@@ -112,6 +121,9 @@ export function PodcastCover({
 
 type AudioControlsProps = {
   file: string;
+  src: string;
+  title: string;
+  artist: string;
   rate: number;
   setRate: (rate: number) => void;
   starts: number[];
@@ -127,10 +139,25 @@ type AudioControlsProps = {
   coverBarsRef: RefObject<HTMLDivElement | null>;
   libraryOpen: boolean;
   onToggleLibrary: () => void;
+  silenceSkip: boolean;
+  onToggleSilenceSkip: () => void;
+  quizEnabled: boolean;
+  onToggleQuiz: () => void;
+  onRaiseHand: () => void;
+  canRaiseHand: boolean;
+  onEpisodeEnded: () => void;
+  hasQueue: boolean;
+  hasPrevTrack: boolean;
+  hasNextTrack: boolean;
+  onPrevTrack: () => void;
+  onNextTrack: () => void;
 };
 
 function AudioControls({
   file,
+  src,
+  title,
+  artist,
   rate,
   setRate,
   starts,
@@ -146,6 +173,18 @@ function AudioControls({
   coverBarsRef,
   libraryOpen,
   onToggleLibrary,
+  silenceSkip,
+  onToggleSilenceSkip,
+  quizEnabled,
+  onToggleQuiz,
+  onRaiseHand,
+  canRaiseHand,
+  onEpisodeEnded,
+  hasQueue,
+  hasPrevTrack,
+  hasNextTrack,
+  onPrevTrack,
+  onNextTrack,
 }: AudioControlsProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const waveRef = useRef<HTMLDivElement>(null);
@@ -159,6 +198,9 @@ function AudioControls({
     'loading' | 'ready' | 'unavailable'
   >('loading');
   const [error, setError] = useState('');
+  const [silenceStatus, setSilenceStatus] = useState('');
+  const silenceIntervals = useRef<{ start: number; end: number }[]>([]);
+  const posStamp = useRef(0);
 
   useEffect(() => {
     onPlayback({ current, duration, playing });
@@ -183,7 +225,7 @@ function AudioControls({
           const wave = WaveSurfer.create({
             container,
             media: audio,
-            url: file,
+            url: src,
             height: 45,
             waveColor: '#2a2a2a',
             progressColor: accent,
@@ -216,12 +258,85 @@ function AudioControls({
       audio.pause();
       destroy?.();
     };
-  }, [file]);
+  }, [file, src]);
 
   // Keep this exact assignment unspaced — a test greps for it.
   useEffect(() => {
     if(audioRef.current)audioRef.current.playbackRate=rate;
   }, [file, rate]);
+
+  // Decode the episode into PCM once when silence skipping is enabled, find
+  // pauses with RMS below -42 dB lasting at least 350 ms, and fast-forward them.
+  useEffect(() => {
+    silenceIntervals.current = [];
+    setSilenceStatus('');
+    if (!silenceSkip) return;
+    const Ctor =
+      window.AudioContext ||
+      (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch(src, { signal: controller.signal, cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        const buffer = await response.arrayBuffer();
+        const ctx = new Ctor();
+        try {
+          const decoded = await ctx.decodeAudioData(buffer.slice(0));
+          if (cancelled) return;
+          const sampleRate = decoded.sampleRate;
+          const frame = Math.max(1, Math.floor(sampleRate * 0.05));
+          const channels = Math.min(2, decoded.numberOfChannels);
+          const data = Array.from({ length: channels }, (_, channel) => decoded.getChannelData(channel));
+          const raw: { start: number; end: number }[] = [];
+          let openStart = -1;
+          for (let offset = 0; offset < decoded.length; offset += frame) {
+            const end = Math.min(decoded.length, offset + frame);
+            let sum = 0;
+            let count = 0;
+            for (let i = offset; i < end; i += 2) {
+              for (const channel of data) {
+                const value = channel[i] || 0;
+                sum += value * value;
+                count++;
+              }
+            }
+            const rms = count ? Math.sqrt(sum / count) : 0;
+            const time = offset / sampleRate;
+            if (rms < 0.008 && openStart < 0) openStart = time;
+            if (rms >= 0.008 && openStart >= 0) {
+              if (time - openStart >= 0.35) raw.push({ start: openStart, end: Math.max(openStart + 0.2, time - 0.04) });
+              openStart = -1;
+            }
+          }
+          if (openStart >= 0) {
+            const end = decoded.duration;
+            if (end - openStart >= 0.45) raw.push({ start: openStart, end: Math.max(openStart + 0.2, end - 0.08) });
+          }
+          const merged: { start: number; end: number }[] = [];
+          for (const interval of raw) {
+            const previous = merged[merged.length - 1];
+            if (previous && interval.start - previous.end < 0.15) previous.end = Math.max(previous.end, interval.end);
+            else merged.push({ ...interval });
+          }
+          if (!cancelled) {
+            silenceIntervals.current = merged;
+            setSilenceStatus(merged.length ? `${merged.length} pauses trimmed` : 'No long pauses found');
+          }
+        } finally {
+          void ctx.close().catch(() => {});
+        }
+      } catch {
+        if (!cancelled) setSilenceStatus('Live silence detection');
+      }
+    })();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [silenceSkip, src]);
 
   // Track playback at a steady frame cadence so word highlighting and the
   // seek progress move continuously instead of in timeupdate-sized steps.
@@ -231,17 +346,73 @@ function AudioControls({
     if (!audio) return;
     let raf = 0;
     let last = 0;
+    let silentFor = 0;
     const tick = (now: number) => {
       if (now - last >= 33) {
+        const deltaMs = last ? Math.min(240, now - last) : 33;
         last = now;
-        const time = audio.currentTime;
+        let time = audio.currentTime;
+        if (silenceSkip) {
+          const intervals = silenceIntervals.current;
+          let jumped = false;
+          if (intervals.length) {
+            for (const interval of intervals) {
+              if (time >= interval.start - 0.03 && time < interval.end - 0.12) {
+                const limit = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration - 0.05 : interval.end;
+                const target = Math.min(limit, interval.end);
+                if (target > time + 0.05) {
+                  audio.currentTime = target;
+                  time = target;
+                  jumped = true;
+                }
+                break;
+              }
+            }
+          } else {
+            const graph = attachAnalyser(audio);
+            if (graph) {
+              graph.wave.getByteTimeDomainData(graph.waveBins);
+              let sum = 0;
+              for (let i = 0; i < graph.waveBins.length; i++) {
+                const value = (graph.waveBins[i] - 128) / 128;
+                sum += value * value;
+              }
+              const rms = Math.sqrt(sum / graph.waveBins.length);
+              if (rms < 0.008) silentFor += deltaMs;
+              else silentFor = 0;
+              if (silentFor > 380) {
+                const jump = Math.min(0.75, Math.max(0.05, 0.25 * (deltaMs / 33)));
+                const max = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration - 0.1 : time + jump;
+                const target = Math.min(max, time + jump);
+                if (target > time) {
+                  audio.currentTime = target;
+                  time = target;
+                  jumped = true;
+                }
+                silentFor = 320;
+              }
+            }
+          }
+          void jumped;
+        }
         setCurrent(prev => (Math.abs(prev - time) > 0.005 ? time : prev));
+        if (typeof navigator !== 'undefined' && 'mediaSession' in navigator && typeof navigator.mediaSession.setPositionState === 'function' &&
+          Number.isFinite(audio.duration) && audio.duration > 0 && now - posStamp.current > 1000) {
+          posStamp.current = now;
+          try {
+            navigator.mediaSession.setPositionState({
+              duration: audio.duration,
+              playbackRate: audio.playbackRate || rate,
+              position: Math.min(audio.duration, Math.max(0, time)),
+            });
+          } catch {}
+        }
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing]);
+  }, [playing, silenceSkip, rate]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -385,22 +556,66 @@ function AudioControls({
     }
   };
 
+  const play = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    void audio
+      .play()
+      .then(() => setError(''))
+      .catch(() => setError('Playback could not start. Try again or download the audio.'));
+  };
+
+  const pause = () => {
+    audioRef.current?.pause();
+  };
+
   const toggle = () => {
     const audio = audioRef.current;
     if (!audio) return;
-    if (audio.paused) {
-      void audio
-        .play()
-        .then(() => setError(''))
-        .catch(() =>
-          setError('Playback could not start. Try again or download the audio.'),
-        );
-    } else {
-      audio.pause();
-    }
+    if (audio.paused) play();
+    else pause();
   };
 
-  useImperativeHandle(handleRef, () => ({ seek, toggle }), [duration]);
+  useImperativeHandle(handleRef, () => ({ seek, toggle, play, pause }), [duration]);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const session = navigator.mediaSession;
+    try {
+      session.metadata = new MediaMetadata({ title, artist, album: 'PageLM Podcast' });
+    } catch {}
+    const setHandler = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+      try { session.setActionHandler(action, handler); } catch {}
+    };
+    const nudge = (delta: number) => {
+      const audio = audioRef.current;
+      if (!audio) return;
+      const max = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : duration;
+      const value = Math.min(max, Math.max(0, audio.currentTime + delta));
+      if (Number.isFinite(audio.duration) && audio.duration > 0) audio.currentTime = value;
+      setCurrent(value);
+    };
+    setHandler('play', () => { void audioRef.current?.play().then(() => setError('')).catch(() => {}); });
+    setHandler('pause', () => audioRef.current?.pause());
+    setHandler('stop', () => audioRef.current?.pause());
+    setHandler('seekbackward', details => nudge(-(details.seekOffset || 10)));
+    setHandler('seekforward', details => nudge(details.seekOffset || 10));
+    setHandler('seekto', details => {
+      if (typeof details.seekTime === 'number') nudge(details.seekTime - (audioRef.current?.currentTime || 0));
+    });
+    setHandler('previoustrack', hasPrevTrack ? onPrevTrack : null);
+    setHandler('nexttrack', hasNextTrack ? onNextTrack : null);
+    return () => {
+      for (const action of ['play', 'pause', 'stop', 'seekbackward', 'seekforward', 'seekto', 'previoustrack', 'nexttrack'] as MediaSessionAction[]) {
+        try { session.setActionHandler(action, null); } catch {}
+      }
+    };
+  }, [title, artist, duration, hasPrevTrack, hasNextTrack, onPrevTrack, onNextTrack]);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    try { navigator.mediaSession.playbackState = playing ? 'playing' : 'paused'; } catch {}
+  }, [playing]);
 
   const playedPct = duration > 0 ? Math.min(100, Math.max(0, (current / duration) * 100)) : 0;
 
@@ -409,7 +624,7 @@ function AudioControls({
       <audio
         id="podcastAudio"
         ref={audioRef}
-        src={file}
+        src={src}
         preload="metadata"
         onLoadedMetadata={event => {
           const audio = event.currentTarget;
@@ -426,7 +641,7 @@ function AudioControls({
         onTimeUpdate={event => setCurrent(event.currentTarget.currentTime)}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
+        onEnded={() => { setPlaying(false); onEpisodeEnded(); }}
         onError={() =>
           setError('Audio could not be loaded. Try downloading it instead.')
         }
@@ -649,6 +864,52 @@ function AudioControls({
         </div>
       </div>
 
+      <div className="pod-feature-row">
+        <button
+          type="button"
+          className="pod-raise-hand"
+          disabled={!canRaiseHand}
+          title="Pause the episode and ask the hosts a question"
+          onClick={onRaiseHand}
+        >
+          <Icon name="mic" size={15} />
+          <span>Raise hand</span>
+        </button>
+        <button
+          type="button"
+          className={'pod-study-pill' + (silenceSkip ? ' is-active' : '')}
+          aria-pressed={silenceSkip}
+          title={'Skip silence' + (silenceStatus ? ' · ' + silenceStatus : '')}
+          onClick={onToggleSilenceSkip}
+        >
+          <Icon name="audio" size={14} />
+          <span>Skip silence</span>
+        </button>
+        <button
+          type="button"
+          className={'pod-study-pill' + (quizEnabled ? ' is-active' : '')}
+          aria-pressed={quizEnabled}
+          title="Pause at chapter boundaries for a quick comprehension check"
+          onClick={onToggleQuiz}
+        >
+          <Icon name="quiz" size={14} />
+          <span>Chapter quizzes</span>
+        </button>
+        {hasQueue && (
+          <div className="pod-queue-controls" role="group" aria-label="Playlist queue">
+            <button type="button" className="pod-study-pill" disabled={!hasPrevTrack} onClick={onPrevTrack} title="Previous queued episode">
+              <Icon name="skipPrev" size={14} />
+              <span>Prev</span>
+            </button>
+            <button type="button" className="pod-study-pill" disabled={!hasNextTrack} onClick={onNextTrack} title="Next queued episode">
+              <Icon name="skipNext" size={14} />
+              <span>Next</span>
+            </button>
+          </div>
+        )}
+        {silenceSkip && silenceStatus && <span className="pod-ext-note">{silenceStatus}</span>}
+      </div>
+
       {error && (
         <p className="pod-error" role="alert">
           {error}
@@ -675,6 +936,19 @@ export default function PodcastPlayer({
   libraryOpen,
   onToggleLibrary,
   onFocusLyrics,
+  audioRevision,
+  onRaiseHand,
+  onEpisodeEnded,
+  chapterTitle,
+  onPrevChapter,
+  onNextChapter,
+  canPrevChapter,
+  canNextChapter,
+  hasQueue,
+  hasPrevTrack,
+  hasNextTrack,
+  onPrevTrack,
+  onNextTrack,
 }: {
   model: PodcastModel;
   starts: number[];
@@ -692,6 +966,19 @@ export default function PodcastPlayer({
   libraryOpen: boolean;
   onToggleLibrary: () => void;
   onFocusLyrics: () => void;
+  audioRevision: number;
+  onRaiseHand: () => void;
+  onEpisodeEnded: () => void;
+  chapterTitle: string;
+  onPrevChapter: () => void;
+  onNextChapter: () => void;
+  canPrevChapter: boolean;
+  canNextChapter: boolean;
+  hasQueue: boolean;
+  hasPrevTrack: boolean;
+  hasNextTrack: boolean;
+  onPrevTrack: () => void;
+  onNextTrack: () => void;
 }) {
   const episode = model.episode;
   const stageRef = useRef<HTMLElement>(null);
@@ -744,11 +1031,22 @@ export default function PodcastPlayer({
           <div className="pod-live-bar">
             <span className={'pod-live-speaker spk-' + activeSpeaker.toLowerCase()}>
               <i className={'pod-live-dot' + (playing ? ' is-live' : '')} />
-              Speaker {activeSpeaker}
+              Speaker {activeSpeaker} · {model.hosts[activeSpeaker]?.name || activeSpeaker}
             </span>
             <span className="pod-live-turn">
               Turn {Math.max(1, activeIndex + 1)} of {episode.segments.length}
             </span>
+            {chapterTitle && (
+              <span className="pod-live-chapter">
+                <button type="button" className="pod-chapter-step" aria-label="Previous chapter" disabled={!canPrevChapter} onClick={onPrevChapter}>
+                  <Icon name="skipPrev" size={12} />
+                </button>
+                <span>{chapterTitle}</span>
+                <button type="button" className="pod-chapter-step" aria-label="Next chapter" disabled={!canNextChapter} onClick={onNextChapter}>
+                  <Icon name="skipNext" size={12} />
+                </button>
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -779,8 +1077,11 @@ export default function PodcastPlayer({
 
       {model.file ? (
         <AudioControls
-          key={model.file}
+          key={model.file + ':' + audioRevision}
           file={model.file}
+          src={model.file + (audioRevision ? '?v=' + audioRevision : '')}
+          title={episode.title}
+          artist={(model.hosts.A.name || 'Host A') + ' & ' + (model.hosts.B.name || 'Host B')}
           rate={model.rate}
           setRate={rate => model.change('rate', rate)}
           starts={starts}
@@ -796,6 +1097,18 @@ export default function PodcastPlayer({
           coverBarsRef={coverBarsRef}
           libraryOpen={libraryOpen}
           onToggleLibrary={onToggleLibrary}
+          silenceSkip={model.silenceSkip}
+          onToggleSilenceSkip={() => model.change('silenceSkip', !model.silenceSkip)}
+          quizEnabled={model.quizEnabled}
+          onToggleQuiz={() => model.change('quizEnabled', !model.quizEnabled)}
+          onRaiseHand={onRaiseHand}
+          canRaiseHand={!!model.episodeId}
+          onEpisodeEnded={onEpisodeEnded}
+          hasQueue={hasQueue}
+          hasPrevTrack={hasPrevTrack}
+          hasNextTrack={hasNextTrack}
+          onPrevTrack={onPrevTrack}
+          onNextTrack={onNextTrack}
         />
       ) : (
         <div className="pod-audio-wait">

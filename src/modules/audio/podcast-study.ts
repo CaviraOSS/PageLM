@@ -2,7 +2,7 @@ import { clean_podcast_turn } from './podcast_tags.ts';
 
 export type PodcastTurn = { spk: 'A' | 'B'; md: string };
 export type PodcastKeypoint = { turn: number; title: string; text: string };
-export type PodcastBookmark = { turn: number; time: number; label: string };
+export type PodcastBookmark = { id?: string; turn: number; time: number; label: string; kind?: 'bookmark' | 'note' };
 
 export function podcastWords(text: string) {
   return clean_podcast_turn(text, 'plain').replace(/\*([^*\n]+)\*/g, '$1');
@@ -109,4 +109,118 @@ export function keypoints(segments: PodcastTurn[]): PodcastKeypoint[] {
     const title = label ? label[0].toUpperCase() + label.slice(1) : `Part ${group + 1}`;
     return [{ turn: best.turn, title, text: best.text }];
   }).flat();
+}
+
+export type PodcastChapter = { index: number; turn: number; title: string; text: string };
+export type PodcastCue = { start: number; end: number; speaker: 'A' | 'B'; text: string };
+
+export function podcastChapters(segments: PodcastTurn[]): PodcastChapter[] {
+  return keypoints(segments).map((point, index) => ({
+    index,
+    turn: point.turn,
+    title: point.title,
+    text: point.text,
+  }));
+}
+
+export function estimateTurnStarts(segments: PodcastTurn[], duration: number) {
+  if (!Array.isArray(segments) || !segments.length) return [];
+  const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  const weights = segments.map(({ md }) => Math.max(1, podcastWords(md).length));
+  const total = weights.reduce((sum, weight) => sum + weight, 0) || 1;
+  let elapsed = 0;
+  return weights.map(weight => {
+    const start = (elapsed / total) * safeDuration;
+    elapsed += weight;
+    return start;
+  });
+}
+
+function validStarts(starts: number[] | undefined, duration: number, count: number) {
+  return !!starts && starts.length === count && Number.isFinite(duration) && duration > 0 &&
+    starts.every((start, index) => Number.isFinite(start) && start >= 0 && start < duration && (!index || start > starts[index - 1]));
+}
+
+export function transcriptCues(
+  episode: { segments: PodcastTurn[] },
+  starts: number[],
+  duration: number,
+  wordTimings?: { text: string; start: number; end: number }[][],
+): PodcastCue[] {
+  const cues: PodcastCue[] = [];
+  const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  const resolvedStarts = validStarts(starts, safeDuration, episode.segments.length)
+    ? starts
+    : safeDuration > 0
+      ? estimateTurnStarts(episode.segments, safeDuration)
+      : starts;
+  episode.segments.forEach((segment, index) => {
+    const text = podcastWords(segment.md).replace(/\s+/g, ' ').trim();
+    if (!text) return;
+    const words = text.split(' ').filter(Boolean);
+    const timings = wordTimings?.[index];
+    if (Array.isArray(timings) && timings.length) {
+      const chunkWords = 12;
+      for (let offset = 0; offset < timings.length; offset += chunkWords) {
+        const slice = timings.slice(offset, offset + chunkWords);
+        const first = slice[0];
+        const last = slice[slice.length - 1];
+        const start = Math.max(0, Number.isFinite(first.start) ? first.start : 0);
+        const end = Math.max(start + 0.2, Number.isFinite(last.end) ? last.end : start + 0.2);
+        const chunkText = slice.map(word => word.text).join(' ').replace(/\s+/g, ' ').trim();
+        if (chunkText) cues.push({ start, end, speaker: segment.spk, text: chunkText });
+      }
+      return;
+    }
+    const start = typeof resolvedStarts[index] === 'number' && Number.isFinite(resolvedStarts[index])
+      ? resolvedStarts[index]
+      : 0;
+    const nextStart = resolvedStarts[index + 1];
+    const estimatedEnd = start + Math.max(1.5, words.length * 0.34);
+    let end = Number.isFinite(nextStart) && nextStart > start
+      ? nextStart
+      : safeDuration > start
+        ? safeDuration
+        : estimatedEnd;
+    if (!(end > start)) end = start + Math.max(1.2, words.length * 0.3);
+    if (safeDuration > 0) end = Math.min(end, safeDuration);
+    if (end <= start) end = start + 0.5;
+    cues.push({ start, end, speaker: segment.spk, text });
+  });
+  return cues;
+}
+
+function cueTimestamp(seconds: number, separator: ',' | '.') {
+  const totalMs = Math.max(0, Math.round((Number.isFinite(seconds) ? seconds : 0) * 1000));
+  const hours = Math.floor(totalMs / 3600000);
+  const minutes = Math.floor(totalMs / 60000) % 60;
+  const secs = Math.floor(totalMs / 1000) % 60;
+  const ms = totalMs % 1000;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}${separator}${String(ms).padStart(3, '0')}`;
+}
+
+const cueSafeText = (text: string) => text.replace(/-->/g, '→').replace(/\r?\n/g, ' ').trim();
+
+export function formatSrt(
+  episode: { segments: PodcastTurn[] },
+  starts: number[],
+  duration: number,
+  wordTimings?: { text: string; start: number; end: number }[][],
+) {
+  const cues = transcriptCues(episode, starts, duration, wordTimings);
+  return cues.map((cue, index) =>
+    `${index + 1}\n${cueTimestamp(cue.start, ',')} --> ${cueTimestamp(cue.end, ',')}\nSpeaker ${cue.speaker}: ${cueSafeText(cue.text)}\n`
+  ).join('\n');
+}
+
+export function formatVtt(
+  episode: { segments: PodcastTurn[] },
+  starts: number[],
+  duration: number,
+  wordTimings?: { text: string; start: number; end: number }[][],
+) {
+  const cues = transcriptCues(episode, starts, duration, wordTimings);
+  return 'WEBVTT\n\n' + cues.map((cue, index) =>
+    `${index + 1}\n${cueTimestamp(cue.start, '.')} --> ${cueTimestamp(cue.end, '.')}\n<v Speaker ${cue.speaker}>${cueSafeText(cue.text)}\n`
+  ).join('\n');
 }

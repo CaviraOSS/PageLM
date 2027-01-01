@@ -1,7 +1,8 @@
 'use client';
 
 import SourcePicker from '../../_components/SourcePicker';
-import { useSourceScope, type SourceScope } from '../../_components/useSourceScope';
+import { useSourceScope } from '../../_components/useSourceScope';
+import { useWorkspace } from '../../_components/WorkspaceProvider';
 import {
   useCallback,
   useEffect,
@@ -32,61 +33,21 @@ import {
   type PodcastBookmark,
   type PodcastKeypoint,
 } from '../../../../modules/audio/podcast-study.ts';
+import { podcast_expression_catalog } from '../../../../modules/audio/podcast-presets.ts';
+import type { Episode, Option, PodcastModel, SavedEpisode } from './podcast-types';
+import {
+  AskHostsPanel,
+  ChapterQuizPanel,
+  HostConfigPanel,
+  LecturePanel,
+  NoteComposer,
+  PlaylistSection,
+  ScriptEditorPanel,
+  noteToBookmark,
+  segmentPreview,
+} from './PodcastExtensions';
 
-type Option = [string, string, string];
-
-type Episode = {
-  title: string;
-  summary: string;
-  segments: { spk: 'A' | 'B'; md: string }[];
-  starts?: number[];
-  wordTimings?: { text: string; start: number; end: number }[][];
-};
-
-type SavedEpisode = {
-  id: string;
-  title: string;
-  topic: string;
-  style: string;
-  length: string;
-  created: number;
-  size: number;
-  path: string;
-};
-
-export type PodcastModel = {
-  topic: string;
-  style: string;
-  length: string;
-  createRequest: number;
-  episodeStyle: string;
-  episodeLength: string;
-  styles: Option[];
-  lengths: Option[];
-  episode: Episode | null;
-  file: string;
-  busy: boolean;
-  error: string;
-  status: string;
-  progress: number;
-  rate: number;
-  transcriptQuery: string;
-  libraryQuery: string;
-  opening: string;
-  saved: SavedEpisode[];
-  savedBusy: boolean;
-  savedError: string;
-  savedLoaded: boolean;
-  more: boolean;
-  back: () => void;
-  generate: (scope?: SourceScope) => void;
-  open: (id: string) => void;
-  delete: (id: string) => void;
-  load: (more: boolean) => void;
-  copy: () => void;
-  downloadTranscript: () => void;
-  change: (field: string, value: string | number) => void;
-};
+export type { PodcastModel } from './podcast-types';
 
 type StageTab = 'lyrics' | 'keypoints' | 'pinned';
 type SpeakerFilter = 'all' | 'A' | 'B' | 'pinned';
@@ -99,30 +60,6 @@ const formatIcons: Record<string, string> = {
   story: 'library',
   debate: 'learn',
 };
-
-function pinStorageKey(file: string, title: string) {
-  return 'pagelm.podcast.pins:' + (file || title || 'current');
-}
-
-function readStoredPins(key: string): PodcastBookmark[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is PodcastBookmark =>
-        !!item &&
-        typeof item === 'object' &&
-        typeof (item as PodcastBookmark).turn === 'number' &&
-        typeof (item as PodcastBookmark).time === 'number' &&
-        typeof (item as PodcastBookmark).label === 'string',
-    );
-  } catch {
-    return [];
-  }
-}
 
 function downloadMarkdown(filename: string, content: string) {
   if (typeof Blob !== 'function' || typeof URL.createObjectURL !== 'function') return;
@@ -213,6 +150,8 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
   }, []);
 
   const activeStyle = model.styles.find(([id]) => id === model.style);
+  const isLecture = model.sourceMode === 'lecture';
+  const canCreate = isLecture ? model.lectureTranscript.trim().length >= 20 : !!model.topic.trim();
 
   return (
     <div className="pod-creator-view">
@@ -228,6 +167,29 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
         <PodcastSculpture />
       </div>
 
+      <div className="pod-source-toggle" role="group" aria-label="Episode source">
+        <button
+          type="button"
+          className={'pod-study-pill' + (!isLecture ? ' is-active' : '')}
+          aria-pressed={!isLecture}
+          disabled={disabled || model.lectureBusy}
+          onClick={() => model.change('sourceMode', 'topic')}
+        >
+          <Icon name="notes" size={14} />
+          <span>From a topic</span>
+        </button>
+        <button
+          type="button"
+          className={'pod-study-pill' + (isLecture ? ' is-active' : '')}
+          aria-pressed={isLecture}
+          disabled={disabled || model.lectureBusy}
+          onClick={() => model.change('sourceMode', 'lecture')}
+        >
+          <Icon name="audio" size={14} />
+          <span>From a lecture recording</span>
+        </button>
+      </div>
+
       <SourcePicker compact {...picker} disabled={model.busy} />
       <form
         id="livePodcastForm"
@@ -237,27 +199,33 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
           model.generate(scope);
         }}
       >
-        <label className="pod-topic">
-          <textarea
-            name="topic"
-            aria-label="Podcast topic"
-            placeholder="What do you want to understand today?"
-            maxLength={4000}
-            rows={2}
-            required
-            value={model.topic}
-            disabled={disabled}
-            onChange={event => model.change('topic', event.target.value)}
-          />
-        </label>
-        <div className="pod-composer-foot">
-          <span>Two hosts · synced transcript</span>
-          <small>
-            {speech
-              ? speech.label + (speech.expressiveTags ? ' · expressive voice' : '')
-              : 'PageLM · Podcast studio'}
-          </small>
-        </div>
+        {!isLecture ? (
+          <>
+            <label className="pod-topic">
+              <textarea
+                name="topic"
+                aria-label="Podcast topic"
+                placeholder="What do you want to understand today?"
+                maxLength={4000}
+                rows={2}
+                required
+                value={model.topic}
+                disabled={disabled}
+                onChange={event => model.change('topic', event.target.value)}
+              />
+            </label>
+            <div className="pod-composer-foot">
+              <span>Two hosts · synced transcript</span>
+              <small>
+                {speech
+                  ? speech.label + (speech.expressiveTags ? ' · expressive voice' : '')
+                  : 'PageLM · Podcast studio'}
+              </small>
+            </div>
+          </>
+        ) : (
+          <LecturePanel model={model} />
+        )}
       </form>
 
       <h3 className="pod-learn-title">How would you like to learn?</h3>
@@ -308,6 +276,8 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
         </div>
       </div>
 
+      <HostConfigPanel model={model} />
+
       <div className="pod-line pod-generate-row">
         <div>
           <span className="pod-transcript-included">▤ &nbsp; Live transcript included</span>
@@ -317,14 +287,26 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
               : 'Two speakers · Synced transcript'}
           </p>
         </div>
-        <button
-          className="pod-generate"
-          type="button"
-          disabled={disabled || !model.topic.trim()}
-          onClick={() => model.generate(scope)}
-        >
-          {model.busy ? 'Generating…' : 'Create podcast'}
-        </button>
+        <div className="pod-generate-actions">
+          <button
+            className="pod-study-pill pod-draft-btn"
+            type="button"
+            disabled={disabled || !canCreate}
+            title="Generate an editable script first, then synthesize audio"
+            onClick={() => model.draftScript(scope)}
+          >
+            <Icon name="edit" size={14} />
+            <span>Draft script first</span>
+          </button>
+          <button
+            className="pod-generate"
+            type="button"
+            disabled={disabled || !canCreate}
+            onClick={() => model.generate(scope)}
+          >
+            {model.busy ? 'Generating…' : 'Create podcast'}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -364,6 +346,7 @@ function StudyStage({
   onTogglePinTurn,
   onRemoveBookmark,
   onPinCurrent,
+  onToast,
   sectionRef,
 }: {
   model: PodcastModel;
@@ -381,18 +364,22 @@ function StudyStage({
   onTogglePinTurn: (turnIndex: number) => void;
   onRemoveBookmark: (index: number) => void;
   onPinCurrent: () => void;
+  onToast: (message: string) => void;
   sectionRef: RefObject<HTMLElement | null>;
 }) {
   const [tab, setTab] = useState<StageTab>('lyrics');
   const [speakerFilter, setSpeakerFilter] = useState<SpeakerFilter>('all');
   const [autoFollow, setAutoFollow] = useState(true);
   const [copiedKeypoints, setCopiedKeypoints] = useState(false);
+  const [editTurn, setEditTurn] = useState<{ index: number; spk: 'A' | 'B'; md: string; emotion: string } | null>(null);
+  const [editSaving, setEditSaving] = useState(false);
 
   const listRef = useRef<HTMLDivElement>(null);
   const turnRefs = useRef<(HTMLElement | null)[]>([]);
   const programmaticScroll = useRef(false);
 
   const pinnedTurns = useMemo(() => new Set(bookmarks.map(item => item.turn)), [bookmarks]);
+  const activeChapterIndex = useMemo(() => points.reduce((found, point, index) => activeIndex >= point.turn ? index : found, 0), [points, activeIndex]);
 
   const query = model.transcriptQuery.trim().toLowerCase();
   const words = useMemo(
@@ -508,7 +495,7 @@ function StudyStage({
             onClick={() => setTab('pinned')}
           >
             <Icon name="bookmark" size={14} />
-            <span>Pinned</span>
+            <span>Notes</span>
             <small>{bookmarks.length}</small>
           </button>
         </div>
@@ -550,30 +537,93 @@ function StudyStage({
           >
             <Icon name="download" size={17} />
           </button>
+          {model.episodeId && (
+            <>
+              <a
+                className="pod-icon-action pod-caption-export"
+                href={`/podcast/${encodeURIComponent(model.episodeId)}/transcript?format=srt`}
+                download
+                aria-label="Download SRT captions"
+                title="Download SRT captions"
+              >
+                SRT
+              </a>
+              <a
+                className="pod-icon-action pod-caption-export"
+                href={`/podcast/${encodeURIComponent(model.episodeId)}/transcript?format=vtt`}
+                download
+                aria-label="Download WebVTT captions"
+                title="Download WebVTT captions"
+              >
+                VTT
+              </a>
+            </>
+          )}
+          <a
+            className="pod-icon-action pod-caption-export"
+            href="/podcasts/rss.xml"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Open podcast RSS feed"
+            title="RSS feed"
+          >
+            RSS
+          </a>
         </div>
       </div>
 
       {points.length > 0 && tab === 'lyrics' && (
-        <div className="pod-chapter-strip" aria-label="Jump to keypoint">
-          {points.map((point, index) => {
-            const nextTurn = points[index + 1]?.turn ?? episode.segments.length;
-            const currentChapter = activeIndex >= point.turn && activeIndex < nextTurn;
-            const stamp = starts[point.turn];
-            return (
-              <button
-                key={index}
-                type="button"
-                className={'pod-chapter-chip' + (currentChapter ? ' is-current' : '')}
-                onClick={() => {
-                  onSeekTurn(point.turn);
-                  setAutoFollow(true);
-                }}
-              >
-                {stamp !== undefined && <span className="pod-chip-time">{formatTime(stamp)}</span>}
-                <span className="pod-chip-title">{point.title}</span>
-              </button>
-            );
-          })}
+        <div className="pod-chapter-bar">
+          <div className="pod-chapter-nav" role="group" aria-label="Chapter navigation">
+            <button
+              type="button"
+              className="pod-study-pill"
+              disabled={activeChapterIndex <= 0}
+              onClick={() => {
+                const target = points[Math.max(0, activeChapterIndex - 1)];
+                if (target) { onSeekTurn(target.turn); setAutoFollow(true); }
+              }}
+            >
+              <Icon name="skipPrev" size={13} />
+              <span>Previous chapter</span>
+            </button>
+            <span className="pod-ext-note">
+              {points.length} chapters · {activeChapterIndex + 1} of {points.length}
+            </span>
+            <button
+              type="button"
+              className="pod-study-pill"
+              disabled={activeChapterIndex >= points.length - 1}
+              onClick={() => {
+                const target = points[Math.min(points.length - 1, activeChapterIndex + 1)];
+                if (target) { onSeekTurn(target.turn); setAutoFollow(true); }
+              }}
+            >
+              <span>Next chapter</span>
+              <Icon name="skipNext" size={13} />
+            </button>
+          </div>
+          <div className="pod-chapter-strip" aria-label="Jump to chapter">
+            {points.map((point, index) => {
+              const nextTurn = points[index + 1]?.turn ?? episode.segments.length;
+              const currentChapter = activeIndex >= point.turn && activeIndex < nextTurn;
+              const stamp = starts[point.turn];
+              return (
+                <button
+                  key={index}
+                  type="button"
+                  className={'pod-chapter-chip' + (currentChapter ? ' is-current' : '')}
+                  onClick={() => {
+                    onSeekTurn(point.turn);
+                    setAutoFollow(true);
+                  }}
+                >
+                  {stamp !== undefined && <span className="pod-chip-time">{formatTime(stamp)}</span>}
+                  <span className="pod-chip-title">{point.title}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -726,6 +776,97 @@ function StudyStage({
                     >
                       <Icon name={isPinned ? 'bookmarkFill' : 'bookmark'} size={14} />
                     </button>
+                    <button
+                      type="button"
+                      className="pod-turn-edit"
+                      aria-label={`Edit and regenerate turn ${index + 1}`}
+                      title={model.episodeId ? 'Edit & regenerate this turn' : 'Regenerate unavailable'}
+                      disabled={!model.episodeId}
+                      onClick={event => {
+                        event.stopPropagation();
+                        setEditTurn(editTurn?.index === index ? null : { index, spk: segment.spk, md: segment.md, emotion: segment.emotion || '' });
+                      }}
+                    >
+                      <Icon name="edit" size={13} />
+                    </button>
+                    {editTurn?.index === index && (
+                      <div
+                        className="pod-turn-editor"
+                        onClick={event => event.stopPropagation()}
+                        onKeyDown={event => event.stopPropagation()}
+                      >
+                        <div className="pod-turn-editor-top">
+                          <label className="pod-ext-inline">
+                            <span>Speaker</span>
+                            <select
+                              className="pod-ext-input pod-ext-compact"
+                              aria-label={`Regenerate turn ${index + 1} speaker`}
+                              value={editTurn.spk}
+                              disabled={editSaving || model.busy}
+                              onChange={event => setEditTurn({ ...editTurn, spk: event.target.value === 'B' ? 'B' : 'A' })}
+                            >
+                              <option value="A">A · {model.hosts.A.name}</option>
+                              <option value="B">B · {model.hosts.B.name}</option>
+                            </select>
+                          </label>
+                          <label className="pod-ext-inline">
+                            <span>Emotion</span>
+                            <select
+                              className="pod-ext-input pod-ext-compact"
+                              aria-label={`Regenerate turn ${index + 1} emotion`}
+                              value={editTurn.emotion}
+                              disabled={editSaving || model.busy}
+                              onChange={event => setEditTurn({ ...editTurn, emotion: event.target.value })}
+                            >
+                              <option value="">None</option>
+                              {podcast_expression_catalog.map(option => (
+                                <option key={option.id} value={option.id}>{option.label} [{option.id}]</option>
+                              ))}
+                            </select>
+                          </label>
+                          <button
+                            type="button"
+                            className="pod-text-action"
+                            disabled={editSaving || model.busy}
+                            onClick={() => setEditTurn(null)}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                        <textarea
+                          className="pod-ext-input"
+                          aria-label={`Turn ${index + 1} replacement text`}
+                          rows={3}
+                          maxLength={1600}
+                          value={editTurn.md}
+                          disabled={editSaving || model.busy}
+                          onChange={event => setEditTurn({ ...editTurn, md: event.target.value })}
+                        />
+                        <div className="pod-turn-editor-actions">
+                          <span className="pod-ext-note">Only this turn is re-voiced; later timings shift to stay in sync.</span>
+                          <button
+                            type="button"
+                            className="pod-generate"
+                            disabled={editSaving || model.busy || !editTurn.md.trim()}
+                            onClick={async () => {
+                              setEditSaving(true);
+                              const ok = await model.regenerateSegment(index, {
+                                spk: editTurn.spk,
+                                md: editTurn.md.trim(),
+                                ...(editTurn.emotion ? { emotion: editTurn.emotion } : {}),
+                              });
+                              setEditSaving(false);
+                              if (ok) {
+                                setEditTurn(null);
+                                onToast('Turn ' + (index + 1) + ' regenerated.');
+                              }
+                            }}
+                          >
+                            {editSaving || model.busy ? 'Regenerating…' : 'Regenerate this turn'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </article>
                 );
               })}
@@ -822,8 +963,8 @@ function StudyStage({
         <div className="pod-pinned-panel">
           <div className="pod-keypoints-intro">
             <div>
-              <h2>Pinned moments</h2>
-              <p>Saved highlights for this episode. Press B anytime during playback to pin.</p>
+              <h2>Notes &amp; pinned moments</h2>
+              <p>Timestamped personal notes and highlights synced to this episode. Press B anytime during playback to pin.</p>
             </div>
             <button type="button" className="pod-study-action" onClick={onPinCurrent}>
               <Icon name="bookmark" size={15} />
@@ -831,10 +972,13 @@ function StudyStage({
             </button>
           </div>
 
+          <NoteComposer model={model} currentTime={currentTime} turn={Math.max(0, activeIndex)} onToast={onToast} />
+          {model.notesError && <p className="pod-error" role="alert">{model.notesError}</p>}
+
           {bookmarks.length ? (
             <div className="pod-keypoints-list">
               {bookmarks.map((mark, index) => (
-                <article key={mark.turn + '-' + mark.time + '-' + index} className="pod-keypoint-card">
+                <article key={mark.id || mark.turn + '-' + mark.time + '-' + index} className={'pod-keypoint-card' + (mark.kind === 'note' ? ' is-note' : '')}>
                   <div className="pod-kp-top">
                     <button
                       type="button"
@@ -848,7 +992,7 @@ function StudyStage({
                       <Icon name="play" size={12} />
                       <span>{formatTime(mark.time)}</span>
                     </button>
-                    <span className="pod-kp-speaker">Turn {mark.turn + 1}</span>
+                    <span className="pod-kp-speaker">{mark.kind === 'note' ? 'Personal note' : 'Bookmark'} · Turn {mark.turn + 1}</span>
                     <button
                       type="button"
                       className="pod-icon-action pod-delete"
@@ -866,8 +1010,8 @@ function StudyStage({
           ) : (
             <div className="pod-pinned-empty">
               <Icon name="bookmark" size={24} />
-              <strong>No pinned moments yet</strong>
-              <p>Click Pin in the player bar or next to any lyric line to save key timestamps.</p>
+              <strong>No notes or pinned moments yet</strong>
+              <p>Add a personal note above, or click Pin in the player bar or next to any lyric line to save key timestamps.</p>
             </div>
           )}
         </div>
@@ -955,6 +1099,16 @@ function Library({ model }: { model: PodcastModel }) {
               onChange={event => model.change('libraryQuery', event.target.value)}
             />
           </label>
+          <a
+            className="pod-icon-action pod-rss-link"
+            href="/podcasts/rss.xml"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Open podcast RSS feed"
+            title="RSS feed"
+          >
+            RSS
+          </a>
           <button
             type="button"
             className="pod-icon-action"
@@ -1059,11 +1213,14 @@ function Library({ model }: { model: PodcastModel }) {
           {model.savedBusy ? 'Loading…' : 'Load more episodes'}
         </button>
       )}
+
+      <PlaylistSection model={model} />
     </aside>
   );
 }
 
 export default function PodcastPage({ model }: { model: PodcastModel }) {
+  const workspace = useWorkspace();
   const [creatorOpen, setCreatorOpen] = useState(
     !model.episode || model.createRequest > 0,
   );
@@ -1075,30 +1232,11 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
   });
   const playbackRef = useRef<PlaybackHandle | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
-
-  const storageKey = model.episode
-    ? pinStorageKey(model.file, model.episode.title)
-    : '';
-  const [bookmarks, setBookmarks] = useState<PodcastBookmark[]>([]);
-
-  useEffect(() => {
-    setBookmarks(storageKey ? readStoredPins(storageKey) : []);
-  }, [storageKey]);
-
-  const saveBookmarks = useCallback(
-    (updater: (prev: PodcastBookmark[]) => PodcastBookmark[]) => {
-      setBookmarks(prev => {
-        const next = updater(prev);
-        if (storageKey) {
-          try {
-            window.localStorage.setItem(storageKey, JSON.stringify(next));
-          } catch {}
-        }
-        return next;
-      });
-    },
-    [storageKey],
-  );
+  const [askOpen, setAskOpen] = useState(false);
+  const [askTurn, setAskTurn] = useState(0);
+  const [quizState, setQuizState] = useState<{ chapterIndex: number; turn: number } | null>(null);
+  const handledPlayRequest = useRef(model.playRequest);
+  const chapterRef = useRef(0);
 
   useEffect(() => {
     if (model.episode && !model.busy) setCreatorOpen(false);
@@ -1107,6 +1245,10 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
   useEffect(() => {
     if (model.createRequest) setCreatorOpen(true);
   }, [model.createRequest]);
+
+  useEffect(() => {
+    if (model.editorOpen) setCreatorOpen(true);
+  }, [model.editorOpen]);
 
   const timeline = useMemo(() => {
     if (!model.episode) return { estimated: false, starts: [] as number[] };
@@ -1127,6 +1269,38 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
     () => (model.episode ? keypoints(model.episode.segments) : []),
     [model.episode],
   );
+
+  const bookmarks = useMemo<PodcastBookmark[]>(
+    () => model.notes.map(noteToBookmark),
+    [model.notes],
+  );
+
+  const activeChapterIndex = useMemo(
+    () => points.reduce((found, point, index) => (activeIndex >= point.turn ? index : found), 0),
+    [points, activeIndex],
+  );
+  const chapterTitle = points[activeChapterIndex]?.title || '';
+
+  useEffect(() => {
+    if (model.playRequest > handledPlayRequest.current) {
+      handledPlayRequest.current = model.playRequest;
+      if (model.file) {
+        const timer = window.setTimeout(() => playbackRef.current?.play(), 120);
+        return () => window.clearTimeout(timer);
+      }
+    }
+  }, [model.playRequest, model.file]);
+
+  // Opt-in comprehension check when playback crosses a chapter boundary.
+  useEffect(() => {
+    if (activeChapterIndex < 0) return;
+    if (activeChapterIndex > chapterRef.current && model.quizEnabled && playback.playing && !askOpen && !quizState) {
+      playbackRef.current?.pause();
+      const targetTurn = points[activeChapterIndex]?.turn ?? activeIndex;
+      setQuizState({ chapterIndex: activeChapterIndex, turn: targetTurn });
+    }
+    chapterRef.current = activeChapterIndex;
+  }, [activeChapterIndex, model.quizEnabled, playback.playing, askOpen, quizState, points, activeIndex]);
 
   const handlePlayback = useCallback((snapshot: PlaybackSnapshot) => {
     setPlayback(prev =>
@@ -1164,24 +1338,30 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
     [timeline.starts.length, activeIndex, seekToTurn],
   );
 
+  const stepChapter = useCallback(
+    (delta: -1 | 1) => {
+      if (!points.length) return;
+      const next = Math.max(0, Math.min(points.length - 1, activeChapterIndex + delta));
+      seekToTurn(points[next].turn);
+    },
+    [points, activeChapterIndex, seekToTurn],
+  );
+
   const togglePinTurn = useCallback(
     (turnIndex: number) => {
       if (!model.episode) return;
+      const existing = model.notes.find(note => note.turn === turnIndex && note.kind === 'bookmark');
+      if (existing) {
+        void model.removeNote(existing.id);
+        return;
+      }
       const segment = model.episode.segments[turnIndex];
       if (!segment) return;
-      saveBookmarks(prev => {
-        if (prev.some(item => item.turn === turnIndex)) {
-          return prev.filter(item => item.turn !== turnIndex);
-        }
-        const raw = podcastWords(segment.md);
-        const label = raw.length > 120 ? raw.slice(0, 117).trimEnd() + '…' : raw;
-        const time = timeline.starts[turnIndex] ?? playback.current;
-        return [...prev, { turn: turnIndex, time, label }].sort(
-          (a, b) => a.time - b.time,
-        );
-      });
+      const label = segmentPreview(segment.md, 120) || 'Pinned moment';
+      const time = timeline.starts[turnIndex] ?? playback.current;
+      void model.createNote({ text: label, time, turn: turnIndex, kind: 'bookmark' });
     },
-    [model.episode, saveBookmarks, timeline.starts, playback.current],
+    [model.episode, model.notes, model.removeNote, model.createNote, timeline.starts, playback.current],
   );
 
   const pinCurrentMoment = useCallback(() => {
@@ -1192,10 +1372,25 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
 
   const removeBookmark = useCallback(
     (index: number) => {
-      saveBookmarks(prev => prev.filter((_, idx) => idx !== index));
+      const note = model.notes[index];
+      if (note) void model.removeNote(note.id);
     },
-    [saveBookmarks],
+    [model.notes, model.removeNote],
   );
+
+  const openAsk = useCallback(() => {
+    if (!model.episode) return;
+    playbackRef.current?.pause();
+    setQuizState(null);
+    setAskTurn(Math.max(0, activeIndex));
+    setAskOpen(true);
+  }, [model.episode, activeIndex]);
+
+  const resumeFromOverlay = useCallback(() => {
+    setAskOpen(false);
+    setQuizState(null);
+    window.setTimeout(() => playbackRef.current?.play(), 80);
+  }, []);
 
   // Keyboard shortcuts for active episode playback.
   useEffect(() => {
@@ -1237,7 +1432,11 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
   }, [model.episode, model.file, playback.current, stepTurn, pinCurrentMoment]);
 
   const showCreator = creatorOpen || !model.episode;
-  const isCurrentPinned = bookmarks.some(item => item.turn === activeIndex);
+  const showEditor = model.editorOpen && !!model.draft;
+  const isCurrentPinned = model.notes.some(note => note.kind === 'bookmark' && note.turn === activeIndex);
+  const hasQueue = !!model.activePlaylistId && model.queue.length > 0;
+  const hasPrevTrack = hasQueue && model.queueIndex > 0;
+  const hasNextTrack = hasQueue && model.queueIndex < model.queue.length - 1;
 
   return (
     <div className="page-scroll [&:where(*,#tw-sheet-style)]:[height:100%] [&:where(*,#tw-sheet-style)]:[overflow:auto] [&:where(*,#tw-sheet-style)]:[scrollbar-width:thin] [&:where(*,#tw-sheet-style)]:[scrollbar-color:#393939_transparent] [&:where(*,#tw-sheet-style)]:[overscroll-behavior:contain] [@media_print]:[&:where(*,#tw-sheet-style)]:[overflow:visible]! [@media_print]:[&:where(*,#tw-sheet-style)]:[height:auto]! [@media_print]:[&:where(*,#tw-sheet-style)]:[max-height:none]! [@media_print]:[&:where(*,#tw-sheet-style)]:[position:static]! [@media_print]:[&:where(*,#tw-sheet-style)]:[background:transparent]! [@media_print]:[&:where(*,#tw-sheet-style)]:[padding:0px]! [@media_print]:[&:where(*,#tw-sheet-style)]:[border:0]! [@media_print]:[&:where(*,#tw-sheet-style)]:[box-shadow:none]! [&:where(*,#tw-sheet-style)]:[max-width:100%] [&:where(*,#tw-sheet-style)]:[min-width:0px] [&:where(*,#tw-sheet-style)]:[background:#000]" style={{ background: "#000" }}>
@@ -1256,7 +1455,7 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
           <div className="pod-titleblock">
             <span className="pod-window-dots" aria-hidden="true"><i /><i /><i /></span>
             <h1>Podcasts</h1>
-            <p>Turn a topic into a two-host conversation with live lyrics and keypoints.</p>
+            <p>Turn a topic or lecture into a two-host conversation with live lyrics, notes and chapter quizzes.</p>
           </div>
           <div className="pod-header-actions">
             {model.episode && (
@@ -1287,64 +1486,101 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
 
         <div className={'pod-layout' + (!libraryOpen && model.episode ? ' is-focus' : '')}>
           <div className="pod-main">
-            {showCreator && <CreateEpisode model={model} />}
+            {showEditor ? <ScriptEditorPanel model={model} /> : showCreator && <CreateEpisode model={model} />}
             <Progress model={model} />
-            {model.error && (
+            {model.error && !showEditor && (
               <p role="alert" className="pod-error">
                 {model.error}
               </p>
             )}
-            {model.episode && !showCreator && (
+            {model.episode && !showCreator && !showEditor && (
               <div className="pod-deck">
-            <PodcastPlayer
-              model={model}
-              starts={timeline.starts}
-              activeIndex={activeIndex}
-              currentTime={playback.current}
-              points={points}
-              bookmarks={bookmarks}
-              isCurrentPinned={isCurrentPinned}
-              playing={playback.playing}
-              duration={playback.duration}
-              onPinMoment={pinCurrentMoment}
-              onStepTurn={stepTurn}
-              onPlayback={handlePlayback}
-              handleRef={playbackRef}
-              libraryOpen={libraryOpen}
-              onToggleLibrary={() => setLibraryOpen(value => !value)}
-              onFocusLyrics={() => {
-                const target = sectionRef.current;
-                if (target) {
-                  const reduced =
-                    document.documentElement.classList.contains('optical-still') ||
-                    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                  target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
-                }
-              }}
-            />
-            {model.episode && (
-              <StudyStage
-                model={model}
-                episode={model.episode}
-                starts={timeline.starts}
-                estimated={timeline.estimated}
-                activeIndex={activeIndex}
-                currentTime={playback.current}
-                duration={playback.duration}
-                playing={playback.playing}
-                points={points}
-                bookmarks={bookmarks}
-                onSeekTurn={seekToTurn}
-                onSeekTime={seekToTime}
-                onTogglePinTurn={togglePinTurn}
-                onRemoveBookmark={removeBookmark}
-                onPinCurrent={pinCurrentMoment}
-                sectionRef={sectionRef}
-              />
-            )}
+                {askOpen && model.episode && (
+                  <div className="pod-deck-wide">
+                    <AskHostsPanel
+                      model={model}
+                      turn={askTurn}
+                      currentTime={playback.current}
+                      contextText={segmentPreview(model.episode.segments[askTurn]?.md || '', 200)}
+                      onResume={resumeFromOverlay}
+                      onClose={resumeFromOverlay}
+                    />
+                  </div>
+                )}
+                {quizState && model.episode && (
+                  <div className="pod-deck-wide">
+                    <ChapterQuizPanel
+                      model={model}
+                      chapterIndex={quizState.chapterIndex}
+                      turn={quizState.turn}
+                      onContinue={resumeFromOverlay}
+                      onSkip={resumeFromOverlay}
+                    />
+                  </div>
+                )}
+                <PodcastPlayer
+                  model={model}
+                  starts={timeline.starts}
+                  activeIndex={activeIndex}
+                  currentTime={playback.current}
+                  points={points}
+                  bookmarks={bookmarks}
+                  isCurrentPinned={isCurrentPinned}
+                  playing={playback.playing}
+                  duration={playback.duration}
+                  onPinMoment={pinCurrentMoment}
+                  onStepTurn={stepTurn}
+                  onPlayback={handlePlayback}
+                  handleRef={playbackRef}
+                  libraryOpen={libraryOpen}
+                  onToggleLibrary={() => setLibraryOpen(value => !value)}
+                  onFocusLyrics={() => {
+                    const target = sectionRef.current;
+                    if (target) {
+                      const reduced =
+                        document.documentElement.classList.contains('optical-still') ||
+                        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                      target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+                    }
+                  }}
+                  audioRevision={model.audioRevision}
+                  onRaiseHand={openAsk}
+                  onEpisodeEnded={model.onEpisodeEnded}
+                  chapterTitle={chapterTitle}
+                  onPrevChapter={() => stepChapter(-1)}
+                  onNextChapter={() => stepChapter(1)}
+                  canPrevChapter={activeChapterIndex > 0}
+                  canNextChapter={activeChapterIndex < points.length - 1}
+                  hasQueue={hasQueue}
+                  hasPrevTrack={hasPrevTrack}
+                  hasNextTrack={hasNextTrack}
+                  onPrevTrack={model.prevQueue}
+                  onNextTrack={model.nextQueue}
+                />
+                {model.episode && (
+                  <StudyStage
+                    model={model}
+                    episode={model.episode}
+                    starts={timeline.starts}
+                    estimated={timeline.estimated}
+                    activeIndex={activeIndex}
+                    currentTime={playback.current}
+                    duration={playback.duration}
+                    playing={playback.playing}
+                    points={points}
+                    bookmarks={bookmarks}
+                    onSeekTurn={seekToTurn}
+                    onSeekTime={seekToTime}
+                    onTogglePinTurn={togglePinTurn}
+                    onRemoveBookmark={removeBookmark}
+                    onPinCurrent={pinCurrentMoment}
+                    onToast={workspace.toast}
+                    sectionRef={sectionRef}
+                  />
+                )}
               </div>
             )}
-            {showCreator && <Library model={model} />}
+            {(showCreator || showEditor) && <Library model={model} />}
           </div>
         </div>
       </div>
