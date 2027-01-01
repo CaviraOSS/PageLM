@@ -5,6 +5,7 @@ import { realtime_jobs } from '../realtime/jobs.ts';
 import { owner_key } from '../db/sqlite.ts';
 import { learning_context, record_event } from '../ai/learning.ts';
 import type { ArtifactScopeInput } from '../workspace/artifacts.ts';
+import { WorkspaceError } from '../workspace/contracts.ts';
 
 let jobs: ReturnType<typeof realtime_jobs> | undefined;
 
@@ -25,7 +26,11 @@ export const start_flashcard_generation = (token: string, topic: string, scope?:
     queue.emit(id, { type: 'flashcards', flashcards: result.flashcards, imported: result.imported, artifactId: result.artifactId });
     queue.emit(id, { type: 'done' });
   })().catch(err => {
-    const code = err instanceof FlashcardError && err.code === 'flashcard limit reached' ? 'flashcard limit reached' : 'flashcard generation failed';
+    const code = err instanceof FlashcardError && err.code === 'flashcard limit reached'
+      ? 'flashcard limit reached'
+      : err instanceof WorkspaceError
+        ? err.message
+        : 'flashcard generation failed';
     queue.emit(id, { type: 'error', error: code });
   }).finally(() => queue.finish(id)).catch(err => console.error('job persistence failed', err));
   return id;

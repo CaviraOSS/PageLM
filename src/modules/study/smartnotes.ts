@@ -4,6 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { extract } from '../documents/extract.ts';
 import { files_full, list_files, open_db, owner_key, save_file_in_tx } from '../db/sqlite.ts';
 import { delete_artifact_by_payload, ensure_legacy_projection, find_artifact_by_payload, register_payload_adapter, save_artifact } from '../workspace/artifacts.ts';
+import { WorkspaceError, has_injected_html } from '../workspace/contracts.ts';
 import { realtime_jobs } from '../realtime/jobs.ts';
 import { get_attachment } from '../planner/index.ts';
 import { resolve_notes, notes_book_section_limit, notes_format, notes_guide_issues, notes_guide_prompt, notes_prompt, notes_source_prompt, notes_topic_prompt, parse_notes, topic_notes_have_depth, type notes_input as input, type notes } from './notes_schema.ts';
@@ -71,6 +72,7 @@ const query_from = (input: input, source: string): string => {
 };
 
 const allowed_error = (err: unknown): string | null => {
+  if (err instanceof WorkspaceError) return err.message;
   if (err instanceof ShortSmartNotesBookError) return err.message;
   if (err instanceof TaskRoutingError) return err.message.slice(0, 500);
   if (err instanceof Error && ['unsupported characters', 'storage full'].includes(err.message)) return err.message;
@@ -247,9 +249,11 @@ export const start_notes = (token: string, input: input) => {
     }
     const pages = book ? await smartnotes_book_page_count(bytes) : undefined;
     const owner = owner_key(token);
+    const rawTopic = (input.topic || query).replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').trim().slice(0, 200);
+    const recordedTopic = rawTopic && !has_injected_html(rawTopic) ? rawTopic : undefined;
     const { artifact } = save_artifact(owner, {
       kind: 'smartnotes', payloadId: id, title: parsed.title, description: (parsed.summary || '').slice(0, 2000),
-      topic: input.topic || query, provider: routed.provider, model: routed.model, scope: input.scope,
+      topic: recordedTopic, provider: routed.provider, model: routed.model, scope: input.scope,
       settings: {
         ...(guide ? { length: guide.length, detail: guide.detail } : {}), style: input.style, palette: input.theme,
         format: book ? 'book' : 'guide', bookMode: book ? 'book' : 'guide', illustrations: input.illustrations !== false

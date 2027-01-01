@@ -5,6 +5,14 @@ import Link from 'next/link';
 import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
 import SavedArtifactsPanel from '../../_components/SavedArtifactsPanel';
+import {
+  MAX_STUDIO_SCOPE_SOURCES,
+  STUDIO_SOURCE_WORKFLOWS,
+  buildStudioScopeQuery,
+  parseNotebookTab,
+  type NotebookTab,
+  type StudioSourceWorkflowRoute,
+} from '../../_components/routes';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import ConceptProgress from './ConceptProgress';
 import {
@@ -20,7 +28,7 @@ import {
   type NotebookSourceRecord,
 } from '../../_components/workspace-api';
 
-type TabKey = 'chats' | 'sources' | 'artifacts' | 'progress';
+type TabKey = NotebookTab;
 const TABS: { id: TabKey; label: string }[] = [
   { id: 'chats', label: 'Chats' },
   { id: 'sources', label: 'Sources' },
@@ -50,6 +58,7 @@ export default function NotebookDetailPage({ notebookId }: { notebookId: string 
 
   const [sources, setSources] = useState<NotebookSourceRecord[]>([]);
   const [sourcesLoading, setSourcesLoading] = useState(false);
+  const [selectedSourceIds, setSelectedSourceIds] = useState<string[]>([]);
   const [library, setLibrary] = useState<LibrarySource[]>([]);
   const [showReuse, setShowReuse] = useState(false);
   const [editingSourceId, setEditingSourceId] = useState('');
@@ -120,6 +129,28 @@ export default function NotebookDetailPage({ notebookId }: { notebookId: string 
       setProgressLoading(false);
     }
   }, [ready, notebookId]);
+
+  useEffect(() => {
+    setSelectedSourceIds([]);
+    if (typeof window === 'undefined') return;
+    const syncTab = () => {
+      const requested = parseNotebookTab(window.location.search);
+      setTab(requested ?? 'chats');
+    };
+    syncTab();
+    window.addEventListener('popstate', syncTab);
+    return () => window.removeEventListener('popstate', syncTab);
+  }, [notebookId]);
+
+  const selectTab = useCallback((nextTab: TabKey) => {
+    setTab(nextTab);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (nextTab === 'chats') url.searchParams.delete('tab');
+      else url.searchParams.set('tab', nextTab);
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    }
+  }, []);
 
   useEffect(() => { void loadDetail(); }, [loadDetail]);
   useEffect(() => {
@@ -242,6 +273,7 @@ export default function NotebookDetailPage({ notebookId }: { notebookId: string 
         { method: 'DELETE' }
       );
       setSources(prev => prev.filter(item => item.id !== source.id));
+      setSelectedSourceIds(prev => prev.filter(id => id !== source.id));
       setCounts(prev => ({ ...prev, sources: Math.max(0, prev.sources - 1) }));
       await refreshNotebooks();
       toast('Unlinked "' + source.filename + '" from this notebook.');
@@ -296,12 +328,42 @@ export default function NotebookDetailPage({ notebookId }: { notebookId: string 
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     const delta = event.key === 'ArrowRight' ? 1 : TABS.length - 1;
-    setTab(TABS[(currentIndex + delta) % TABS.length].id);
+    selectTab(TABS[(currentIndex + delta) % TABS.length].id);
   };
 
   const isArchived = Boolean(notebook?.archivedAt);
+  useEffect(() => {
+    if (isArchived) setSelectedSourceIds([]);
+  }, [isArchived]);
+
   const linkedIds = new Set(sources.map(s => s.id));
   const reusable = library.filter(s => s.state === 'ready' && !linkedIds.has(s.id));
+  const readySourceMap = new Map(
+    isArchived ? [] : sources.filter(s => s.state === 'ready').map(s => [s.id, s] as const),
+  );
+  const selectedSources = selectedSourceIds
+    .map(id => readySourceMap.get(id))
+    .filter((item): item is NotebookSourceRecord => Boolean(item));
+  const activeSelectedIds = selectedSources.map(s => s.id);
+
+  const toggleSourceSelection = (source: NotebookSourceRecord) => {
+    if (isArchived || source.state !== 'ready') return;
+    if (activeSelectedIds.includes(source.id)) {
+      setSelectedSourceIds(activeSelectedIds.filter(id => id !== source.id));
+      return;
+    }
+    if (activeSelectedIds.length >= MAX_STUDIO_SCOPE_SOURCES) {
+      toast(`Select up to ${MAX_STUDIO_SCOPE_SOURCES} sources at once.`);
+      return;
+    }
+    setSelectedSourceIds([...activeSelectedIds, source.id]);
+  };
+
+  const openStudioWorkflow = (route: StudioSourceWorkflowRoute) => {
+    if (!notebook || isArchived || activeSelectedIds.length === 0) return;
+    setActiveNotebookId(notebook.id);
+    navigate(route, buildStudioScopeQuery({ notebookId: notebook.id, sourceIds: activeSelectedIds }));
+  };
 
   return (
     <ToolPage
@@ -386,7 +448,7 @@ export default function NotebookDetailPage({ notebookId }: { notebookId: string 
                   aria-selected={tab === entry.id}
                   className={"nb-tab" + (tab === entry.id ? " active" : "")}
                   data-nb-tab={entry.id}
-                  onClick={() => setTab(entry.id)}
+                  onClick={() => selectTab(entry.id)}
                   onKeyDown={event => onTabKeyDown(event, idx)}
                 >
                   {entry.label}
@@ -509,6 +571,74 @@ export default function NotebookDetailPage({ notebookId }: { notebookId: string 
                   </div>
                 )}
 
+                {!isArchived && !sourcesLoading && sources.length > 0 && (
+                  <div
+                    className={"nb-studio-bar" + (selectedSources.length > 0 ? " has-selection" : "")}
+                    role="region"
+                    aria-label="Open selected sources in Studio"
+                    data-nb-studio-workflows=""
+                  >
+                    <div className="nb-studio-head">
+                      <div className="nb-studio-copy">
+                        <div className="nb-studio-title-row">
+                          <strong>
+                            {selectedSources.length > 0
+                              ? `${selectedSources.length} ${selectedSources.length === 1 ? 'source' : 'sources'} selected for Studio`
+                              : 'Open sources in Studio'}
+                          </strong>
+                          {selectedSources.length > 0 && (
+                            <button
+                              type="button"
+                              className="sp-link"
+                              onClick={() => setSelectedSourceIds([])}
+                            >
+                              Clear selection
+                            </button>
+                          )}
+                        </div>
+                        <p className="artifact-muted">
+                          {selectedSources.length > 0
+                            ? 'Opens the tool with this notebook and selection loaded for review. Nothing generates automatically.'
+                            : readySourceMap.size > 0
+                              ? `Select 1 to ${MAX_STUDIO_SCOPE_SOURCES} ready sources below to review them in SmartNotes, Mind map, or Flashcards.`
+                              : 'Sources must finish processing before they can be opened in Studio.'}
+                        </p>
+                      </div>
+                      <div className="nb-studio-actions">
+                        {STUDIO_SOURCE_WORKFLOWS.map(workflow => (
+                          <button
+                            key={workflow.route}
+                            type="button"
+                            className={"sp-btn" + (selectedSources.length > 0 ? " sp-btn-primary" : "")}
+                            data-nb-open-studio={workflow.route}
+                            disabled={selectedSources.length === 0}
+                            onClick={() => openStudioWorkflow(workflow.route)}
+                          >
+                            <Icon name={workflow.icon} size={14} /> {workflow.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {selectedSources.length > 0 && (
+                      <div className="source-picker-chips" aria-label="Selected notebook sources">
+                        {selectedSources.map((src, index) => (
+                          <span key={src.id} className="source-picker-chip">
+                            <span className="nb-chip-order">{index + 1}.</span>
+                            <span className="source-picker-chip-name">{src.filename}</span>
+                            <button
+                              type="button"
+                              aria-label={'Deselect ' + src.filename}
+                              onClick={() => toggleSourceSelection(src)}
+                            >
+                              <Icon name="close" size={11} />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {sourcesLoading ? (
                   <p className="artifact-muted" role="status">Loading sources…</p>
                 ) : sources.length === 0 ? (
@@ -520,11 +650,32 @@ export default function NotebookDetailPage({ notebookId }: { notebookId: string 
                   <ul className="nb-list">
                     {sources.map(src => {
                       const editingSrc = editingSourceId === src.id;
+                      const readySrc = src.state === 'ready';
+                      const checked = !isArchived && activeSelectedIds.includes(src.id);
                       return (
-                        <li key={src.id} className="nb-source-item" data-nb-source={src.id}>
+                        <li
+                          key={src.id}
+                          className={"nb-source-item" + (checked ? " selected" : "")}
+                          data-nb-source={src.id}
+                        >
                           <div className="nb-list-row">
+                            {!isArchived && (
+                              <label className="nb-source-check">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={!readySrc}
+                                  aria-label={'Select ' + src.filename}
+                                  onChange={() => toggleSourceSelection(src)}
+                                />
+                              </label>
+                            )}
                             <div className="nb-row-main">
-                              <Link href={citationHref(src.id)} className="nb-source-link">{src.filename}</Link>
+                              <div className="nb-source-title-row">
+                                <Link href={citationHref(src.id)} className="nb-source-link">{src.filename}</Link>
+                                {src.state !== 'ready' && <span className="sp-tag sp-tag-warn">{src.state}</span>}
+                                {src.instructions && <span className="sp-tag sp-tag-accent">Guided</span>}
+                              </div>
                               <span className="artifact-muted">
                                 {src.state}{src.pageCount ? ' · ' + src.pageCount + ' pages' : ''}
                                 {src.instructions ? ' · Instructions: ' + src.instructions.slice(0, 80) : ''}

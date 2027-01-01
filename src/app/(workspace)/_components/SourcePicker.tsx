@@ -8,11 +8,13 @@ import {
   apiRequest,
   jsonInit,
   type LibrarySource,
+  type NotebookRecord,
   type NotebookSourceRecord,
 } from './workspace-api';
 
 export type SourcePickerProps = {
   notebookId?: string;
+  explicitNotebookId?: string;
   onNotebookChange?: (notebookId: string) => void;
   selectedSourceIds: string[];
   onSourcesChange: (sourceIds: string[]) => void;
@@ -20,10 +22,18 @@ export type SourcePickerProps = {
   compact?: boolean;
   disabled?: boolean;
   label?: string;
+  autoOpen?: boolean;
+  handoffKey?: string;
+  preloaded?: boolean;
+  notice?: string;
+  onNoticeChange?: (notice: string) => void;
+  onNotebookUnavailable?: (reason: 'archived' | 'not_found', title?: string) => void;
+  onReconcileSources?: (notebookId: string, readyIds: ReadonlySet<string>) => void;
 };
 
 export default function SourcePicker({
   notebookId,
+  explicitNotebookId,
   onNotebookChange,
   selectedSourceIds,
   onSourcesChange,
@@ -31,15 +41,31 @@ export default function SourcePicker({
   compact = false,
   disabled = false,
   label = 'Notebook & sources',
+  autoOpen = false,
+  handoffKey = '',
+  preloaded = false,
+  notice = '',
+  onNoticeChange,
+  onNotebookUnavailable,
+  onReconcileSources,
 }: SourcePickerProps) {
   const { ready, notebooks, activeNotebookId, setActiveNotebookId, refreshNotebooks, navigate, toast } = useWorkspace();
   const resolvedNotebookId = notebookId || activeNotebookId;
   const activeNotebooks = notebooks.filter(nb => !nb.archivedAt);
-  const currentNotebook = notebooks.find(nb => nb.id === resolvedNotebookId) ?? activeNotebooks[0] ?? null;
 
-  const [open, setOpen] = useState(!compact);
-  const [sourcePage, setSourcePage] = useState<{ notebookId: string; items: NotebookSourceRecord[] }>();
-  const notebookSources = sourcePage?.notebookId === resolvedNotebookId ? sourcePage.items : [];
+  const [open, setOpen] = useState(!compact || autoOpen);
+  const [sourcePage, setSourcePage] = useState<{
+    notebookId: string;
+    notebook?: NotebookRecord;
+    items: NotebookSourceRecord[];
+  }>();
+  const hasLoadedForNotebook = sourcePage?.notebookId === resolvedNotebookId;
+  const notebookSources = hasLoadedForNotebook ? sourcePage.items : [];
+  const matchedNotebook =
+    notebooks.find(nb => nb.id === resolvedNotebookId) ??
+    (hasLoadedForNotebook ? sourcePage.notebook ?? null : null);
+  const currentNotebook = matchedNotebook ?? (!explicitNotebookId ? activeNotebooks[0] ?? null : null);
+
   const [librarySources, setLibrarySources] = useState<LibrarySource[]>([]);
   const [showReuse, setShowReuse] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -53,7 +79,23 @@ export default function SourcePicker({
   const loadRevision = useRef(0);
   const currentNotebookId = useRef(resolvedNotebookId);
   currentNotebookId.current = resolvedNotebookId;
+  const callbacksRef = useRef({
+    onNotebookUnavailable,
+    onReconcileSources,
+    onSourcesChange,
+    selectedSourceIds,
+  });
+  callbacksRef.current = {
+    onNotebookUnavailable,
+    onReconcileSources,
+    onSourcesChange,
+    selectedSourceIds,
+  };
   const selectId = useId();
+
+  useEffect(() => {
+    if (autoOpen) setOpen(true);
+  }, [autoOpen, handoffKey]);
 
   const loadSources = useCallback(async (nbId: string) => {
     if (!ready || !nbId) return;
@@ -61,14 +103,39 @@ export default function SourcePicker({
     setLoading(true);
     setError('');
     try {
-      const data = await apiRequest<{ ok: true; items: NotebookSourceRecord[] }>(
+      const data = await apiRequest<{ ok: true; notebook?: NotebookRecord; items: NotebookSourceRecord[] }>(
         '/api/v1/notebooks/' + encodeURIComponent(nbId) + '/sources?limit=100'
       );
       if (request === loadRevision.current && nbId === currentNotebookId.current) {
-        setSourcePage({ notebookId: nbId, items: data.items });
+        if (data.notebook?.archivedAt) {
+          if (callbacksRef.current.onNotebookUnavailable) {
+            callbacksRef.current.onNotebookUnavailable('archived', data.notebook.title);
+          } else {
+            setError(`“${data.notebook.title}” is archived and read-only.`);
+            if (callbacksRef.current.selectedSourceIds.length) callbacksRef.current.onSourcesChange([]);
+          }
+          return;
+        }
+        setSourcePage({ notebookId: nbId, notebook: data.notebook, items: data.items });
+        const readyIds = new Set(data.items.filter(item => item.state === 'ready').map(item => item.id));
+        if (callbacksRef.current.onReconcileSources) {
+          callbacksRef.current.onReconcileSources(nbId, readyIds);
+        } else if (callbacksRef.current.selectedSourceIds.some(id => !readyIds.has(id))) {
+          callbacksRef.current.onSourcesChange(callbacksRef.current.selectedSourceIds.filter(id => readyIds.has(id)));
+        }
       }
     } catch (err) {
-      if (request === loadRevision.current && nbId === currentNotebookId.current) setError(err instanceof Error ? err.message : 'Could not load notebook sources.');
+      if (request === loadRevision.current && nbId === currentNotebookId.current) {
+        if (
+          err instanceof ApiClientError &&
+          (err.status === 404 || err.code === 'not_found') &&
+          callbacksRef.current.onNotebookUnavailable
+        ) {
+          callbacksRef.current.onNotebookUnavailable('not_found');
+          return;
+        }
+        setError(err instanceof Error ? err.message : 'Could not load notebook sources.');
+      }
     } finally {
       if (request === loadRevision.current) setLoading(false);
     }
@@ -87,6 +154,18 @@ export default function SourcePicker({
       void loadSources(resolvedNotebookId);
     }
   }, [ready, resolvedNotebookId, open, loadSources]);
+
+  useEffect(() => {
+    if (
+      ready &&
+      resolvedNotebookId &&
+      !open &&
+      !hasLoadedForNotebook &&
+      (selectedSourceIds.length > 0 || Boolean(explicitNotebookId))
+    ) {
+      void loadSources(resolvedNotebookId);
+    }
+  }, [ready, resolvedNotebookId, open, hasLoadedForNotebook, selectedSourceIds.length, explicitNotebookId, loadSources]);
 
   useEffect(() => {
     if (ready && open && showReuse) {
@@ -153,6 +232,7 @@ export default function SourcePicker({
       if (currentNotebookId.current !== resolvedNotebookId) return;
       setSourcePage(prev => ({
         notebookId: resolvedNotebookId,
+        notebook: prev?.notebookId === resolvedNotebookId ? prev.notebook : undefined,
         items: [res.source, ...(prev?.notebookId === resolvedNotebookId ? prev.items.filter(item => item.id !== res.source.id) : [])],
       }));
       if (!selectedSourceIds.includes(res.source.id) && selectedSourceIds.length < 8) {
@@ -198,6 +278,10 @@ export default function SourcePicker({
   const selectedSources = selectedSourceIds
     .map(id => notebookSources.find(s => s.id === id))
     .filter((item): item is NotebookSourceRecord => Boolean(item));
+  const notebookSelectOptions =
+    currentNotebook && !activeNotebooks.some(nb => nb.id === currentNotebook.id)
+      ? [currentNotebook, ...activeNotebooks]
+      : activeNotebooks;
 
   return (
     <div className={"source-picker" + (compact ? " source-picker-compact" : "")} data-source-picker="">
@@ -210,7 +294,9 @@ export default function SourcePicker({
           onClick={() => setOpen(v => !v)}
         >
           <Icon name="book" size={14} />
-          <span className="source-picker-nb">{currentNotebook?.title || "General"}</span>
+          <span className="source-picker-nb">
+            {currentNotebook?.title || (explicitNotebookId && loading ? 'Checking notebook…' : 'General')}
+          </span>
           <span className="source-picker-sep" aria-hidden="true">·</span>
           <span className="source-picker-count">
             {selectedSourceIds.length
@@ -238,18 +324,40 @@ export default function SourcePicker({
         )}
       </div>
 
+      {notice && (
+        <div className="source-picker-notice" role="status" data-source-picker-notice="">
+          <Icon name="info" size={14} />
+          <span>{notice}</span>
+          {onNoticeChange && (
+            <button
+              type="button"
+              className="source-picker-notice-close"
+              aria-label="Dismiss notice"
+              onClick={() => onNoticeChange('')}
+            >
+              <Icon name="close" size={12} />
+            </button>
+          )}
+        </div>
+      )}
+
       {open && (
         <div className="source-picker-panel" role="region" aria-label={label}>
+          {preloaded && selectedSources.length > 0 && !notice && (
+            <p className="source-picker-review-note" role="status" data-source-picker-review="">
+              Loaded from notebook for review. Adjust the source selection below or generate when ready.
+            </p>
+          )}
           <div className="source-picker-controls">
             <label className="source-picker-select-wrap" htmlFor={selectId}>
               <span>Notebook</span>
               <select
                 id={selectId}
                 value={resolvedNotebookId}
-                disabled={disabled || lockedNotebook || uploading || !!linkingId || !!savingId || activeNotebooks.length === 0}
+                disabled={disabled || lockedNotebook || uploading || !!linkingId || !!savingId || notebookSelectOptions.length === 0}
                 onChange={event => handleNotebookSwitch(event.target.value)}
               >
-                {activeNotebooks.map(nb => (
+                {notebookSelectOptions.map(nb => (
                   <option key={nb.id} value={nb.id}>
                     {nb.title}{nb.subject ? ' · ' + nb.subject : ''}
                   </option>
@@ -289,7 +397,12 @@ export default function SourcePicker({
               <button
                 type="button"
                 className="sp-btn"
-                onClick={() => navigate(resolvedNotebookId ? 'notebooks/' + encodeURIComponent(resolvedNotebookId) : 'notebooks')}
+                onClick={() =>
+                  navigate(
+                    resolvedNotebookId ? 'notebooks/' + encodeURIComponent(resolvedNotebookId) : 'notebooks',
+                    resolvedNotebookId ? new URLSearchParams({ tab: 'sources' }) : undefined,
+                  )
+                }
               >
                 Manage
               </button>

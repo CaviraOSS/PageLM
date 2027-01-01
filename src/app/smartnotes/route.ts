@@ -1,7 +1,9 @@
 import { NextRequest } from 'next/server';
 import { allowed, get_session, read_body, reply } from '../../modules/next/http.ts';
 import { list_notes, notes_full, notes_input, start_notes } from '../../modules/study/smartnotes.ts';
-import { file_cursor } from '../../modules/db/sqlite.ts';
+import { file_cursor, owner_key } from '../../modules/db/sqlite.ts';
+import { WorkspaceError } from '../../modules/workspace/contracts.ts';
+import { validate_generation_scope } from '../../modules/workspace/generation-evidence.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,6 +25,12 @@ export async function POST(req: NextRequest) {
   try { body = await read_body(req); } catch { return reply({ ok: false, error: 'invalid request' }, 400); }
   const parsed = notes_input.safeParse(body);
   if (!parsed.success) return reply({ ok: false, error: 'invalid notes input' }, 400);
+  try {
+    validate_generation_scope(owner_key(session.token), parsed.data.scope);
+  } catch (err) {
+    if (err instanceof WorkspaceError) return reply(err.toApiError(), err.status);
+    return reply({ ok: false, error: 'invalid scope' }, 400);
+  }
   if (notes_full(session.token)) return reply({ ok: false, error: 'storage full' }, 409);
   const id = start_notes(session.token, parsed.data);
   return id ? reply({ ok: true, noteId: id, stream: `/ws/smartnotes?noteId=${id}` }, 202) : reply({ ok: false, error: 'notes limit reached' }, 429);

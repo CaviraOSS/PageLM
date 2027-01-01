@@ -113,7 +113,12 @@ export async function startNotesJob(input: NoteInput & { scope?: SourceScope }) 
     const response = await fetch('/smartnotes', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input),
     });
-    if (!response.ok) throw new Error(response.status === 409 ? fullError : response.status === 429 ? 'Note generation is busy. Try again shortly.' : 'Could not start note generation.');
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null) as { code?: string; error?: string } | null;
+      if (payload?.code === 'notebook_archived') throw new Error('This notebook is archived and read-only. Choose an active notebook.');
+      if (response.status === 404) throw new Error('One or more selected sources or the notebook are no longer available. Review your selection and try again.');
+      throw new Error(response.status === 409 ? fullError : response.status === 429 ? 'Note generation is busy. Try again shortly.' : 'Could not start note generation.');
+    }
     const { stream, noteId } = await response.json();
     const url = new URL(stream, location.origin);
     if (!isFileId(noteId) || url.origin !== location.origin || url.pathname !== '/ws/smartnotes' || url.searchParams.get('noteId') !== noteId) throw new Error('Invalid notes stream.');

@@ -43,7 +43,12 @@ function follow(pending: Pending, retry = true) {
     try {
       const value = JSON.parse(event.data);
       if (value.type === 'error') {
-        fail(value.error === 'flashcard limit reached' ? 'Flashcard limit reached. Delete some cards first.' : 'Could not generate flashcards. Check your model settings.');
+        const msg = value.error === 'flashcard limit reached'
+          ? 'Flashcard limit reached. Delete some cards first.'
+          : typeof value.error === 'string' && /archived|unavailable in this notebook|notebook not found/i.test(value.error)
+            ? 'One or more selected sources or the notebook became unavailable. Review your selection and try again.'
+            : 'Could not generate flashcards. Check your model settings.';
+        fail(msg);
       } else if (value.type === 'flashcards') {
         if (!Array.isArray(value.flashcards) || value.flashcards.length < 10 || !value.flashcards.every((card: { question?: string; answer?: string; tag?: string }) => card && typeof card.question === 'string' && typeof card.answer === 'string' && typeof card.tag === 'string')) throw new Error('The generated deck was incomplete. Try again.');
         const count = Number(value.imported) || value.flashcards.length;
@@ -89,7 +94,12 @@ export async function generateFlashcards(raw: string, scope?: SourceScope) {
   update({ topic, busy: true, error: '', notice: '' });
   try {
     const response = await fetch('/flashcards/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic, scope }) });
-    if (!response.ok) throw new Error(response.status === 429 ? 'Another flashcard deck is already being generated. Wait for it to finish.' : 'Could not start flashcard generation.');
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null) as { code?: string } | null;
+      if (payload?.code === 'notebook_archived') throw new Error('This notebook is archived and read-only. Choose an active notebook.');
+      if (response.status === 404) throw new Error('One or more selected sources or the notebook are no longer available. Review your selection and try again.');
+      throw new Error(response.status === 429 ? 'Another flashcard deck is already being generated. Wait for it to finish.' : 'Could not start flashcard generation.');
+    }
     const data = await response.json();
     const url = new URL(data.stream, location.origin);
     if (!isJobId(data.jobId) || url.origin !== location.origin || url.pathname !== '/ws/flashcards' || url.searchParams.get('flashcardsId') !== data.jobId) throw new Error('Invalid flashcard stream.');

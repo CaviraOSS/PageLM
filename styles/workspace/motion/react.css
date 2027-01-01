@@ -331,7 +331,7 @@
   .notebook-bar-pill span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   :is(.sp-link, .nb-title-btn, .nb-source-link) { background: none; border: 0; padding: 0; color: #c1d0ff; text-align: start; }
   .artifact-muted, .artifact-row-date, .citation-target-tag, .source-picker-empty { color: #a5a5ae; font-size: 13px; line-height: 1.5; }
-  :is(.nb-head-actions, .nb-form-actions, .nb-card-top, .nb-card-actions, .nb-badges, .nb-tabs, .nb-sources-toolbar, .nb-move-controls, .nb-row-actions,
+  :is(.nb-head-actions, .nb-form-actions, .nb-card-top, .nb-card-actions, .nb-badges, .nb-tabs, .nb-sources-toolbar, .nb-studio-head, .nb-studio-title-row, .nb-studio-actions, .nb-source-title-row, .nb-move-controls, .nb-row-actions,
       .artifacts-head, .artifacts-filters, .artifact-row-top, .artifact-row-meta, .artifact-detail-head, .artifact-detail-actions,
       .artifact-edit-actions, .artifact-preview-links, .artifact-settings-grid, .evidence-head-actions, .evidence-state-actions, .evidence-meta-bar,
       .evidence-pdf-toolbar, .evidence-pdf-nav, .evidence-text-head, .preset-head, .preset-search-row, .preset-categories,
@@ -340,8 +340,8 @@
       .source-picker-row-meta, .source-picker-instructions-actions, .citation-list-row) {
     display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0;
   }
-  :is(.nb-card-top, .artifacts-head, .artifact-detail-head, .evidence-pdf-toolbar, .evidence-text-head, .preset-head, .source-picker-row-main) { justify-content: space-between; }
-  :is(.nb-shell, .nb-panel, .nb-progress, .nb-card, .nb-create-card, .nb-reuse-card, .artifact-detail-card, .artifact-edit-form,
+  :is(.nb-card-top, .nb-studio-head, .artifacts-head, .artifact-detail-head, .evidence-pdf-toolbar, .evidence-text-head, .preset-head, .source-picker-row-main) { justify-content: space-between; }
+  :is(.nb-shell, .nb-panel, .nb-progress, .nb-card, .nb-create-card, .nb-reuse-card, .nb-studio-bar, .artifact-detail-card, .artifact-edit-form,
       .artifact-section, .preset-browser, .preset-detail, .source-picker-panel, .source-picker-instructions, .evidence-reader) {
     display: grid; min-width: 0; gap: 14px; align-content: start;
   }
@@ -350,7 +350,7 @@
   .nb-form-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
   .nb-stats-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); }
   .artifacts-layout.has-detail, .preset-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
-  :is(.nb-card, .nb-create-card, .nb-reuse-card, .nb-stat-card, .nb-archived-banner, .nb-conflict-banner, .artifacts-panel, .artifact-detail-card,
+  :is(.nb-card, .nb-create-card, .nb-reuse-card, .nb-studio-bar, .nb-stat-card, .nb-archived-banner, .nb-conflict-banner, .artifacts-panel, .artifact-detail-card,
       .artifact-preview-box, .artifact-empty, .evidence-state, .evidence-text-panel, .evidence-pdf-wrap, .preset-detail, .source-picker-panel) {
     border: 1px solid #29292f; background: #08080a; border-radius: 12px; padding: clamp(12px, 2vw, 18px); min-width: 0;
   }
@@ -423,8 +423,33 @@
   :is(.artifact-outline, .artifact-desc, .artifact-turn-list) { font-size: 13px; line-height: 1.5; }
   .artifact-audio { width: 100%; max-width: 100%; color-scheme: dark; }
   .artifact-empty { display: flex; align-items: center; gap: 10px; border-style: dashed; color: #a5a5ae; }
+  .nb-studio-bar.has-selection { border-color: #3d4a6c; background: #0c101a; }
+  .nb-studio-copy { display: grid; gap: 4px; flex: 1 1 220px; min-width: 0; }
+  .nb-studio-copy strong { font-size: 14px; color: #ececf1; }
+  .nb-chip-order { color: #9db0e8; font-size: 11px; font-weight: 600; }
+  .nb-source-item { border: 1px solid transparent; border-radius: 10px; padding-inline: 10px; transition: border-color .15s ease, background .15s ease; }
+  .nb-source-item.selected { border-color: #4a587e; background: #10141f; }
+  .nb-source-item.selected .nb-list-row { border-bottom-color: transparent; }
+  .nb-source-check { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; cursor: pointer; }
+  @media (pointer: coarse) {
+    .nb-source-check { min-width: 40px; min-height: 44px; }
+  }
   .source-picker { width: 100%; margin-block: 6px; }
   .source-picker-panel { margin-top: 6px; }
+  .source-picker-notice {
+    display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 8px 11px;
+    border: 1px solid #4e402a; border-radius: 9px; background: #14110b; color: #f0c593; font-size: 13px; line-height: 1.45;
+  }
+  .source-picker-notice svg { flex: none; }
+  .source-picker-notice span { flex: 1 1 auto; min-width: 0; }
+  .source-picker-notice-close {
+    display: inline-flex; align-items: center; justify-content: center; padding: 4px;
+    border: 0; border-radius: 6px; background: none; color: inherit; cursor: pointer;
+  }
+  .source-picker-review-note {
+    margin: 0; padding: 7px 10px; border: 1px solid #2e3954; border-radius: 8px;
+    background: #0e1320; color: #c1d0ff; font-size: 12.5px; line-height: 1.45;
+  }
   .react-composer .source-picker-panel { max-height: min(47vh, 360px); overflow: auto; }
   :is(.source-picker-nb, .source-picker-filename, .source-picker-chip-name) { min-width: 0; overflow-wrap: anywhere; }
   .source-picker-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 6px; border: 1px solid #3c4358; border-radius: 6px; font-size: 12px; }
@@ -473,6 +498,11 @@
 .chat-data-card button:disabled { opacity: .55; }
 .chat-data-card .chat-data-remove { min-width: 36px; padding: 0; }
 .chat-data-card .chat-data-primary { background: #2c3a56; border-color: #5b70a0; color: #ecf1ff; }
+:root {
+  --rf-tick: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2016%2016%27%20fill=%27none%27%20stroke=%27%23fff%27%20stroke-width=%272.2%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpath%20d=%27m3.8%208.4%202.8%202.8%205.6-6%27/%3E%3C/svg%3E");
+}
+button.sp-link { color: #c1d0ff; font-size: 12.5px; text-decoration: underline; text-underline-offset: .2em; }
+button.sp-link:hover { color: #dce5ff; }
 @media (max-width: 600px) {
   .react-composer-options select { padding-inline-end: 19px; font-size: 13px; }
 }
