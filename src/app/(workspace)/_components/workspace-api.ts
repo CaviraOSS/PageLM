@@ -130,6 +130,36 @@ export type ArtifactDetailItem = Omit<ArtifactSummaryItem, 'citationCount'> & {
   notebookArchived?: true;
 };
 
+export type ConceptProgressItem = {
+  key: string;
+  question: string;
+  type: string;
+  attempts: number;
+  exposures: number;
+  latestVerdict: 'correct' | 'partial' | 'incorrect' | 'unanswered';
+  latestEarned: number;
+  latestPoints: number;
+  latestScore: number;
+  firstSeenAt: number;
+  lastSeenAt: number;
+};
+
+export type ConceptProgressEntry = {
+  concept: string;
+  evidenceBand: 'sparse' | 'moderate' | 'stronger';
+  distinctItems: number;
+  attempts: number;
+  exposures: number;
+  repeatedItems: number;
+  correctItems: number;
+  partialItems: number;
+  missedItems: number;
+  unansweredItems: number;
+  accuracy: number;
+  lastSeenAt: number;
+  items: ConceptProgressItem[];
+};
+
 export type NotebookProgressResponse = {
   ok: true;
   notebook: NotebookRecord;
@@ -137,6 +167,8 @@ export type NotebookProgressResponse = {
   scored: { correct: number; total: number; accuracy: number; attempts: number };
   byKind: Record<string, number>;
   mastery: { topic: string; accuracy: number; attempts: number }[];
+  concepts: ConceptProgressEntry[];
+  conceptSummary: { attempts: number; concepts: number; distinctItems: number; truncated: boolean; attemptLimit: number };
   activity: {
     today: number;
     goal: number;

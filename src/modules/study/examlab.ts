@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { parse_json_text, study_model, type routed_ask } from '../ai/route.ts';
@@ -12,6 +12,7 @@ import { WorkspaceError } from '../workspace/contracts.ts';
 import { with_workspace_db } from '../workspace/db.ts';
 import { read_generation_evidence } from '../workspace/generation-evidence.ts';
 import { find_artifact_by_payload, register_payload_adapter, save_artifact, type ArtifactScopeInput } from '../workspace/artifacts.ts';
+import { concept_key, question_key } from './concept-mastery.ts';
 import { load_exam_presets, public_summary, record_id, type bank_question, type marking, type preset_catalog, type preset_record, type preset_summary } from './exam-presets.ts';
 
 export type question_type = 'mcq' | 'short' | 'free';
@@ -1011,7 +1012,6 @@ export const submit_exam = async (
 const MAX_MISTAKES = 500;
 const MAX_REVISION_ATTEMPTS = 100;
 
-const concept_key = (value: string) => value.trim().toLowerCase();
 const normalize_topic = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const topic_matches = (concept: string, topic: string) => {
   const a = normalize_topic(concept);
@@ -1023,9 +1023,7 @@ const topic_matches = (concept: string, topic: string) => {
   return shorter.length >= 4 && longer.includes(shorter);
 };
 
-const mistake_key = (item: graded_item) => item.sourceId
-  ? `bank:${item.sourceId}`
-  : `q:${createHash('sha256').update([item.type, item.concept, item.question, ...item.options].join('\u0000')).digest('hex').slice(0, 24)}`;
+const mistake_key = (item: graded_item) => question_key(item);
 
 type stored_attempt = { attempt: attempt_result; title: string; topic: string };
 

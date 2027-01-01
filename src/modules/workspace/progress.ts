@@ -1,5 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { activity_summary, ensure_learning_schema, mastery_of, record_event, type learning_activity, type mastery_entry } from '../ai/learning.ts';
+import {
+  CONCEPT_ATTEMPT_LIMIT,
+  derive_concept_progress,
+  type concept_attempt_input,
+  type concept_progress,
+  type concept_progress_summary,
+} from '../study/concept-mastery.ts';
+import { ensure_examlab_schema } from '../study/examlab.ts';
 import { assert_owner, require_owned_notebook, with_workspace_attached_tx } from './db.ts';
 import { WorkspaceError, type Notebook, type UUID } from './contracts.ts';
 
@@ -19,6 +27,8 @@ export type NotebookProgress = {
   scored: { correct: number; total: number; accuracy: number; attempts: number };
   byKind: Record<string, number>;
   mastery: mastery_entry[];
+  concepts: concept_progress[];
+  conceptSummary: concept_progress_summary;
   activity: learning_activity;
   recent: ProgressEvent[];
   chats: number;
@@ -48,7 +58,14 @@ const map_event = (row: Record<string, unknown>): ProgressEvent => ({
 
 // Notebook progress aggregates the owner's learning events mapped to the notebook. The default notebook
 // also inherits legacy/unmapped events so no history disappears; nothing is synthesized or copied.
-export const notebook_progress_in_tx = (db: DatabaseSync, owner: string, notebookId: UUID, now = Date.now()): NotebookProgress => {
+// Concept evidence comes from the same scoped ExamLab attempts, never from a parallel event store.
+export const notebook_progress_in_tx = (
+  db: DatabaseSync,
+  owner: string,
+  notebookId: UUID,
+  now = Date.now(),
+  payloadSchema?: string
+): NotebookProgress => {
   if (!db.isTransaction) throw new Error('notebook_progress_in_tx requires an active transaction');
   const safeOwner = assert_owner(owner);
   const notebook = require_owned_notebook(db, safeOwner, notebookId);
@@ -69,6 +86,32 @@ export const notebook_progress_in_tx = (db: DatabaseSync, owner: string, noteboo
   const attempts = scored.reduce((sum, item) => sum + item.attempts, 0);
   const byKind: Record<string, number> = {};
   for (const event of events) byKind[event.kind] = (byKind[event.kind] || 0) + 1;
+
+  let concept_progress = derive_concept_progress([]);
+  if (payloadSchema) {
+    const attemptRows = db.prepare(
+      `SELECT a.id AS id, a.payload AS payload, a.submitted AS submitted
+       FROM ${payloadSchema}.attempts a JOIN ${payloadSchema}.exams e ON e.id = a.exam_id AND e.owner = a.owner
+       WHERE a.owner = ? AND (
+         EXISTS (SELECT 1 FROM main.notebook_progress p WHERE p.owner = a.owner AND p.event_id = a.id AND p.notebook_id = ?)
+         OR (? = 1 AND NOT EXISTS (SELECT 1 FROM main.notebook_progress p WHERE p.owner = a.owner AND p.event_id = a.id))
+       ) ORDER BY a.submitted DESC, a.id DESC LIMIT ${CONCEPT_ATTEMPT_LIMIT + 1}`
+    ).all(safeOwner, notebookId, notebook.isDefault ? 1 : 0);
+    const attempts_input: concept_attempt_input[] = [];
+    for (const row of attemptRows.slice(0, CONCEPT_ATTEMPT_LIMIT)) {
+      try {
+        const payload = JSON.parse(String(row.payload)) as { submittedAt?: unknown; items?: unknown };
+        if (!payload || !Array.isArray(payload.items)) continue;
+        attempts_input.push({
+          id: String(row.id),
+          submittedAt: Number.isFinite(Number(payload.submittedAt)) ? Number(payload.submittedAt) : Number(row.submitted),
+          items: payload.items as concept_attempt_input['items'],
+        });
+      } catch { /* skip corrupted legacy payloads like the mistake notebook does */ }
+    }
+    concept_progress = derive_concept_progress(attempts_input, { truncated: attemptRows.length > CONCEPT_ATTEMPT_LIMIT });
+  }
+
   const chats = Number(db.prepare('SELECT COUNT(*) AS n FROM notebook_chats WHERE owner = ? AND notebook_id = ?').get(safeOwner, notebookId)?.n ?? 0);
   const sources = Number(
     db.prepare(
@@ -82,6 +125,8 @@ export const notebook_progress_in_tx = (db: DatabaseSync, owner: string, noteboo
     scored: { correct, total, accuracy: total > 0 ? correct / total : 0, attempts },
     byKind,
     mastery: scored,
+    concepts: concept_progress.concepts,
+    conceptSummary: concept_progress.summary,
     activity: events.length ? activity_summary(events, goal, now) : empty_activity(goal),
     recent: events.slice(0, RECENT_LIMIT),
     chats,
@@ -92,8 +137,11 @@ export const notebook_progress_in_tx = (db: DatabaseSync, owner: string, noteboo
 export const get_notebook_progress = (owner: string, notebookId: UUID, now = Date.now()): NotebookProgress => {
   const safeOwner = assert_owner(owner);
   return with_workspace_attached_tx(
-    { learning: { initialize: ensure_learning_schema } },
-    db => notebook_progress_in_tx(db, safeOwner, notebookId, now)
+    {
+      payload: { key: 'examlab', initialize: ensure_examlab_schema },
+      learning: { initialize: ensure_learning_schema },
+    },
+    (db, schemas) => notebook_progress_in_tx(db, safeOwner, notebookId, now, schemas.payload)
   );
 };
 

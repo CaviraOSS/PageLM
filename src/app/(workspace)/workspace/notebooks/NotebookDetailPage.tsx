@@ -6,6 +6,7 @@ import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
 import SavedArtifactsPanel from '../../_components/SavedArtifactsPanel';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
+import ConceptProgress from './ConceptProgress';
 import {
   ApiClientError,
   apiRequest,
@@ -627,6 +628,12 @@ export default function NotebookDetailPage({ notebookId }: { notebookId: string 
                         </ul>
                       </div>
                     )}
+
+                    <ConceptProgress
+                      concepts={Array.isArray(progress.concepts) ? progress.concepts : []}
+                      summary={progress.conceptSummary ?? { attempts: 0, concepts: 0, distinctItems: 0, truncated: false, attemptLimit: 100 }}
+                      onOpenExam={isArchived ? undefined : () => navigate('exam')}
+                    />
 
                     <div className="nb-progress-block">
                       <h4>Recent activity</h4>
