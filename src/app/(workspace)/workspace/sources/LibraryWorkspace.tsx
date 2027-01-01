@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../../_components/Icon';
 import { apiRequest, formatBytes, formatShortDate } from '../../_components/workspace-api';
+import { AgentStateOrb } from '../chat/_orbui/components/agent-state-orb';
+import { StatusPill } from '../chat/_orbui/components/status-pill';
+import { ThinkingSphere } from '../chat/_orbui/components/thinking-sphere';
+import '../chat/orbui.css';
 
 type LibrarySource = {
   id: string;
@@ -1002,9 +1006,14 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
         </div>
 
         {loading ? (
-          <p className="libws-muted" role="status">Loading library sources…</p>
+          <div className="source-loading pagelm-orbui" role="status">
+            <StatusPill size="sm" icon={<ThinkingSphere size={24} />} label="Loading library sources" active />
+          </div>
         ) : sources.length === 0 ? (
-          <div className="libws-notice">Your library is empty. Use the importers above to add your first source.</div>
+          <div className="libws-notice libws-empty pagelm-orbui">
+            <span className="source-empty-mark" aria-hidden="true"><AgentStateOrb action="working" size={44} /></span>
+            Your library is empty. Use the importers above to add your first source.
+          </div>
         ) : visible.length === 0 ? (
           <div className="libws-notice">No sources match the current filter. <button type="button" className="libws-btn small" onClick={() => { setFilterText(''); setCategory('all'); setTagFilter(''); }}>Clear filters</button></div>
         ) : (

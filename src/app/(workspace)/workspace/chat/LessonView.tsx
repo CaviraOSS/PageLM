@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { LESSON_ROOT_CLASSES } from '../../_components/tailwind-root';
+import { StreamingText } from './_orbui/components/streaming-text';
+import { ThinkingSphere } from './_orbui/components/thinking-sphere';
 
 type Data = Record<string, unknown>;
 const object = (value: unknown): value is Data => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -117,8 +119,10 @@ export function lessonHeading(raw: string) {
 export default function LessonView({ raw, streaming = false }: { raw: string; streaming?: boolean }) {
   const lesson = useMemo(() => parseLesson(raw, streaming), [raw, streaming]);
   if (!lesson) return streaming && /^\s*(?:```|\{)/.test(raw)
-    ? <div className="stream-skeleton" role="status">Composing lesson…</div>
-    : <p className="lesson-plain">{raw}</p>;
+    ? <div className="stream-skeleton" role="status"><span className="pagelm-orbui stream-skeleton-orb"><ThinkingSphere size={18} /></span>Composing lesson…</div>
+    : streaming
+      ? <p className="lesson-plain streaming-plain pagelm-orbui"><StreamingText text={raw} streaming by="word" /></p>
+      : <p className="lesson-plain">{raw}</p>;
   const sections = objects(lesson.sections);
   const terms = strings(lesson.terms);
   const questions = objects(lesson.questions).filter(item => string(item.question));

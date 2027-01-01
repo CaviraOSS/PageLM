@@ -6,6 +6,11 @@ import ToolPage from '../../_components/ToolPage';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import { TiltCard } from '../chat/_beui/components/motion/tilt-card';
 import { Badge } from '../_studio/shadcn/ui/badge';
+import { AnimatedNumber } from '../chat/_orbui/components/animated-number';
+import { AgentStateOrb } from '../chat/_orbui/components/agent-state-orb';
+import { StatusPill } from '../chat/_orbui/components/status-pill';
+import { ThinkingSphere } from '../chat/_orbui/components/thinking-sphere';
+import '../chat/orbui.css';
 import './notebooks.css';
 import {
   apiRequest,
@@ -155,9 +160,12 @@ export default function NotebooksPage() {
         {error && <p className="source-picker-error" role="alert">{error}</p>}
 
         {loading ? (
-          <p className="artifact-muted" role="status">Loading notebooks…</p>
+          <div className="nb-state pagelm-orbui" role="status">
+            <StatusPill size="sm" icon={<ThinkingSphere size={24} />} label="Loading notebooks" active />
+          </div>
         ) : items.length === 0 ? (
-          <div className="artifact-empty">
+          <div className="artifact-empty nb-empty pagelm-orbui">
+            <span className="nb-empty-orb" aria-hidden="true"><AgentStateOrb action="working" size={52} /></span>
             <Icon name="book" size={22} />
             <p>No notebooks found.</p>
           </div>
@@ -188,7 +196,7 @@ export default function NotebooksPage() {
                     </button>
                   </h3>
                   <p className="nb-card-counts">
-                    {nb.chats} chat{nb.chats === 1 ? '' : 's'} · {nb.sources} source{nb.sources === 1 ? '' : 's'}
+                    <span className="pagelm-orbui nb-count"><AnimatedNumber value={nb.chats} /></span> chat{nb.chats === 1 ? '' : 's'} · <span className="pagelm-orbui nb-count"><AnimatedNumber value={nb.sources} /></span> source{nb.sources === 1 ? '' : 's'}
                   </p>
                   <div className="nb-card-actions">
                     <button

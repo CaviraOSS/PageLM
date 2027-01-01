@@ -5,6 +5,10 @@ import { Icon } from '../../_components/Icon';
 import { CitationList } from '../../_components/CitationLink';
 import { apiRequest, jsonInit } from '../../_components/workspace-api';
 import LessonView from './LessonView';
+import { StatusPill } from './_orbui/components/status-pill';
+import { ThinkingSphere } from './_orbui/components/thinking-sphere';
+import { ThoughtMorph } from './_orbui/components/thought-morph';
+import './orbui.css';
 import type { ClaimVerificationReport } from '../../../../modules/ai/claim-verifier';
 import type { DeepResearchTrace } from '../../../../modules/ai/deep-research';
 import type { ChainedToolResult, ChatChainTool } from '../../../../modules/ai/tool-chaining';
@@ -108,8 +112,11 @@ export function LiveResearchStepsCard({ steps }: { steps?: LiveResearchStep[] })
   return (
     <div className="chat-research-live" role="status" aria-live="polite">
       <div className="chat-research-live-head">
-        <strong>Deep Research Active</strong>
-        <span>{latest.label}</span>
+        <div className="chat-research-live-title pagelm-orbui">
+          <ThoughtMorph state="searching" size={36} dots={96} />
+          <strong>Deep Research Active</strong>
+        </div>
+        <StatusPill className="chat-research-live-pill" size="sm" icon={<ThinkingSphere size={24} state="searching" />} label={latest.label} active />
       </div>
       <ol className="chat-research-step-list">
         {steps.map((s) => (
@@ -157,7 +164,10 @@ export function DeepResearchTraceCard({ trace }: { trace?: DeepResearchTrace }) 
 
       {expanded && (
         <div className="chat-research-trace-body">
-          <p className="chat-research-gap-note">{trace.gapSummary}</p>
+          <div className="chat-research-reasoning pagelm-orbui">
+            <ThoughtMorph state="reasoning" size={40} dots={110} />
+            <p className="chat-research-gap-note">{trace.gapSummary}</p>
+          </div>
           <div className="chat-research-subq-grid">
             {trace.subQuestions.map((sq) => (
               <div key={sq.id} className={`chat-research-subq-card is-${sq.status}`}>
