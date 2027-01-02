@@ -23,6 +23,19 @@
 }
 .lm-plate__dots[data-ready] { opacity: 1; }
 
+.lm-plate__pen {
+  position: absolute;
+  right: 7%;
+  bottom: 9%;
+  width: clamp(22px, 7%, 70px);
+  height: auto;
+  color: var(--lm-ember, #eba048);
+  opacity: 0.72;
+  transform: rotate(-10deg);
+  mask-image: radial-gradient(circle, #000 48%, transparent 72%);
+  mask-size: 3px 3px;
+}
+
 .lm-plate--alive .lm-plate__dots[data-ready] {
   animation: lm-plate-drift 90s ease-in-out infinite alternate;
 }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import dynamic from 'next/dynamic';
 import { Icon } from '../../_components/Icon';
+import type { Layout } from '../../_components/WorkspaceProvider';
 import { WorkspaceRouteSkeleton } from '../../_components/LowResourceController';
 import VirtualList from '../../_components/VirtualList';
 import { useTasks } from '../planner/useTasks';
@@ -24,7 +25,7 @@ import { confirmSourceRemoval, sourceActions, sourceBytes, sourceDate, sourceGro
 
 export type SourcesPageProps = {
   ready: boolean;
-  layout: 'workspace' | 'library' | 'dock' | 'islands';
+  layout: Layout;
   toast: (message: string) => void;
   onStudy: (action: SourceAction, source: SourceStudy) => void | boolean | Promise<void | boolean>;
   query?: string;

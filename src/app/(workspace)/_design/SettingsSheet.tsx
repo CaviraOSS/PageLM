@@ -5,6 +5,7 @@ import { Check, ChevronRight, Focus, KeyRound, Monitor, Moon, SlidersHorizontal,
 import { emberColors, emberNames, layouts, useWorkspace, workspaceColors } from '../_components/WorkspaceProvider';
 import { plates } from './art';
 import Plate from './Plate';
+import { Switch } from '../_components/ui-kit/components/motion/switch';
 import './settings.css';
 
 type ModelSummary = {
@@ -102,6 +103,11 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
                   <span className="lm-platepick__note">{plate.note}</span>
                 </button>
               ))}
+            </div>
+
+            <div className="lm-toggle-row">
+              <div><strong>Decorative pen</strong><span>Hide the pen without changing your dither scene.</span></div>
+              <Switch ariaLabel="Decorative pen" checked={prefs.showPen} onCheckedChange={showPen => setPreferences({ showPen })} />
             </div>
 
             <div className="lm-settings__label-row">

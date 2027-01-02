@@ -123,19 +123,16 @@ export default function Onboarding() {
         <section className="lm-onboard__stage lm-onboard__welcome" key="welcome">
           <div className="lm-onboard__column">
             <h1 className="lm-onboard__title">
-              <span>Read deeply.</span>
-              <span>Ask freely.</span>
-              <span className="lm-onboard__title-soft">Keep what you learn.</span>
+              <span>{"Understand what you’re reading."}</span>
             </h1>
             <p className="lm-onboard__lede">
-              PageLM answers from the sources you bring, cites the page it found it on, then shapes the answer into notes,
-              cards and practice — all inside one workspace.
+              Ask about a source. PageLM finds the passage, cites its page, and helps you save what matters as notes, cards, or practice.
             </p>
             <div className="lm-onboard__actions">
               <button type="button" className="lm-cta" onClick={() => setStep(1)}>
-                See it work <ArrowRight size={15} strokeWidth={1.8} />
+                View a sample session <ArrowRight size={15} strokeWidth={1.6} />
               </button>
-              <button type="button" className="lm-ghost" onClick={finish}>Go straight to the workspace</button>
+              <button type="button" className="lm-ghost" onClick={finish}>Open workspace</button>
             </div>
           </div>
         </section>
@@ -294,7 +291,7 @@ export default function Onboarding() {
 
             <div className="lm-personal">
               <div className="lm-personal__preview" aria-hidden="true">
-                <Plate plate={prefs.art} finish={prefs.material} accent={ember} intensity={prefs.intensity} motion={false} lite thumb />
+                <Plate plate={prefs.art} finish={prefs.material} accent={ember} intensity={prefs.intensity} motion={false} showPen={prefs.showPen} lite thumb />
                 <div className="lm-mock">
                   <div className="lm-mock__rail">
                     <span className="lm-mock__brand"><Mark size={13} /></span>

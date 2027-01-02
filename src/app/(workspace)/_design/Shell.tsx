@@ -5,6 +5,7 @@ import {
   type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode,
 } from 'react';
 import { Check, ChevronDown, X } from 'lucide-react';
+import { SharedLayoutBg } from '../_components/ui-kit/components/motion/shared-layout-bg';
 import { MotionConfig } from 'motion/react';
 import { Button } from '../_components/ui-kit/components/motion/button/base';
 import { Drawer } from '../_components/ui-kit/components/motion/drawer';
@@ -79,6 +80,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
   const activeSummary = sessionChat ? summaries.find(session => session.id === activeSession) : undefined;
 
   const [compact, setCompact] = useState(false);
+  const [compactExpanded, setCompactExpanded] = useState(false);
   const [railWidth, setRailWidth] = useState(252);
   const [narrow, setNarrow] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -86,8 +88,16 @@ function ShellRoot({ children }: { children: ReactNode }) {
   const [nativeSetup, setNativeSetup] = useState<'required' | 'complete' | 'storage-error' | null>(null);
   const notebookMenuRef = useRef<HTMLDivElement>(null);
   const dragging = useRef<{ startX: number; startWidth: number } | null>(null);
-  const usesDrawer = narrow || layout !== 'library';
-  const compactRail = compact && !usesDrawer;
+  const pinned = layout === 'library' || layout === 'compact' || layout === 'inset';
+  const usesDrawer = narrow || !pinned;
+  const compactRail = !usesDrawer && (layout === 'compact' ? !compactExpanded : compact);
+  const toggleRail = useCallback(() => {
+    if (layout === 'compact') setCompactExpanded(value => !value);
+    else {
+      setCompact(!compact);
+      try { localStorage.setItem('pagelm-rail-compact', compact ? '0' : '1'); } catch {}
+    }
+  }, [layout, compact]);
   const drawerTrigger = useRef<HTMLDivElement>(null);
 
   const closeDrawer = useCallback(() => {
@@ -106,7 +116,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
     try {
       setCompact(localStorage.getItem('pagelm-rail-compact') === '1');
       const saved = Number(localStorage.getItem('pagelm-rail-w'));
-      if (Number.isFinite(saved) && saved >= 208 && saved <= 344) setRailWidth(saved);
+      if (Number.isFinite(saved) && saved >= 208 && saved <= 344) setRailWidth(Math.min(336, saved));
     } catch {}
     const syncRail = () => {
       try { setCompact(localStorage.getItem('pagelm-rail-compact') === '1'); } catch {}
@@ -135,10 +145,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
         if (usesDrawer) {
           if (drawerOpen) closeDrawer();
           else setDrawerOpen(true);
-        } else {
-          setCompact(!compact);
-          try { localStorage.setItem('pagelm-rail-compact', compact ? '0' : '1'); } catch {}
-        }
+        } else toggleRail();
       } else if (event.key === 'Escape') {
         if (notebookMenu) setNotebookMenu(false);
         else if (drawerOpen) closeDrawer();
@@ -146,7 +153,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [status, gated, openDialog, notebookMenu, drawerOpen, usesDrawer, compact, closeDrawer]);
+  }, [status, gated, openDialog, notebookMenu, drawerOpen, usesDrawer, toggleRail, closeDrawer]);
 
   useEffect(() => {
     if (!notebookMenu) return;
@@ -179,13 +186,13 @@ function ShellRoot({ children }: { children: ReactNode }) {
   }, [navigate]);
 
   const onResizeStart = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (compact || narrow) return;
+    if (compactRail || usesDrawer) return;
     dragging.current = { startX: event.clientX, startWidth: railWidth };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const onResizeMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!dragging.current) return;
-    const next = Math.max(212, Math.min(336, dragging.current.startWidth + event.clientX - dragging.current.startX));
+    const next = Math.max(208, Math.min(336, dragging.current.startWidth + event.clientX - dragging.current.startX));
     setRailWidth(next);
   };
   const onResizeEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -218,7 +225,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
 
   const style = {
     '--lm-ember': emberColors[prefs.color],
-    '--lm-rail-w': `${compact ? 62 : railWidth}px`,
+    '--lm-rail-w': `${compactRail ? 66 : railWidth}px`,
   } as CSSProperties;
 
   const showStage = status !== 'error' && !sessionChat;
@@ -247,26 +254,30 @@ function ShellRoot({ children }: { children: ReactNode }) {
           <button
             type="button"
             className="lm-iconbtn lm-rail__collapse max-[900px]:!hidden"
-            aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
-            title={compact ? 'Expand sidebar (⌘B)' : 'Collapse sidebar (⌘B)'}
-            onClick={() => {
-              const next = !compact;
-              setCompact(next);
-              try { localStorage.setItem('pagelm-rail-compact', next ? '1' : '0'); } catch {}
-            }}
+            aria-label={compactRail ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!compactRail}
+            aria-controls="lm-rail-body"
+            title={compactRail ? 'Expand sidebar (Ctrl/⌘ B)' : 'Collapse sidebar (Ctrl/⌘ B)'}
+            onClick={toggleRail}
           >
-            <WorkspaceIcon name={compact ? 'panel' : 'left'} size={16} />
+            <WorkspaceIcon name="panel" size={17} />
           </button>
         )}
       </div>
 
-      <div className="lm-rail__body">
-      <Button type="button" size="sm" className="mx-2 mb-3 h-9 w-[calc(100%-1rem)] rounded-lg text-sm" aria-label="New session" onClick={startSession}>
-        <WorkspaceIcon name="plus" size={16} />
-        <span className="lm-navrow__label">New session</span>
-      </Button>
+      <div id="lm-rail-body" className="lm-rail__body">
+      <div className="lm-rail__actions">
+        <Button type="button" size="sm" className="lm-rail__create" aria-label="New session" title="New session" onClick={startSession}>
+          <WorkspaceIcon name="plus" size={17} />
+          <span className="lm-navrow__label">New session</span>
+        </Button>
+        <Button type="button" size="icon" variant="outline" className="lm-rail__find" aria-label="Search workspace" title="Search workspace" onClick={() => { setDrawerOpen(false); openDialog('search'); }}>
+          <WorkspaceIcon name="search" size={16} />
+        </Button>
+      </div>
       <nav className="lm-rail__nav" aria-label="Workspace">
-        <ul>
+        {!compactRail && <p className="lm-rail__section-head">Workspace</p>}
+        <SharedLayoutBg as="ul" className="lm-rail__primary" pillClassName="lm-rail__hover" inset={0}>
           {destinations.map(item => {
             const active = isCurrent(item);
             return (
@@ -285,9 +296,9 @@ function ShellRoot({ children }: { children: ReactNode }) {
               </li>
             );
           })}
-        </ul>
-        <div role="group" aria-label="Study tools" className="mt-3 border-0 border-t border-solid border-[var(--lm-line)] pt-2">
-          {!compactRail && <div className="px-2.5 py-1.5 text-sm font-medium text-[var(--lm-ink-soft)]">Study tools</div>}
+        </SharedLayoutBg>
+        <div role="group" aria-label="Study tools" className="lm-rail__tools">
+          {!compactRail && <p className="lm-rail__section-head">Study tools</p>}
           <ul>
             {studyDestinations.map(item => {
               const active = routeKey === item.route;
@@ -369,7 +380,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
               aria-expanded={notebookMenu}
               onClick={() => setNotebookMenu(value => !value)}
             >
-              <span className="lm-nb__cover" aria-hidden="true" />
+              <span className="lm-nb__cover" aria-hidden="true"><WorkspaceIcon name="book" size={15} /></span>
               <span className="lm-nb__text">
                 <small>Notebook</small>
                 <strong>{activeNotebook?.title ?? 'No notebook'}</strong>
@@ -399,10 +410,15 @@ function ShellRoot({ children }: { children: ReactNode }) {
             )}
           </div>
         )}
-        <button type="button" className="lm-navrow" onClick={() => { setDrawerOpen(false); openDialog('appearance'); }} title={compact ? 'Settings' : undefined}>
-          <WorkspaceIcon name="settings" size={16} />
-          <span className="lm-navrow__label">Settings</span>
-        </button>
+        <div className="lm-rail__utilities">
+          <button type="button" className="lm-navrow" onClick={() => { setDrawerOpen(false); openDialog('appearance'); }} aria-label="Settings" title="Settings">
+            <WorkspaceIcon name="settings" size={16} />
+            <span className="lm-navrow__label">Settings</span>
+          </button>
+          <button type="button" className="lm-iconbtn" onClick={() => { setDrawerOpen(false); openDialog('layout'); }} aria-label="Change navigation layout" title="Change navigation layout">
+            <WorkspaceIcon name="panel" size={16} />
+          </button>
+        </div>
       </div>
 
       {!compactRail && !usesDrawer && (
@@ -454,7 +470,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
             <MotionConfig reducedMotion={lite || !prefs.motion ? 'always' : 'user'}>
               <Drawer open={drawerOpen} onOpenChange={open => { if (!open) closeDrawer(); }} side="left"
                 ariaLabel="Workspace navigation" labels={{ close: 'Dismiss navigation' }}
-                className="w-72 rounded-none border-0 bg-[var(--lm-canvas)] shadow-none"
+                className="lm-navigation-drawer"
                 backdropClassName="bg-[var(--lm-void)]/65 backdrop-blur-none">
                 <div id="rail" className="h-full min-h-0">{rail}</div>
               </Drawer>
@@ -524,6 +540,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
                     motion={prefs.motion && !lite}
                     lite={lite}
                     quiet={!home}
+                    showPen={home && prefs.showPen}
                   />
                   {!home && <div className="lm-stage__scrim" />}
                 </div>

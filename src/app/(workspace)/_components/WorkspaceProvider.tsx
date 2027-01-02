@@ -42,6 +42,8 @@ export const emberNames: Record<keyof typeof workspaceColors, string> = {
 export const layouts = [
   ['workspace', 'Workspace', 'No pinned sidebar. Open navigation as needed.'],
   ['library', 'Library', 'Pinned desktop sidebar with recent sessions.'],
+  ['compact', 'Compact', 'An icon rail that expands when you need labels.'],
+  ['inset', 'Inset', 'A pinned sidebar with space around its edges.'],
   ['dock', 'Dock', 'One toolbar along the bottom'],
   ['islands', 'Islands', 'Separated floating controls'],
 ] as const;
@@ -67,6 +69,7 @@ export type Preferences = {
   loader: typeof chatLoaders[number][0];
   /** Engraved plate shown behind the workspace. */
   art: PlateId;
+  showPen: boolean;
 };
 const prefsKey = 'pagelm-access-prefs';
 const prefsDefaultsKey = 'pagelm-prefs-defaults-v2';
@@ -75,7 +78,7 @@ const activeNotebookKey = 'pagelm-active-notebook';
 // Existing saved preferences are preserved via the prefsDefaultsKey sentinel.
 const defaultPreferences: Preferences = {
   layout: 'workspace', material: 'dither', intensity: 80, color: 'amber',
-  motion: true, focus: false, performance: 'auto', loader: '04', art: 'ridge',
+  motion: true, focus: false, performance: 'auto', loader: '04', art: 'ridge', showPen: true,
 };
 const legacyDefaultPreferences: Preferences = {
   ...defaultPreferences, material: 'dither-amoled', color: 'blue',
@@ -199,6 +202,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         performance: performance === 'lite' || performance === 'full' ? performance : 'auto',
         loader: chatLoaders.some(option => option[0] === loader) ? loader! : defaults.loader,
         art: isPlateId(art) ? art : defaults.art,
+        showPen: typeof saved.showPen === 'boolean' ? saved.showPen : defaults.showPen,
       };
       setPrefs(next);
       if (migrate) {

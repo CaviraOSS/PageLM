@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { PenTool } from 'lucide-react';
 import { plateById, type PlateId } from './art';
 import './plate.css';
 
@@ -108,6 +109,7 @@ export type PlateProps = {
   thumb?: boolean;
   /** Mute the plate for surfaces where text must dominate. */
   quiet?: boolean;
+  showPen?: boolean;
   className?: string;
 };
 
@@ -229,6 +231,7 @@ export default function Plate({
   lite = false,
   thumb = false,
   quiet = false,
+  showPen = false,
   className = '',
 }: PlateProps) {
   const meta = plateById[plate];
@@ -328,6 +331,7 @@ export default function Plate({
       aria-hidden="true"
     >
       <canvas ref={canvas} className="lm-plate__dots" />
+      {showPen && <PenTool className="lm-plate__pen" strokeWidth={1.15} aria-hidden="true" />}
     </div>
   );
 }

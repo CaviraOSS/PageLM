@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
 import { workspace_asset_version } from '../_runtime/assets.generated';
 import { platform, type NativeSetupLocations, type NativeSetupState } from '../../../modules/platform';
@@ -35,6 +35,7 @@ import { OrbNebula, type OrbNebulaState } from './ui-kit/components/orbui/orb-ne
 import { BorderBeam } from './ui-kit/components/magicui/border-beam';
 import { DotPattern } from './ui-kit/components/magicui/dot-pattern';
 import { EASE_OUT, SPRING_PANEL } from './ui-kit/lib/ease';
+import '../_design/setup-window.css';
 
 type NativeStatus = NativeSetupState | null | undefined;
 type StepId = 'preview' | 'local' | 'style' | 'ready';
@@ -142,7 +143,7 @@ function useTypewriter(text: string, speed = 18, instant = false) {
 /* ── Frame and background ───────────────────────────────────────────────── */
 
 function SetupFrame({
-  material, color, intensity, art, lite, intro, className = '', children, ref, ...rest
+  material, color, intensity, art, lite, intro, showPen, className = '', children, ref, ...rest
 }: {
   material: BackgroundMode;
   color: keyof typeof workspaceColors;
@@ -150,6 +151,7 @@ function SetupFrame({
   intensity: number;
   lite: boolean;
   intro?: boolean;
+  showPen?: boolean;
   className?: string;
   children: ReactNode;
   ref?: Ref<HTMLDivElement>;
@@ -165,7 +167,7 @@ function SetupFrame({
         {...rest}
       >
         <div className="pui-setup-bg" data-background={material} aria-hidden="true">
-          <Plate plate={art} finish={material} accent={rgbToHex(workspaceColors[color])} intensity={intensity} motion={!lite} lite={lite} quiet />
+          <Plate plate={art} finish={material} accent={rgbToHex(workspaceColors[color])} intensity={intensity} motion={!lite} lite={lite} showPen={showPen} quiet />
         </div>
         <div ref={ref} className="pui-setup-scroll">{children}</div>
       </div>
@@ -804,6 +806,11 @@ function StyleStep({ prefs, setPreferences, reduce }: {
           </RadioGroup>
         </section>
 
+        <section className="pui-pref-group" aria-label="Artwork details">
+          <div className="pui-pref-head"><strong>Decorative pen</strong><small>Hide the pen without changing your scene.</small></div>
+          <Switch ariaLabel="Decorative pen" checked={prefs.showPen} onCheckedChange={showPen => setPreferences({ showPen })} />
+        </section>
+
         <section className="pui-pref-group" aria-label="Dither finish">
           <div className="pui-pref-head">
             <strong>Dither finish</strong>
@@ -900,7 +907,7 @@ function StyleStep({ prefs, setPreferences, reduce }: {
 
       <div className="pui-mini" data-backdrop={prefs.material} data-motion={prefs.motion ? 'on' : 'off'}>
         <div className="pui-mini-bg" aria-hidden="true">
-          <Plate plate={prefs.art} finish={prefs.material} accent={accentHex} intensity={prefs.intensity} motion={prefs.motion} lite={reduce} quiet />
+          <Plate plate={prefs.art} finish={prefs.material} accent={accentHex} intensity={prefs.intensity} motion={prefs.motion} lite={reduce} showPen={prefs.showPen} quiet />
         </div>
         <div className="pui-mini-window" aria-label="Live workspace preview">
           <aside className="pui-mini-rail" aria-label="Workspace navigation">
@@ -1168,11 +1175,14 @@ function SetupWizard({ onComplete, reduce }: {
         art={prefs.art}
         lite={reduce}
       intro={intro}
+      className="lm-setup-desktop"
+      showPen={prefs.showPen && current.id !== 'style'}
       data-setup-step={current.id}
       data-reduced={reduce ? 'true' : undefined}
       ref={scroller}
     >
-      <div className="pui-onboard">
+      <div className="pui-onboard lm-setup-window lm-setup-window--native" inert={intro} style={{ '--optical-rgb': accent.join(',') } as CSSProperties}>
+        <SetupTitleBar />
         <header className="pui-onboard-top">
           <span className="pui-wiz-brand">
             <Mark size={22} />
@@ -1285,6 +1295,51 @@ function StorageError({ message, onRetry, reduce }: { message: string; onRetry: 
   );
 }
 
+function SetupTitleBar() {
+  return <header className="lm-setup-titlebar">
+    <span className="lm-setup-lights" aria-hidden="true"><i /><i /><i /></span>
+    <span><Mark size={15} /> PageLM Setup Assistant</span>
+  </header>;
+}
+
+function WebSetup({ onComplete, reduce }: { onComplete: () => void; reduce: boolean }) {
+  const { prefs, setPreferences } = useWorkspace();
+  const scene = plates.find(entry => entry.id === prefs.art)!;
+  const accent = rgbToHex(workspaceColors[prefs.color]);
+  return (
+    <SetupFrame className="lm-setup-web" material={prefs.material} color={prefs.color} art={prefs.art} intensity={prefs.intensity} lite={reduce}>
+      <article className="lm-setup-window lm-setup-window--web" aria-labelledby="lm-web-setup-title">
+        <SetupTitleBar />
+        <div className="lm-setup-split">
+          <aside className="lm-setup-scene" aria-label="Workspace appearance preview">
+            <div className="lm-setup-scene__image">
+              <Plate plate={prefs.art} finish={prefs.material} accent={accent} intensity={Math.max(65, prefs.intensity)} showPen={prefs.showPen} motion={!reduce} lite={reduce} />
+            </div>
+            <div className="lm-setup-scene__copy">
+              <span className="lm-setup-appicon"><Mark size={30} /></span>
+              <h2>Your sources.<br />Your workspace.</h2>
+              <p>Bring your readings, questions, and study tools together in one place.</p>
+            </div>
+            <div className="lm-setup-scene__foot">
+              <div><small>{scene.name}</small><strong>Decorative pen</strong></div>
+              <Switch ariaLabel="Decorative pen" checked={prefs.showPen} onCheckedChange={showPen => setPreferences({ showPen })} />
+            </div>
+          </aside>
+          <main className="lm-setup-content">
+            <header className="lm-setup-heading">
+              <p className="pui-wiz-kicker"><Icon name="settings" size={15} /> First-run setup</p>
+              <h1 id="lm-web-setup-title">Connect your AI provider</h1>
+              <p>Choose the model for chat, notes, and study tools. You can do this later from Settings.</p>
+            </header>
+            <ProviderSettings setup onComplete={onComplete} />
+            <div className="lm-setup-private"><Icon name="info" size={17} /><p><strong>Keys stay on your PageLM server.</strong> They aren’t stored in your browser or shown again after saving.</p></div>
+          </main>
+        </div>
+      </article>
+    </SetupFrame>
+  );
+}
+
 export function SetupPage({ onComplete, onNativeComplete }: {
   onComplete: () => void;
   onNativeComplete?: () => void;
@@ -1314,22 +1369,7 @@ export function SetupPage({ onComplete, onNativeComplete }: {
       ) : status && status.state === 'required' ? (
         <SetupWizard reduce={reduce} onComplete={result => { setStatus(result); onNativeComplete?.(); }} />
       ) : (
-        <div className="page-scroll setup-page-scroll">
-          <article className="setup-page pagelm-ui">
-            <header className="setup-header">
-              <p className="setup-kicker">First-run setup</p>
-              <h1>Connect your AI provider</h1>
-              <p className="setup-lede">Choose the model PageLM uses for lessons, notes, and study tools. You can change it later in Settings.</p>
-            </header>
-            <div className="setup-layout">
-              <ProviderSettings setup onComplete={onComplete} />
-              <aside aria-label="Setup overview" className="setup-aside">
-                <h2>Kept on this machine</h2>
-                <p>PageLM saves your key to the server’s <code>.env</code> file with owner-only permissions. It isn’t stored in your browser or displayed again.</p>
-              </aside>
-            </div>
-          </article>
-        </div>
+        <WebSetup reduce={reduce} onComplete={onComplete} />
       )}
     </MotionConfig>
   );

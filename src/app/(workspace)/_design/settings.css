@@ -75,6 +75,29 @@
 }
 .lm-settings__group h3 svg { color: var(--lm-ember); }
 
+.lm-toggle-row > span:has(> button[aria-label='Decorative pen']) {
+  display: inline-flex;
+  flex: none;
+  width: max-content;
+  margin: 0;
+  font-size: inherit;
+}
+.lm-toggle-row > span:has(> button[aria-label='Decorative pen']) button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 42px;
+  height: 24px;
+  padding: 3px;
+  border: 1px solid var(--lm-line-strong);
+  border-radius: 99px;
+  background: var(--lm-hover);
+}
+.lm-settings__pen-switch button[aria-checked='true'] { justify-content: flex-end; background: var(--lm-ember); }
+.lm-settings__pen-switch button > div { width: 16px; height: 16px; border-radius: 50%; background: var(--lm-ink); pointer-events: none; }
+.lm-settings__pen-switch button[aria-checked='true'] > div { background: var(--lm-void); }
+.lm-settings__pen-switch button:focus-visible { outline: 2px solid var(--lm-ember); outline-offset: 2px; }
+
 .lm-layouts { min-width: 0; margin: 0 0 14px; border: 0; padding: 0; }
 .lm-layouts legend { margin-bottom: 8px; padding: 0; font-size: 14px; color: var(--lm-ink-soft); }
 .lm-layouts__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -113,6 +136,9 @@
 .lm-layout-choice__preview[data-layout-preview='workspace'] i:first-child { width: 7px; height: 5px; }
 .lm-layout-choice__preview[data-layout-preview='library'] { padding: 0; }
 .lm-layout-choice__preview[data-layout-preview='library'] i:first-child { width: 15px; border-radius: 3px 0 0 3px; }
+.lm-layout-choice__preview[data-layout-preview='compact'] { padding: 0; }
+.lm-layout-choice__preview[data-layout-preview='compact'] i:first-child { width: 6px; border-radius: 3px 0 0 3px; }
+.lm-layout-choice__preview[data-layout-preview='inset'] i:first-child { width: 14px; border: 1px solid var(--lm-ember-line); background: var(--lm-ember-soft); border-radius: 3px; }
 .lm-layout-choice__preview[data-layout-preview='dock'] { justify-content: center; align-items: flex-end; }
 .lm-layout-choice__preview[data-layout-preview='dock'] i:first-child { width: 30px; height: 5px; }
 .lm-layout-choice__preview[data-layout-preview='islands'] { flex-direction: column; }
