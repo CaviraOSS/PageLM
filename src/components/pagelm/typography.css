@@ -1,0 +1,47 @@
+/* PageLM — clean-room Wensity Typography roles on the AMOLED token set. */
+
+.pl-type {
+  margin: 0;
+  color: var(--pl-type-ink, var(--lm-ink, #f5f5f5));
+  font-family: var(--lm-font, 'PageLM OPSans', OPSans, sans-serif);
+}
+
+.pl-heading {
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.pl-heading--1 { font-size: clamp(1.75rem, 2.6vw, 2.15rem); letter-spacing: -0.03em; }
+.pl-heading--2 { font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.02em; }
+.pl-heading--3 { font-size: 1.0625rem; line-height: 1.3; letter-spacing: -0.012em; }
+.pl-heading--4 { font-size: 0.9375rem; line-height: 1.4; }
+
+.pl-type--display { font-size: clamp(2rem, 4vw, 2.75rem); font-weight: 640; letter-spacing: -0.035em; line-height: 1.05; }
+.pl-type--title { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+.pl-type--section { font-size: 0.9375rem; font-weight: 600; line-height: 1.35; }
+.pl-type--subhead { font-size: 0.875rem; font-weight: 550; line-height: 1.4; }
+.pl-type--body { font-size: 0.875rem; line-height: 1.6; color: var(--pl-type-soft, var(--lm-ink-soft, #b5b5b5)); }
+.pl-type--small { font-size: 0.75rem; line-height: 1.5; color: var(--pl-type-soft, var(--lm-ink-soft, #b5b5b5)); }
+.pl-type--caption { font-size: 0.6875rem; line-height: 1.45; color: var(--pl-type-faint, var(--lm-ink-faint, #858585)); }
+.pl-type--kicker { font-size: 0.625rem; font-weight: 550; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pl-type-faint, var(--lm-ink-faint, #858585)); }
+.pl-type--mono { font-family: var(--lm-mono, ui-monospace, monospace); font-size: 0.75rem; color: var(--pl-type-soft, var(--lm-ink-soft, #b5b5b5)); }
+
+.pl-kbd-group { display: inline-flex; align-items: center; gap: 0.25rem; }
+
+.pl-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.375rem;
+  padding: 0 0.375rem;
+  border: 1px solid var(--lm-line, #252525);
+  border-radius: 6px;
+  background: var(--lm-panel, #050506);
+  color: var(--lm-ink-soft, #b5b5b5);
+  font-family: var(--lm-mono, ui-monospace, monospace);
+  font-size: 0.6875rem;
+  line-height: 1;
+}

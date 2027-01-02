@@ -41,6 +41,7 @@ import { AiButton } from '@/components/pagelm/ai-button';
 import { FormatBar, type BlockAlignKey, type InlineFormatKey } from '@/components/pagelm/format-bar';
 import { LineSidebar } from '@/components/pagelm/line-sidebar';
 import { SelectionActions, type SelectionActionKind } from '@/components/pagelm/selection-actions';
+import { ButtonGroup, ButtonGroupItem } from '@/components/pagelm/button-group';
 import { serializeDocumentToPlainNotes } from '../../../../modules/study/smartnotes-blocks.ts';
 import type { Appearance, Guide } from './notes-settings';
 import { sn } from './styles';
@@ -673,32 +674,32 @@ export default function SmartNotesBlockEditor({
 
   const editorCanvas = (
     <div className={sn.blockStack}>
-      <div className={sn.docHeaderBox}>
-        <div className={sn.rowBetween}>
-          <span className={sn.badge}>
+      <header className="sn-doc-header">
+        <div className="sn-doc-meta">
+          <span className="sn-doc-kicker">
             {STUDY_FORMATS.find(f => f.id === doc.studyFormat)?.label ?? 'Study Guide'}
           </span>
-          <div className={sn.rowWrap}>
+          <div className="sn-doc-meta-actions">
             {hasPlainNotes && onImportPlainNotes && (
-              <button type="button" className={sn.pillBtn} onClick={onImportPlainNotes}>
-                Import plain notes into blocks
+              <button type="button" className="sn-text-action" onClick={onImportPlainNotes}>
+                Import plain notes
               </button>
             )}
             <button
               type="button"
-              className={sn.pillBtn}
+              className="sn-text-action"
               aria-pressed={drawer === 'glossary'}
               onClick={() => setDrawer(d => (d === 'glossary' ? null : 'glossary'))}
             >
-              Glossary ({doc.glossary.length})
+              Glossary {doc.glossary.length}
             </button>
             <button
               type="button"
-              className={sn.pillBtn}
+              className="sn-text-action"
               aria-pressed={drawer === 'footnotes'}
               onClick={() => setDrawer(d => (d === 'footnotes' ? null : 'footnotes'))}
             >
-              Footnotes ({doc.footnotes.length})
+              Footnotes {doc.footnotes.length}
             </button>
           </div>
         </div>
@@ -715,6 +716,7 @@ export default function SmartNotesBlockEditor({
 
         <input
           type="text"
+          className="sn-doc-subtitle"
           value={doc.subtitle}
           maxLength={320}
           aria-label="Document subtitle"
@@ -722,8 +724,10 @@ export default function SmartNotesBlockEditor({
           onChange={event => commitDoc({ subtitle: event.target.value })}
         />
 
-        <label className="sn-field">
-          {doc.studyFormat === 'cornell' ? 'Cornell Summary Footer (synthesizes the whole page)' : 'Executive Summary / Overview'}
+        <label className="sn-doc-summary">
+          <span className="sn-doc-summary-label">
+            {doc.studyFormat === 'cornell' ? 'Cornell summary footer' : 'Overview'}
+          </span>
           <textarea
             rows={2}
             value={doc.summary}
@@ -741,7 +745,7 @@ export default function SmartNotesBlockEditor({
             onChange={event => commitDoc({ summary: event.target.value })}
           />
         </label>
-      </div>
+      </header>
 
       {drawer === 'glossary' && (
         <section className={sn.drawer} aria-label="Glossary editor">
@@ -1134,7 +1138,7 @@ export default function SmartNotesBlockEditor({
                     value={block.cue ?? ''}
                     maxLength={240}
                     placeholder="Cornell Cue Column prompt / recall question for this section…"
-                    style={{ borderColor: '#2d3b66', color: '#c8d6ff', fontSize: '0.82rem' }}
+                    style={{ borderColor: 'var(--lm-line)', color: 'var(--lm-ink-soft)', fontSize: '0.82rem' }}
                     onChange={event =>
                       updateBlock(block.id, b => (b.type === 'heading' ? { ...b, cue: event.target.value } : b))
                     }
@@ -1192,11 +1196,11 @@ export default function SmartNotesBlockEditor({
                         }}
                       >
                         <span>
-                          <strong style={{ marginRight: '8px', color: '#a8baff' }}>{spec.badge}</strong>
+                          <strong style={{ marginRight: '8px', color: 'var(--lm-ink)' }}>{spec.badge}</strong>
                           <strong>{spec.label}</strong>
-                          <small style={{ marginLeft: '8px', color: '#8e90a0' }}>{spec.description}</small>
+                          <small style={{ marginLeft: '8px', color: 'var(--lm-ink-faint)' }}>{spec.description}</small>
                         </span>
-                        <code style={{ fontSize: '11px', color: '#94a8f0' }}>{spec.slash}</code>
+                        <code style={{ fontSize: '11px', color: 'var(--lm-ink-faint)' }}>{spec.slash}</code>
                       </button>
                     ))}
                   </div>
@@ -1207,13 +1211,13 @@ export default function SmartNotesBlockEditor({
                     style={{
                       padding: '8px 11px',
                       borderRadius: '8px',
-                      border: '1px solid #1e2436',
-                      background: '#080a10',
+                      border: '1px solid var(--lm-line)',
+                      background: 'transparent',
                       fontSize: '0.85rem',
                       lineHeight: 1.55,
                     }}
                   >
-                    <small style={{ display: 'block', color: '#7f93db', fontSize: '10.5px', marginBottom: '3px', fontFamily: 'var(--mono, monospace)' }}>
+                    <small style={{ display: 'block', color: 'var(--lm-ink-faint)', fontSize: '10.5px', marginBottom: '3px', fontFamily: 'var(--mono, monospace)' }}>
                       LIVE MATH & CITATION PREVIEW
                     </small>
                     <RichInlineText text={block.text} footnotes={doc.footnotes} />
@@ -1477,7 +1481,7 @@ export default function SmartNotesBlockEditor({
                         }
                       />
                     ) : (
-                      <span style={{ color: '#8f95ab', fontFamily: 'var(--mono, monospace)', fontSize: '12px', minWidth: '18px' }}>
+                      <span style={{ color: 'var(--lm-ink-faint)', fontFamily: 'var(--mono, monospace)', fontSize: '12px', minWidth: '18px' }}>
                         {block.style === 'numbered' ? (itemIdx + 1) + '.' : '•'}
                       </span>
                     )}
@@ -1890,7 +1894,7 @@ export default function SmartNotesBlockEditor({
                     updateBlock(block.id, b => (b.type === 'component' ? { ...b, caption: e.target.value } : b))
                   }
                 />
-                <div style={{ padding: '8px 11px', borderRadius: '8px', background: '#08090e', border: '1px solid #1d2130', fontSize: '0.82rem', color: '#b7bdd0' }}>
+                <div style={{ padding: '8px 11px', borderRadius: '8px', background: 'transparent', border: '1px solid var(--lm-line)', fontSize: '0.82rem', color: 'var(--lm-ink-soft)' }}>
                   {notes_component_text(block.name, block.props).slice(0, 5).map((line, lIdx) => (
                     <div key={lIdx}>{line}</div>
                   ))}
@@ -1918,7 +1922,7 @@ export default function SmartNotesBlockEditor({
       })}
 
       <div className={sn.quickInsertBar} role="toolbar" aria-label="Quick insert block bar">
-        <span style={{ fontSize: '11.5px', fontWeight: 650, color: '#9ca1b5', marginRight: '4px' }}>
+        <span style={{ fontSize: '11.5px', fontWeight: 650, color: 'var(--lm-ink-faint)', marginRight: '4px' }}>
           + Quick Insert:
         </span>
         {BLOCK_INSERT_CATALOG.map(spec => (
@@ -1968,7 +1972,7 @@ export default function SmartNotesBlockEditor({
             <span id="snBlockStudioHeading">{savedStamp}</span>
           </span>
 
-          <div className={sn.segBar} role="group" aria-label="Editor and reader view mode">
+          <ButtonGroup label="Editor and reader view mode">
             {(
               [
                 ['edit', 'Write'],
@@ -1976,54 +1980,49 @@ export default function SmartNotesBlockEditor({
                 ['split', 'Split'],
               ] as const
             ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={sn.segBtn + (viewMode === id ? ' ' + sn.segBtnActive : '')}
-                aria-pressed={viewMode === id}
-                onClick={() => setViewMode(id)}
-              >
+              <ButtonGroupItem key={id} active={viewMode === id} onClick={() => setViewMode(id)}>
                 {label}
-              </button>
+              </ButtonGroupItem>
             ))}
-          </div>
+          </ButtonGroup>
 
           <button
             type="button"
-            className={sn.pillBtn + ' sn-fleck-mobile-outline-toggle'}
+            className="sn-text-action sn-fleck-mobile-outline-toggle"
             aria-expanded={mobileOutlineOpen}
             onClick={() => setMobileOutlineOpen(v => !v)}
           >
-            Outline ({toc.length})
+            Outline {toc.length}
           </button>
         </div>
 
         <div className={sn.rowWrap}>
           <button
             type="button"
-            className={sn.pillBtn + (showFormatModes ? ' ' + sn.pillBtnAccent : '')}
+            className="sn-text-action"
             aria-expanded={showFormatModes}
+            aria-pressed={showFormatModes}
             onClick={() => setShowFormatModes(v => !v)}
           >
-            Format: {STUDY_FORMATS.find(f => f.id === doc.studyFormat)?.label ?? 'Standard'}
+            {STUDY_FORMATS.find(f => f.id === doc.studyFormat)?.label ?? 'Standard'} format
           </button>
 
           <button
             type="button"
-            className={sn.pillBtn + (drawer === 'snapshots' ? ' ' + sn.pillBtnAccent : '')}
+            className="sn-text-action"
             aria-pressed={drawer === 'snapshots'}
             onClick={() => setDrawer(d => (d === 'snapshots' ? null : 'snapshots'))}
           >
-            <Icon name="history" size={14} /> Snapshots ({snapshots.length})
+            Snapshots {snapshots.length}
           </button>
 
           <button
             type="button"
-            className={sn.pillBtn + (drawer === 'templates' ? ' ' + sn.pillBtnAccent : '')}
+            className="sn-text-action"
             aria-pressed={drawer === 'templates'}
             onClick={() => setDrawer(d => (d === 'templates' ? null : 'templates'))}
           >
-            <Icon name="bookmark" size={14} /> Templates ({allTemplates.length})
+            Templates {allTemplates.length}
           </button>
         </div>
       </div>

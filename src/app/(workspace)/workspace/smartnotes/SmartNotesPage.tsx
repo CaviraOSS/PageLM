@@ -23,8 +23,8 @@ import { accentHex, appearanceKey, defaultAppearance, defaultGuides, designs, de
 import { sn } from './styles';
 import { AiButton } from '@/components/pagelm/ai-button';
 import { GenStatus } from '../_studio/gen-status';
-import './smartnotes-fleck.css';
 import './smartnotes-v2.css';
+import './smartnotes-fleck.css';
 
 const notesKey = 'pagelm-access-notes';
 const blockDocKey = 'pagelm.smartnotes.blockdoc.v1';

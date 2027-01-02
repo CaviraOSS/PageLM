@@ -1,0 +1,102 @@
+/* PageLM — clean-room Wensity File Uploader on the AMOLED token set. */
+
+.pl-fu { display: grid; gap: 10px; min-width: 0; }
+
+.pl-fu__tray {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  padding: 14px 16px;
+  border: 1px dashed var(--lm-line-strong, #363636);
+  border-radius: 12px;
+  background: var(--lm-panel, #050506);
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.pl-fu__tray.is-drag {
+  border-style: solid;
+  border-color: var(--lm-ink, #f5f5f5);
+  background: var(--lm-panel-raised, #080809);
+}
+
+.pl-fu__glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border: 1px solid var(--lm-line, #252525);
+  border-radius: 9px;
+  background: var(--lm-panel-raised, #080809);
+  color: var(--lm-ink-soft, #b5b5b5);
+}
+
+.pl-fu__copy { display: grid; gap: 2px; flex: 1 1 200px; min-width: 0; }
+.pl-fu__title { margin: 0; font-size: 0.8125rem; font-weight: 550; color: var(--lm-ink, #f5f5f5); }
+.pl-fu__hint { margin: 0; font-size: 0.75rem; line-height: 1.45; color: var(--lm-ink-faint, #858585); }
+
+.pl-fu__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--lm-ink, #f5f5f5);
+  border-radius: 9px;
+  background: var(--lm-ink, #f5f5f5);
+  color: #050506;
+  font-family: var(--lm-font, 'PageLM OPSans', OPSans, sans-serif);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pl-fu__button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.pl-fu__problem {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--lm-bad, #d99a8f);
+}
+
+.pl-fu__rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+
+.pl-fu__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--lm-line, #252525);
+  min-width: 0;
+}
+
+.pl-fu__row:last-child { border-bottom: 0; }
+.pl-fu__icon { display: inline-flex; color: var(--lm-ink-soft, #b5b5b5); flex: none; }
+.pl-fu__icon-svg { width: 15px; height: 15px; }
+.pl-fu__meta { display: grid; gap: 3px; flex: 1 1 auto; min-width: 0; }
+.pl-fu__name { font-size: 0.75rem; font-weight: 500; color: var(--lm-ink, #f5f5f5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-fu__sub { font-size: 0.6875rem; color: var(--lm-ink-faint, #858585); }
+.pl-fu__bar { display: block; height: 2px; border-radius: 2px; background: var(--lm-line, #252525); overflow: hidden; }
+.pl-fu__bar span { display: block; height: 100%; background: var(--lm-ink, #f5f5f5); transition: width 160ms linear; }
+.pl-fu__state { display: inline-flex; color: var(--lm-ink-soft, #b5b5b5); flex: none; }
+.pl-fu__row[data-status='success'] .pl-fu__state { color: var(--lm-good, #a9c9a4); }
+.pl-fu__row[data-status='error'] .pl-fu__state { color: var(--lm-bad, #d99a8f); }
+.pl-fu__row[data-status='error'] .pl-fu__sub { color: var(--lm-bad, #d99a8f); }
+.pl-fu__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--lm-ink-faint, #858585);
+  cursor: pointer;
+}
+.pl-fu__remove:hover { color: var(--lm-ink, #f5f5f5); background: var(--lm-hover, rgba(255, 255, 255, 0.055)); }

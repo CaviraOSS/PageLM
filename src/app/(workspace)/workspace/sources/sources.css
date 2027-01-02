@@ -447,3 +447,6 @@
 .libws-notice { border: 1px solid var(--lm-line); background: var(--lm-panel-raised); color: var(--lm-ink-soft); }
 .libws-badge.accent, .libws-tag.auto { background: var(--lm-panel-raised); color: var(--lm-ink-soft); border-color: var(--lm-line); }
 .libws-check input { accent-color: #f5f5f5; }
+
+/* Clean Sources page header actions */
+.src-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

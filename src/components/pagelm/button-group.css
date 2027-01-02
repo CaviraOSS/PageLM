@@ -1,0 +1,57 @@
+/* PageLM — clean-room Wensity Button Group on the AMOLED token set. */
+
+.pl-bgroup {
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--lm-line, #252525);
+  border-radius: 9px;
+  background: var(--lm-panel, #050506);
+}
+
+.pl-bgroup[data-orientation='vertical'] { flex-direction: column; }
+
+.pl-bgroup__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--lm-ink-faint, #858585);
+  font-family: var(--lm-font, 'PageLM OPSans', OPSans, sans-serif);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+
+.pl-bgroup__item + .pl-bgroup__item { border-left: 1px solid var(--lm-line, #252525); }
+.pl-bgroup[data-orientation='vertical'] .pl-bgroup__item + .pl-bgroup__item {
+  border-left: 0;
+  border-top: 1px solid var(--lm-line, #252525);
+}
+
+.pl-bgroup__item:hover:not(:disabled) {
+  color: var(--lm-ink, #f5f5f5);
+  background: var(--lm-hover, rgba(255, 255, 255, 0.055));
+}
+
+.pl-bgroup__item[data-active='true'] {
+  color: #050506;
+  background: var(--lm-ink, #f5f5f5);
+}
+
+.pl-bgroup__item:disabled { opacity: 0.45; cursor: not-allowed; }
+.pl-bgroup__item--icon { width: 34px; padding: 0; }
+
+.pl-bgroup__item:focus-visible {
+  outline: 1.5px solid var(--lm-ink, #f5f5f5);
+  outline-offset: -2px;
+}

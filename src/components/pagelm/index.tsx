@@ -36,3 +36,11 @@ export {
   type ScrubbableVideoRevealProps,
   type ScrubbableSlide,
 } from './scrubbable-video-reveal';
+
+export { Text, Heading, Kbd, default as Typography, type TextProps, type HeadingProps, type KbdProps, type TypeRole } from './typography';
+
+export { ButtonGroup, ButtonGroupItem, type ButtonGroupProps, type ButtonGroupItemProps } from './button-group';
+
+export { Separator, type SeparatorProps } from './separator';
+
+export { FileUploader, type FileUploaderProps } from './file-uploader';

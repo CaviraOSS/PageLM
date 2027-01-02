@@ -1,11 +1,12 @@
-/* Pure AMOLED #000000 high-focus Fleck document surface for SmartNotes.
-   Suppresses ambient background artwork and removes card soup around the writing area. */
+/* Pure AMOLED #000000 document-first writing surface for SmartNotes.
+   No box soup: borderless title, blocks and editor fields. Controls appear on
+   hover/focus; the outline stays a quiet rail on the left. */
 
 .sn-fleck-page {
   position: relative;
   min-height: 100%;
   background: #000000;
-  color: #f2f2f5;
+  color: #f5f5f5;
 }
 
 .sn-fleck-page .study-page.smartnotes-shell {
@@ -14,15 +15,36 @@
   padding-bottom: 72px;
 }
 
-/* Flatten outer card soup into a crisp AMOLED document frame */
 .sn-fleck-studio {
   display: grid;
-  gap: 16px;
+  gap: 10px;
   padding: 0;
   border: 0;
   background: #000000;
   min-width: 0;
 }
+
+/* ── Quiet text actions (Wensity button-group tone, no chrome) ───────── */
+.sn-text-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--lm-ink-faint, #858585);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+.sn-text-action:hover:not(:disabled) { color: var(--lm-ink, #f5f5f5); background: var(--lm-hover, rgba(255, 255, 255, 0.055)); }
+.sn-text-action[aria-pressed='true'] { color: var(--lm-ink, #f5f5f5); background: var(--lm-active, rgba(255, 255, 255, 0.095)); }
 
 .sn-fleck-topbar {
   display: flex;
@@ -30,9 +52,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  min-height: 40px;
-  padding: 6px 0 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  min-height: 34px;
+  padding: 2px 0 6px;
 }
 
 .sn-fleck-status {
@@ -40,16 +61,16 @@
   align-items: center;
   gap: 6px;
   font-size: 11.5px;
-  color: #8b8b97;
+  color: #858585;
 }
 .sn-fleck-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #7ad3a6;
+  background: #a9c9a4;
 }
 
-/* Sticky Fleck formatting & export ribbon */
+/* One clean toolbar row with the formatting bar and study actions. */
 .sn-fleck-ribbon {
   position: sticky;
   top: 0;
@@ -60,137 +81,256 @@
   justify-content: space-between;
   gap: 8px 12px;
   padding: 8px 0;
-  background: rgba(0, 0, 0, 0.94);
+  background: rgba(0, 0, 0, 0.92);
   backdrop-filter: blur(8px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-bottom: 1px solid var(--lm-line, #252525);
+}
+.sn-fleck-ribbon .plm-fbar {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  min-height: 32px;
+  gap: 4px;
 }
 
 .sn-fleck-layout {
   display: grid;
-  grid-template-columns: 206px minmax(0, 1fr);
-  gap: 28px;
+  grid-template-columns: 208px minmax(0, 1fr);
+  gap: 30px;
   align-items: start;
   min-width: 0;
 }
 
 .sn-fleck-rail {
   position: sticky;
-  top: 60px;
+  top: 58px;
   display: grid;
-  gap: 14px;
-  padding: 6px 8px 12px 0;
-  border-right: 1px solid rgba(255, 255, 255, 0.07);
-  max-height: calc(100vh - 120px);
+  gap: 16px;
+  padding: 4px 14px 12px 0;
+  border-right: 1px solid var(--lm-line, #252525);
+  max-height: calc(100vh - 110px);
   overflow-y: auto;
 }
 
-.sn-fleck-mobile-outline-toggle {
-  display: none;
-}
+.sn-fleck-mobile-outline-toggle { display: none; }
 
 .sn-fleck-doc-column {
   min-width: 0;
   width: 100%;
-  max-width: min(68ch, 100%);
+  max-width: min(70ch, 100%);
   margin: 0 auto;
 }
-.sn-fleck-doc-column.is-split {
-  max-width: 100%;
-}
+.sn-fleck-doc-column.is-split { max-width: 100%; }
 
-/* Quiet Fleck document typography — hairline dividers, no noisy boxes around every paragraph */
-.sn-fleck-doc-column .sn-doc-header {
-  border: 0 !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  padding: 4px 0 18px !important;
-  gap: 10px !important;
+/* ── Document header ─────────────────────────────────────────────────── */
+.sn-doc-header {
+  display: grid;
+  gap: 8px;
+  padding: 2px 0 22px;
+  border-bottom: 1px solid var(--lm-line, #252525);
+  margin-bottom: 14px;
 }
+.sn-doc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.sn-doc-kicker {
+  font-size: 10.5px;
+  font-weight: 550;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lm-ink-faint, #858585);
+}
+.sn-doc-meta-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-right: -8px; }
+
 .sn-fleck-doc-column .sn-title-input {
+  width: 100%;
   border: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
-  padding: 2px 0 !important;
-  font-size: clamp(26px, 3vw, 32px) !important;
-  font-weight: 650 !important;
-  line-height: 1.15 !important;
+  padding: 0 !important;
+  font-size: clamp(28px, 3.6vw, 38px) !important;
+  font-weight: 640 !important;
+  line-height: 1.12 !important;
   letter-spacing: -0.03em !important;
-  color: #f7f7fa !important;
-}
-.sn-fleck-doc-column .sn-title-input:focus {
-  outline: none !important;
+  color: #f5f5f5 !important;
   box-shadow: none !important;
+  outline: none !important;
 }
+.sn-fleck-doc-column .sn-title-input::placeholder { color: #4a4a4a; }
 
-.sn-fleck-doc-column .sn-block-card {
-  border: 1px solid transparent !important;
-  border-bottom-color: rgba(255, 255, 255, 0.06) !important;
-  border-radius: 10px !important;
+.sn-fleck-page .sn-doc-subtitle {
+  width: 100%;
+  border: 0 !important;
+  border-radius: 0 !important;
   background: transparent !important;
-  padding: 12px 10px !important;
-  transition: border-color 150ms ease, background-color 150ms ease !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--lm-ink-soft, #b5b5b5);
+  outline: none;
+}
+.sn-doc-subtitle::placeholder { color: #555; }
+
+.sn-doc-summary { display: grid; gap: 4px; margin-top: 6px; }
+.sn-doc-summary-label {
+  font-size: 10.5px;
+  font-weight: 550;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lm-ink-faint, #858585);
+}
+.sn-fleck-page .sn-doc-summary textarea {
+  width: 100%;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  resize: vertical;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--lm-ink-soft, #b5b5b5);
+  outline: none;
+}
+.sn-doc-summary textarea::placeholder { color: #555; }
+
+/* ── Blocks: borderless rows, controls on hover/focus ───────────────── */
+.sn-fleck-doc-column .sn-block-stack { gap: 0; }
+.sn-fleck-doc-column .sn-block-card {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 12px 10px 12px 8px;
+  margin: 0 -10px 0 -8px;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  transition: background-color 140ms ease !important;
 }
 .sn-fleck-doc-column .sn-block-card:hover,
 .sn-fleck-doc-column .sn-block-card:focus-within {
-  border-color: rgba(255, 255, 255, 0.1) !important;
-  background: #050507 !important;
-}
-.sn-fleck-doc-column .sn-block-card textarea {
-  border-color: transparent !important;
-  background: transparent !important;
-  font-size: 16px !important;
-  line-height: 1.65 !important;
-  color: #ececf2 !important;
-  padding: 4px 2px !important;
-}
-.sn-fleck-doc-column .sn-block-card textarea:focus {
-  border-color: rgba(255, 255, 255, 0.14) !important;
-  background: #08080b !important;
-}
-
-/* Neutral pure-AMOLED panels for Generation & Style settings below the document */
-.sn-fleck-page .sn-panel,
-.sn-fleck-page .sn-drawer,
-.sn-fleck-page .sn-format-card {
   background: #050506 !important;
-  border-color: rgba(255, 255, 255, 0.09) !important;
 }
-.sn-fleck-page .sn-format-card-active,
-.sn-fleck-page .sn-seg-btn-active,
-.sn-fleck-page .sn-pill-btn-accent {
-  background: #141418 !important;
-  border-color: rgba(255, 255, 255, 0.28) !important;
-  color: #ffffff !important;
-  box-shadow: none !important;
+.sn-fleck-doc-column .sn-block-card-selected { background: #080809 !important; }
+
+.sn-fleck-doc-column .sn-block-toolbar {
+  position: absolute;
+  top: -30px;
+  left: 8px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 6px;
+  border: 1px solid var(--lm-line, #252525);
+  border-radius: 8px;
+  background: #080809;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.sn-fleck-doc-column .sn-block-card:hover > .sn-block-toolbar,
+.sn-fleck-doc-column .sn-block-card:focus-within > .sn-block-toolbar {
+  opacity: 1;
+  pointer-events: auto;
 }
 
+.sn-fleck-doc-column .sn-block-card input[type='text'],
+.sn-fleck-doc-column .sn-block-card textarea {
+  width: 100%;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.68;
+  color: #ececec;
+  resize: vertical;
+  outline: none;
+}
+.sn-fleck-doc-column .sn-block-card input[type='text']::placeholder,
+.sn-fleck-doc-column .sn-block-card textarea::placeholder { color: #4b4b4b; }
+
+.sn-fleck-doc-column .sn-compact-select {
+  height: 25px;
+  border-color: var(--lm-line, #252525);
+  background: transparent;
+  font-size: 11px;
+}
+
+.sn-fleck-doc-column .sn-quick-insert {
+  padding-top: 6px;
+  gap: 4px 10px;
+}
+.sn-fleck-doc-column .sn-snippet-chip {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--lm-ink-faint, #858585);
+  font-size: 11.5px;
+  padding: 3px 6px;
+}
+.sn-fleck-doc-column .sn-snippet-chip:hover { color: var(--lm-ink, #f5f5f5); background: var(--lm-hover, rgba(255, 255, 255, 0.055)); }
+
+/* ── Quiet flat drawers (glossary, footnotes, snapshots, templates) ──── */
+.sn-fleck-page .sn-panel,
+.sn-fleck-page .sn-drawer {
+  background: #050506 !important;
+  border: 1px solid var(--lm-line, #252525) !important;
+  border-radius: 12px !important;
+}
+.sn-fleck-page .sn-format-card { background: transparent !important; border-color: var(--lm-line, #252525) !important; }
+.sn-fleck-page .sn-format-card-active { border-color: var(--lm-line-strong, #363636) !important; background: #080809 !important; color: #f5f5f5 !important; }
+.sn-fleck-page .sn-seg-btn-active,
+.sn-fleck-page .sn-pill-btn-accent { background: #f5f5f5 !important; border-color: #f5f5f5 !important; color: #050506 !important; box-shadow: none !important; }
+
+/* ── Outline rail statistics: plain text, no stat boxes ──────────────── */
 .sn-fleck-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--lm-line, #252525);
+  font-size: 11px;
+  color: var(--lm-ink-faint, #858585);
+  font-variant-numeric: tabular-nums;
 }
 .sn-fleck-stat {
-  padding: 6px 8px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  background: #050506;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
   font-size: 11px;
-  color: #888894;
+  color: var(--lm-ink-faint, #858585);
 }
 .sn-fleck-stat strong {
-  display: block;
-  font-size: 13px;
-  color: #f0f0f5;
+  display: inline;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--lm-ink-soft, #b5b5b5);
 }
 
+/* ── Below-document generator ────────────────────────────────────────── */
 .sn-fleck-gen-details {
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 14px;
+  border: 1px solid var(--lm-line, #252525);
+  border-radius: 12px;
   background: #050506;
   padding: 14px 16px;
+  margin-top: 14px;
 }
 .sn-fleck-gen-summary {
   display: flex;
@@ -200,15 +340,21 @@
   gap: 10px;
   cursor: pointer;
   list-style: none;
-  font-size: 14px;
-  font-weight: 600;
-  color: #f3f3f7;
+  font-size: 13px;
+  font-weight: 550;
+  color: #f5f5f5;
 }
 .sn-fleck-gen-summary::-webkit-details-marker { display: none; }
-.sn-fleck-gen-summary small {
-  font-weight: 400;
-  font-size: 12px;
-  color: #8f8f9b;
+.sn-fleck-gen-summary small { font-weight: 400; font-size: 12px; color: #858585; }
+
+@media (hover: none), (max-width: 760px) {
+  .sn-fleck-doc-column .sn-block-toolbar {
+    position: static;
+    opacity: 1;
+    pointer-events: auto;
+    margin-bottom: 2px;
+    width: fit-content;
+  }
 }
 
 @media (max-width: 1024px) {
@@ -219,14 +365,15 @@
   .sn-fleck-rail {
     position: static;
     border-right: 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid var(--lm-line, #252525);
     padding: 8px 0 12px;
     max-height: none;
   }
-  .sn-fleck-rail[data-mobile-open="false"] {
-    display: none;
-  }
-  .sn-fleck-mobile-outline-toggle {
-    display: inline-flex;
-  }
+  .sn-fleck-rail[data-mobile-open='false'] { display: none; }
+  .sn-fleck-mobile-outline-toggle { display: inline-flex; }
+}
+
+@media (max-width: 560px) {
+  .sn-fleck-doc-column .sn-title-input { font-size: 24px !important; }
+  .sn-fleck-doc-column { max-width: 100%; }
 }

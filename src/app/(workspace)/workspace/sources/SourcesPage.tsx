@@ -10,6 +10,7 @@ import { useTasks } from '../planner/useTasks';
 import { SourceFileIcon, SourceMeta, SourceTaskLine } from './SourceReader';
 import UploadQueue, { type UploadPicker } from './UploadQueue';
 import { Tabs, TabsList, TabsTrigger } from '../chat/_beui/components/motion/tabs';
+import { ButtonGroup, ButtonGroupItem } from '@/components/pagelm/button-group';
 import { AnimatedNumber } from '../chat/_orbui/components/animated-number';
 import { AgentStateOrb } from '../chat/_orbui/components/agent-state-orb';
 import { StatusPill } from '../chat/_orbui/components/status-pill';
@@ -188,22 +189,19 @@ export default function SourcesPage({ ready, layout, toast, onStudy, query }: So
       <div className="page">
         <header className="page-head">
           <div><h1>{layout === 'workspace' ? 'Sources' : 'Library'}</h1>
-            <p>{mode === 'library' ? 'Import, annotate, compare and search your owner-scoped source library'
+            <p>{mode === 'library' ? 'Import, read, annotate and compare your owner-scoped source library'
               : total ? <><span className="pagelm-orbui source-total"><AnimatedNumber value={total} /></span> study material{total === 1 ? '' : 's'} ready for active recall</>
               : '0 study materials'}</p></div>
-          <button className="action primary" type="button" disabled={busy || (mode === 'library' && loading)} onClick={openAddFiles}><Icon name="plus" size={18} /> Add files</button>
-        </header>
-        <div className="sources-mode-row">
-          <div className="sources-mode-switch pagelm-beui">
-            <Tabs value={mode} onValueChange={value => setMode(value === 'library' ? 'library' : 'tasks')}>
-              <TabsList aria-label="Sources workspace view" className="sources-tablist">
-                <TabsTrigger value="tasks" className="sources-tab" indicatorClassName="sources-tab-indicator" labelClassName="sources-tab-label">Task shelf</TabsTrigger>
-                <TabsTrigger value="library" className="sources-tab" indicatorClassName="sources-tab-indicator" labelClassName="sources-tab-label">Library workspace</TabsTrigger>
-              </TabsList>
-            </Tabs>
+          <div className="src-head-actions">
+            <ButtonGroup label="Sources view">
+              <ButtonGroupItem active={mode === 'library'} onClick={() => setMode('library')}>Library</ButtonGroupItem>
+              <ButtonGroupItem active={mode === 'tasks'} onClick={() => setMode('tasks')}>Task shelf</ButtonGroupItem>
+            </ButtonGroup>
+            {mode !== 'library' && (
+              <button className="action primary" type="button" disabled={busy} onClick={openAddFiles}><Icon name="plus" size={16} /> Add files</button>
+            )}
           </div>
-          <span className="sources-mode-hint">{mode === 'library' ? 'Owner-scoped library: importers, duplicates, tags, credibility heuristics, comparison and cross-notebook search.' : 'Task-linked study materials from your planner.'}</span>
-        </div>
+        </header>
         {mode === 'library' ? <LibraryWorkspace toast={toast} clip={clip} onClipConsumed={consumeClip} /> : (
         <div className="sources-shell">
           <div className="sources-stats" aria-label="Source summary">

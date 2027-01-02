@@ -1,0 +1,33 @@
+/* PageLM — clean-room Wensity Separator on the AMOLED token set. */
+
+.pl-sep {
+  height: 1px;
+  width: 100%;
+  background: var(--lm-line, #252525);
+  flex: none;
+}
+
+.pl-sep--v {
+  width: 1px;
+  height: auto;
+  align-self: stretch;
+  min-height: 16px;
+}
+
+.pl-sep--label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: auto;
+  background: none;
+}
+
+.pl-sep__line { flex: 1 1 auto; height: 1px; background: var(--lm-line, #252525); }
+.pl-sep__label {
+  flex: none;
+  font-size: 0.625rem;
+  font-weight: 550;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lm-ink-faint, #858585);
+}

@@ -50,20 +50,6 @@ const studyDestinations = [
 ] as const;
 const studyRoutes = studyDestinations.map(item => item.route);
 
-// High-focus reading, writing, exam, canvas, and active media routes render on
-// pure #000000 AMOLED black with zero artistic background or dither overlay.
-const HIGH_FOCUS_ROUTES = new Set([
-  'notes',
-  'exam',
-  'quiz',
-  'whiteboard',
-  'mindmap',
-  'podcast',
-  'code-lab',
-  'math-lab',
-  'answer-evaluator',
-]);
-
 const destinations = [
   { route: 'learn', label: 'Home', icon: 'home', match: ['learn'] },
   { route: 'history', label: 'Sessions', icon: 'history', match: ['history'] },
@@ -279,9 +265,12 @@ function ShellRoot({ children }: { children: ReactNode }) {
   const isSessionPath = Boolean(
     pathname && (pathname.startsWith('/workspace/chat') || pathname.startsWith('/workspace/sessions/')),
   );
-  const isHighFocus = sessionChat || isSessionPath || HIGH_FOCUS_ROUTES.has(routeKey);
-  const showStage = status !== 'error' && !isHighFocus;
   const home = routeKey === 'learn' && !sessionChat && !encoded;
+  // The dither/artwork stage belongs to the Studio hub and the Home landing only.
+  // Every page inside Studio renders on pure #000000 with no background artwork.
+  const isStudioHub = routeKey === 'practice';
+  const isHighFocus = sessionChat || isSessionPath || !(isStudioHub || home);
+  const showStage = status !== 'error' && !isHighFocus;
   const title = home ? 'Home'
     : sessionChat ? (activeSummary?.title || 'Session')
     : (routeLabels[routeKey as keyof typeof routeLabels] ?? 'PageLM');

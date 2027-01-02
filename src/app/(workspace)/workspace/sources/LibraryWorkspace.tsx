@@ -3,11 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../../_components/Icon';
 import { apiRequest, formatBytes, formatShortDate } from '../../_components/workspace-api';
-import { AgentStateOrb } from '../chat/_orbui/components/agent-state-orb';
 import { StatusPill } from '../chat/_orbui/components/status-pill';
 import { ThinkingSphere } from '../chat/_orbui/components/thinking-sphere';
-import { LiftedArchiveFolder, type LiftedFolderItem } from '@/components/pagelm/lifted-archive-folder';
-import UploadDropzone from './UploadDropzone';
+import { FileUploader } from '@/components/pagelm/file-uploader';
+import { ButtonGroup, ButtonGroupItem } from '@/components/pagelm/button-group';
 import '../chat/orbui.css';
 
 type LibrarySource = {
@@ -199,91 +198,118 @@ function HighlightedSnippet({ snippet, highlights }: { snippet: string; highligh
 }
 
 const LIBRARY_CSS = `
-.libws { display: grid; gap: 14px; min-width: 0; }
-.libws-mode { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid #252525; border-radius: 10px; background: #050506; width: fit-content; max-width: 100%; }
-.libws-mode button { border: 1px solid transparent; border-radius: 7px; background: transparent; color: #b8b8c3; padding: 7px 12px; font-size: 13px; }
-.libws-mode button[aria-selected="true"] { background: #171717; border-color: #363636; color: #f5f5f5; }
-.libws-panel { border: 1px solid rgba(255,255,255,0.09); background: #050506; border-radius: 14px; padding: clamp(12px, 2vw, 18px); display: grid; gap: 12px; min-width: 0; }
-.libws-folder-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 24px; padding: 16px 18px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.09); background: #050506; }
-.libws-folder-copy { flex: 1 1 240px; display: grid; gap: 5px; }
-.libws-folder-copy strong { font-size: 14.5px; color: #f4f4f6; }
-.libws-folder-copy p { margin: 0; font-size: 12.5px; line-height: 1.5; color: #90909c; max-width: 50ch; }
-.libws-panel-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
-.libws-panel-head strong { display: block; font-size: 14px; color: #f5f5f5; }
-.libws-panel-head small, .libws-muted { display: block; margin-top: 3px; color: #858585; font-size: 12px; line-height: 1.45; }
-.libws-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.libws-tab { border: 1px solid #29292f; background: #0b0b0e; color: #d8d8df; border-radius: 999px; padding: 6px 11px; font-size: 12px; }
-.libws-tab[aria-selected="true"] { background: #f4f4f6; border-color: #f4f4f6; color: #000000; font-weight: 600; }
+.libws { display: grid; gap: 0; min-width: 0; }
+.libws-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding-bottom: 14px; }
+.libws-head-meta { display: grid; gap: 4px; min-width: 0; }
+.libws-count { font-size: 11px; font-weight: 550; letter-spacing: .08em; text-transform: uppercase; color: #858585; }
+.libws-head-title { margin: 0; font-size: 15px; font-weight: 600; color: #f5f5f5; letter-spacing: -0.01em; }
+.libws-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.libws-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; border: 1px solid #252525; border-radius: 9px; background: transparent; color: #f5f5f5; font-family: inherit; font-size: 12px; font-weight: 500; padding: 0 11px; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.libws-btn:hover:not(:disabled) { border-color: #363636; background: #080809; }
+.libws-btn:disabled { opacity: .5; cursor: not-allowed; }
+.libws-btn.primary { background: #f5f5f5; border-color: #f5f5f5; color: #050506; font-weight: 600; }
+.libws-btn.primary:hover:not(:disabled) { background: #ffffff; border-color: #ffffff; color: #050506; }
+.libws-btn.danger { color: #d99a8f; }
+.libws-btn.small { min-height: 28px; padding: 0 9px; font-size: 11.5px; }
+.libws-notice { border: 1px solid #252525; border-radius: 9px; background: #050506; padding: 9px 11px; font-size: 12px; line-height: 1.5; color: #b5b5b5; margin-bottom: 10px; }
+.libws-notice.warn { border-color: #4a3f2c; color: #e2c28f; }
+.libws-notice.error { border-color: #4a2a2a; color: #d99a8f; }
+.libws-notice.good { border-color: #2c3f33; color: #a9c9a4; }
+.libws-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 0; border-top: 1px solid #252525; border-bottom: 1px solid #252525; }
+.libws-search { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 0; height: 34px; padding: 0 11px; border: 1px solid #252525; border-radius: 9px; background: #050506; color: #858585; }
+.libws-search:focus-within { border-color: #363636; }
+.libws-search input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: #f5f5f5; font-family: inherit; font-size: 12.5px; outline: none; }
+.libws-search input::placeholder { color: #858585; }
+.libws-bar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.libws-bar-right .libws-select { width: auto; flex: none; height: 34px; border: 1px solid #252525; border-radius: 9px; background: #050506; color: #b5b5b5; font-family: inherit; font-size: 12px; padding: 0 8px; }
+.libws-tagrow { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 10px 0 0; }
+.libws-chip { border: 1px solid transparent; background: transparent; color: #858585; border-radius: 999px; padding: 3px 9px; font-family: inherit; font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.libws-chip:hover { color: #f5f5f5; }
+.libws-chip[aria-pressed='true'] { border-color: #363636; background: #080809; color: #f5f5f5; }
+.libws-chip span { color: #5c5c5c; }
+
+.libws-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 0; }
+.libws-list.is-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 14px; }
+.libws-row { display: flex; align-items: flex-start; gap: 12px; padding: 13px 2px; border-bottom: 1px solid #252525; min-width: 0; transition: background-color 140ms ease; }
+.libws-row:hover { background: #050506; }
+.libws-row.selected { background: #080809; }
+.libws-row-check { display: inline-flex; align-items: center; padding-top: 3px; }
+.libws-row-check input { width: 14px; height: 14px; accent-color: #f5f5f5; }
+.libws-glyph { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: none; border: 1px solid #252525; border-radius: 8px; background: #080809; color: #b5b5b5; font-family: var(--lm-mono, monospace); font-size: 9.5px; font-weight: 600; letter-spacing: .02em; }
+.libws-row-main { flex: 1 1 200px; min-width: 0; display: grid; gap: 4px; }
+.libws-row-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.libws-row-title a { color: #f5f5f5; text-decoration: none; font-size: 13.5px; font-weight: 550; overflow-wrap: anywhere; line-height: 1.35; }
+.libws-row-title a:hover { text-decoration: underline; }
+.libws-row-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; color: #858585; font-size: 11.5px; }
+.libws-row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: none; }
+.libws-badge { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #252525; border-radius: 999px; padding: 1px 7px; font-size: 10.5px; color: #b5b5b5; white-space: nowrap; line-height: 1.5; }
+.libws-badge.accent { border-color: #363636; color: #f5f5f5; }
+.libws-badge.good { border-color: #2c3f33; color: #a9c9a4; }
+.libws-badge.warn { border-color: #4a3f2c; color: #e2c28f; }
+.libws-badge.danger { border-color: #4a2a2a; color: #d99a8f; }
+.libws-tags { display: flex; flex-wrap: wrap; gap: 4px 5px; align-items: center; }
+.libws-tag { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; border: 1px solid #252525; background: transparent; padding: 1px 7px; font-size: 10.5px; color: #b5b5b5; }
+.libws-tag.auto { border-style: dashed; }
+.libws-tag button { border: 0; background: none; color: #858585; padding: 0; line-height: 1; font-size: 11px; cursor: pointer; }
+.libws-tag button:hover { color: #d99a8f; }
+.libws-tag-input { width: 74px; padding: 1px 7px; font-size: 10.5px; border-radius: 999px; background: transparent; border: 1px dashed #252525; color: #f5f5f5; font-family: inherit; }
+
+.libws-card { border: 1px solid #252525; border-radius: 12px; background: #050506; padding: 13px; display: grid; gap: 8px; min-width: 0; transition: border-color 140ms ease; }
+.libws-card:hover { border-color: #363636; }
+.libws-card.selected { border-color: #5a5a5a; background: #080809; }
+.libws-card .libws-row-title a { font-size: 13px; }
+.libws-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+
+.libws-details { border-top: 1px solid #252525; padding-top: 6px; margin-top: 2px; }
+.libws-details summary { cursor: pointer; color: #858585; font-size: 11.5px; min-height: 26px; display: flex; align-items: center; }
+.libws-details summary:hover { color: #f5f5f5; }
+.libws-signal { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid #1c1c1c; font-size: 11.5px; }
+.libws-signal:last-child { border-bottom: 0; }
+.libws-signal strong { font-weight: 600; color: #f5f5f5; }
+.libws-signal p { margin: 2px 0 0; color: #858585; line-height: 1.45; }
+.libws-signal-state { font-size: 11px; color: #858585; white-space: nowrap; }
+.libws-signal-state.supporting { color: #a9c9a4; }
+.libws-muted { color: #858585; font-size: 11.5px; line-height: 1.5; margin: 0; }
+
+.libws-import { display: grid; gap: 12px; padding: 14px 0 16px; border-bottom: 1px solid #252525; }
+.libws-import-tabs { display: flex; flex-wrap: wrap; gap: 2px; }
+.libws-import-tab { border: 0; border-radius: 7px; background: transparent; color: #858585; padding: 6px 10px; font-family: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.libws-import-tab:hover { color: #f5f5f5; }
+.libws-import-tab[aria-selected='true'] { background: #f5f5f5; color: #050506; }
 .libws-form { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
 .libws-form.wrap { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
-.libws-field { display: grid; gap: 5px; min-width: 0; font-size: 12px; color: #b5b5c0; }
-.libws-field input, .libws-field select, .libws-field textarea { width: 100%; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; background: #08080a; color: #f2f2f5; font: inherit; padding: 8px 9px; min-width: 0; }
+.libws-field { display: grid; gap: 5px; min-width: 0; font-size: 11.5px; color: #858585; }
+.libws-field input, .libws-field select, .libws-field textarea { width: 100%; box-sizing: border-box; border: 1px solid #252525; border-radius: 8px; background: #050506; color: #f5f5f5; font: inherit; font-size: 12.5px; padding: 8px 9px; min-width: 0; }
 .libws-field textarea { min-height: 78px; resize: vertical; }
-.libws-field input:focus-visible, .libws-field select:focus-visible, .libws-field textarea:focus-visible, .libws button:focus-visible, .libws a:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
-.libws-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.libws-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; background: #08080a; color: #e8e8eb; font-size: 13px; padding: 8px 11px; text-decoration: none; cursor: pointer; }
-.libws-btn:hover:not(:disabled) { background: #141418; border-color: rgba(255,255,255,0.28); }
-.libws-btn:disabled { opacity: .55; cursor: not-allowed; }
-.libws-btn.primary { background: #ffffff; border-color: #ffffff; color: #000000; font-weight: 600; }
-.libws-btn.primary:hover:not(:disabled) { background: #e8e8ee; border-color: #ffffff; color: #000000; }
-.libws-btn.danger { color: #f9aaae; }
-.libws-btn.small { padding: 5px 8px; font-size: 12px; }
-.libws-notice { border: 1px solid #29292f; border-radius: 9px; background: #0e0e12; padding: 9px 11px; font-size: 12px; line-height: 1.5; color: #c3c3cc; }
-.libws-notice.warn { border-color: #54452f; background: #16120c; color: #f0c593; }
-.libws-notice.error { border-color: #5a2c2f; background: #180d0f; color: #f9aaae; }
-.libws-notice.good { border-color: #2f4a3d; background: #0c1511; color: #a5d5bb; }
-.libws-toolbar { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) repeat(auto-fit, minmax(140px, 170px)); align-items: end; }
-.libws-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
-.libws-chip { border: 1px solid #29292f; background: #0c0c10; color: #c9c9d2; border-radius: 999px; padding: 4px 9px; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }
-.libws-chip[aria-pressed="true"] { background: #171717; border-color: #363636; color: #f5f5f5; }
-.libws-chip button { border: 0; background: none; color: #9a9aa5; padding: 0 1px; font-size: 12px; line-height: 1; }
-.libws-chip button:hover { color: #f9aaae; }
-.libws-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
-.libws-card { border: 1px solid #26262d; background: #0a0a0d; border-radius: 11px; padding: 12px; display: grid; gap: 9px; min-width: 0; }
-.libws-card.selected { border-color: #4a587e; background: #0d111b; }
-.libws-card-top { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
-.libws-card-main { flex: 1 1 210px; min-width: 0; display: grid; gap: 4px; }
-.libws-card-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
-.libws-card-title a { color: #f5f5f5; text-decoration: none; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
-.libws-card-title a:hover { text-decoration: underline; }
-.libws-badge { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #30303a; border-radius: 999px; padding: 2px 7px; font-size: 11px; color: #b8b8c3; white-space: nowrap; }
-.libws-badge.accent { border-color: #363636; background: #141b2a; color: #f5f5f5; }
-.libws-badge.good { border-color: #2f4a3d; background: #0e1814; color: #a5d5bb; }
-.libws-badge.warn { border-color: #54452f; background: #1a150e; color: #f0c593; }
-.libws-badge.danger { border-color: #5a2c2f; background: #180d0f; color: #f9aaae; }
-.libws-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #a5a5ae; padding-top: 2px; }
-.libws-check input { width: 15px; height: 15px; accent-color: #839ad7; }
-.libws-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; color: #9c9ca6; font-size: 12px; }
-.libws-tags { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
-.libws-tag { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; border: 1px solid #2a2a33; background: #101015; padding: 2px 7px; font-size: 11px; color: #c5c5cf; }
-.libws-tag.auto { border-style: dashed; color: #a9b2cb; }
-.libws-tag button { border: 0; background: none; color: #8f8f9a; padding: 0; line-height: 1; font-size: 12px; }
-.libws-tag button:hover { color: #f9aaae; }
-.libws-details { border-top: 1px solid #202027; padding-top: 8px; }
-.libws-details summary { cursor: pointer; color: #f5f5f5; font-size: 12px; min-height: 30px; display: flex; align-items: center; }
-.libws-signal { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid #1c1c22; font-size: 12px; }
-.libws-signal:last-child { border-bottom: 0; }
-.libws-signal strong { font-weight: 600; color: #e2e2e8; }
-.libws-signal p { margin: 2px 0 0; color: #a5a5ae; line-height: 1.45; }
-.libws-signal-state { font-size: 11px; color: #a5a5ae; white-space: nowrap; }
-.libws-signal-state.supporting { color: #a5d5bb; }
-.libws-signal-state.neutral { color: #f5f5f5; }
-.libws-signal-state.missing { color: #a5a5ae; }
-.libws-result { border: 1px solid #26262d; background: #0a0a0d; border-radius: 10px; padding: 11px; display: grid; gap: 6px; }
-.libws-result p { margin: 0; font-size: 13px; line-height: 1.55; color: #d8d8df; overflow-wrap: anywhere; }
-.libws-mark { background: #24304c; color: #f5f5f5; border-radius: 2px; padding: 0 1px; }
-.libws-compare-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
-.libws-compare-box { border: 1px solid #26262d; background: #0c0c10; border-radius: 10px; padding: 11px; display: grid; gap: 7px; min-width: 0; }
-.libws-compare-box h4 { margin: 0; font-size: 13px; color: #ececf1; }
-.libws-quote { margin: 0; padding: 7px 9px; border-left: 2px solid #4a587e; background: #0a0d15; border-radius: 0 7px 7px 0; font-size: 12px; line-height: 1.5; color: #d0d0d9; }
-.libws-quote a { color: #f5f5f5; }
-.libws-quote small { display: block; margin-top: 4px; color: #9494a0; }
+.libws-field input:focus-visible, .libws-field select:focus-visible, .libws-field textarea:focus-visible, .libws button:focus-visible, .libws a:focus-visible { outline: 1.5px solid #f5f5f5; outline-offset: 2px; }
+.libws-import-meta { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-items: end; }
+.libws-check { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: #b5b5b5; }
+.libws-check input { width: 14px; height: 14px; accent-color: #f5f5f5; }
 .libws-clip-preview { display: grid; gap: 8px; }
-.libws-clip-links { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; }
+.libws-clip-links { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11.5px; align-items: center; }
 .libws-clip-links a { color: #f5f5f5; }
+
+.libws-find { padding: 16px 0; border-top: 1px solid #252525; margin-top: 14px; display: grid; gap: 10px; }
+.libws-find summary { cursor: pointer; color: #b5b5b5; font-size: 12px; font-weight: 550; list-style: none; display: flex; align-items: center; gap: 6px; }
+.libws-find summary::-webkit-details-marker { display: none; }
+.libws-result { border-bottom: 1px solid #252525; padding: 11px 0; display: grid; gap: 6px; }
+.libws-result p { margin: 0; font-size: 12.5px; line-height: 1.55; color: #d6d6d6; overflow-wrap: anywhere; }
+.libws-mark { background: #2a2a2a; color: #f5f5f5; border-radius: 2px; padding: 0 1px; }
+.libws-results { list-style: none; margin: 0; padding: 0; }
+.libws-compare-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.libws-compare-box { border: 1px solid #252525; border-radius: 10px; background: #050506; padding: 12px; display: grid; gap: 7px; min-width: 0; }
+.libws-compare-box h4 { margin: 0; font-size: 12.5px; color: #f5f5f5; }
+.libws-quote { margin: 0; padding: 7px 9px; border-left: 2px solid #363636; background: transparent; font-size: 12px; line-height: 1.5; color: #b5b5b5; }
+.libws-quote a { color: #f5f5f5; }
+.libws-quote small { display: block; margin-top: 4px; color: #858585; }
+.libws-compare-shell { display: grid; gap: 12px; padding: 14px 0; }
+.libws-empty { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 34px 12px; color: #858585; font-size: 12.5px; }
+.libws-empty strong { color: #f5f5f5; font-size: 13.5px; }
+
 @media (max-width: 720px) {
-  .libws-toolbar { grid-template-columns: minmax(0, 1fr); }
   .libws-form { grid-template-columns: minmax(0, 1fr); }
+  .libws-row { flex-wrap: wrap; }
+  .libws-row-actions { width: 100%; padding-left: 26px; }
 }
 `;
 
@@ -312,6 +338,8 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
   const [zoteroBusy, setZoteroBusy] = useState(false);
   const [lastWarnings, setLastWarnings] = useState<{ filename: string; warnings: { filename: string; kind: string; similarity: number }[] } | null>(null);
 
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const [importOpen, setImportOpen] = useState(false);
   const [filterText, setFilterText] = useState('');
   const [category, setCategory] = useState('all');
   const [tagFilter, setTagFilter] = useState('');
@@ -666,6 +694,142 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
 
   const ocr = intel?.ocrCapabilities;
   const ocrUnavailable = ocr && !ocr.local.available && !ocr.vision.configured;
+  const showImport = importOpen || (!loading && sources.length === 0);
+  const allTags = intel?.tags ?? [];
+
+  const uploadSource = (file: File, onProgress: (percent: number) => void) =>
+    new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      const form = new FormData();
+      form.append('file', file, file.name);
+      if (targetNotebookId) form.append('notebookId', targetNotebookId);
+      xhr.open('POST', '/api/v1/sources');
+      xhr.timeout = 60000;
+      xhr.upload.onprogress = event => {
+        if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
+      };
+      xhr.onload = () => {
+        let parsed: unknown = null;
+        try { parsed = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch {}
+        if (xhr.status >= 200 && xhr.status < 300) {
+          const data = parsed as { warnings?: { filename: string; kind: string; similarity: number }[]; source?: { filename?: string; ingestWarnings?: { filename: string; kind: string; similarity: number }[] } } | null;
+          const warnings = data?.warnings ?? data?.source?.ingestWarnings ?? [];
+          if (warnings.length && data?.source?.filename) {
+            setLastWarnings({ filename: data.source.filename, warnings });
+            toast('Imported ' + data.source.filename + ' with a duplicate warning.');
+          } else {
+            toast('Imported ' + file.name + '.');
+          }
+          setNotice('Imported ' + file.name + '.');
+          void refresh();
+          resolve();
+        } else {
+          const message = parsed && typeof parsed === 'object' && typeof (parsed as { error?: unknown }).error === 'string'
+            ? (parsed as { error: string }).error
+            : xhr.status === 409
+              ? 'Storage limit reached for this target.'
+              : 'Upload failed (HTTP ' + xhr.status + ').';
+          setError(message);
+          toast(message);
+          reject(new Error(message));
+        }
+      };
+      xhr.onerror = xhr.ontimeout = () => {
+        const message = 'Upload failed. Check your connection and try again.';
+        setError(message);
+        reject(new Error(message));
+      };
+      xhr.send(form);
+    });
+
+  const sourceShape = (source: LibrarySource, insight: SourceInsight | undefined, selected: boolean) => {
+    const ready = source.state === 'ready';
+    const duplicate = insight?.duplicateWarnings?.[0];
+    const credibility = insight?.credibility;
+    const metaTitle = typeof insight?.meta.title === 'string' ? insight.meta.title : '';
+    const ext = (source.filename.split('.').pop() || 'FILE').toUpperCase().slice(0, 5);
+    return (
+      <>
+        <label className="libws-row-check" title={ready ? 'Select for comparison' : 'Only ready sources can be compared'}>
+          <input type="checkbox" checked={selected} disabled={!ready} aria-label={'Select ' + source.filename + ' for comparison'}
+            onChange={event => toggleCompare(source.id, event.currentTarget.checked)} />
+        </label>
+        <span className="libws-glyph" aria-hidden="true">{ext}</span>
+        <div className="libws-row-main">
+          <div className="libws-row-title">
+            <a href={'/workspace/sources/' + encodeURIComponent(source.id)}>{source.filename}</a>
+            <span className="libws-badge">{type_badge(source, insight)}</span>
+            {source.state !== 'ready' && <span className="libws-badge warn">{source.state}</span>}
+            {insight?.ocr && insight.ocr.status !== 'not_needed' && (
+              <span className={'libws-badge ' + (insight.ocr.status === 'applied' ? 'good' : insight.ocr.status === 'unavailable' || insight.ocr.status === 'failed' ? 'warn' : 'accent')} title={insight.ocr.detail}>
+                OCR {insight.ocr.status}{insight.ocr.engine ? ' · ' + insight.ocr.engine : ''}
+              </span>
+            )}
+            {duplicate && (
+              <span className="libws-badge warn" title={'Similar to ' + duplicate.filename}>
+                {duplicate.kind === 'exact' ? 'Exact duplicate' : 'Near-duplicate ' + Math.round(duplicate.similarity * 100) + '%'}
+              </span>
+            )}
+            {credibility && (
+              <span className={'libws-badge ' + (credibility.level === 'stronger' ? 'good' : credibility.level === 'moderate' ? 'accent' : 'warn')} title="Heuristic indicator — not verified authority">
+                Credibility {credibility.level} ({credibility.score}/100)
+              </span>
+            )}
+          </div>
+          <div className="libws-row-meta">
+            {metaTitle && metaTitle !== source.filename && <span>{metaTitle}</span>}
+            <span>rev {source.revision}</span>
+            {source.pageCount ? <span>{source.pageCount} pages</span> : null}
+            {typeof source.bytes === 'number' && source.bytes > 0 ? <span>{formatBytes(source.bytes)}</span> : null}
+            {source.updatedAt ? <span>Updated {formatShortDate(source.updatedAt)}</span> : null}
+            {insight && insight.annotations > 0 ? <span>{insight.annotations} annotation{insight.annotations === 1 ? '' : 's'}</span> : null}
+          </div>
+          <div className="libws-tags">
+            {(insight?.tags ?? []).slice(viewMode === 'grid' ? 3 : 6).map(tag => (
+              <span key={tag.kind + '-' + tag.tag} className={'libws-tag ' + tag.kind} title={tag.kind === 'auto' ? 'Auto-generated tag' : 'Your tag'}>
+                {tag.tag}
+                <button type="button" aria-label={'Remove tag ' + tag.tag + ' from ' + source.filename} onClick={() => void removeTag(source.id, tag.tag)}>×</button>
+              </span>
+            ))}
+            <input
+              aria-label={'Add a tag to ' + source.filename}
+              className="libws-tag-input"
+              placeholder="+ tag"
+              value={tagDrafts[source.id] ?? ''}
+              onChange={event => setTagDrafts(current => ({ ...current, [source.id]: event.currentTarget.value }))}
+              onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void addTag(source.id); } }}
+              onBlur={() => { if ((tagDrafts[source.id] ?? '').trim()) void addTag(source.id); }}
+            />
+          </div>
+          {(credibility || duplicate) && (
+            <details className="libws-details">
+              <summary>Insight details{duplicate ? ', duplicate signals' : ''}</summary>
+              {duplicate && (
+                <div className="libws-notice warn">
+                  Possible duplicate of <a href={'/workspace/sources/' + encodeURIComponent(duplicate.sourceId)} style={{ color: '#f5f5f5' }}>{duplicate.filename}</a> ({duplicate.kind === 'exact' ? 'identical content hash' : Math.round(duplicate.similarity * 100) + '% near-duplicate similarity'}).
+                </div>
+              )}
+              {credibility && (
+                <>
+                  <p className="libws-muted" style={{ marginBottom: 6 }}>{credibility.disclaimer}</p>
+                  {credibility.signals.map(signal => (
+                    <div key={signal.id} className="libws-signal">
+                      <div><strong>{signal.label}</strong><p>{signal.detail}</p></div>
+                      <span className={'libws-signal-state ' + signal.state}>{signal.state}</span>
+                    </div>
+                  ))}
+                </>
+              )}
+            </details>
+          )}
+        </div>
+        <div className="libws-row-actions">
+          <a className="libws-btn small" href={'/workspace/sources/' + encodeURIComponent(source.id)}>Read</a>
+          {source.hasOriginal && <a className="libws-btn small" href={'/api/v1/sources/' + encodeURIComponent(source.id) + '/content'} download>{'Original'}</a>}
+        </div>
+      </>
+    );
+  };
 
   return (
     <div className="libws" data-library-workspace="">
@@ -676,200 +840,329 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
         <div className="libws-notice warn" role="status">
           <strong>Duplicate warning for {lastWarnings.filename}:</strong>{' '}
           {lastWarnings.warnings.map(item => {
-            const label = item.kind === 'exact' ? 'Exact match' : `Near-duplicate (${Math.round(item.similarity * 100)}%)`;
-            return `${label} with "${item.filename}"`;
+            const label = item.kind === 'exact' ? 'Exact match' : 'Near-duplicate (' + Math.round(item.similarity * 100) + '%)';
+            return label + ' with "' + item.filename + '"';
           }).join(' · ')}. The source was still saved; review duplicates before studying both.
         </div>
       )}
 
-      <section className="libws-panel" aria-label="Library summary and importers">
-        <div className="libws-panel-head">
-          <div>
-            <strong>Library workspace</strong>
-            <small> Import PDFs, EPUB textbooks, slides, spreadsheets, YouTube transcripts, articles, Zotero bibliographies and web clips. Each source is owner-scoped.</small>
-          </div>
-          <div className="libws-actions">
-            <span className="libws-badge">{summary.ready} ready</span>
-            <span className="libws-badge">{[...new Set((intel?.items ?? []).flatMap(item => item.tags.map(tag => tag.tag)))].length} tags</span>
-            {summary.duplicates > 0 && <span className="libws-badge warn">{summary.duplicates} duplicate flag{summary.duplicates === 1 ? '' : 's'}</span>}
-            <span className="libws-badge">{summary.annotations} annotation{summary.annotations === 1 ? '' : 's'}</span>
-          </div>
+      <header className="libws-head">
+        <div className="libws-head-meta">
+          <span className="libws-count">
+            {sources.length} source{sources.length === 1 ? '' : 's'} · {summary.ready} ready
+            {summary.duplicates > 0 ? ' · ' + summary.duplicates + ' duplicate flag' + (summary.duplicates === 1 ? '' : 's') : ''}
+            {summary.annotations > 0 ? ' · ' + summary.annotations + ' annotation' + (summary.annotations === 1 ? '' : 's') : ''}
+          </span>
+          <h2 className="libws-head-title">Your library</h2>
         </div>
-
-        <div className="libws-toolbar">
-          <label className="libws-field">Add imported sources to notebook
-            <select value={targetNotebookId} onChange={event => setTargetNotebookId(event.currentTarget.value)}>
-              <option value="">No notebook (library only)</option>
-              {notebooks.map(notebook => <option key={notebook.id} value={notebook.id}>{notebook.title}</option>)}
-            </select>
-          </label>
-          <div className="libws-field">OCR pipeline availability
-            <span className={`libws-badge ${ocrUnavailable ? 'warn' : 'good'}`} title={ocrUnavailable ? 'Scanned PDFs and images will report an explicit capability error instead of fabricating text.' : 'OCR engine detected.'}>
-              {ocrUnavailable ? 'Tesseract / vision OCR not configured' : ocr?.local.available ? `Local tesseract${ocr.local.version ? ` · ${ocr.local.version.slice(0, 28)}` : ''}` : 'Vision OCR configured'}
-            </span>
-          </div>
+        <div className="libws-actions">
+          <button type="button" className="libws-btn primary" aria-expanded={showImport} onClick={() => setImportOpen(value => !value)}>
+            <Icon name="plus" size={14} /> Add sources
+          </button>
+          <button type="button" className="libws-btn" disabled={compareBusy} onClick={() => void runComparison()}>
+            {compareBusy ? 'Comparing…' : 'Compare' + (compareSelection.length ? ' (' + compareSelection.length + ')' : '')}
+          </button>
         </div>
-        {ocr && (
-          <div className={`libws-notice ${ocrUnavailable ? 'warn' : ''}`}>
-            OCR capability check: local tesseract {ocr.local.available ? 'available' : 'not found'}; PDF rasterizer {ocr.pdfRaster.available ? 'available' : 'not found'}; vision OCR {ocr.vision.configured ? `configured (${ocr.vision.model})` : 'not configured'}. Scanned pages are detected automatically; when no engine is available PageLM reports that explicitly and never invents text.
-          </div>
-        )}
+      </header>
 
-        <div className="libws-tabs" role="tablist" aria-label="Import source type">
-          {([
-            ['files', 'Files'],
-            ['youtube', 'YouTube transcript'],
-            ['url', 'Website / article'],
-            ['zotero', 'Zotero'],
-            ['clip', 'Web clip'],
-          ] as const).map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={importTab === id} className="libws-tab" onClick={() => setImportTab(id)}>{label}</button>
+      {showImport && (
+        <section className="libws-import" aria-label="Import sources">
+          <div className="libws-import-meta">
+            <label className="libws-field">Add imported sources to notebook
+              <select value={targetNotebookId} onChange={event => setTargetNotebookId(event.currentTarget.value)}>
+                <option value="">No notebook (library only)</option>
+                {notebooks.map(notebook => <option key={notebook.id} value={notebook.id}>{notebook.title}</option>)}
+              </select>
+            </label>
+            <div className="libws-field">OCR pipeline
+              <span className={'libws-badge ' + (ocrUnavailable ? 'warn' : 'good')} title={ocrUnavailable ? 'Scanned PDFs and images will report an explicit capability error instead of fabricating text.' : 'OCR engine detected.'}>
+                {ocrUnavailable ? 'Tesseract / vision OCR not configured' : ocr?.local.available ? 'Local tesseract' + (ocr.local.version ? ' · ' + ocr.local.version.slice(0, 28) : '') : 'Vision OCR configured'}
+              </span>
+            </div>
+            <label className="libws-check">
+              <input type="checkbox" checked={synthesize} onChange={event => setSynthesize(event.currentTarget.checked)} />
+              Optional AI synthesis when comparing
+            </label>
+          </div>
+          {ocr && (
+            <p className="libws-muted">
+              OCR check: local tesseract {ocr.local.available ? 'available' : 'not found'}; PDF rasterizer {ocr.pdfRaster.available ? 'available' : 'not found'}; vision OCR {ocr.vision.configured ? 'configured (' + ocr.vision.model + ')' : 'not configured'}. When no engine is available PageLM reports it explicitly and never invents text.
+            </p>
+          )}
+
+          <div className="libws-import-tabs" role="tablist" aria-label="Import source type">
+            {([
+              ['files', 'Files'],
+              ['youtube', 'YouTube transcript'],
+              ['url', 'Website / article'],
+              ['zotero', 'Zotero'],
+              ['clip', 'Web clip'],
+            ] as const).map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={importTab === id} className="libws-import-tab" onClick={() => setImportTab(id)}>{label}</button>
+            ))}
+          </div>
+
+          {importTab === 'files' && (
+            <FileUploader
+              inputId="libraryFileInput"
+              accept=".pdf,.docx,.txt,.md,.markdown,.csv,.epub,.pptx,.xlsx,.bib,.ris,.png,.jpg,.jpeg,.webp,.gif,.tif,.tiff"
+              maxFiles={4}
+              maxSize={1048576}
+              disabled={uploading}
+              title="Drop documents, slides, or images to import"
+              hint="PDF, DOCX, TXT, Markdown, CSV, EPUB, PPTX, XLSX, BibTeX/RIS, images (OCR) · up to 1 MB each · max 4 at a time"
+              buttonLabel={uploading ? 'Uploading…' : 'Choose files'}
+              onReject={message => { setError(message); toast(message); }}
+              onUpload={uploadSource}
+            />
+          )}
+
+          {importTab === 'youtube' && (
+            <div className="libws-form">
+              <label className="libws-field">YouTube video URL or 11-character ID
+                <input type="url" value={youtubeUrl} placeholder="https://www.youtube.com/watch?v=..." onChange={event => setYoutubeUrl(event.currentTarget.value)} />
+              </label>
+              <button type="button" className="libws-btn primary" disabled={importBusy === 'youtube'} onClick={() => void importYoutube()}>
+                {importBusy === 'youtube' ? 'Fetching captions…' : 'Import transcript'}
+              </button>
+            </div>
+          )}
+
+          {importTab === 'url' && (
+            <div className="libws-form">
+              <label className="libws-field">Article or webpage URL (public http/https only)
+                <input type="url" value={articleUrl} placeholder="https://example.edu/article" onChange={event => setArticleUrl(event.currentTarget.value)} />
+              </label>
+              <button type="button" className="libws-btn primary" disabled={importBusy === 'url'} onClick={() => void importArticle()}>
+                {importBusy === 'url' ? 'Extracting article…' : 'Import article'}
+              </button>
+            </div>
+          )}
+
+          {importTab === 'zotero' && (
+            <div style={{ display: 'grid', gap: 12 }}>
+              <div className="libws-actions">
+                <input ref={zoteroFileInput} type="file" hidden accept=".bib,.bibtex,.ris,.json" onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) void importZoteroFile(file); }} />
+                <button type="button" className="libws-btn primary" disabled={zoteroBusy} onClick={() => zoteroFileInput.current?.click()}>
+                  Import BibTeX / RIS / CSL-JSON
+                </button>
+                <span className="libws-muted">Citation metadata, abstracts and notes are preserved as segments.</span>
+              </div>
+              <p className="libws-muted">
+                {zoteroStatus?.connected
+                  ? <>Connected to Zotero {zoteroStatus.libraryType} library <strong>{zoteroStatus.libraryId}</strong> · {zoteroStatus.hasKey ? 'API key stored owner-scoped' : 'public library (no key)'}{zoteroStatus.updatedAt ? ' · updated ' + formatShortDate(zoteroStatus.updatedAt) : ''}.</>
+                  : 'Optional: connect a public or private Zotero library. Your API key is stored only for your session owner and is never returned by the API.'}
+              </p>
+              <div className="libws-form wrap">
+                <label className="libws-field">Library type
+                  <select value={zoteroForm.libraryType} onChange={event => setZoteroForm(current => ({ ...current, libraryType: event.currentTarget.value }))}>
+                    <option value="user">User library</option>
+                    <option value="group">Group library</option>
+                  </select>
+                </label>
+                <label className="libws-field">Library ID
+                  <input value={zoteroForm.libraryId} placeholder={zoteroStatus?.libraryId || 'e.g. 1234567'} onChange={event => setZoteroForm(current => ({ ...current, libraryId: event.currentTarget.value }))} />
+                </label>
+                <label className="libws-field">Collection key (optional)
+                  <input value={zoteroForm.collectionKey} placeholder="ABCD1234" onChange={event => setZoteroForm(current => ({ ...current, collectionKey: event.currentTarget.value }))} />
+                </label>
+                <label className="libws-field">Zotero API key (optional for public libraries)
+                  <input type="password" autoComplete="off" value={zoteroForm.apiKey} placeholder={zoteroStatus?.hasKey ? 'Stored key kept on save' : 'Paste key'} onChange={event => setZoteroForm(current => ({ ...current, apiKey: event.currentTarget.value }))} />
+                </label>
+              </div>
+              <div className="libws-actions">
+                <button type="button" className="libws-btn primary" disabled={zoteroBusy || !zoteroForm.libraryId.trim()} onClick={() => void connectZotero('import')}>
+                  {zoteroBusy ? 'Working with Zotero…' : 'Import Zotero collection'}
+                </button>
+                <button type="button" className="libws-btn" disabled={zoteroBusy || !zoteroForm.libraryId.trim()} onClick={() => void connectZotero('connect')}>Save connection</button>
+                {zoteroStatus?.connected && <button type="button" className="libws-btn danger" disabled={zoteroBusy} onClick={() => void disconnectZotero()}>Disconnect</button>}
+              </div>
+            </div>
+          )}
+
+          {importTab === 'clip' && (
+            <div style={{ display: 'grid', gap: 10 }}>
+              {clipDraft ? (
+                <div className="libws-clip-preview">
+                  <label className="libws-field">Clip title
+                    <input value={clipDraft.title} onChange={event => setClipDraft(current => current ? { ...current, title: event.currentTarget.value } : current)} />
+                  </label>
+                  <label className="libws-field">Source URL
+                    <input value={clipDraft.url} onChange={event => setClipDraft(current => current ? { ...current, url: event.currentTarget.value } : current)} />
+                  </label>
+                  <label className="libws-field">Clipped text
+                    <textarea value={clipDraft.text} onChange={event => setClipDraft(current => current ? { ...current, text: event.currentTarget.value } : current)} />
+                  </label>
+                  <div className="libws-actions">
+                    <button type="button" className="libws-btn primary" disabled={importBusy === 'clip'} onClick={() => void saveClip()}>{importBusy === 'clip' ? 'Saving…' : 'Save clip'}</button>
+                    <button type="button" className="libws-btn" onClick={() => setClipDraft(null)}>Discard</button>
+                  </div>
+                </div>
+              ) : (
+                <p className="libws-muted">{clip ? 'Loading clip…' : 'No incoming clip. Use the browser extension, bookmarklet, or the Website / article importer.'}</p>
+              )}
+              <div className="libws-clip-links">
+                <span className="libws-muted">Web Clipper:</span>
+                <a href="/web-clipper/README.md" target="_blank" rel="noreferrer">Setup guide</a>
+                <a href="/web-clipper/manifest.json" target="_blank" rel="noreferrer">manifest.json</a>
+                <a href="/web-clipper/popup.html" target="_blank" rel="noreferrer">popup.html</a>
+                <a href="/web-clipper/popup.js" target="_blank" rel="noreferrer">popup.js</a>
+                <button type="button" className="libws-btn small" onClick={() => void copyBookmarklet()}>Copy bookmarklet</button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      <div className="libws-bar">
+        <label className="libws-search">
+          <Icon name="search" size={15} />
+          <input type="search" value={filterText} placeholder="Search your library" aria-label="Search your library" onChange={event => setFilterText(event.currentTarget.value)} />
+        </label>
+        <div className="libws-bar-right">
+          <select className="libws-select" value={category} aria-label="Filter by type" onChange={event => setCategory(event.currentTarget.value)}>
+            {CATEGORIES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+          </select>
+          <ButtonGroup label="Library layout">
+            <ButtonGroupItem active={viewMode === 'list'} onClick={() => setViewMode('list')}>List</ButtonGroupItem>
+            <ButtonGroupItem active={viewMode === 'grid'} onClick={() => setViewMode('grid')}>Grid</ButtonGroupItem>
+          </ButtonGroup>
+        </div>
+      </div>
+
+      {(allTags.length > 0 || tagFilter) && (
+        <div className="libws-tagrow" role="group" aria-label="Filter by tag">
+          <button type="button" className="libws-chip" aria-pressed={tagFilter === ''} onClick={() => setTagFilter('')}>All tags</button>
+          {allTags.slice(0, 24).map(item => (
+            <button key={item.tag} type="button" className="libws-chip" aria-pressed={tagFilter === item.tag} onClick={() => setTagFilter(current => current === item.tag ? '' : item.tag)}>
+              {item.tag} <span>{item.count}</span>
+            </button>
           ))}
         </div>
+      )}
 
-        {importTab === 'files' && (
-          <UploadDropzone
-            inputId="libraryFileInput"
-            accept=".pdf,.docx,.txt,.md,.markdown,.csv,.epub,.pptx,.xlsx,.bib,.ris,.png,.jpg,.jpeg,.webp,.gif,.tif,.tiff"
-            endpoint="/api/v1/sources"
-            mode="single"
-            extraFields={targetNotebookId ? { notebookId: targetNotebookId } : undefined}
-            disabled={uploading}
-            title="Drop documents, slides, or images to import into your library"
-            subtitle="PDF, DOCX, TXT, Markdown, CSV, EPUB, PPTX, XLSX, BibTeX/RIS, images (OCR) · up to 1 MB each · max 4 per batch"
-            onComplete={responses => {
-              const allWarnings: { filename: string; warnings: { filename: string; kind: string; similarity: number }[] }[] = [];
-              for (const item of responses) {
-                if (item && typeof item === 'object') {
-                  const data = item as { source?: LibrarySource & { ingestWarnings?: { filename: string; kind: string; similarity: number }[] }; warnings?: { filename: string; kind: string; similarity: number }[] };
-                  const warnings = data.warnings ?? data.source?.ingestWarnings ?? [];
-                  if (warnings.length && data.source?.filename) {
-                    allWarnings.push({ filename: data.source.filename, warnings });
-                  }
-                }
-              }
-              if (allWarnings.length) {
-                setLastWarnings(allWarnings[0]);
-                toast('Imported ' + responses.length + ' file' + (responses.length === 1 ? '' : 's') + ' with a duplicate warning.');
-              } else {
-                toast('Imported ' + responses.length + ' file' + (responses.length === 1 ? '' : 's') + '.');
-              }
-              setNotice('Imported ' + responses.length + ' file' + (responses.length === 1 ? '' : 's') + '.');
-              void refresh();
-            }}
-            onError={msg => {
-              setError(msg);
-              toast(msg);
-            }}
-          />
-        )}
-
-        {importTab === 'youtube' && (
-          <div className="libws-form">
-            <label className="libws-field">YouTube video URL or 11-character ID
-              <input type="url" value={youtubeUrl} placeholder="https://www.youtube.com/watch?v=..." onChange={event => setYoutubeUrl(event.currentTarget.value)} />
-            </label>
-            <button type="button" className="libws-btn primary" disabled={importBusy === 'youtube'} onClick={() => void importYoutube()}>
-              {importBusy === 'youtube' ? 'Fetching captions…' : 'Import transcript'}
-            </button>
-          </div>
-        )}
-
-        {importTab === 'url' && (
-          <div className="libws-form">
-            <label className="libws-field">Article or webpage URL (public http/https only)
-              <input type="url" value={articleUrl} placeholder="https://example.edu/article" onChange={event => setArticleUrl(event.currentTarget.value)} />
-            </label>
-            <button type="button" className="libws-btn primary" disabled={importBusy === 'url'} onClick={() => void importArticle()}>
-              {importBusy === 'url' ? 'Extracting article…' : 'Import article'}
-            </button>
-          </div>
-        )}
-
-        {importTab === 'zotero' && (
-          <div style={{ display: 'grid', gap: 12 }}>
+      {compareError && <div className="libws-notice error" role="alert">{compareError}</div>}
+      {compareBusy && <div className="libws-notice" role="status">Computing deterministic lexical comparison…</div>}
+      {comparison && (
+        <div className="libws-compare-shell" data-source-comparison="">
+          <div className="libws-compare-box">
+            <h4>Comparison summary · {comparison.method}</h4>
             <div className="libws-actions">
-              <input ref={zoteroFileInput} type="file" hidden accept=".bib,.bibtex,.ris,.json" onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) void importZoteroFile(file); }} />
-              <button type="button" className="libws-btn primary" disabled={zoteroBusy} onClick={() => zoteroFileInput.current?.click()}>
-                Import BibTeX / RIS / CSL-JSON
-              </button>
-              <span className="libws-muted">Citation metadata, abstracts and notes are preserved as segments.</span>
+              <span className="libws-badge accent">{comparison.summary.agreements} agreements</span>
+              <span className="libws-badge warn">{comparison.summary.potentialContradictions} potential contradictions</span>
+              <span className="libws-badge">{comparison.summary.coverageGaps} coverage gaps</span>
+              <span className="libws-badge">{comparison.summary.uniqueClaimCount} unique claims</span>
+              <span className="libws-badge">{comparison.summary.sharedTerms} shared terms</span>
             </div>
-            <div className="libws-notice">
-              {zoteroStatus?.connected
-                ? <>Connected to Zotero {zoteroStatus.libraryType} library <strong>{zoteroStatus.libraryId}</strong> · {zoteroStatus.hasKey ? 'API key stored owner-scoped' : 'public library (no key)'}{zoteroStatus.updatedAt ? ` · updated ${formatShortDate(zoteroStatus.updatedAt)}` : ''}.</>
-                : 'Optional: connect a public or private Zotero library. Your API key is stored only for your session owner and is never returned by the API.'}
-            </div>
-            <div className="libws-form wrap">
-              <label className="libws-field">Library type
-                <select value={zoteroForm.libraryType} onChange={event => setZoteroForm(current => ({ ...current, libraryType: event.currentTarget.value }))}>
-                  <option value="user">User library</option>
-                  <option value="group">Group library</option>
-                </select>
-              </label>
-              <label className="libws-field">Library ID
-                <input value={zoteroForm.libraryId} placeholder={zoteroStatus?.libraryId || 'e.g. 1234567'} onChange={event => setZoteroForm(current => ({ ...current, libraryId: event.currentTarget.value }))} />
-              </label>
-              <label className="libws-field">Collection key (optional)
-                <input value={zoteroForm.collectionKey} placeholder="ABCD1234" onChange={event => setZoteroForm(current => ({ ...current, collectionKey: event.currentTarget.value }))} />
-              </label>
-              <label className="libws-field">Zotero API key (optional for public libraries)
-                <input type="password" autoComplete="off" value={zoteroForm.apiKey} placeholder={zoteroStatus?.hasKey ? 'Stored key kept on save' : 'Paste key'} onChange={event => setZoteroForm(current => ({ ...current, apiKey: event.currentTarget.value }))} />
-              </label>
-            </div>
-            <div className="libws-actions">
-              <button type="button" className="libws-btn primary" disabled={zoteroBusy || !zoteroForm.libraryId.trim()} onClick={() => void connectZotero('import')}>
-                {zoteroBusy ? 'Working with Zotero…' : 'Import Zotero collection'}
-              </button>
-              <button type="button" className="libws-btn" disabled={zoteroBusy || !zoteroForm.libraryId.trim()} onClick={() => void connectZotero('connect')}>Save connection</button>
-              {zoteroStatus?.connected && <button type="button" className="libws-btn danger" disabled={zoteroBusy} onClick={() => void disconnectZotero()}>Disconnect</button>}
-            </div>
-          </div>
-        )}
-
-        {importTab === 'clip' && (
-          <div style={{ display: 'grid', gap: 10 }}>
-            {clipDraft ? (
-              <div className="libws-clip-preview">
-                <label className="libws-field">Clip title
-                  <input value={clipDraft.title} onChange={event => setClipDraft(current => current ? { ...current, title: event.currentTarget.value } : current)} />
-                </label>
-                <label className="libws-field">Source URL
-                  <input value={clipDraft.url} onChange={event => setClipDraft(current => current ? { ...current, url: event.currentTarget.value } : current)} />
-                </label>
-                <label className="libws-field">Clipped text
-                  <textarea value={clipDraft.text} onChange={event => setClipDraft(current => current ? { ...current, text: event.currentTarget.value } : current)} />
-                </label>
-                <div className="libws-actions">
-                  <button type="button" className="libws-btn primary" disabled={importBusy === 'clip'} onClick={() => void saveClip()}>{importBusy === 'clip' ? 'Saving…' : 'Save clip'}</button>
-                  <button type="button" className="libws-btn" onClick={() => setClipDraft(null)}>Discard</button>
-                </div>
-              </div>
-            ) : (
-              <div className="libws-notice">
-                {clip ? 'Loading clip…' : 'No incoming clip. Use the browser extension, bookmarklet, or the Website / article importer.'}
-              </div>
+            <p className="libws-muted">{comparison.heuristicNote}</p>
+            {comparison.sharedTerms.length > 0 && (
+              <div className="libws-tags"><span className="libws-muted">Shared terms across all sources:</span>{comparison.sharedTerms.slice(0, 12).map(term => <span key={term} className="libws-tag">{term}</span>)}</div>
             )}
-            <div className="libws-clip-links">
-              <span className="libws-muted">Web Clipper:</span>
-              <a href="/web-clipper/README.md" target="_blank" rel="noreferrer">Setup guide</a>
-              <a href="/web-clipper/manifest.json" target="_blank" rel="noreferrer">manifest.json</a>
-              <a href="/web-clipper/popup.html" target="_blank" rel="noreferrer">popup.html</a>
-              <a href="/web-clipper/popup.js" target="_blank" rel="noreferrer">popup.js</a>
-              <button type="button" className="libws-btn small" onClick={() => void copyBookmarklet()}>Copy bookmarklet</button>
+            <div className="libws-actions">
+              {comparison.sources.map(source => <span key={source.id} className="libws-badge">{source.filename}: {source.wordCount.toLocaleString()} words · {source.segmentCount} segments</span>)}
             </div>
           </div>
-        )}
-      </section>
-
-      <section className="libws-panel" aria-label="Search across notebooks">
-        <div className="libws-panel-head">
-          <div>
-            <strong>Search across notebooks</strong>
-            <small> Hybrid lexical + semantic search across your owned library, with citations and highlighted snippets. Filter to one notebook or search all notebooks.</small>
+          <div className="libws-compare-grid">
+            <div className="libws-compare-box">
+              <h4>Agreements</h4>
+              {comparison.agreements.length === 0 && <p className="libws-muted">No strong sentence-level agreement found in the lexical matrix.</p>}
+              {comparison.agreements.map((item, index) => (
+                <div key={index}>
+                  <div className="libws-tags">{item.sharedTerms.slice(0, 6).map(term => <span key={term} className="libws-tag">{term}</span>)}<span className="libws-badge">overlap {Math.round(item.similarity * 100)}%</span></div>
+                  <blockquote className="libws-quote">“{item.a.excerpt}”<small><a href={anchor_href(item.a)}>{item.a.filename} · {anchor_label(item.a)}</a></small></blockquote>
+                  <blockquote className="libws-quote">“{item.b.excerpt}”<small><a href={anchor_href(item.b)}>{item.b.filename} · {anchor_label(item.b)}</a></small></blockquote>
+                </div>
+              ))}
+            </div>
+            <div className="libws-compare-box">
+              <h4>Potential contradictions <span className="libws-badge warn">review in context</span></h4>
+              {comparison.contradictions.length === 0 && <p className="libws-muted">No lexical negation or opposing-term contrasts were flagged.</p>}
+              {comparison.contradictions.map((item, index) => (
+                <div key={index}>
+                  <div className="libws-tags"><span className="libws-badge warn">{item.contrast}</span>{item.sharedTerms.slice(0, 5).map(term => <span key={term} className="libws-tag">{term}</span>)}</div>
+                  <blockquote className="libws-quote">“{item.a.excerpt}”<small><a href={anchor_href(item.a)}>{item.a.filename} · {anchor_label(item.a)}</a></small></blockquote>
+                  <blockquote className="libws-quote">“{item.b.excerpt}”<small><a href={anchor_href(item.b)}>{item.b.filename} · {anchor_label(item.b)}</a></small></blockquote>
+                </div>
+              ))}
+            </div>
+            <div className="libws-compare-box">
+              <h4>Coverage gaps</h4>
+              {comparison.coverageGaps.length === 0 && <p className="libws-muted">Key terms appear across all selected sources.</p>}
+              {comparison.coverageGaps.map(gap => (
+                <div key={gap.term} className="libws-signal">
+                  <div><strong>{gap.term}</strong><p>Present in {gap.presentIn.map(item => item.filename).join(', ')} · missing from {gap.missingIn.map(item => item.filename).join(', ')}</p></div>
+                </div>
+              ))}
+            </div>
+            <div className="libws-compare-box">
+              <h4>Unique claims</h4>
+              {comparison.uniqueClaims.map(item => (
+                <div key={item.sourceId}>
+                  <strong style={{ fontSize: 12 }}>{item.filename}</strong>
+                  {item.uniqueTerms.length > 0 && <div className="libws-tags" style={{ margin: '5px 0' }}>{item.uniqueTerms.map(term => <span key={term} className="libws-tag">{term}</span>)}</div>}
+                  {item.claims.length === 0 && <p className="libws-muted">No unique-claim excerpts were isolated.</p>}
+                  {item.claims.map((claim, index) => (
+                    <blockquote key={index} className="libws-quote">“{claim.excerpt}”<small><a href={anchor_href(claim)}>{anchor_label(claim)}</a></small></blockquote>
+                  ))}
+                </div>
+              ))}
+            </div>
           </div>
-          {searchResult && <span className="libws-badge accent">{searchResult.method} · {searchResult.items.length} hits · {searchResult.searchedSources} sources</span>}
+          {comparison.aiSynthesis && (
+            <div className="libws-compare-box">
+              <h4>AI synthesis</h4>
+              {comparison.aiSynthesis.available && comparison.aiSynthesis.text
+                ? <div style={{ whiteSpace: 'pre-wrap', fontSize: 13, lineHeight: 1.6 }}>{comparison.aiSynthesis.text}</div>
+                : <p className="libws-muted">{comparison.aiSynthesis.note}</p>}
+            </div>
+          )}
+          <div className="libws-actions">
+            <button type="button" className="libws-btn small" onClick={() => setComparison(null)}>Close comparison</button>
+          </div>
         </div>
+      )}
+
+      {loading ? (
+        <div className="source-loading pagelm-orbui libws-empty" role="status">
+          <StatusPill size="sm" icon={<ThinkingSphere size={24} />} label="Loading library sources" active />
+        </div>
+      ) : sources.length === 0 ? (
+        <div className="libws-empty">
+          <strong>Your library is empty</strong>
+          Drop a PDF, textbook, slide deck, article or transcript above to add your first source.
+        </div>
+      ) : visible.length === 0 ? (
+        <div className="libws-empty">
+          <strong>No sources match this filter</strong>
+          <span>Try a different search or clear the type and tag filters.</span>
+          <button type="button" className="libws-btn small" onClick={() => { setFilterText(''); setCategory('all'); setTagFilter(''); }}>Clear filters</button>
+        </div>
+      ) : viewMode === 'grid' ? (
+        <ul className="libws-list is-grid">
+          {visible.map(source => {
+            const selected = compareSelection.includes(source.id);
+            return (
+              <li key={source.id} className={'libws-card' + (selected ? ' selected' : '')} data-library-source={source.id}>
+                {sourceShape(source, insightById.get(source.id), selected)}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <ul className="libws-list">
+          {visible.map(source => {
+            const selected = compareSelection.includes(source.id);
+            return (
+              <li key={source.id} className={'libws-row' + (selected ? ' selected' : '')} data-library-source={source.id}>
+                {sourceShape(source, insightById.get(source.id), selected)}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <details className="libws-find" open={Boolean(searchResult) || undefined}>
+        <summary>Search inside documents</summary>
         <div className="libws-form wrap">
           <label className="libws-field">Query
             <input type="search" value={searchQuery} placeholder="e.g. how does photosynthesis work" onChange={event => setSearchQuery(event.currentTarget.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void runSearch(); } }} />
@@ -880,7 +1173,7 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
               {notebooks.map(notebook => <option key={notebook.id} value={notebook.id}>{notebook.title}</option>)}
             </select>
           </label>
-          <div className="libws-actions" style={{ alignSelf: 'end' }}>
+          <div className="libws-actions">
             <button type="button" className="libws-btn primary" disabled={searchBusy} onClick={() => void runSearch()}>
               <Icon name="search" size={14} /> {searchBusy ? 'Searching…' : 'Search library'}
             </button>
@@ -888,286 +1181,28 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
         </div>
         {searchError && <div className="libws-notice error" role="alert">{searchError}</div>}
         {searchResult && searchResult.items.length === 0 && (
-          <div className="libws-notice">No matching chunks were found for “{searchResult.query}”. Try fewer or different terms, or import more sources.</div>
+          <p className="libws-muted">No matching chunks were found for “{searchResult.query}”. Try fewer or different terms, or import more sources.</p>
         )}
         {searchResult && searchResult.items.length > 0 && (
-          <ul className="libws-list">
+          <ul className="libws-results">
             {searchResult.items.map(hit => (
-              <li key={`${hit.chunkId}-${hit.startChar}`} className="libws-result">
-                <div className="libws-card-title">
+              <li key={hit.chunkId + '-' + hit.startChar} className="libws-result">
+                <div className="libws-row-title">
                   <a href={hit.href}>{hit.filename}</a>
-                  <span className="libws-badge accent">{hit.anchor.kind === 'page' ? `p.${hit.anchor.page}${hit.anchor.label ? ` · ${hit.anchor.label}` : ''}` : `segment ${hit.segment}${hit.label ? ` · ${hit.label}` : ''}`}</span>
+                  <span className="libws-badge accent">{hit.anchor.kind === 'page' ? `p.${hit.anchor.page}${hit.anchor.label ? ` · ${hit.anchor.label}` : ''}` : `segment ${hit.anchor.segment}${'label' in hit.anchor && hit.anchor.label ? ` · ${hit.anchor.label}` : ''}`}</span>
                   <span className="libws-badge">{hit.method}</span>
                   <span className="libws-badge">score {hit.score.toFixed(2)}</span>
                 </div>
                 <p><HighlightedSnippet snippet={hit.snippet} highlights={hit.highlights} /></p>
-                <div className="libws-meta">
+                <div className="libws-row-meta">
                   {hit.notebooks.length ? <span>Notebooks: {hit.notebooks.map(notebook => notebook.title).join(', ')}</span> : <span>Library only</span>}
-                  <a href={hit.href} className="libws-muted">Open citation</a>
+                  <a href={hit.href} style={{ color: '#f5f5f5' }}>Open citation</a>
                 </div>
               </li>
             ))}
           </ul>
         )}
-      </section>
-
-      {sources.length > 0 && (
-        <section className="libws-folder-strip" aria-label="3D Archive folder preview" data-sources-lifted-folder="">
-          <div className="libws-folder-copy">
-            <strong>Quick-lift Source Archive</strong>
-            <p>
-              Preview your recent ready library sources inside a tactile 3D archive folder. Open the folder to lift real source sheets and jump directly into the Evidence PDF Reader, while your searchable catalog remains below.
-            </p>
-          </div>
-          <LiftedArchiveFolder
-            label="Sources"
-            countLabel={sources.length + ' source' + (sources.length === 1 ? '' : 's')}
-            tone="leather"
-            items={sources.slice(0, 3).map((src): LiftedFolderItem => {
-              const ins = insightById.get(src.id);
-              const ext = (src.filename.split('.').pop() || 'DOC').toUpperCase().slice(0, 4);
-              return {
-                id: src.id,
-                title: src.filename,
-                kind: ext,
-                meta: src.pageCount ? src.pageCount + 'p' : src.bytes ? formatBytes(src.bytes) : src.state,
-                snippet: ins?.tags?.length
-                  ? ins.tags.slice(0, 3).map(t => '#' + t.tag).join(' ')
-                  : 'Revision ' + src.revision + ' · ' + src.state,
-              };
-            })}
-            onOpenItem={item => {
-              window.location.href = '/workspace/sources/' + encodeURIComponent(item.id);
-            }}
-          />
-        </section>
-      )}
-
-      <section className="libws-panel" aria-label="Library sources">
-        <div className="libws-panel-head">
-          <div>
-            <strong>Sources in your library</strong>
-            <small> Auto-tag subject topics, review duplicate and credibility indicators, and select 2–4 sources to compare.</small>
-          </div>
-          <div className="libws-actions">
-            <button type="button" className="libws-btn" disabled={compareBusy} onClick={() => void runComparison()}>
-              {compareBusy ? 'Comparing…' : `Compare selected${compareSelection.length ? ` (${compareSelection.length})` : ''}`}
-            </button>
-            <label className="libws-check">
-              <input type="checkbox" checked={synthesize} onChange={event => setSynthesize(event.currentTarget.checked)} />
-              Optional AI synthesis
-            </label>
-            {compareSelection.length > 0 && <button type="button" className="libws-btn small" onClick={() => setCompareSelection([])}>Clear selection</button>}
-          </div>
-        </div>
-        {compareError && <div className="libws-notice error" role="alert">{compareError}</div>}
-        {compareBusy && <div className="libws-notice" role="status">Computing deterministic lexical comparison…</div>}
-        {comparison && (
-          <div style={{ display: 'grid', gap: 12 }} data-source-comparison="">
-            <div className="libws-compare-box">
-              <h4>Comparison summary · {comparison.method}</h4>
-              <div className="libws-chip-row">
-                <span className="libws-badge accent">{comparison.summary.agreements} agreements</span>
-                <span className="libws-badge warn">{comparison.summary.potentialContradictions} potential contradictions</span>
-                <span className="libws-badge">{comparison.summary.coverageGaps} coverage gaps</span>
-                <span className="libws-badge">{comparison.summary.uniqueClaimCount} unique claims</span>
-                <span className="libws-badge">{comparison.summary.sharedTerms} shared terms</span>
-              </div>
-              <p className="libws-muted">{comparison.heuristicNote}</p>
-              {comparison.sharedTerms.length > 0 && (
-                <div className="libws-tags"><span className="libws-muted">Shared terms across all sources:</span>{comparison.sharedTerms.slice(0, 12).map(term => <span key={term} className="libws-tag">{term}</span>)}</div>
-              )}
-              <div className="libws-chip-row">
-                {comparison.sources.map(source => <span key={source.id} className="libws-badge">{source.filename}: {source.wordCount.toLocaleString()} words · {source.segmentCount} segments</span>)}
-              </div>
-            </div>
-            <div className="libws-compare-grid">
-              <div className="libws-compare-box">
-                <h4>Agreements</h4>
-                {comparison.agreements.length === 0 && <p className="libws-muted">No strong sentence-level agreement found in the lexical matrix.</p>}
-                {comparison.agreements.map((item, index) => (
-                  <div key={index}>
-                    <div className="libws-tags">{item.sharedTerms.slice(0, 6).map(term => <span key={term} className="libws-tag">{term}</span>)}<span className="libws-badge">overlap {Math.round(item.similarity * 100)}%</span></div>
-                    <blockquote className="libws-quote">“{item.a.excerpt}”<small><a href={anchor_href(item.a)}>{item.a.filename} · {anchor_label(item.a)}</a></small></blockquote>
-                    <blockquote className="libws-quote">“{item.b.excerpt}”<small><a href={anchor_href(item.b)}>{item.b.filename} · {anchor_label(item.b)}</a></small></blockquote>
-                  </div>
-                ))}
-              </div>
-              <div className="libws-compare-box">
-                <h4>Potential contradictions <span className="libws-badge warn">review in context</span></h4>
-                {comparison.contradictions.length === 0 && <p className="libws-muted">No lexical negation or opposing-term contrasts were flagged.</p>}
-                {comparison.contradictions.map((item, index) => (
-                  <div key={index}>
-                    <div className="libws-tags"><span className="libws-badge warn">{item.contrast}</span>{item.sharedTerms.slice(0, 5).map(term => <span key={term} className="libws-tag">{term}</span>)}</div>
-                    <blockquote className="libws-quote">“{item.a.excerpt}”<small><a href={anchor_href(item.a)}>{item.a.filename} · {anchor_label(item.a)}</a></small></blockquote>
-                    <blockquote className="libws-quote">“{item.b.excerpt}”<small><a href={anchor_href(item.b)}>{item.b.filename} · {anchor_label(item.b)}</a></small></blockquote>
-                  </div>
-                ))}
-              </div>
-              <div className="libws-compare-box">
-                <h4>Coverage gaps</h4>
-                {comparison.coverageGaps.length === 0 && <p className="libws-muted">Key terms appear across all selected sources.</p>}
-                {comparison.coverageGaps.map(gap => (
-                  <div key={gap.term} className="libws-signal">
-                    <div><strong>{gap.term}</strong><p>Present in {gap.presentIn.map(item => item.filename).join(', ')} · missing from {gap.missingIn.map(item => item.filename).join(', ')}</p></div>
-                  </div>
-                ))}
-              </div>
-              <div className="libws-compare-box">
-                <h4>Unique claims</h4>
-                {comparison.uniqueClaims.map(item => (
-                  <div key={item.sourceId}>
-                    <strong style={{ fontSize: 12 }}>{item.filename}</strong>
-                    {item.uniqueTerms.length > 0 && <div className="libws-tags" style={{ margin: '5px 0' }}>{item.uniqueTerms.map(term => <span key={term} className="libws-tag">{term}</span>)}</div>}
-                    {item.claims.length === 0 && <p className="libws-muted">No unique-claim excerpts were isolated.</p>}
-                    {item.claims.map((claim, index) => (
-                      <blockquote key={index} className="libws-quote">“{claim.excerpt}”<small><a href={anchor_href(claim)}>{anchor_label(claim)}</a></small></blockquote>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </div>
-            {comparison.aiSynthesis && (
-              <div className="libws-compare-box">
-                <h4>AI synthesis</h4>
-                {comparison.aiSynthesis.available && comparison.aiSynthesis.text
-                  ? <div style={{ whiteSpace: 'pre-wrap', fontSize: 13, lineHeight: 1.6 }}>{comparison.aiSynthesis.text}</div>
-                  : <p className="libws-muted">{comparison.aiSynthesis.note}</p>}
-              </div>
-            )}
-            <div className="libws-actions">
-              <button type="button" className="libws-btn small" onClick={() => setComparison(null)}>Close comparison</button>
-            </div>
-          </div>
-        )}
-
-        <div className="libws-toolbar">
-          <label className="libws-field">Filter library
-            <input type="search" value={filterText} placeholder="Filter by filename or title" onChange={event => setFilterText(event.currentTarget.value)} />
-          </label>
-          <label className="libws-field">Type
-            <select value={category} onChange={event => setCategory(event.currentTarget.value)}>
-              {CATEGORIES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-            </select>
-          </label>
-        </div>
-        <div className="libws-chip-row" role="group" aria-label="Filter by tag">
-          <button type="button" className="libws-chip" aria-pressed={tagFilter === ''} onClick={() => setTagFilter('')}>All tags</button>
-          {(intel?.tags ?? []).slice(0, 24).map(item => (
-            <button key={item.tag} type="button" className="libws-chip" aria-pressed={tagFilter === item.tag} onClick={() => setTagFilter(current => current === item.tag ? '' : item.tag)}>
-              {item.tag} <span style={{ color: '#8f8f9a' }}>{item.count}</span>
-            </button>
-          ))}
-          {(!intel || intel.tags.length === 0) && <span className="libws-muted">Auto tags appear here after sources are imported.</span>}
-        </div>
-
-        {loading ? (
-          <div className="source-loading pagelm-orbui" role="status">
-            <StatusPill size="sm" icon={<ThinkingSphere size={24} />} label="Loading library sources" active />
-          </div>
-        ) : sources.length === 0 ? (
-          <div className="libws-notice libws-empty pagelm-orbui">
-            <span className="source-empty-mark" aria-hidden="true"><AgentStateOrb action="working" size={44} /></span>
-            Your library is empty. Use the importers above to add your first source.
-          </div>
-        ) : visible.length === 0 ? (
-          <div className="libws-notice">No sources match the current filter. <button type="button" className="libws-btn small" onClick={() => { setFilterText(''); setCategory('all'); setTagFilter(''); }}>Clear filters</button></div>
-        ) : (
-          <ul className="libws-list">
-            {visible.map(source => {
-              const insight = insightById.get(source.id);
-              const ready = source.state === 'ready';
-              const selected = compareSelection.includes(source.id);
-              const duplicate = insight?.duplicateWarnings?.[0];
-              const credibility = insight?.credibility;
-              const metaTitle = typeof insight?.meta.title === 'string' ? insight.meta.title : '';
-              return (
-                <li key={source.id} className={`libws-card${selected ? ' selected' : ''}`} data-library-source={source.id}>
-                  <div className="libws-card-top">
-                    <label className="libws-check" title={ready ? 'Select for comparison' : 'Only ready sources can be compared'}>
-                      <input type="checkbox" checked={selected} disabled={!ready} aria-label={`Select ${source.filename} for comparison`} onChange={event => toggleCompare(source.id, event.currentTarget.checked)} />
-                    </label>
-                    <div className="libws-card-main">
-                      <div className="libws-card-title">
-                        <a href={`/workspace/sources/${encodeURIComponent(source.id)}`}>{source.filename}</a>
-                        <span className="libws-badge accent">{type_badge(source, insight)}</span>
-                        {source.state !== 'ready' && <span className="libws-badge warn">{source.state}</span>}
-                        {insight?.ocr && insight.ocr.status !== 'not_needed' && (
-                          <span className={`libws-badge ${insight.ocr.status === 'applied' ? 'good' : insight.ocr.status === 'unavailable' || insight.ocr.status === 'failed' ? 'warn' : 'accent'}`} title={insight.ocr.detail}>
-                            OCR {insight.ocr.status}{insight.ocr.engine ? ` · ${insight.ocr.engine}` : ''}
-                          </span>
-                        )}
-                        {duplicate && (
-                          <span className="libws-badge warn" title={`Similar to ${duplicate.filename}`}>
-                            {duplicate.kind === 'exact' ? 'Exact duplicate' : `Near-duplicate ${Math.round(duplicate.similarity * 100)}%`}
-                          </span>
-                        )}
-                        {credibility && (
-                          <span className={`libws-badge ${credibility.level === 'stronger' ? 'good' : credibility.level === 'moderate' ? 'accent' : 'warn'}`} title="Heuristic indicator — not verified authority">
-                            Credibility heuristics: {credibility.level} ({credibility.score}/100)
-                          </span>
-                        )}
-                      </div>
-                      <div className="libws-meta">
-                        {metaTitle && metaTitle !== source.filename && <span>{metaTitle}</span>}
-                        <span>rev {source.revision}</span>
-                        {source.pageCount && <span>{source.pageCount} pages</span>}
-                        {typeof source.bytes === 'number' && source.bytes > 0 && <span>{formatBytes(source.bytes)}</span>}
-                        {source.updatedAt && <span>Updated {formatShortDate(source.updatedAt)}</span>}
-                        {insight && insight.annotations > 0 && <span>{insight.annotations} annotation{insight.annotations === 1 ? '' : 's'}</span>}
-                        {insight && insight.versions > 0 && <span>{insight.versions} version{insight.versions === 1 ? '' : 's'}</span>}
-                      </div>
-                      <div className="libws-tags">
-                        {(insight?.tags ?? []).map(tag => (
-                          <span key={`${tag.kind}-${tag.tag}`} className={`libws-tag ${tag.kind}`} title={tag.kind === 'auto' ? 'Auto-generated tag' : 'Your tag'}>
-                            {tag.tag}
-                            <button type="button" aria-label={`Remove tag ${tag.tag} from ${source.filename}`} onClick={() => void removeTag(source.id, tag.tag)}>×</button>
-                          </span>
-                        ))}
-                        <input
-                          aria-label={`Add a tag to ${source.filename}`}
-                          className="libws-field"
-                          style={{ width: 128, padding: '3px 7px', fontSize: 11, borderRadius: 999, background: '#101015', border: '1px solid #2a2a33', color: '#e8e8ea' }}
-                          placeholder="+ tag"
-                          value={tagDrafts[source.id] ?? ''}
-                          onChange={event => setTagDrafts(current => ({ ...current, [source.id]: event.currentTarget.value }))}
-                          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void addTag(source.id); } }}
-                          onBlur={() => { if ((tagDrafts[source.id] ?? '').trim()) void addTag(source.id); }}
-                        />
-                      </div>
-                    </div>
-                    <div className="libws-actions">
-                      <a className="libws-btn small" href={`/workspace/sources/${encodeURIComponent(source.id)}`}>Read &amp; annotate</a>
-                      {source.hasOriginal && <a className="libws-btn small" href={`/api/v1/sources/${encodeURIComponent(source.id)}/content`} download><Icon name="download" size={13} /> Original</a>}
-                    </div>
-                  </div>
-                  {(credibility || duplicate) && (
-                    <details className="libws-details">
-                      <summary>Insight details: credibility heuristics{duplicate ? ', duplicate signals' : ''}{insight?.tags.length ? ', tags' : ''}</summary>
-                      {duplicate && (
-                        <div className="libws-notice warn">
-                          Possible duplicate of <a href={`/workspace/sources/${encodeURIComponent(duplicate.sourceId)}`} style={{ color: '#f5f5f5' }}>{duplicate.filename}</a> ({duplicate.kind === 'exact' ? 'identical content hash' : `${Math.round(duplicate.similarity * 100)}% near-duplicate similarity`}).
-                        </div>
-                      )}
-                      {credibility && (
-                        <>
-                          <p className="libws-muted" style={{ marginBottom: 6 }}>{credibility.disclaimer}</p>
-                          {credibility.signals.map(signal => (
-                            <div key={signal.id} className="libws-signal">
-                              <div><strong>{signal.label}</strong><p>{signal.detail}</p></div>
-                              <span className={`libws-signal-state ${signal.state}`}>{signal.state}</span>
-                            </div>
-                          ))}
-                        </>
-                      )}
-                    </details>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      </details>
     </div>
   );
 }

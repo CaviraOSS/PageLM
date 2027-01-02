@@ -285,7 +285,7 @@ export default function InteractiveNotesView({
           }}
         >
           <div className={sn.rowBetween}>
-            <figcaption style={{ fontWeight: 650, fontSize: '0.83rem', color: useLightPaper ? '#1e3a8a' : '#9fb4ff' }}>
+            <figcaption style={{ fontWeight: 650, fontSize: '0.83rem', color: useLightPaper ? '#222222' : 'var(--lm-ink-soft)' }}>
               {block.label || 'Formula'}
             </figcaption>
             <button
@@ -353,7 +353,7 @@ export default function InteractiveNotesView({
           }
         >
           <div className={sn.rowBetween}>
-            <strong style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.07em', color: useLightPaper ? '#1e3a8a' : '#a9bcff' }}>
+            <strong style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.07em', color: useLightPaper ? '#222222' : 'var(--lm-ink-faint)' }}>
               {block.label || block.tone}
             </strong>
             <button
@@ -517,7 +517,7 @@ export default function InteractiveNotesView({
             background: useLightPaper ? '#fffdf7' : '#0b0d14',
           }}
         >
-          <summary style={{ fontWeight: 650, color: useLightPaper ? '#1e3a8a' : '#b7c7ff' }}>
+          <summary style={{ fontWeight: 650, color: useLightPaper ? '#222222' : 'var(--lm-ink-soft)' }}>
             <RichInlineText text={block.summary || 'Expand walkthrough'} footnotes={doc.footnotes} onFootnoteClick={handleFootnoteJump} />
           </summary>
           <div style={{ marginTop: '9px', paddingTop: '9px', borderTop: '1px dashed rgba(130, 145, 195, 0.25)', lineHeight: 1.6 }}>
