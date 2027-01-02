@@ -1,4 +1,5 @@
-import WorkspacePage from '../../_components/WorkspacePage';
+import ReimaginationHome from './reimagination/ReimaginationHome';
+
 export default function Page() {
-  return <WorkspacePage route="learn" />;
+  return <ReimaginationHome />;
 }

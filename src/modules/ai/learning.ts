@@ -2,7 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
 import { open_db, owner_key } from '../db/sqlite.ts';
+import { with_workspace_attached_tx, require_owned_notebook } from '../workspace/db.ts';
+import { is_uuid, WorkspaceError } from '../workspace/contracts.ts';
 import { clear_memory, recall_memory, remember_memory } from './memory.ts';
+import { list_cards, list_review_log } from '../study/flashcards.ts';
+import { provider_state } from '../study/examlab.ts';
+import { study_model, parse_json_text, type routed_ask } from './route.ts';
+import { output_format } from './schema.ts';
+import {
+  build_intelligence_report, feynman_context_of, feynman_prompt, local_feynman_critique, normalize_ai_critique,
+  type intelligence_report, type intelligence_review, type syllabus_input_item, type feynman_critique
+} from '../study/mastery-intelligence.ts';
 
 const text = (max: number) => z.string().trim().max(max);
 export const event_kind = z.enum(['quiz', 'exam', 'flashcard', 'notes', 'chat', 'mindmap', 'report', 'video', 'debate', 'podcast', 'planner', 'focus']);
@@ -42,12 +52,16 @@ export type learning_activity = { today: number; goal: number; streak: number; b
 
 const empty_preferences = (): learning_preferences => ({ goal: '', level: '', style: '', format: '', personalize: true, daily_goal: 20, updated: 0 });
 
-const db = () => {
-  const store = open_db('learning.sqlite');
+export const ensure_learning_schema = (store: DatabaseSync) => {
   store.exec(`
     create table if not exists learning_events (id text primary key, owner text not null, kind text not null, topic text not null, score integer, total integer, detail text, created integer not null);
     create index if not exists learning_events_owner on learning_events(owner, created);
     create table if not exists learning_prefs (owner text primary key, goal text not null default '', level text not null default '', style text not null default '', format text not null default '', personalize integer not null default 1, daily_goal integer not null default 20, updated integer not null);
+    create table if not exists learning_syllabus (
+      owner text not null, topic_key text not null, topic text not null, prerequisites text not null default '[]',
+      created integer not null, updated integer not null, primary key(owner, topic_key)
+    );
+    create index if not exists learning_syllabus_owner on learning_syllabus(owner, created);
   `);
   const columns = store.prepare('pragma table_info(learning_prefs)').all();
   if (!columns.some(column => String(column.name) === 'daily_goal')) {
@@ -55,6 +69,8 @@ const db = () => {
   }
   return store;
 };
+
+const db = () => ensure_learning_schema(open_db('learning.sqlite'));
 
 const with_db = <t>(fn: (store: DatabaseSync) => t): t => {
   const store = db();
@@ -66,12 +82,31 @@ const event_text = (event: learning_event) => {
   return `Learning event: ${event.kind} on ${event.topic}${scored ? `, scored ${event.score}/${event.total}` : ''}${event.detail ? `. ${event.detail}` : ''}`;
 };
 
-export const record_event = async (token: string, raw: unknown) => {
+// eventId makes a retry of the same committed action idempotent instead of recording a duplicate.
+export type record_event_options = { notebookId?: string; eventId?: string };
+
+const event_insert_sql = (schema: string, idempotent: boolean) =>
+  `insert ${idempotent ? 'or ignore ' : ''}into ${schema}.learning_events (id, owner, kind, topic, score, total, detail, created) values (?, ?, ?, ?, ?, ?, ?, ?)`;
+const event_values = (owner: string, id: string, event: learning_event, created: number) =>
+  [id, owner, event.kind, event.topic, event.score ?? null, event.total ?? null, event.detail ?? null, created] as (string | number | null)[];
+
+// A scoped event and its notebook mapping commit together; the notebook must be owned and active.
+export const record_event = async (token: string, raw: unknown, options: record_event_options = {}) => {
   const event = event_input.parse(raw);
-  const owner = owner_key(token), id = randomUUID(), created = Date.now();
-  with_db(store => {
-    store.prepare('insert into learning_events (id, owner, kind, topic, score, total, detail, created) values (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, owner, event.kind, event.topic, event.score ?? null, event.total ?? null, event.detail ?? null, created);
+  const owner = owner_key(token), created = Date.now();
+  const idempotent = options.eventId !== undefined;
+  const id = idempotent && is_uuid(options.eventId) ? options.eventId : randomUUID();
+  const notebookId = options.notebookId;
+  if (notebookId !== undefined) {
+    if (!is_uuid(notebookId)) throw new WorkspaceError('not_found', 'notebook not found');
+    with_workspace_attached_tx({ learning: { initialize: ensure_learning_schema } }, (db, schemas) => {
+      require_owned_notebook(db, owner, notebookId, { requireActive: true });
+      db.prepare(event_insert_sql(schemas.learning as string, idempotent)).run(...event_values(owner, id, event, created));
+      db.prepare(`insert ${idempotent ? 'or ignore ' : ''}into notebook_progress (owner, event_id, notebook_id) values (?, ?, ?)`)
+        .run(owner, id, notebookId);
+    });
+  } else with_db(store => {
+    store.prepare(event_insert_sql('main', idempotent)).run(...event_values(owner, id, event, created));
   });
   try { await remember_memory(owner, event_text(event)); } catch {}
   return { id, ...event, created };
@@ -138,7 +173,7 @@ export const activity_summary = (
   return { today: counts.get(today) || 0, goal: daily_goal, streak, best_streak, days: activity_days };
 };
 
-const mastery_of = (rows: { topic: string; score: number | null; total: number | null }[]): mastery_entry[] => {
+export const mastery_of = (rows: { topic: string; score: number | null; total: number | null }[]): mastery_entry[] => {
   const by_topic = new Map<string, mastery_entry>();
   for (const row of rows) {
     if (row.score === null || row.total === null || Number(row.total) <= 0) continue;
@@ -178,8 +213,138 @@ export const get_profile = (token: string) => {
     else if (!events.length) recommendations.push('Take your first quiz or generate a report to start building your learning profile.');
     if (preferences.style && recommendations.length < 5) recommendations.push(`Study using your preferred style: ${preferences.style}.`);
     if (!recommendations.length) recommendations.push('You are on track. Try a harder mixed quiz to find new weak spots.');
-    return { preferences, events, mastery, weakTopics, recommendations: recommendations.slice(0, 5), activity };
+    const syllabus = read_syllabus(store, owner);
+    const intelligence = intelligence_for(token, preferences, syllabus);
+    return { preferences, events, mastery, weakTopics, recommendations: recommendations.slice(0, 5), activity, intelligence };
   });
+};
+
+const read_syllabus = (store: DatabaseSync, owner: string): syllabus_input_item[] => {
+  const rows = store.prepare('select topic, prerequisites, created from learning_syllabus where owner = ? order by created, topic').all(owner);
+  return rows.map(row => {
+    let prerequisites: string[] = [];
+    try {
+      const parsed = JSON.parse(String(row.prerequisites || '[]'));
+      if (Array.isArray(parsed)) prerequisites = parsed.filter(item => typeof item === 'string' && item.trim()).map(item => item.trim().slice(0, 160));
+    } catch { /* ignore malformed stored prerequisites */ }
+    return { topic: String(row.topic), prerequisites };
+  });
+};
+
+const intelligence_for = (token: string, preferences: learning_preferences, syllabus: syllabus_input_item[]): intelligence_report => {
+  const all_events = with_db(store => (store.prepare('select id, kind, topic, score, total, detail, created from learning_events where owner = ? order by created asc, id asc limit 4000').all(owner_key(token)) as Record<string, unknown>[])
+    .map(row => ({
+      id: String(row.id), kind: String(row.kind), topic: String(row.topic),
+      score: row.score === null || row.score === undefined ? null : Number(row.score),
+      total: row.total === null || row.total === undefined ? null : Number(row.total),
+      detail: row.detail === null || row.detail === undefined ? null : String(row.detail),
+      created: Number(row.created)
+    })));
+  let cards: ReturnType<typeof list_cards> = [];
+  let reviews: ReturnType<typeof list_review_log> = [];
+  try { cards = list_cards(token); } catch { cards = []; }
+  try { reviews = list_review_log(token, 0); } catch { reviews = []; }
+  const tags = new Map(cards.map(card => [card.id, card.tag || 'General']));
+  const mapped_reviews: intelligence_review[] = reviews.map(review => ({ ...review, topic: tags.get(review.cardId) || 'General' }));
+  return build_intelligence_report({
+    events: all_events,
+    cards: cards.map(card => ({
+      id: card.id, tag: card.tag, question: card.question, type: card.type, due: card.due, stability: card.stability,
+      difficulty: card.difficulty, state: card.state, lapses: card.lapses, reps: card.reps, interval_days: card.interval_days,
+      last_rated: card.last_rated, last_rating: card.last_rating, retrievability: card.retrievability
+    })),
+    reviews: mapped_reviews,
+    syllabus,
+    dailyGoal: preferences.daily_goal,
+    targetMinutes: Math.max(20, Math.min(120, preferences.daily_goal * 2))
+  });
+};
+
+const syllabus_topic_input = z.object({
+  topic: z.string().trim().min(1).max(160),
+  prerequisites: z.array(z.string().trim().min(1).max(160)).max(20).optional()
+}).strict();
+const syllabus_input = z.union([
+  syllabus_topic_input,
+  z.object({ topics: z.array(z.union([z.string().trim().min(1).max(160), syllabus_topic_input])).min(1).max(200) }).strict()
+]);
+
+export const save_syllabus = (token: string, raw: unknown): { syllabus: syllabus_input_item[]; added: number; updated: number } => {
+  const parsed = syllabus_input.parse(raw);
+  const items: syllabus_input_item[] = ('topics' in parsed ? parsed.topics : [parsed]).map(item => typeof item === 'string'
+    ? { topic: item.trim(), prerequisites: [] }
+    : { topic: item.topic.trim(), prerequisites: [...new Set((item.prerequisites || []).map(prereq => prereq.trim()).filter(Boolean))].slice(0, 20) });
+  const owner = owner_key(token);
+  return with_db(store => {
+    const now = Date.now();
+    const existing = new Set(read_syllabus(store, owner).map(item => item.topic.trim().toLowerCase()));
+    let added = 0, updated = 0;
+    store.exec('begin immediate');
+    try {
+      for (const item of items) {
+        const key = item.topic.trim().toLowerCase();
+        const found = existing.has(key);
+        store.prepare(`insert into learning_syllabus (owner, topic_key, topic, prerequisites, created, updated) values (?, ?, ?, ?, ?, ?)
+          on conflict(owner, topic_key) do update set topic = excluded.topic, prerequisites = excluded.prerequisites, updated = excluded.updated`)
+          .run(owner, key, item.topic, JSON.stringify(item.prerequisites), now, now);
+        if (found) updated += 1; else { added += 1; existing.add(key); }
+      }
+      store.exec('commit');
+    } catch (err) { if (store.isTransaction) store.exec('rollback'); throw err; }
+    return { syllabus: read_syllabus(store, owner), added, updated };
+  });
+};
+
+export const delete_syllabus = (token: string, raw_topic: unknown) => {
+  const topic = String(raw_topic ?? '').trim();
+  if (!topic) throw new Error('invalid syllabus topic');
+  const owner = owner_key(token);
+  return with_db(store => {
+    const changed = store.prepare('delete from learning_syllabus where owner = ? and topic_key = ?').run(owner, topic.toLowerCase()).changes;
+    return { removed: Number(changed) > 0, syllabus: read_syllabus(store, owner) };
+  });
+};
+
+export const feynman_input = z.object({
+  concept: z.string().trim().min(1).max(160),
+  explanation: z.string().trim().min(10).max(6000)
+}).strict();
+const feynman_response_schema = z.object({
+  summary: z.string().trim().min(1).max(1200),
+  strengths: z.array(z.string().trim().min(1).max(400)).max(5),
+  gaps: z.array(z.string().trim().min(1).max(400)).max(5),
+  misconceptions: z.array(z.string().trim().min(1).max(400)).max(5),
+  missingPrerequisites: z.array(z.string().trim().min(1).max(400)).max(5),
+  nextSteps: z.array(z.string().trim().min(1).max(400)).max(5),
+  score: z.number().finite().min(0).max(1)
+});
+const feynman_format = output_format(feynman_response_schema);
+
+export const teach_concept = async (
+  token: string,
+  raw: unknown,
+  options: { ask?: routed_ask; signal?: AbortSignal; env?: Record<string, string | undefined> } = {}
+): Promise<{ critique: feynman_critique; context: ReturnType<typeof feynman_context_of> }> => {
+  const input = feynman_input.parse(raw);
+  const profile = get_profile(token);
+  const report = profile.intelligence;
+  const context = feynman_context_of(input.concept, report.topics, report.misconceptions, report.prerequisites);
+  const env = options.env ?? process.env;
+  const ask = options.ask;
+  const available = !!ask || provider_state(env).available;
+  if (available) {
+    try {
+      const prompt = feynman_prompt(input.concept, input.explanation, context);
+      const call = ask || study_model;
+      const validate = (value: string) => {
+        try { feynman_response_schema.parse(parse_json_text(value)); return true; } catch { return false; }
+      };
+      const raw_reply = await call(prompt, input.concept, env, [], feynman_format, options.signal, validate);
+      const critique = normalize_ai_critique(input.concept, feynman_response_schema.parse(parse_json_text(raw_reply)));
+      if (critique) return { critique, context };
+    } catch { /* fall back to deterministic checklist */ }
+  }
+  return { critique: local_feynman_critique(input.concept, input.explanation, context), context };
 };
 
 export const learning_context = async (owner: string, query: string) => {
@@ -207,11 +372,15 @@ export const learning_context = async (owner: string, query: string) => {
   return lines.join('\n');
 };
 
+// Clearing learning history also drops the owner's notebook progress mappings in the same transaction.
 export const clear_learning = async (token: string) => {
   const owner = owner_key(token);
-  with_db(store => {
-    store.prepare('delete from learning_events where owner = ?').run(owner);
-    store.prepare('delete from learning_prefs where owner = ?').run(owner);
+  with_workspace_attached_tx({ learning: { initialize: ensure_learning_schema } }, (db, schemas) => {
+    const target = schemas.learning as string;
+    db.prepare(`delete from ${target}.learning_events where owner = ?`).run(owner);
+    db.prepare(`delete from ${target}.learning_prefs where owner = ?`).run(owner);
+    db.prepare(`delete from ${target}.learning_syllabus where owner = ?`).run(owner);
+    db.prepare('delete from notebook_progress where owner = ?').run(owner);
   });
   try { await clear_memory(owner); } catch {}
   return true;

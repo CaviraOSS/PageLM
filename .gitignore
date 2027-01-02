@@ -12,6 +12,7 @@ tmp
 build
 /storage/
 .next/
+.next-dev/
 public/assets/workspace/amoled.css
 public/assets/workspace/areas/*.css
 public/assets/workspace/fonts.css
@@ -21,9 +22,13 @@ public/assets/workspace/refine.css
 public/assets/workspace/style.css
 public/assets/workspace/vendor/studio-ui.css
 public/assets/workspace/vendor/studio-ui.js
+public/assets/workspace/vendor/pdf.worker.min.mjs
 
 # Generated compatibility bundles (sources live in the App Router).
 
 /src/app/(workspace)/_runtime/runtime.generated.js
 
 /src/app/(workspace)/_runtime/assets.generated.ts
+
+# TypeScript incremental builds
+*.tsbuildinfo

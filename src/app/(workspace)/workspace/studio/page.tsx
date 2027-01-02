@@ -1,7 +1,5 @@
-'use client';
-import { usePageModel } from '../../_components/useWorkspaceBridge';
-import StudioPage from './StudioPage';
+import StudioHub from './StudioHub';
+
 export default function Page() {
-  const model = usePageModel('practice');
-  return model ? <StudioPage model={model} /> : null;
+  return <StudioHub />;
 }

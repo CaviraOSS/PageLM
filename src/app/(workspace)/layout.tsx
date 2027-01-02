@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
-import WorkspaceShell from './_components/WorkspaceShell';
+import Shell from './_design/Shell';
 
-// Every workspace route gets the same shell. If you're adding a page outside
-// this layout, you're probably doing something wrong, fucko.
+// Every workspace route gets the same shell.
 export default function Layout({ children }: { children: ReactNode }) {
-  return <WorkspaceShell>{children}</WorkspaceShell>;
+  return <Shell>{children}</Shell>;
 }

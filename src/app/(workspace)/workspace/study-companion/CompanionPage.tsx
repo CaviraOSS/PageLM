@@ -43,8 +43,6 @@ export default function CompanionPage({ model }: { model: CompanionModel }) {
         className="live-card-form [&:where(*,#tw-sheet-style)]:[margin:16px_0_30px] [&:where(*,#tw-sheet-style)]:[display:grid] [&:where(*,#tw-sheet-style)]:[gap:12px] [&:where(*,#tw-sheet-style)_label]:[display:grid] [&:where(*,#tw-sheet-style)_label]:[gap:7px] [&:where(*,#tw-sheet-style)_label]:[color:var(--muted)] [&:where(*,#tw-sheet-style)_label]:[font-size:13px] [&:where(*,#tw-sheet-style)_input]:[min-width:0px] [&:where(*,#tw-sheet-style)_input]:[padding:12px] [&:where(*,#tw-sheet-style)_input]:[border:0]! [&:where(*,#tw-sheet-style)_input]:[background:linear-gradient(180deg,#101113,#08090a)] [&:where(*,#tw-sheet-style)_input]:[border-radius:9px] [&:where(*,#tw-sheet-style)_button]:[justify-self:start] [&:where(*,#tw-sheet-style)_select]:[padding:11px] [&:where(*,#tw-sheet-style)_select]:[border:0]! [&:where(*,#tw-sheet-style)_select]:[background:linear-gradient(180deg,#101113,#08090a)] [&:where(*,#tw-sheet-style)_select]:[border-radius:9px] [&:where(*,#tw-sheet-style)_input[type='text']]:[padding:11px] [&:where(*,#tw-sheet-style)_input[type='text']]:[border:1px_solid_var(--line)] [&:where(*,#tw-sheet-style)_input[type='text']]:[background:#0d0d0d] [&:where(*,#tw-sheet-style)_input[type='text']]:[border-radius:9px] [&:where(*,#tw-sheet-style)_small]:[color:var(--muted)] [&:where(*,#tw-sheet-style)_small]:[line-height:1.5] [&:where(*,#tw-sheet-style)_input]:[border-color:rgba(255,255,255,.10)] [&:where(*,#tw-sheet-style)_input]:[box-shadow:inset_0_1px_0_rgba(255,255,255,.035)] [&:where(*,#tw-sheet-style)_select]:[border-color:rgba(255,255,255,.10)] [&:where(*,#tw-sheet-style)_select]:[box-shadow:inset_0_1px_0_rgba(255,255,255,.035)] [&:where(*,#tw-sheet-style)_textarea]:[border-color:rgba(255,255,255,.10)] [&:where(*,#tw-sheet-style)_textarea]:[background:linear-gradient(180deg,#101113,#08090a)] [&:where(*,#tw-sheet-style)_textarea]:[box-shadow:inset_0_1px_0_rgba(255,255,255,.035)] [&:where(*,#tw-sheet-style)_input:focus]:[border-color:var(--focus-ring)] [&:where(*,#tw-sheet-style)_input:focus]:[box-shadow:0_0_0_3px_#5f70ad2e] [&:where(*,#tw-sheet-style)_select:focus]:[border-color:var(--focus-ring)] [&:where(*,#tw-sheet-style)_select:focus]:[box-shadow:0_0_0_3px_#5f70ad2e] [&:where(*,#tw-sheet-style)_textarea:focus]:[border-color:var(--focus-ring)] [&:where(*,#tw-sheet-style)_textarea:focus]:[box-shadow:0_0_0_3px_#5f70ad2e] [&:where(*,#tw-sheet-style)_textarea]:[border:0]! [&:where(*,#tw-sheet-amoled)]:[display:grid] [&:where(*,#tw-sheet-amoled)]:[gap:12px] [&:where(*,#tw-sheet-amoled)]:[padding:16px] [&:where(*,#tw-sheet-amoled)]:[border:1px_solid_#1b1b20] [&:where(*,#tw-sheet-amoled)]:[border-radius:15px] [&:where(*,#tw-sheet-amoled)]:[background:#08080a] [&:where(*,#tw-sheet-amoled)]:[align-items:start] [&:where(*,#tw-sheet-amoled)_>_label]:[display:grid] [&:where(*,#tw-sheet-amoled)_>_label]:[gap:6px] [&:where(*,#tw-sheet-amoled)_>_label]:[font-size:11.5px] [&:where(*,#tw-sheet-amoled)_>_label]:[font-weight:600] [&:where(*,#tw-sheet-amoled)_>_label]:[color:#9999a0] [&:where(*,#tw-sheet-amoled)_>_label]:[min-width:0px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox']):not([type='radio'])]:[min-height:40px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox']):not([type='radio'])]:[width:100%] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox']):not([type='radio'])]:[border-radius:10px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox']):not([type='radio'])]:[padding:9px_12px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox']):not([type='radio'])]:[border:1px_solid_#222228] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox']):not([type='radio'])]:[background:#0c0c0f] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox']):not([type='radio'])]:[color:#f1f1ef] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox']):not([type='radio'])]:[font-size:13px] [&:where(*,#tw-sheet-amoled)_input:not([type='checkbox']):not([type='radio'])]:[outline:none] [&:where(*,#tw-sheet-amoled)_select]:[min-height:40px] [&:where(*,#tw-sheet-amoled)_select]:[width:100%] [&:where(*,#tw-sheet-amoled)_select]:[border-radius:10px] [&:where(*,#tw-sheet-amoled)_select]:[padding:9px_12px] [&:where(*,#tw-sheet-amoled)_select]:[border:1px_solid_#222228] [&:where(*,#tw-sheet-amoled)_select]:[background:#0c0c0f] [&:where(*,#tw-sheet-amoled)_select]:[color:#f1f1ef] [&:where(*,#tw-sheet-amoled)_select]:[font-size:13px] [&:where(*,#tw-sheet-amoled)_select]:[outline:none] [&:where(*,#tw-sheet-amoled)_textarea]:[min-height:92px] [&:where(*,#tw-sheet-amoled)_textarea]:[width:100%] [&:where(*,#tw-sheet-amoled)_textarea]:[border-radius:10px] [&:where(*,#tw-sheet-amoled)_textarea]:[padding:9px_12px] [&:where(*,#tw-sheet-amoled)_textarea]:[border:1px_solid_#222228] [&:where(*,#tw-sheet-amoled)_textarea]:[background:#0c0c0f] [&:where(*,#tw-sheet-amoled)_textarea]:[color:#f1f1ef] [&:where(*,#tw-sheet-amoled)_textarea]:[font-size:13px] [&:where(*,#tw-sheet-amoled)_textarea]:[outline:none] [&:where(*,#tw-sheet-amoled)_textarea]:[resize:vertical] [&:where(*,#tw-sheet-amoled)_textarea]:[line-height:1.55] [&:where(*,#tw-sheet-amoled)_input:focus]:[border-color:var(--am-focus)] [&:where(*,#tw-sheet-amoled)_input:focus]:[box-shadow:0_0_0_1px_#5f70ad33] [&:where(*,#tw-sheet-amoled)_select:focus]:[border-color:var(--am-focus)] [&:where(*,#tw-sheet-amoled)_select:focus]:[box-shadow:0_0_0_1px_#5f70ad33] [&:where(*,#tw-sheet-amoled)_textarea:focus]:[border-color:var(--am-focus)] [&:where(*,#tw-sheet-amoled)_textarea:focus]:[box-shadow:0_0_0_1px_#5f70ad33] [&:where(*,#tw-sheet-amoled)_small]:[color:#797980] [&:where(*,#tw-sheet-amoled)_small]:[font-size:11px] [&:where(*,#tw-sheet-amoled)_small]:[line-height:1.5] [&:where(*,#tw-sheet-amoled)_>_.action]:[justify-self:start]"
         onSubmit={event => {
           event.preventDefault();
-          event.stopPropagation();
-          event.nativeEvent.stopImmediatePropagation();
           model.submit();
         }}
       >
@@ -54,11 +52,7 @@ export default function CompanionPage({ model }: { model: CompanionModel }) {
             name="mode"
             value={model.mode}
             disabled={model.busy}
-            onChange={event => {
-              event.stopPropagation();
-              event.nativeEvent.stopImmediatePropagation();
-              model.change('mode', event.target.value);
-            }}
+            onChange={event => model.change('mode', event.target.value)}
           >
             <option value="text">Pasted text</option>
             <option value="file">Planner attachment</option>
@@ -76,11 +70,7 @@ export default function CompanionPage({ model }: { model: CompanionModel }) {
               placeholder="Paste your notes or an excerpt…"
               disabled={model.busy}
               value={model.source}
-              onChange={event => {
-                event.stopPropagation();
-                event.nativeEvent.stopImmediatePropagation();
-                model.change('source', event.target.value);
-              }}
+              onChange={event => model.change('source', event.target.value)}
             />
           </label>
         ) : (
@@ -91,11 +81,7 @@ export default function CompanionPage({ model }: { model: CompanionModel }) {
                 name="file"
                 disabled={model.busy}
                 value={model.file}
-                onChange={event => {
-                  event.stopPropagation();
-                  event.nativeEvent.stopImmediatePropagation();
-                  model.change('file', event.target.value);
-                }}
+                onChange={event => model.change('file', event.target.value)}
               >
                 <option value="">Choose a file</option>
                 {model.sources.map(source => (
@@ -127,11 +113,7 @@ export default function CompanionPage({ model }: { model: CompanionModel }) {
             placeholder="Ask about your material…"
             disabled={model.busy}
             value={model.question}
-            onChange={event => {
-              event.stopPropagation();
-              event.nativeEvent.stopImmediatePropagation();
-              model.change('question', event.target.value);
-            }}
+            onChange={event => model.change('question', event.target.value)}
           />
         </label>
 
@@ -163,11 +145,7 @@ export default function CompanionPage({ model }: { model: CompanionModel }) {
                         disabled={
                           model.busy || turn.saved.includes(cardIndex)
                         }
-                        onClick={event => {
-                          event.stopPropagation();
-                          event.nativeEvent.stopImmediatePropagation();
-                          model.saveCard(turnIndex, cardIndex);
-                        }}
+                        onClick={() => model.saveCard(turnIndex, cardIndex)}
                       >
                         {turn.saved.includes(cardIndex)
                           ? 'Saved'

@@ -1,661 +1,103 @@
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 
-const nodes = new Map(), listeners = {}, window_listeners = {}, timers = [], sockets = [], requests = [], storage = new Map();
-let release_session;
-const initial_session = new Promise(resolve => { release_session = resolve; });
-const node = id => {
-  if (!nodes.has(id)) nodes.set(id, {
-    id, innerHTML: '', textContent: '', hidden: true, value: '', style: {}, children: [],
-    classList: { toggle() {}, add() {}, remove() {} }, scrollHeight: 48, scrollTop: 0, clientWidth: 300, clientHeight: 100,
-    setAttribute() {}, addEventListener(type, fn) { this[type] = fn; }, append(...items) { this.children.push(...items); },
-    querySelector() { return node('query'); }, querySelectorAll() { return []; }, focus() {}, contains() { return false; }, click() {}, remove() {}
+test('React reminder stream refreshes, resumes and ignores repeated or malformed delivery', async () => {
+  const { subscribePlannerReminders } = await import('../src/app/(workspace)/workspace/planner/reminder-stream.ts');
+  const opened = [], scheduled = new Map(), received = [], lifecycle = new EventTarget();
+  const stop = subscribePlannerReminders({
+    href: 'https://localhost/workspace/planner',
+    lifecycle,
+    open: url => {
+      const socket = { url: String(url), close() { this.onclose?.(); } };
+      opened.push(socket);
+      return socket;
+    },
+    schedule: (fn, ms) => { scheduled.set(ms, fn); return () => scheduled.delete(ms); },
+    status: value => received.push(['connected', value]),
+    refresh: () => received.push(['refresh']),
+    notice: message => received.push(['notice', message])
   });
-  return nodes.get(id);
-};
-class form_data { constructor(form) { this.values = form?.values || {}; } get(key) { return this.values[key] ?? null; } set(key, value) { this.values[key] = value; } append(key, value) { this.values[key] = value; } }
-class socket {
-  constructor(url) { this.url = String(url); sockets.push(this); }
-  close() { this.onclose?.(); }
-}
-const sandbox = {
-  console, URL, FormData: form_data, File, Response, TextEncoder, Date, Math, innerWidth: 1440, innerHeight: 900,
-  setTimeout(fn, ms) { const timer = { fn, ms, cleared: false }; timers.push(timer); return timer; },
-  clearTimeout(timer) { if (timer) timer.cleared = true; }, setInterval() {}, requestAnimationFrame() {},
-  location: { hash: '', href: 'http://localhost:3000/', origin: 'http://localhost:3000' },
-  window: { innerWidth: 1440, history: { pushState() {} }, addEventListener(type, fn) { (window_listeners[type] ||= []).push(fn); }, removeEventListener() {} },
-  document: {
-    getElementById: node, querySelector: node, addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
-    createElement(tag) { return node(`created-${tag}-${nodes.size}`); }, body: node('body'), documentElement: { classList: { toggle() {} } }, hidden: false
-  },
-  localStorage: { getItem(key) { return storage.get(key) ?? null; }, setItem(key, value) { storage.set(key, String(value)); }, removeItem(key) { storage.delete(key); } }, matchMedia: () => ({ matches: false, addEventListener() {} }), WebSocket: socket,
-  fetch: async (url, options) => {
-    requests.push([url, options]);
-    if (url === '/chats') { await initial_session; return Response.json({ chats: [] }); }
-    if (url === '/flashcards') return Response.json({ flashcards: [] });
-    if (url === '/tasks') return Response.json({ tasks: [] });
-    if (url === '/exams') return Response.json({ exams: [] });
-    if (url === '/debates') return Response.json({ debates: [], next: null });
-    if (url === '/reminders/schedule') return Response.json({ ok: true });
-    throw new Error(`unexpected request ${url}`);
+  const first = opened[0];
+  assert.equal(first.url, 'wss://localhost/ws/planner');
+  first.onopen();
+  const emit = (socket, body) => socket.onmessage({ data: body });
+  emit(first, '{"type":"ready","cursor":10}');
+  emit(first, 'null');
+  emit(first, '{"type":"task.updated","seq":11}');
+  emit(first, '{"type":"reminder","seq":12,"text":"<img src=x>"}');
+  emit(first, '{"type":"reminder","seq":12,"text":"duplicate"}');
+  assert.deepEqual(received, [['connected', true], ['refresh'], ['refresh'], ['notice', '<img src=x>']]);
+  first.onclose();
+  assert.deepEqual([...scheduled.keys()], [1000]);
+  const retry = scheduled.get(1000); scheduled.delete(1000); retry();
+  assert.equal(opened[1].url, 'wss://localhost/ws/planner?after=12');
+  emit(opened[1], '{"type":"evening.review","seq":13,"message":"Review"}');
+  lifecycle.dispatchEvent(new Event('pagehide'));
+  assert.equal(scheduled.size, 0);
+  lifecycle.dispatchEvent(new Event('pageshow'));
+  assert.equal(opened[2].url, 'wss://localhost/ws/planner?after=13');
+  stop();
+  lifecycle.dispatchEvent(new Event('pageshow'));
+  assert.equal(opened.length, 3);
+});
+
+test('React planner edits compare original values only for fields the user changes', async () => {
+  const { localDate, taskChanges, taskFields } = await import('../src/app/(workspace)/workspace/planner/task-data.ts');
+  const task = { id: 'task', title: 'Study <topic>', dueAt: '2030-03-20T11:30:59.000Z', estMins: 60, status: 'doing' };
+  const due = localDate(new Date(task.dueAt));
+  assert.deepEqual(taskChanges(task, { title: 'New title', due, minutes: '90' }), {
+    changes: { title: 'New title', estMins: 90 },
+    expected: { title: 'Study <topic>', estMins: 60 }
+  });
+  assert.deepEqual(taskChanges(task, { title: task.title, due, minutes: '60' }), { changes: {}, expected: {} });
+  assert.equal(taskFields({ title: ' ', due, minutes: '60' }), null);
+  assert.equal(taskFields({ title: task.title, due, minutes: '1.5' }), null);
+});
+
+test('React reminder scheduling keeps local date semantics and only attaches an available task', async () => {
+  const { reminderFields, requestJson, slotPath, taskDeletePrompt } = await import('../src/app/(workspace)/workspace/planner/task-data.ts');
+  const draft = { text: ' Review notes ', due: '2030-01-01T12:00', task: 'task/one' };
+  const task = { id: 'task/one', title: 'Review <topic>' };
+  const scheduledFor = new Date(draft.due).toISOString();
+  assert.deepEqual(reminderFields(draft, []), { text: 'Review notes', scheduledFor });
+  assert.deepEqual(reminderFields(draft, [task]), { text: 'Review notes', scheduledFor, taskId: task.id });
+  assert.deepEqual(JSON.parse(requestJson('POST', reminderFields(draft, [task])).body), { text: 'Review notes', scheduledFor, taskId: task.id });
+  assert.equal(reminderFields({ ...draft, text: ' ' }, [task]), null);
+  assert.equal(reminderFields({ ...draft, due: 'invalid' }, [task]), null);
+  assert.equal(slotPath(task.id, 'slot/one'), '/slots/task%2Fone/slot%2Fone');
+  assert.match(taskDeletePrompt(task), /Delete "Review <topic>".*sources, study sessions and reminders/);
+});
+
+test('React reminders back off to 30 seconds and detach the delivery handlers on pause', async () => {
+  const { subscribePlannerReminders } = await import('../src/app/(workspace)/workspace/planner/reminder-stream.ts');
+  const lifecycle = new EventTarget(), opened = [], notices = [];
+  let retry;
+  const stop = subscribePlannerReminders({
+    href: 'http://localhost/workspace/sources', lifecycle,
+    open: url => {
+      const socket = { url: String(url), close() { this.onclose?.(); } };
+      opened.push(socket);
+      return socket;
+    },
+    schedule: (fn, ms) => { retry = { fn, ms }; return () => { retry = undefined; }; },
+    status() {}, refresh() {}, notice: value => notices.push(value)
+  });
+  for (const ms of [1000, 2000, 4000, 8000, 16000, 30000, 30000]) {
+    opened.at(-1).onclose();
+    assert.equal(retry.ms, ms);
+    const { fn } = retry;
+    retry = undefined;
+    fn();
   }
-};
-const context = vm.createContext(sandbox), raw = readFileSync('src/app/(workspace)/_runtime/app.js', 'utf8');
-vm.runInContext(raw.slice(0, raw.indexOf('// Initialize once')), context);
-vm.runInContext(readFileSync('src/app/(workspace)/_runtime/live.js', 'utf8'), context);
-const initial_loads = ['load_cards()', 'load_tasks()', 'load_exam_definitions()', 'load_debates()'].map(code => vm.runInContext(code, context));
-await new Promise(resolve => setImmediate(resolve));
-assert.deepEqual(requests.map(([url]) => url), ['/chats']);
-release_session();
-await vm.runInContext('ready', context);
-await Promise.all(initial_loads);
-await new Promise(resolve => setImmediate(resolve));
-const task_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-vm.runInContext(`server_tasks = [{ id: '${task_id}', title: 'Review <topic>', dueAt: '2030-01-01T00:00:00Z', estMins: 60, status: 'todo' }]`, context);
-assert.match(vm.runInContext('views.planner()', context), /data-live-task-materials/);
-const click = button => { for (const listener of listeners.click) listener({ target: { closest: selector => selector === 'button' ? button : null } }); };
-click({ dataset: { liveTaskMaterials: task_id } });
-assert.match(node('dialog').innerHTML, /Review &lt;topic&gt;/);
-const before_materials_fetch = sandbox.fetch, material_requests = [];
-sandbox.fetch = async (url, options) => {
-  material_requests.push([url, JSON.parse(options.body)]);
-  return url === '/flashcards' ? Response.json({ ok: true }) : Response.json({ materials: [{ front: '<Question>', back: 'Answer' }] });
-};
-for (const listener of listeners.submit) listener({ target: { id: 'liveMaterialsForm', values: { type: 'flashcards' } }, preventDefault() {} });
-await new Promise(resolve => setImmediate(resolve));
-assert.deepEqual(material_requests[0], [`/tasks/${task_id}/materials`, { type: 'flashcards' }]);
-assert.match(node('dialog').innerHTML, /&lt;Question&gt;/);
-assert.doesNotMatch(node('dialog').innerHTML, /<Question>/);
-click({ dataset: { liveMaterialCard: '0' } });
-await new Promise(resolve => setImmediate(resolve));
-assert.deepEqual(material_requests[1], ['/flashcards', { question: '<Question>', answer: 'Answer', tag: 'Review <topic>' }]);
-assert.match(node('dialog').innerHTML, /Saved/);
-let finish_materials;
-sandbox.fetch = () => new Promise(resolve => { finish_materials = resolve; });
-for (const listener of listeners.submit) listener({ target: { id: 'liveMaterialsForm', values: { type: 'summary' } }, preventDefault() {} });
-await new Promise(resolve => setImmediate(resolve));
-vm.runInContext("openDialog('task-materials', { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', title: 'Another task' })", context);
-finish_materials(Response.json({ materials: 'Previous task result' }));
-await new Promise(resolve => setImmediate(resolve));
-assert.match(node('dialog').innerHTML, /Another task/);
-assert.doesNotMatch(node('dialog').innerHTML, /Previous task result/);
-sandbox.fetch = before_materials_fetch;
-vm.runInContext('closeDialog(false); server_tasks = []', context);
-const composer_html = vm.runInContext('composer()', context);
-assert.ok(composer_html.indexOf('data-memory-settings') < composer_html.indexOf('class="composer-foot'));
-assert.match(composer_html, /LongMemory settings, on/);
-const memory_button = { dataset: { memorySettings: '' } };
-for (const listener of listeners.click) listener({ target: { closest: selector => selector === 'button' || selector === '[data-memory-settings]' ? memory_button : null } });
-assert.match(nodes.get('dialog').innerHTML, /Remember questions/);
-assert.match(nodes.get('dialog').innerHTML, /data-memory checked/);
-for (const listener of listeners.change) listener({ target: { dataset: { memory: '' }, checked: false } });
-assert.match(vm.runInContext('composer()', context), /LongMemory settings, off/);
-assert.equal(storage.get('pagelm-access-memory'), 'false');
-assert.equal(vm.runInContext('read_memory_preference()', context), false);
-for (const listener of listeners.change) listener({ target: { dataset: { memory: '' }, checked: true } });
-assert.match(vm.runInContext('composer()', context), /LongMemory settings, on/);
-assert.equal(storage.get('pagelm-access-memory'), 'true');
-const clear_button = { dataset: { clearMemory: '' } }, clear_click = () => {
-  for (const listener of listeners.click) listener({ target: { closest: selector => selector === 'button' || selector === '[data-clear-memory]' ? clear_button : null } });
-};
-const fetch_before_clear = sandbox.fetch;
-let clear_requests = 0;
-sandbox.fetch = async () => { clear_requests++; return Response.json({ error: 'chat busy' }, { status: 409 }); };
-sandbox.window.confirm = () => false;
-clear_click();
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(clear_requests, 0);
-sandbox.window.confirm = () => true;
-clear_click();
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(clear_requests, 1);
-assert.match(nodes.get('toast').textContent, /active chat/);
-sandbox.fetch = fetch_before_clear;
-vm.runInContext('closeDialog(false)', context);
-const lesson = JSON.stringify({ title: 'Lesson', introduction: 'Intro', sections: [{ heading: 'Section', blocks: [{ type: 'paragraph', text: 'Explanation' }] }], terms: ['valence', '<img src=x>'], questions: [] });
-const rendered = vm.runInContext(`render_answer(${JSON.stringify(lesson)})`, context);
-assert.match(rendered, /Important terms/);
-assert.match(rendered, /valence · &lt;img src=x&gt;/);
-assert.doesNotMatch(rendered, /<img/);
-const caution = JSON.stringify({ title: 'Lesson', introduction: 'Intro', sections: [{ heading: 'Detail', blocks: [{ type: 'callout', label: '<Warning>', text: 'Check this', tone: 'caution' }] }], terms: [], questions: [] });
-const caution_html = vm.runInContext(`render_answer(${JSON.stringify(caution)})`, context);
-assert.match(caution_html, /notice-caution/);
-assert.match(caution_html, /Caution · &lt;Warning&gt;/);
-assert.match(vm.runInContext(`answerText({ text: ${JSON.stringify(caution)} })`, context), /Caution · <Warning>: Check this/);
-const old_lesson = JSON.stringify({ title: 'Older lesson', summary: 'Earlier summary', sections: [{ heading: 'Details', paragraphs: ['Earlier explanation'], key_points: ['<img src=x>'] }], questions: [{ question: 'Why?', answer: 'Because.' }] });
-const old_rendered = vm.runInContext(`render_answer(${JSON.stringify(old_lesson)})`, context);
-for (const text of ['Earlier summary', 'Earlier explanation', '&lt;img src=x&gt;', 'Because.']) assert.ok(old_rendered.includes(text));
-assert.doesNotMatch(old_rendered, /<img/);
-const copied_lesson = JSON.stringify({ title: 'Lesson', introduction: 'Introduction', sections: [{ heading: 'Details', blocks: [{ type: 'callout', label: 'Key idea', text: 'Remember this' }, { type: 'list', items: ['First', 'Second'] }, { type: 'table', columns: ['Type', 'Example'], rows: [['One', 'A']] }, { type: 'example', question: 'Why?', explanation: 'Because.' }] }], terms: ['Term'], questions: [{ question: 'Recall?', answer: 'Answer.' }] });
-const copied = vm.runInContext(`answerText({ text: ${JSON.stringify(copied_lesson)} })`, context);
-for (const part of ['Lesson\n\nIntroduction', 'Key idea: Remember this', '- First\n- Second', 'Type | Example\nOne | A', 'Why?\nBecause.', 'Recall?\nAnswer.']) assert.ok(copied.includes(part));
-const old_copied = vm.runInContext(`answerText({ text: ${JSON.stringify(old_lesson)} })`, context);
-assert.ok(old_copied.includes('Earlier explanation'));
-assert.ok(old_copied.includes('- <img src=x>'));
-assert.equal(vm.runInContext(`answerText({ text: 'Plain answer' })`, context), 'Plain answer');
-vm.runInContext("active().documents = [{ id: '12345678-1234-4123-8123-123456789abc', filename: '<study>.pdf' }]; state.contextTab = 'sources'", context);
-const attached = vm.runInContext('contextBody()', context);
-assert.match(attached, /Attached to this chat/);
-assert.match(attached, /&lt;study&gt;\.pdf/);
-assert.doesNotMatch(attached, /<study>/);
-vm.runInContext('active().documents = []', context);
-vm.runInContext("deck.push(['Question', 'Answer']); state.contextTab = 'review'", context);
-assert.match(vm.runInContext('contextBody()', context), /0 questions/);
-vm.runInContext("deck.pop(); state.contextTab = 'sources'", context);
-const previous_fetch = sandbox.fetch;
-let card_list = [{ id: 'card-a', question: 'A', answer: 'a', tag: 'tag' }, { id: 'card-b', question: 'B', answer: 'b', tag: 'tag' }];
-sandbox.fetch = async () => Response.json({ flashcards: card_list });
-await vm.runInContext('load_cards()', context);
-vm.runInContext("state.ratings[0] = 'Good'; save()", context);
-assert.equal(JSON.parse(storage.get('pagelm-access-card-ratings'))['card-a'], 'Good');
-card_list = [card_list[1], card_list[0]];
-await vm.runInContext('load_cards()', context);
-assert.equal(vm.runInContext('state.ratings[1]', context), 'Good');
-assert.equal(vm.runInContext('state.ratings[0]', context), undefined);
-card_list = [card_list[0]];
-await vm.runInContext('load_cards()', context);
-assert.deepEqual(JSON.parse(storage.get('pagelm-access-card-ratings')), {});
-const card_input = (name, value) => {
-  for (const listener of listeners.input) listener({ target: { form: { id: 'liveCardForm' }, name, value } });
-};
-card_input('question', 'Question <one>');
-card_input('answer', 'First answer');
-card_input('tag', 'Study');
-assert.match(vm.runInContext('views.cards()', context), /Question &lt;one&gt;/);
-let finish_card;
-sandbox.fetch = (_url, options) => options?.method === 'POST' ? new Promise(resolve => { finish_card = resolve; }) : Promise.resolve(Response.json({ flashcards: [] }));
-const card_form = { id: 'liveCardForm', values: { question: 'Question <one>', answer: 'First answer', tag: 'Study' }, querySelector: () => ({ disabled: false }) };
-for (const listener of listeners.submit) listener({ target: card_form, preventDefault() {} });
-await new Promise(resolve => setImmediate(resolve));
-card_input('answer', 'Updated while saving');
-finish_card(Response.json({ ok: true }));
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext('card_draft.answer', context), 'Updated while saving');
-assert.match(vm.runInContext('views.cards()', context), /Updated while saving/);
-card_form.values.answer = 'Updated while saving';
-sandbox.fetch = async (_url, options) => options?.method === 'POST' ? Response.json({ error: 'failed' }, { status: 500 }) : Response.json({ flashcards: [] });
-for (const listener of listeners.submit) listener({ target: card_form, preventDefault() {} });
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext('card_draft.answer', context), 'Updated while saving');
-sandbox.fetch = async (_url, options) => options?.method === 'POST' ? Response.json({ ok: true }) : Response.json({ flashcards: [] });
-for (const listener of listeners.submit) listener({ target: card_form, preventDefault() {} });
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext('card_draft.answer', context), '');
-const synced_chat = '12345678-1234-4123-8123-123456789abc', kept_doc = 'abcdefab-1234-4123-8123-abcdefabcdef';
-vm.runInContext(`state.sessions = [{ id: '${synced_chat}', title: 'Chat', when: 'Now', messages: [{ who: 'user', text: 'Earlier' }], documents: [{ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', filename: 'removed.txt' }] }]; state.active = '${synced_chat}'; state.route = 'learn'; state.draft = 'Continue'`, context);
-sandbox.fetch = async (url, options) => {
-  if (url !== '/chat') return Response.json({ chats: [{ id: synced_chat, title: 'Chat', at: Date.now() }] });
-  assert.equal(JSON.parse(options.body).memory, true);
-  return Response.json({ chatId: synced_chat, stream: `/ws/chat?chatId=${synced_chat}&jobId=${kept_doc}`, documents: [{ id: kept_doc, filename: 'kept.txt' }] });
-};
-await vm.runInContext('send()', context);
-vm.runInContext('memory_enabled = false', context);
-assert.equal(vm.runInContext('active().documents[0].filename', context), 'kept.txt');
-const chat_socket = sockets.at(-1);
-chat_socket.onmessage({ data: JSON.stringify({ type: 'answer', answer: 'Answer' }) });
-chat_socket.onclose();
-sockets.pop();
-await new Promise(resolve => setImmediate(resolve));
-const stream = `/ws/chat?chatId=${synced_chat}&jobId=${kept_doc}`;
-sandbox.fetch = async url => url === `/chats/${synced_chat}`
-  ? Response.json({ messages: [], documents: [], before: null, stream })
-  : Response.json({ chats: [{ id: synced_chat, title: 'Chat', at: Date.now() }] });
-await vm.runInContext(`openSession('${synced_chat}')`, context);
-assert.equal(vm.runInContext('active().pending', context), true);
-const resumed_socket = sockets.at(-1);
-assert.match(resumed_socket.url, /\/ws\/chat\?/);
-resumed_socket.onmessage({ data: JSON.stringify({ type: 'user', seq: 42, text: 'Question' }) });
-resumed_socket.onmessage({ data: JSON.stringify({ type: 'user', seq: 42, text: 'Question' }) });
-assert.equal(vm.runInContext("active().messages.filter(message => message.text === 'Question').length", context), 1);
-resumed_socket.onmessage({ data: JSON.stringify({ type: 'answer', answer: 'Resumed answer' }) });
-resumed_socket.onclose();
-assert.equal(vm.runInContext("active().messages.at(-1).text", context), 'Resumed answer');
-await new Promise(resolve => setImmediate(resolve));
-sandbox.fetch = async url => url === `/chats/${synced_chat}`
-  ? Response.json({ messages: [{ role: 'user', content: 'Question' }, { role: 'assistant', content: 'Saved answer' }], documents: [], before: null, stream })
-  : Response.json({ chats: [{ id: synced_chat, title: 'Chat', at: Date.now() }] });
-await vm.runInContext(`openSession('${synced_chat}')`, context);
-const replay_socket = sockets.at(-1);
-replay_socket.onmessage({ data: JSON.stringify({ type: 'answer', answer: 'Saved answer' }) });
-replay_socket.onclose();
-assert.equal(vm.runInContext("active().messages.filter(message => message.text === 'Saved answer').length", context), 1);
-sockets.splice(sockets.indexOf(resumed_socket), 1);
-sockets.splice(sockets.indexOf(replay_socket), 1);
-await new Promise(resolve => setImmediate(resolve));
-let finish_chat_start;
-vm.runInContext("state.sessions = [{ id: 'draft', title: 'New chat', when: 'Now', messages: [] }]; state.active = 'draft'; state.route = 'learn'; state.draft = 'First question'", context);
-sandbox.fetch = async url => url === '/chat' ? new Promise(resolve => { finish_chat_start = resolve; })
-  : url === `/chats/${synced_chat}` ? Response.json({ messages: [{ role: 'user', content: 'First question', seq: 47 }], documents: [], before: null, stream })
-  : Response.json({ chats: [{ id: synced_chat, title: 'First question', at: Date.now() }] });
-const first_send = vm.runInContext('send()', context);
-await new Promise(resolve => setImmediate(resolve));
-vm.runInContext("newSession(); state.draft = 'Second draft'", context);
-const second_draft = vm.runInContext('state.active', context);
-assert.notEqual(second_draft, 'draft');
-assert.equal(vm.runInContext("state.sessions.some(session => session.id === 'draft' && session.pending)", context), true);
-await vm.runInContext('refresh_sessions()', context);
-assert.equal(vm.runInContext(`state.sessions.some(session => session.id === '${synced_chat}')`, context), true);
-await vm.runInContext(`openSession('${synced_chat}')`, context);
-const shadow_socket = sockets.at(-1);
-let shadow_closed = false;
-shadow_socket.close = () => { shadow_closed = true; shadow_socket.onclose?.(); };
-vm.runInContext(`activateSession(${JSON.stringify(second_draft)})`, context);
-finish_chat_start(Response.json({ chatId: synced_chat, stream, documents: [] }));
-await first_send;
-assert.equal(vm.runInContext(`state.sessions.filter(session => session.id === '${synced_chat}').length`, context), 1);
-assert.equal(shadow_closed, true);
-sockets.splice(sockets.indexOf(shadow_socket), 1);
-assert.equal(vm.runInContext('state.active', context), second_draft);
-assert.equal(vm.runInContext('state.draft', context), 'Second draft');
-await vm.runInContext(`openSession('${synced_chat}')`, context);
-assert.equal(vm.runInContext('active().pending', context), true);
-const background_socket = sockets.at(-1);
-background_socket.onmessage({ data: JSON.stringify({ type: 'user', seq: 47, text: 'First question' }) });
-background_socket.onmessage({ data: JSON.stringify({ type: 'answer', answer: 'First answer' }) });
-background_socket.onclose();
-sockets.splice(sockets.indexOf(background_socket), 1);
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext("active().messages.filter(message => message.text === 'First question').length", context), 1);
-assert.equal(vm.runInContext(`drafts.get(${JSON.stringify(second_draft)}).draft`, context), 'Second draft');
-vm.runInContext("state.sessions = [{ id: 'draft', title: 'New chat', when: 'Now', messages: [] }]; state.active = 'draft'", context);
-sandbox.fetch = async () => Response.json({ error: 'chat busy' }, { status: 429 });
-vm.runInContext("state.draft = 'question'", context);
-await vm.runInContext('send()', context);
-assert.match(nodes.get('toast').textContent, /generation is busy/);
-sandbox.fetch = async () => Response.json({ error: 'document storage full' }, { status: 409 });
-await vm.runInContext('send()', context);
-assert.match(nodes.get('toast').textContent, /attachment storage is full/);
-vm.runInContext("state.draft = ''", context);
-sandbox.fetch = async () => Response.json({ error: 'task limit reached' }, { status: 409 });
-assert.equal(await vm.runInContext("update_tasks('/tasks', 'POST', { title: 'task' })", context), false);
-assert.match(vm.runInContext('tasks_error', context), /1,000 tasks/);
-sandbox.fetch = async () => Response.json({ error: 'source storage full' }, { status: 409 });
-assert.equal(await vm.runInContext("update_tasks('/tasks/test/files', 'POST', {})", context), false);
-assert.match(vm.runInContext('tasks_error', context), /Source storage is full/);
-sandbox.fetch = async () => { throw new Error('network detail'); };
-assert.equal(await vm.runInContext("update_tasks('/tasks/test', 'PATCH', { estMins: 90 })", context), false);
-assert.equal(vm.runInContext('tasks_error', context), 'Could not update tasks or sources.');
-sandbox.fetch = previous_fetch;
-vm.runInContext('transcript_busy = true', context);
-assert.match(vm.runInContext('views.transcript()', context), /id="liveTranscriptText"[^>]*disabled/);
-vm.runInContext('transcript_busy = false', context);
-const transcript_study = { summary: 'Summary', keyPoints: ['<img src=x>'], topics: [], categories: [], searchableKeywords: [], studyGuide: { mainConcepts: [], importantTerms: [{ term: 'Term', definition: 'Definition' }], questions: [], takeaways: [] } };
-assert.equal(vm.runInContext(`valid_transcript_materials(${JSON.stringify(transcript_study)})`, context), true);
-vm.runInContext(`transcript_materials = ${JSON.stringify(transcript_study)}`, context);
-const transcript_view = vm.runInContext('transcript_materials_view()', context);
-assert.match(transcript_view, /&lt;img src=x&gt;/);
-assert.match(transcript_view, /Definition/);
-assert.doesNotMatch(transcript_view, /<img/);
-vm.runInContext('transcript_materials = null', context);
-sandbox.fetch = async () => Response.json({ error: 'google audio exceeds 60 seconds' }, { status: 400 });
-vm.runInContext("recording = new File(['audio'], 'voice.wav', { type: 'audio/wav' }); state.route = 'transcript'", context);
-for (const listener of listeners.submit) listener({ target: { id: 'liveTranscriptForm' }, preventDefault() {} });
-await new Promise(resolve => setImmediate(resolve));
-assert.match(vm.runInContext('transcript_error', context), /up to 60 seconds/);
-sandbox.fetch = previous_fetch;
-let finish_session;
-sandbox.fetch = () => new Promise(resolve => { finish_session = resolve; });
-vm.runInContext("state.sessions.push({ id: 'old-session', title: 'Old', when: 'Earlier', messages: [{ who: 'status', text: 'Loading' }], unloaded: true })", context);
-const opening_session = vm.runInContext("openSession('old-session')", context);
-vm.runInContext("go('practice')", context);
-finish_session(Response.json({ messages: [{ role: 'user', content: 'Older question' }], before: null }));
-await opening_session;
-assert.equal(vm.runInContext('state.route', context), 'practice');
-assert.notEqual(vm.runInContext('state.active', context), 'old-session');
-sandbox.fetch = async () => Response.json({ messages: [{ role: 'user', content: 'Earlier question' }], documents: [{ id: '12345678-1234-4123-8123-123456789abc', filename: 'earlier.pdf' }], before: null });
-await vm.runInContext("openSession('old-session')", context);
-assert.equal(vm.runInContext('active().documents[0].filename', context), 'earlier.pdf');
-assert.match(vm.runInContext('active().messages.at(-1).text', context), /No response was saved/);
-let finish_source;
-sandbox.fetch = () => new Promise(resolve => { finish_source = resolve; });
-vm.runInContext("state.sessions = [{ id: 'draft', title: 'New chat', when: 'Now', messages: [] }]; state.active = 'draft'; state.route = 'learn'; state.draft = ''; state.attachments = []; state.sources = [{ id: 'source', task_id: 'task', name: 'notes.txt', mime: 'text/plain' }]", context);
-const ask_source = () => {
-  const event = { target: { closest: () => ({ dataset: { liveSourceAsk: 'source' } }) } };
-  for (const listener of listeners.click) listener(event);
-};
-ask_source();
-vm.runInContext("state.draft = 'Keep this draft'", context);
-finish_source(new Response('material'));
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext('state.draft', context), 'Keep this draft');
-assert.equal(vm.runInContext('state.attachments.length', context), 0);
-assert.match(nodes.get('toast').textContent, /draft/);
-vm.runInContext("drafts.set('draft', { draft: 'Saved draft', attachments: [] }); state.sessions.unshift({ id: 'saved', title: 'Saved', when: 'Earlier', messages: [{ who: 'user', text: 'Question' }] }); state.active = 'saved'; state.draft = ''", context);
-ask_source();
-finish_source(new Response('material'));
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext('state.active', context), 'saved');
-assert.equal(vm.runInContext("drafts.get('draft').draft", context), 'Saved draft');
-vm.runInContext("state.sessions.shift(); state.active = 'draft'; drafts.delete('draft')", context);
-vm.runInContext("state.draft = ''", context);
-ask_source();
-vm.runInContext("go('practice')", context);
-finish_source(new Response('material'));
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext('state.route', context), 'practice');
-assert.equal(vm.runInContext('state.attachments.length', context), 0);
-ask_source();
-finish_source(new Response('material'));
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext('state.route', context), 'learn');
-assert.equal(vm.runInContext('state.attachments[0].file.name', context), 'notes.txt');
-assert.match(vm.runInContext('state.draft', context), /notes.txt/);
-vm.runInContext("state.draft = ''; state.attachments = []; state.sources = []", context);
-sandbox.fetch = previous_fetch;
-const delete_requests = [], delete_prompts = [];
-let allow_delete = false;
-sandbox.window.confirm = message => { delete_prompts.push(message); return allow_delete; };
-sandbox.fetch = async (url, options) => {
-  delete_requests.push([url, options]);
-  if (options?.method === 'DELETE') return Response.json({ ok: true });
-  if (url === '/tasks') return Response.json({ tasks: [] });
-  if (url === '/flashcards') return Response.json({ flashcards: [] });
-  throw new Error(`unexpected request ${url}`);
-};
-const delete_click = data => { for (const listener of listeners.click) listener({ target: { closest: () => ({ dataset: data }) } }); };
-const initial_delete_fetch = sandbox.fetch;
-const document_chat = '12345678-1234-4123-8123-123456789abc', document_id = 'abcdefab-1234-4123-8123-abcdefabcdef';
-vm.runInContext(`state.sessions = [{ id: '${document_chat}', title: 'Chat', when: 'Now', messages: [{ who: 'user', text: 'Question' }], documents: [{ id: '${document_id}', filename: 'source.txt' }] }]; state.active = '${document_chat}'; state.route = 'learn'`, context);
-delete_click({ deleteDocument: document_id });
-assert.equal(delete_requests.length, 0);
-allow_delete = true;
-sandbox.fetch = async () => Response.json({ error: 'chat busy' }, { status: 409 });
-delete_click({ deleteDocument: document_id });
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext('active().documents.length', context), 1);
-assert.match(nodes.get('toast').textContent, /finish/);
-sandbox.fetch = async (url, options) => { delete_requests.push([url, options]); return Response.json({ ok: true }); };
-delete_click({ deleteDocument: document_id });
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext('active().documents.length', context), 0);
-assert.ok(delete_requests.some(([url]) => url === `/chats/${document_chat}/documents/${document_id}`));
-delete_requests.length = 0; delete_prompts.length = 0; allow_delete = false;
-sandbox.fetch = initial_delete_fetch;
-const edit_id = 'abcdefab-1234-4123-8123-abcdefabcdef';
-vm.runInContext(`server_tasks = [{ id: '${edit_id}', title: 'Study <topic>', dueAt: '2030-01-01T12:00:00.000Z', estMins: 60, status: 'todo' }]; state.route = 'planner'`, context);
-delete_click({ liveTaskEdit: edit_id });
-assert.match(nodes.get('dialog').innerHTML, /Study &lt;topic&gt;/);
-const edit_due = vm.runInContext('task_edit.due', context), edit_requests = [];
-const previous_delete_fetch = sandbox.fetch;
-sandbox.fetch = async (url, options) => {
-  edit_requests.push([url, options]);
-  return options?.method === 'PATCH' ? Response.json({ ok: true }) : Response.json({ tasks: [] });
-};
-const edit_form = { id: 'liveTaskEdit', values: { title: 'New title', due: edit_due, minutes: '90' }, querySelector: () => ({ disabled: false }) };
-for (const listener of listeners.submit) listener({ target: edit_form, preventDefault() {} });
-await new Promise(resolve => setImmediate(resolve));
-const edit_request = edit_requests.find(([url, options]) => url === `/tasks/${edit_id}` && options?.method === 'PATCH');
-assert.deepEqual(JSON.parse(edit_request[1].body), { title: 'New title', estMins: 90, expected: { title: 'Study <topic>', estMins: 60 } });
-assert.equal(vm.runInContext('state.dialog', context), null);
-vm.runInContext(`server_tasks = [{ id: '${edit_id}', title: 'Original', dueAt: '2030-01-01T12:00:00.000Z', estMins: 60, status: 'todo' }]`, context);
-delete_click({ liveTaskEdit: edit_id });
-sandbox.fetch = async () => Response.json({ error: 'task changed' }, { status: 409 });
-for (const listener of listeners.submit) listener({ target: edit_form, preventDefault() {} });
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext('state.dialog', context), 'task-edit');
-assert.match(nodes.get('liveTaskEditError').textContent, /changed/);
-vm.runInContext('closeDialog()', context);
-sandbox.fetch = previous_delete_fetch;
-const study_slot = 'abcdefab-5678-4123-8123-abcdefabcdef', ui_session_id = 'abcdefab-9999-4999-8999-abcdefabcdef';
-vm.runInContext(`server_tasks = [{ id: '${edit_id}', title: 'Study', status: 'todo', dueAt: '2030-01-01T12:00:00.000Z', estMins: 60, plan: { slots: [{ id: '${study_slot}', start: '2030-01-01T10:00:00.000Z', end: '2030-01-01T10:25:00.000Z' }] } }]`, context);
-let active_study = null, stop_fails = true;
-const study_requests = [];
-sandbox.fetch = async (url, options) => {
-  study_requests.push([url, options]);
-  if (url.startsWith('/sessions?')) return Response.json({ sessions: active_study ? [active_study] : [], next: null });
-  if (url === '/sessions/start') { active_study = { id: ui_session_id, taskId: edit_id, slotId: study_slot, startedAt: new Date().toISOString() }; return Response.json({ ok: true, session: active_study }); }
-  if (url === `/sessions/${ui_session_id}/stop`) {
-    if (stop_fails) return Response.json({ error: 'session already stopped' }, { status: 409 });
-    active_study = null; return Response.json({ ok: true });
-  }
-  throw new Error(`unexpected request ${url}`);
-};
-delete_click({ liveTaskStudy: edit_id });
-await new Promise(resolve => setImmediate(resolve));
-assert.match(nodes.get('dialog').innerHTML, /No active sessions/);
-for (const listener of listeners.submit) listener({ target: { id: 'liveStudyStart', values: { slot: study_slot } }, preventDefault() {} });
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext('study_dialog.rows.length', context), 1);
-assert.deepEqual(JSON.parse(study_requests.find(([url]) => url === '/sessions/start')[1].body), { taskId: edit_id, slotId: study_slot });
-for (const listener of listeners.input) listener({ target: { form: { dataset: { studyStop: ui_session_id } }, name: 'minutes', value: '17' } });
-const stop_form = { dataset: { studyStop: ui_session_id }, values: { minutes: '17', completed: 'on' } };
-for (const listener of listeners.submit) listener({ target: stop_form, preventDefault() {} });
-await new Promise(resolve => setImmediate(resolve));
-assert.match(vm.runInContext('study_dialog.error', context), /Refresh/);
-assert.equal(vm.runInContext(`study_dialog.drafts['${ui_session_id}'].minutes`, context), '17');
-stop_fails = false;
-for (const listener of listeners.submit) listener({ target: stop_form, preventDefault() {} });
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext('study_dialog.rows.length', context), 0);
-assert.deepEqual(JSON.parse(study_requests.find(([url]) => url === `/sessions/${ui_session_id}/stop`)[1].body), { minutesWorked: 17, completed: true });
-vm.runInContext('closeDialog()', context);
-sandbox.fetch = previous_delete_fetch;
-const slot_id = 'abcdefab-5678-4123-8123-abcdefabcdef', slot_requests = [];
-vm.runInContext(`server_tasks = [{ id: '${edit_id}', title: 'Study', status: 'todo', dueAt: '2030-01-01T12:00:00.000Z', estMins: 60, plan: { slots: [{ id: '${slot_id}', start: '2030-01-01T10:00:00.000Z', end: '2030-01-01T10:25:00.000Z' }] } }]`, context);
-assert.match(vm.runInContext('views.planner()', context), /Skip and reschedule/);
-sandbox.fetch = async (url, options) => { slot_requests.push([url, options]); return options?.method === 'PATCH' ? Response.json({ ok: true }) : Response.json({ tasks: [] }); };
-allow_delete = false;
-delete_click({ liveSlotSkip: slot_id, liveTask: edit_id });
-assert.equal(slot_requests.length, 0);
-allow_delete = true;
-delete_click({ liveSlotSkip: slot_id, liveTask: edit_id });
-await new Promise(resolve => setImmediate(resolve));
-assert.deepEqual(JSON.parse(slot_requests[0][1].body), { skip: true });
-assert.equal(slot_requests[0][0], `/slots/${edit_id}/${slot_id}`);
-sandbox.fetch = previous_delete_fetch;
-delete_prompts.length = 0;
-vm.runInContext("server_tasks = [{ id: 'task', title: 'Study' }]; state.sources = [{ id: 'source', task_id: 'task', name: 'notes.txt' }]; card_rows = [{ id: 'card', question: 'Question', answer: 'Answer', tag: 'tag' }]; state.card = 0", context);
-allow_delete = false;
-delete_click({ liveTaskDelete: 'task' });
-delete_click({ liveSourceDelete: 'source' });
-vm.runInContext("action('delete-live-card')", context);
-assert.equal(delete_requests.length, 0);
-assert.match(delete_prompts[0], /sources, study sessions and reminders/);
-allow_delete = true;
-delete_click({ liveTaskDelete: 'task' });
-await new Promise(resolve => setImmediate(resolve));
-assert.ok(delete_requests.some(([url, options]) => url === '/tasks/task' && options?.method === 'DELETE'));
-vm.runInContext("state.sources = [{ id: 'source', task_id: 'task', name: 'notes.txt' }]", context);
-delete_click({ liveSourceDelete: 'source' });
-await new Promise(resolve => setImmediate(resolve));
-assert.ok(delete_requests.some(([url, options]) => url === '/tasks/task/files/source' && options?.method === 'DELETE'));
-vm.runInContext("action('delete-live-card')", context);
-await new Promise(resolve => setImmediate(resolve));
-assert.ok(delete_requests.some(([url, options]) => url === '/flashcards/card' && options?.method === 'DELETE'));
-const chat_id = '12345678-1234-4123-8123-123456789abc';
-vm.runInContext(`state.sessions = [{ id: '${chat_id}', title: 'Study chat', when: 'Now', messages: [{ who: 'user', text: 'Question' }] }, { id: 'draft', title: 'New chat', when: 'Now', messages: [] }]; state.active = '${chat_id}'; state.route = 'history'; state.draft = 'discarded'; state.attachments = []; drafts.set('draft', { draft: 'Keep this draft', attachments: [] })`, context);
-allow_delete = false;
-delete_click({ deleteChat: chat_id });
-assert.ok(!delete_requests.some(([url]) => url === `/chats/${chat_id}`));
-allow_delete = true;
-sandbox.fetch = async () => Response.json({ error: 'chat busy' }, { status: 409 });
-delete_click({ deleteChat: chat_id });
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext('state.active', context), chat_id);
-assert.match(nodes.get('toast').textContent, /finish/);
-sandbox.fetch = async (url, options) => { delete_requests.push([url, options]); return Response.json({ ok: true }); };
-delete_click({ deleteChat: chat_id });
-await new Promise(resolve => setImmediate(resolve));
-assert.ok(delete_requests.some(([url, options]) => url === `/chats/${chat_id}` && options?.method === 'DELETE'));
-assert.equal(vm.runInContext('state.active', context), 'draft');
-assert.equal(vm.runInContext('state.draft', context), 'Keep this draft');
-assert.equal(vm.runInContext(`state.sessions.some(session => session.id === '${chat_id}')`, context), false);
-vm.runInContext(`state.sessions = [{ id: '${chat_id}', title: 'Study chat', when: 'Now', messages: [{ who: 'user', text: 'Question' }] }, { id: 'draft', title: 'New chat', when: 'Now', messages: [] }]; state.active = '${chat_id}'`, context);
-const pending_lists = [];
-let finish_delete;
-const delete_fetch = sandbox.fetch;
-sandbox.fetch = (url, options) => {
-  if (url === '/chats') return new Promise(resolve => pending_lists.push(resolve));
-  if (url === `/chats/${chat_id}` && options?.method === 'DELETE') return new Promise(resolve => { finish_delete = resolve; });
-  throw new Error(`unexpected request ${url}`);
-};
-const before_delete = vm.runInContext('refresh_sessions()', context);
-delete_click({ deleteChat: chat_id });
-const during_delete = vm.runInContext('refresh_sessions()', context);
-finish_delete(Response.json({ ok: true }));
-await new Promise(resolve => setImmediate(resolve));
-for (const finish of pending_lists) finish(Response.json({ chats: [{ id: chat_id, title: 'Study chat', at: Date.now() }] }));
-await Promise.all([before_delete, during_delete]);
-assert.equal(vm.runInContext(`state.sessions.some(session => session.id === '${chat_id}')`, context), false);
-pending_lists.length = 0;
-const older_list = vm.runInContext('refresh_sessions()', context);
-const newer_list = vm.runInContext('refresh_sessions()', context);
-pending_lists[1](Response.json({ chats: [{ id: chat_id, title: 'Newest', at: Date.now() }] }));
-await newer_list;
-pending_lists[0](Response.json({ chats: [] }));
-await older_list;
-assert.equal(vm.runInContext(`state.sessions.some(session => session.id === '${chat_id}')`, context), true);
-sandbox.fetch = delete_fetch;
-const debate_id = '87654321-4321-4321-8321-cba987654321';
-vm.runInContext(`state.route = 'debate'; debate_list = [{ id: '${debate_id}', topic: 'Topic', position: 'for' }]; debate_current = { id: '${debate_id}', topic: 'Topic', position: 'for', messages: [] }; state.debate = 'draft'; debate_next = '10:${chat_id}'`, context);
-assert.match(vm.runInContext('views.debate()', context), /Load more/);
-allow_delete = false;
-delete_click({ liveDebateDelete: debate_id });
-assert.ok(!delete_requests.some(([url]) => url === `/debate/${debate_id}`));
-allow_delete = true;
-delete_click({ liveDebateDelete: debate_id });
-await new Promise(resolve => setImmediate(resolve));
-assert.ok(delete_requests.some(([url, options]) => url === `/debate/${debate_id}` && options?.method === 'DELETE'));
-assert.equal(vm.runInContext('debate_current', context), null);
-assert.equal(vm.runInContext('state.debate', context), '');
-assert.match(vm.runInContext('views.debate()', context), /Load more/);
-sandbox.fetch = async url => {
-  assert.equal(url, `/debates?before=${encodeURIComponent(`10:${chat_id}`)}`);
-  return Response.json({ debates: [{ id: chat_id, topic: 'Older debate', position: 'against' }], next: null });
-};
-await vm.runInContext('load_debates(true)', context);
-assert.equal(vm.runInContext('debate_list[0].topic', context), 'Older debate');
-assert.equal(vm.runInContext('debate_next', context), null);
-sandbox.fetch = previous_fetch;
-const saved_id = '12345678-1234-4123-8123-123456789abc', saved_requests = [];
-let deleted = false;
-sandbox.window.confirm = () => true;
-sandbox.fetch = async (url, options) => {
-  saved_requests.push([url, options]);
-  if (options?.method === 'DELETE') { deleted = true; return Response.json({ ok: true }); }
-  return Response.json({ files: deleted ? [] : [{ id: saved_id, size: 2048, created: 1700000000000 }] });
-};
-await vm.runInContext("load_saved('notes')", context);
-assert.match(vm.runInContext("saved_view('notes')", context), new RegExp(saved_id));
-const delete_event = { target: { closest: () => ({ dataset: { deleteSaved: `notes:${saved_id}` } }) } };
-for (const listener of listeners.click) listener(delete_event);
-await new Promise(resolve => setImmediate(resolve));
-await new Promise(resolve => setImmediate(resolve));
-assert.ok(saved_requests.some(([url, options]) => url === `/storage/smartnotes/${saved_id}.pdf` && options?.method === 'DELETE'));
-assert.equal(vm.runInContext('saved_files.notes.rows.length', context), 0);
-let finish_old, reads = 0;
-sandbox.fetch = () => ++reads === 1 ? new Promise(resolve => { finish_old = resolve; }) : Promise.resolve(Response.json({ files: [{ id: saved_id, size: 10, created: 1 }] }));
-const old_load = vm.runInContext("load_saved('notes')", context);
-await new Promise(resolve => setImmediate(resolve));
-vm.runInContext("void load_saved('notes')", context);
-finish_old(Response.json({ files: [] }));
-await old_load;
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(reads, 2);
-assert.equal(vm.runInContext('saved_files.notes.rows.length', context), 1);
-const second_id = '87654321-4321-4321-8321-cba987654321';
-sandbox.fetch = async url => url.includes('?after=')
-  ? Response.json({ files: [{ id: second_id, size: 20, created: 1 }], next: null })
-  : Response.json({ files: [{ id: saved_id, size: 10, created: 1 }], next: `1:${saved_id}` });
-await vm.runInContext("load_saved('notes')", context);
-assert.match(vm.runInContext("saved_view('notes')", context), /Load more/);
-const more_event = { target: { closest: () => ({ dataset: { moreSaved: 'notes' } }) } };
-for (const listener of listeners.click) listener(more_event);
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext('saved_files.notes.rows.length', context), 2);
-assert.doesNotMatch(vm.runInContext("saved_view('notes')", context), /Load more/);
-sandbox.fetch = previous_fetch;
-assert.equal(sockets[0].url, 'ws://localhost:3000/ws/planner');
-sockets[0].onopen();
-assert.equal(vm.runInContext('reminder_connected', context), true);
-sockets[0].onmessage({ data: JSON.stringify({ type: 'ready', cursor: 10 }) });
-timers.at(-1).fn();
-await new Promise(resolve => setImmediate(resolve));
-sockets[0].onmessage({ data: JSON.stringify({ type: 'reminder', seq: 11, text: '<img src=x onerror=alert(1)>' }) });
-assert.equal(vm.runInContext('reminder_message.textContent', context), '<img src=x onerror=alert(1)>');
-assert.equal(vm.runInContext('reminder_notice.hidden', context), false);
-sockets[0].onmessage({ data: JSON.stringify({ type: 'daily.digest', seq: 12, message: 'Your daily summary' }) });
-vm.runInContext('reminder_dismiss.click()', context);
-assert.equal(vm.runInContext('reminder_message.textContent', context), 'Your daily summary');
-vm.runInContext("state.route='planner'", context);
-const due = '2030-01-01T12:00';
-for (const listener of listeners.submit) listener({ target: { id: 'liveReminderForm', values: { text: 'Review notes', due, task: '' } }, preventDefault() {} });
-await new Promise(resolve => setImmediate(resolve));
-const posted = requests.find(([url]) => url === '/reminders/schedule');
-assert.deepEqual(JSON.parse(posted[1].body), { text: 'Review notes', scheduledFor: new Date(due).toISOString() });
-let finish_task;
-sandbox.fetch = (url, options) => url === '/tasks' && options?.method === 'POST'
-  ? new Promise(resolve => { finish_task = resolve; }) : Promise.resolve(Response.json({ tasks: [] }));
-vm.runInContext('render({ keep: true })', context);
-node('taskForm').onsubmit({ target: { values: { title: 'First task', due, minutes: '60' } }, preventDefault() {} });
-await new Promise(resolve => setImmediate(resolve));
-for (const listener of listeners.input) listener({ target: { form: { id: 'taskForm' }, name: 'title', value: 'Next task' } });
-finish_task(Response.json({ ok: true }));
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext('task_draft.title', context), 'Next task');
-let finish_reminder;
-sandbox.fetch = () => new Promise(resolve => { finish_reminder = resolve; });
-for (const listener of listeners.submit) listener({ target: { id: 'liveReminderForm', values: { text: 'First reminder', due, task: '' } }, preventDefault() {} });
-await new Promise(resolve => setImmediate(resolve));
-for (const listener of listeners.input) listener({ target: { form: { id: 'liveReminderForm' }, name: 'text', value: 'Next reminder' } });
-finish_reminder(Response.json({ ok: true }));
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext('reminder_draft.text', context), 'Next reminder');
-sandbox.fetch = previous_fetch;
-const task_responses = [];
-sandbox.fetch = () => new Promise(resolve => task_responses.push(resolve));
-const older_tasks = vm.runInContext('load_tasks()', context);
-const newer_tasks = vm.runInContext('load_tasks()', context);
-await new Promise(resolve => setImmediate(resolve));
-task_responses[1](Response.json({ tasks: [{ id: 'new', title: 'New task' }] }));
-await newer_tasks;
-task_responses[0](Response.json({ tasks: [{ id: 'old', title: 'Old task' }] }));
-await older_tasks;
-assert.equal(vm.runInContext('server_tasks[0].id', context), 'new');
-sandbox.fetch = previous_fetch;
-sockets[0].onclose();
-const retry = timers.at(-1);
-assert.equal(retry.ms, 1000);
-retry.fn();
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(sockets.length, 2);
-assert.equal(sockets[1].url, 'ws://localhost:3000/ws/planner?after=12');
-sockets[1].onmessage({ data: JSON.stringify({ type: 'ready', cursor: 12 }) });
-timers.at(-1).fn();
-await new Promise(resolve => setImmediate(resolve));
-sockets[1].onmessage({ data: JSON.stringify({ type: 'reminder', seq: 12, text: 'Duplicate' }) });
-sockets[1].onmessage({ data: JSON.stringify({ type: 'reminder', seq: 13, text: 'Missed while disconnected' }) });
-vm.runInContext('reminder_dismiss.click()', context);
-assert.equal(vm.runInContext('reminder_message.textContent', context), 'Missed while disconnected');
-sandbox.fetch = async () => Response.json({ tasks: [{ id: 'remote', title: 'Changed in another tab' }] });
-sandbox.document.activeElement = { tagName: 'INPUT' };
-sockets[1].onmessage({ data: JSON.stringify({ type: 'task.updated', seq: 14 }) });
-timers.at(-1).fn();
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(vm.runInContext('server_tasks[0].id', context), 'remote');
-assert.equal(vm.runInContext('tasks_redraw_pending', context), true);
-sandbox.document.activeElement = { tagName: 'BUTTON' };
-for (const listener of listeners.focusout) listener({});
-timers.at(-1).fn();
-assert.equal(vm.runInContext('tasks_redraw_pending', context), false);
-sandbox.fetch = previous_fetch;
-for (const listener of window_listeners.pagehide) listener();
-assert.equal(vm.runInContext('reminder_paused', context), true);
-console.log('workspace reminders: scheduling, safe display, reconnect and cleanup passed');
-const status_chat = { id: 'stream-status', title: 'Stream', when: 'Now', messages: [{ who: 'user', text: 'Question' }, { who: 'status', text: 'Generating answer…', phase: 'generating' }] };
-sandbox.__status_chat = status_chat;
-vm.runInContext("state.sessions = [__status_chat]; state.active = 'other'; state.route = 'learn'; watch_chat(__status_chat, 'ws://localhost:3000/ws/chat?test=status')", context);
-const status_socket = sockets.at(-1);
-status_socket.onmessage({ data: JSON.stringify({ type: 'token', text: 'First' }) });
-assert.equal(status_chat.messages.some(message => message.who === 'status'), false);
-assert.equal(status_chat.messages.find(message => message.streaming)?.text, 'First');
-status_socket.onmessage({ data: JSON.stringify({ type: 'phase', value: 'researching' }) });
-assert.equal(status_chat.messages.some(message => message.who === 'status'), false);
-status_socket.onmessage({ data: JSON.stringify({ type: 'token', reset: true }) });
-assert.equal(status_chat.messages.some(message => message.streaming), false);
-assert.equal(status_chat.messages.filter(message => message.who === 'status').length, 1);
-status_socket.onmessage({ data: JSON.stringify({ type: 'token', text: 'Second' }) });
-assert.equal(status_chat.messages.some(message => message.who === 'status'), false);
-assert.equal(status_chat.messages.find(message => message.streaming)?.text, 'Second');
-console.log('chat stream: status clears on first token and cannot return mid-stream');
+  const socket = opened.at(-1);
+  socket.onopen();
+  socket.onmessage({ data: '{"type":"break.reminder","seq":15,"text":"Take a break"}' });
+  socket.onmessage({ data: '{"type":"daily.digest","seq":16,"message":"Digest"}' });
+  assert.deepEqual(notices, ['Take a break', 'Digest']);
+  lifecycle.dispatchEvent(new Event('pagehide'));
+  assert.equal(socket.onmessage, null);
+  assert.equal(retry, undefined);
+  lifecycle.dispatchEvent(new Event('pageshow'));
+  assert.equal(opened.at(-1).url, 'ws://localhost/ws/planner?after=16');
+  stop();
+});

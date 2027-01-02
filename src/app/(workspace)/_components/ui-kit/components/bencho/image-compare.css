@@ -1,0 +1,121 @@
+/* Image compare — geometry from Bencho Image Compare (MIT, (c) 2026 Lorenzo Cabra),
+   colour remapped to PageLM's AMOLED tokens. */
+
+.cmp {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 160px;
+  overflow: hidden;
+  touch-action: none;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: var(--lm-panel-raised, #111);
+  isolation: isolate;
+}
+.cmp:focus-visible { box-shadow: 0 0 0 2px var(--lm-ember, #e8a646); }
+
+.cmp-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  -webkit-user-drag: none;
+}
+
+.cmp-before { position: absolute; inset: 0; }
+
+.cmp-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.cmp-layer > * { width: 100%; height: 100%; }
+
+.cmp-tag {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(8, 8, 8, 0.55);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #f5f5f5;
+  font-family: var(--lm-font, sans-serif);
+  font-size: 11.5px;
+  font-weight: 500;
+  pointer-events: none;
+  letter-spacing: 0.01em;
+  transition: opacity 120ms ease;
+}
+.cmp-tag.cmp-right { left: auto; right: 12px; }
+.cmp-tag[data-off] { opacity: 0; }
+
+.cmp-line {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.42));
+}
+.cmp-line path { fill: none; stroke: #fff; stroke-width: 2; }
+
+.cmp-grip { position: absolute; top: 0; bottom: 0; width: 0; pointer-events: none; }
+
+.cmp-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 36px;
+  height: 36px;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #f2ede2;
+  color: #0a0a0a;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
+  transition: scale 220ms cubic-bezier(0.24, 1.34, 0.38, 1);
+}
+.cmp:hover .cmp-knob { scale: 1.08; }
+.cmp[data-held] .cmp-knob { scale: 0.9; }
+
+/* Reduced-motion fallback: a static A/B frame with two plain buttons. */
+.cmp--static { cursor: default; touch-action: auto; }
+.cmp-static {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--lm-line-strong, #363636);
+  background: rgba(8, 8, 8, 0.82);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.cmp-static__btn {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--lm-ink-soft, #aba598);
+  transition: background 160ms ease, color 160ms ease;
+}
+.cmp-static__btn:hover { color: var(--lm-ink, #f2ede2); }
+.cmp-static__btn[aria-pressed='true'] {
+  background: var(--lm-active, rgba(242, 237, 226, 0.095));
+  color: var(--lm-ink, #f2ede2);
+}
+.cmp-static__btn:focus-visible { outline: 1.5px solid var(--lm-ember, #e8a646); outline-offset: 1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cmp-knob, .cmp-tag { transition-duration: 0.001ms; }
+}

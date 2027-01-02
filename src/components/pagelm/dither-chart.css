@@ -1,0 +1,218 @@
+/* PageLM DitherChart — 1-bit 8x8 Bayer ordered-dither area chart (pure AMOLED foreground) */
+
+.pg-dc {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: #080809;
+  border: 1px solid #222225;
+  color: #f5f5f5;
+  font-family: var(--lm-font, 'PageLM OPSans', OPSans, Inter, sans-serif);
+  min-width: 0;
+}
+
+.pg-dc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pg-dc-title-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pg-dc-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #a4a4aa;
+  letter-spacing: -0.005em;
+}
+
+.pg-dc-value-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pg-dc-value {
+  font-size: clamp(24px, 3vw, 30px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: #f5f5f5;
+  font-variant-numeric: tabular-nums;
+}
+
+.pg-dc-delta {
+  font-size: 12px;
+  color: #9e9ea6;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.pg-dc-delta strong {
+  color: #f5f5f5;
+  font-weight: 600;
+}
+
+.pg-dc-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pg-dc-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: #050506;
+  border: 1px solid #222225;
+}
+
+.pg-dc-seg-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #85858b;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 4px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.pg-dc-seg-btn:hover {
+  color: #f5f5f5;
+}
+
+.pg-dc-seg-btn[aria-pressed='true'] {
+  background: #1a1a1d;
+  color: #f5f5f5;
+}
+
+.pg-dc-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.pg-dc-yaxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 2px 0 4px;
+  font-family: var(--lm-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  color: #85858b;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.pg-dc-canvas-wrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  border-radius: 10px;
+  background: #000000;
+  border: 1px solid #1a1a1d;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.pg-dc-canvas-wrap:focus-visible {
+  outline: 1.5px solid #f5f5f5;
+  outline-offset: 2px;
+}
+
+.pg-dc-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pg-dc-hover-pill {
+  position: absolute;
+  top: 8px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: rgba(8, 8, 9, 0.95);
+  border: 1px solid #2b2b2f;
+  color: #f5f5f5;
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72);
+  font-variant-numeric: tabular-nums;
+  z-index: 4;
+}
+
+.pg-dc-hover-pill b {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.pg-dc-xaxis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-left: 34px;
+  font-family: var(--lm-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  color: #85858b;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.pg-dc-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 20px 16px;
+  border-radius: 12px;
+  background: #050506;
+  border: 1px dashed #242428;
+}
+
+.pg-dc-empty strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #f5f5f5;
+}
+
+.pg-dc-empty p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #85858b;
+  line-height: 1.5;
+}
+
+@media (max-width: 520px) {
+  .pg-dc {
+    padding: 14px;
+  }
+  .pg-dc-xaxis {
+    padding-left: 28px;
+  }
+}

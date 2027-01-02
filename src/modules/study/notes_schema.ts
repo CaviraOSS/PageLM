@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { output_format } from '../ai/schema.ts';
+import { generation_scope_schema } from '../workspace/contracts.ts';
 import { resolve_block, type research_assets } from '../ai/assets.ts';
 import { canonical_notes_component, is_notes_component, notes_component_guide, notes_html_safe, render_notes_component } from './notes_kit.ts';
 import { notes_accent_pattern, notes_designs, notes_surfaces } from './notes_appearance.ts';
@@ -92,8 +93,10 @@ export const notes_input = z.object({
   notes: z.string().trim().min(1).max(50000).optional(),
   filePath: z.string().max(100).regex(/^\/tasks\/[a-f0-9-]{36}\/files\/[a-f0-9-]{36}$/i).optional(),
   guide: guide_input.optional(),
+  scope: generation_scope_schema.optional(),
   theme: z.enum(['auto', 'ocean', 'forest', 'sunset', 'violet', 'graphite']).optional(),
   illustrations: z.boolean().optional(),
+  studyFormat: z.enum(['standard', 'cheat-sheet', 'formula-glossary', 'cornell', 'handwritten']).optional(),
   appearance: z.object({
     surface: z.enum(notes_surfaces).optional(),
     design: z.enum(notes_designs).optional(),

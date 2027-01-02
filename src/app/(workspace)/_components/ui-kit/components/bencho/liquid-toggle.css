@@ -1,0 +1,49 @@
+/* Liquid toggle — geometry from Bencho Liquid Toggle (MIT, (c) 2026 Lorenzo Cabra),
+   resized for a settings row and mapped to PageLM AMOLED tokens. */
+
+.liq-well {
+  width: var(--liq-track, 62px);
+  height: var(--liq-half, 34px);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.liq-sw {
+  position: relative;
+  width: var(--liq-track, 62px);
+  height: var(--liq-half, 34px);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--lm-panel-raised, #111);
+  box-shadow: inset 0 0 0 1px var(--lm-line-strong, rgba(242, 237, 226, 0.16));
+  cursor: pointer;
+  touch-action: none;
+  transition: background 420ms ease, box-shadow 420ms ease;
+}
+.liq-sw[data-on='true'] {
+  background: var(--lm-ember, #e8a646);
+  box-shadow: inset 0 0 0 1px transparent;
+}
+.liq-sw:focus-visible { outline: 1.5px solid var(--lm-ember, #e8a646); outline-offset: 2px; }
+.liq-sw:disabled { opacity: 0.5; cursor: default; }
+
+.liq-sw-blobs { position: absolute; inset: 0; }
+
+.liq-thumb {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: var(--liq-thumb, 26px);
+  height: var(--liq-thumb, 26px);
+  margin-top: calc(var(--liq-thumb, 26px) / -2);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--lm-ink, #f2ede2) 80%, #6d6658);
+  transition: background 420ms ease;
+}
+.liq-sw[data-on='true'] .liq-thumb { background: #1a1206; }
+
+@media (prefers-reduced-motion: reduce) {
+  .liq-sw, .liq-thumb { transition-duration: 160ms; }
+}

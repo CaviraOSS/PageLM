@@ -1,0 +1,167 @@
+/* GlowingBorder — crisp localized ember border illumination, AMOLED-adapted. */
+
+@property --pgb-turn {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.pagelm-gb {
+  --pgb-x: 50%;
+  --pgb-y: 0px;
+  --pgb-alpha: 0;
+  --pgb-angle: 35deg;
+  position: relative;
+  border-radius: var(--pgb-radius, 16px);
+  isolation: isolate;
+  background: transparent;
+}
+
+.pagelm-gb__content {
+  position: relative;
+  z-index: 2;
+  border-radius: inherit;
+  min-width: 0;
+}
+
+.pagelm-gb__ring,
+.pagelm-gb__spill,
+.pagelm-gb__inner {
+  position: absolute;
+  pointer-events: none;
+  border-radius: inherit;
+  transition: opacity 220ms ease;
+}
+
+.pagelm-gb__ring {
+  z-index: 1;
+  inset: 0;
+  padding: var(--pgb-thickness, 1.5px);
+  background:
+    radial-gradient(
+      calc(var(--pgb-reach, 160px) * 1.15) circle at var(--pgb-x) var(--pgb-y),
+      color-mix(in srgb, var(--lm-ember, #e8a646) 95%, #fff 12%) 0%,
+      color-mix(in srgb, var(--lm-ember, #e8a646) 72%, #c95f4a 28%) 34%,
+      transparent 72%
+    ),
+    linear-gradient(
+      var(--lm-line, rgba(242, 237, 226, 0.09)),
+      var(--lm-line, rgba(242, 237, 226, 0.09))
+    );
+  opacity: calc(0.35 + var(--pgb-alpha) * 0.65);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.pagelm-gb__spill {
+  z-index: 0;
+  inset: calc(-1 * var(--pgb-glow-size, 10px));
+  padding: var(--pgb-glow-size, 10px);
+  border-radius: calc(var(--pgb-radius, 16px) + var(--pgb-glow-size, 10px));
+  background: radial-gradient(
+    calc(var(--pgb-reach, 160px) * 1.1) circle at
+      calc(var(--pgb-x) + var(--pgb-glow-size, 10px))
+      calc(var(--pgb-y) + var(--pgb-glow-size, 10px)),
+    color-mix(in srgb, var(--lm-ember, #e8a646) 80%, transparent),
+    transparent 68%
+  );
+  filter: blur(calc(var(--pgb-glow-size, 10px) * 0.72));
+  opacity: calc(var(--pgb-alpha) * var(--pgb-glow, 0.32));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.pagelm-gb__inner {
+  z-index: 1;
+  inset: 0;
+  background: radial-gradient(
+    calc(var(--pgb-reach, 160px) * 1.05) circle at var(--pgb-x) var(--pgb-y),
+    color-mix(in srgb, var(--lm-ember, #e8a646) 24%, transparent),
+    transparent 68%
+  );
+  opacity: calc(var(--pgb-alpha) * var(--pgb-inner, 0.22));
+}
+
+.pagelm-gb[data-active='false'] {
+  --pgb-alpha: 0 !important;
+}
+.pagelm-gb[data-active='false'] .pagelm-gb__spill,
+.pagelm-gb[data-active='false'] .pagelm-gb__inner {
+  opacity: 0;
+}
+.pagelm-gb[data-active='false'] .pagelm-gb__ring {
+  opacity: 1;
+  background: linear-gradient(
+    var(--lm-line, rgba(242, 237, 226, 0.085)),
+    var(--lm-line, rgba(242, 237, 226, 0.085))
+  );
+}
+
+.pagelm-gb[data-active='true'][data-variant='beam'] .pagelm-gb__ring {
+  opacity: 1;
+  background: conic-gradient(
+    from var(--pgb-turn),
+    transparent 0deg,
+    color-mix(in srgb, var(--lm-ember, #e8a646) 92%, #fff 8%) 28deg,
+    transparent 76deg,
+    transparent 360deg
+  );
+  animation: pgb-turn 3.4s linear infinite;
+}
+.pagelm-gb[data-active='true'][data-variant='beam'] .pagelm-gb__spill,
+.pagelm-gb[data-active='true'][data-variant='beam'] .pagelm-gb__inner {
+  opacity: 0;
+}
+
+.pagelm-gb[data-active='true'][data-variant='spin'] .pagelm-gb__ring {
+  opacity: 1;
+  background: conic-gradient(
+    from var(--pgb-turn),
+    transparent 0deg,
+    color-mix(in srgb, var(--lm-ember, #e8a646) 80%, transparent) 95deg,
+    color-mix(in srgb, var(--lm-ember, #e8a646) 35%, #c95f4a 45%) 180deg,
+    transparent 290deg
+  );
+  animation: pgb-turn 6.5s linear infinite;
+}
+
+.pagelm-gb[data-active='true'][data-variant='pulse'] .pagelm-gb__ring {
+  opacity: 1;
+  background: linear-gradient(
+    color-mix(in srgb, var(--lm-ember, #e8a646) 82%, transparent),
+    color-mix(in srgb, var(--lm-ember, #e8a646) 38%, transparent)
+  );
+  animation: pgb-breathe 2.6s ease-in-out infinite;
+}
+
+@keyframes pgb-turn {
+  to {
+    --pgb-turn: 360deg;
+  }
+}
+
+@keyframes pgb-breathe {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.96;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pagelm-gb .pagelm-gb__ring,
+  .pagelm-gb .pagelm-gb__spill {
+    animation: none !important;
+    transition: none;
+  }
+  .pagelm-gb[data-active='true'][data-variant='beam'] .pagelm-gb__ring,
+  .pagelm-gb[data-active='true'][data-variant='spin'] .pagelm-gb__ring {
+    background: color-mix(in srgb, var(--lm-ember, #e8a646) 65%, transparent);
+  }
+}

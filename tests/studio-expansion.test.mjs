@@ -29,50 +29,60 @@ test('podcast API supports formats, lengths and saved episode metadata', () => {
   assert.match(detail, /podcast_record\(session\.token, id\)/);
 });
 
-test('studio hub is React-owned and expanded tools remain wired in live.js', () => {
-  const live = read('src/app/(workspace)/_runtime/live.js');
+test('Studio tools are wired through React without the workspace bridge', () => {
+  const workspace = 'src/app/(workspace)/workspace';
+  for (const route of ['sessions', 'studio', 'transcribe', 'study-companion', 'quiz', 'mindmap', 'podcast', 'exam']) {
+    const page = read(`${workspace}/${route}/page.tsx`);
+    assert.doesNotMatch(page, /useWorkspaceBridge|usePageModel|_runtime|import WorkspacePage/, route);
+    assert.match(page, /useWorkspace/, route);
+  }
   const studio = read('src/app/(workspace)/workspace/studio/StudioPage.tsx');
   const mindmap = read('src/app/(workspace)/workspace/mindmap/MindmapPage.tsx');
   for (const needle of ['studioGroups', 'studioToolSearch', 'studioToolCount', 'data-studio-category']) assert.ok(studio.includes(needle), needle);
-  assert.match(live, /studioPageModel = /);
+  assert.match(studio, /data-studio-tour="" onClick=\{model.openTour\}/);
+  assert.match(read(`${workspace}/studio/page.tsx`), /openTour: \(\) => openDialog\('tour'\)/);
+  const podcastModel = read(`${workspace}/podcast/usePodcastModel.ts`);
   for (const needle of [
-    'podcast_styles_ui', 'podcast_lengths_ui', 'podcast_model', 'generate_podcast',
-    'copy_podcast_transcript', 'download_podcast_transcript', 'open_podcast', '/podcast/${encodeURIComponent(id)}',
-    'mindmap_outline'
-  ]) assert.ok(live.includes(needle), `live.js should include ${needle}`);
+    'explainer', 'deep-dive', 'quick-review', 'exam-prep', 'story', 'debate',
+    'short', 'standard', 'long', '/ws/podcast', '/podcast/${encodeURIComponent(id)}',
+    '/podcast/download/', 'clipboard.writeText', '-transcript.txt',
+  ]) assert.ok(podcastModel.includes(needle), `Podcast model should include ${needle}`);
   const podcast = read('src/app/(workspace)/workspace/podcast/PodcastPage.tsx');
   const player = read('src/app/(workspace)/workspace/podcast/PodcastPlayer.tsx');
   assert.match(podcast, /data-react-podcast/);
   assert.match(podcast, /podcastTranscriptSearch/);
   assert.match(podcast, /podcastLibrarySearch/);
-  assert.match(podcast, /model.generate\(\)/);
+  assert.match(podcast, /model\.generate\(scope\)/);
+  assert.match(podcast, /<SourcePicker compact \{\.\.\.picker\}/);
   assert.match(podcast, /model.open\(file.id\)/);
   assert.match(podcast, /model.delete\(file.id\)/);
   assert.match(player, /WaveSurfer.create/);
   assert.match(player, /media:\s*audio/);
   assert.match(player, /audio.playbackRate=rate/);
-  assert.match(live, /views.podcast = \(\) => ''/);
-  const map = read('src/app/(workspace)/workspace/mindmap/MindmapPage.tsx');
-  assert.match(map, /data-map-copy-outline/);
-  assert.match(map, /data-map-download-outline/);
-  const post = live.slice(live.indexOf("fetch('/podcast'"), live.indexOf("fetch('/podcast'") + 260);
-  assert.match(post, /JSON\.stringify\(\{ topic, style, length \}\)/);
+  assert.match(mindmap, /data-map-copy-outline/);
+  assert.match(mindmap, /data-map-download-outline/);
+  assert.match(mindmap, /<MarkmapView /);
+  const markmap = read(`${workspace}/mindmap/MarkmapView.tsx`);
+  assert.match(markmap, /new Markmap\(/);
+  assert.match(markmap, /\.destroy\(\)/);
+  assert.match(podcastModel, /fetch\('\/podcast',\s*\{\s*method: 'POST',[\s\S]*?body: JSON\.stringify\(\{ topic, style, length, scope \}\)/);
 });
 
 test('studio expansion styles cover responsive layouts and podcast artwork', () => {
   const css = read('public/assets/workspace/style.css');
   const studio = read('src/app/(workspace)/workspace/studio/StudioPage.tsx');
   const mindmap = read('src/app/(workspace)/workspace/mindmap/MindmapPage.tsx');
-  const runtime = read('src/app/(workspace)/_runtime/app.js') + read('src/app/(workspace)/_runtime/live.js');
   assert.match(css, /^\/\*! tailwindcss v4/);
+  const studioCss = read('styles/workspace/motion/studio.css');
   for (const token of ['studio-toolbar', 'studio-filters', 'studio-hub-grid', 'studio-hub-card', 'studio-hub-icon']) {
-    assert.match(studio, new RegExp(`${token}[^"<]*#tw-sheet-`), token);
+    assert.ok(studio.includes(token), token);
   }
-  assert.match(studio, /background:color-mix\(in_srgb,var\(--studio-accent\)_12%,#0a0a0a\)/);
-  assert.match(studio, /_svg\]:\[stroke:currentColor\]/);
-  assert.match(studio, /<ToolIcon route=\{tool.route\} icon=\{tool.icon\}/);
+  for (const token of ['.st-hub', '.st-tool', '.st-practice-tile', '.am-deck', '.am-heat', '.am-donut', '.sh-progress']) {
+    assert.ok(studioCss.includes(token), token);
+  }
+  assert.match(studio, /<ToolIcon route=\{tool\.route\} icon=\{tool\.icon\}/);
   assert.doesNotMatch(studio, /className="tool-link /);
-  assert.match(runtime, /map-toolbar[^"<]*#tw-sheet-style/);
+  assert.match(mindmap, /map-toolbar[^"<]*#tw-sheet-style/);
   assert.match(mindmap, /map-center[^"<]*@media\(max-width:640px\)/);
   const podcastCss = read('public/assets/workspace/areas/podcast.css');
   for (const needle of ['.pod-layout', '.pod-cover-bars', '.pod-format-grid', '.pod-library', '.pod-turn', '.pod-wave', '.pod-play']) assert.ok(podcastCss.includes(needle), needle);

@@ -1,4 +1,4 @@
-import WorkspacePage from '../../_components/WorkspacePage';
+import FlashcardsPage from './FlashcardsPage';
 export default function Page() {
-  return <WorkspacePage route="cards" />;
+  return <FlashcardsPage />;
 }

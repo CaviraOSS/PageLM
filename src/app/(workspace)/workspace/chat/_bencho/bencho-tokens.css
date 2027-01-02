@@ -1,0 +1,40 @@
+/* Bencho tokens, adapted from https://bencho.dev (registry item bencho-tokens, MIT,
+   Copyright (c) 2026 Lorenzo Cabra) to PageLM's AMOLED token set. Scoped to .pagelm-bencho
+   so the light defaults and Tailwind-free sheet never leak into the workspace. */
+.pagelm-bencho {
+  --bencho-font-ui: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --bencho-bg: #000000;
+  --bencho-board: #080808;
+  --bencho-card: #080808;
+  --bencho-surface: #101010;
+  --bencho-surface-2: #151515;
+  --bencho-surface-3: #1c1c1c;
+  --bencho-ink: #f5f5f5;
+  --bencho-ink-rgb: 245, 245, 245;
+  --bencho-ink-2: #b5b5b5;
+  --bencho-ink-3: #858585;
+  --bencho-ink-4: #737373;
+  --bencho-ink-5: #636363;
+  --bencho-on-ink: #000000;
+  --bencho-on-ink-rgb: 0, 0, 0;
+  --bencho-slab: #101010;
+  --bencho-on-slab: #f5f5f5;
+  --bencho-slab-dark: #1c1c1c;
+  --bencho-fill-slab: #101010;
+  --bencho-fill-on: #f5f5f5;
+  --bencho-fill-on-rgb: 245, 245, 245;
+  --bencho-pane: #080808;
+  --bencho-pane-edge: #252525;
+  --bencho-pane-thumb: #1c1c1c;
+  --bencho-inlay: rgba(255, 255, 255, 0.08);
+  --bencho-inlay-hi: rgba(255, 255, 255, 0.1);
+  --bencho-elev-rgb: 16, 16, 16;
+  --bencho-glass-rgb: 16, 16, 16;
+  --bencho-shadow-rgb: 0, 0, 0;
+  --bencho-wash: 0.08;
+  --bencho-pick: #b8c7ff;
+  --bencho-signal: #b8c7ff;
+  --bencho-focus: #b8c7ff;
+  --bencho-ok: #7fd4a0;
+  --bencho-ember: #e0a070;
+}

@@ -1,0 +1,322 @@
+/* PageLM CanvasToolbar — floating compact AMOLED tool pill inspired by Bencho Canvas Toolbar */
+
+.pg-ct-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  font-family: var(--lm-font, 'PageLM OPSans', OPSans, Inter, sans-serif);
+}
+
+.pg-ct-wrap--floating {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 30;
+  max-width: calc(100% - 24px);
+}
+
+.pg-ct-wrap--top {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  z-index: 30;
+  max-width: calc(100% - 24px);
+}
+
+.pg-ct-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px;
+  border-radius: var(--pg-ct-radius, 20px);
+  background: rgba(8, 8, 9, 0.96);
+  border: 1px solid #242426;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  scrollbar-width: none;
+}
+
+.pg-ct-pill::-webkit-scrollbar {
+  display: none;
+}
+
+.pg-ct-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.pg-ct-divider {
+  width: 1px;
+  height: 20px;
+  background: #242426;
+  margin: 0 5px;
+  flex-shrink: 0;
+}
+
+.pg-ct-btn-shell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.pg-ct-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: calc(var(--pg-ct-radius, 20px) - 6px);
+  border: 0;
+  background: transparent;
+  color: #a4a4aa;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: color 140ms ease, background 140ms ease, transform 120ms ease;
+  z-index: 1;
+}
+
+.pg-ct-btn:hover:not(:disabled) {
+  color: #f5f5f5;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.pg-ct-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.pg-ct-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+.pg-ct-btn[data-active='true'] {
+  color: #050506;
+  background: transparent;
+}
+
+.pg-ct-btn[data-active='true']:hover:not(:disabled) {
+  color: #050506;
+  background: transparent;
+}
+
+.pg-ct-active-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--pg-ct-radius, 20px) - 6px);
+  background: #f5f5f5;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.pg-ct-icon {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.pg-ct-label {
+  position: relative;
+  z-index: 1;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.pg-ct-caret {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0 0 5px 5px;
+  border-color: transparent transparent currentColor transparent;
+  opacity: 0.55;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.pg-ct-btn[data-active='true'] .pg-ct-caret {
+  opacity: 0.8;
+}
+
+.pg-ct-flyout-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 34px;
+  margin-left: -4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #85858a;
+  cursor: pointer;
+  z-index: 2;
+  transition: color 140ms ease, background 140ms ease;
+}
+
+.pg-ct-flyout-trigger:hover {
+  color: #f5f5f5;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.pg-ct-flyout {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 152px;
+  padding: 5px;
+  border-radius: 13px;
+  background: #080809;
+  border: 1px solid #262629;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.85);
+  z-index: 40;
+}
+
+.pg-ct-wrap--top .pg-ct-flyout {
+  bottom: auto;
+  top: calc(100% + 10px);
+}
+
+.pg-ct-flyout-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #d4d4d8;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.pg-ct-flyout-item:hover {
+  background: #141416;
+  color: #f5f5f5;
+}
+
+.pg-ct-flyout-item[data-selected='true'] {
+  background: #1c1c1f;
+  color: #ffffff;
+}
+
+.pg-ct-flyout-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pg-ct-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid #262629;
+  background: #050506;
+  color: #85858a;
+  font-family: var(--lm-mono, ui-monospace, monospace);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.pg-ct-tooltip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 9px);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #101012;
+  border: 1px solid #2a2a2e;
+  color: #f5f5f5;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.7);
+  z-index: 45;
+}
+
+.pg-ct-wrap--top .pg-ct-tooltip {
+  bottom: auto;
+  top: calc(100% + 9px);
+}
+
+.pg-ct-badge {
+  font-family: var(--lm-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: #a4a4aa;
+  padding: 0 6px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+@media (max-width: 640px) {
+  .pg-ct-wrap--floating {
+    bottom: 10px;
+    max-width: calc(100% - 14px);
+  }
+  .pg-ct-pill {
+    padding: 4px;
+    gap: 1px;
+  }
+  .pg-ct-btn {
+    min-width: 32px;
+    height: 32px;
+    padding: 0 6px;
+  }
+  .pg-ct-divider {
+    margin: 0 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-ct-btn,
+  .pg-ct-flyout-item {
+    transition: none;
+  }
+}

@@ -280,11 +280,11 @@ test('submission input validation rejects malformed bodies', async () => {
   await assert.rejects(examlab.generate_exam(token, { topic: '', questionCount: 5, types: ['mcq'] }, { ask: async () => generated([mcq(1)]) }), err => err.status === 400);
 });
 
-test('ExamLab React page is wired through the workspace bridge and built styles', () => {
+test('ExamLab routes keep the custom generate contract and the page uses the modern exam API', () => {
   const read = path => readFileSync(join(root, path), 'utf8');
-  assert.match(read('src/app/(workspace)/_components/WorkspacePage.tsx'), /case 'exam':\s*\n\s*return <ExamPage/);
-  assert.match(read('src/app/(workspace)/_components/useWorkspaceBridge.tsx'), /exam: model => show\(\{ route: 'exam', model \}\)/);
-  assert.match(read('src/app/(workspace)/_runtime/live.js'), /window\.__pagelmWorkspace\.exam\(/);
   assert.match(read('src/app/exams/generate/route.ts'), /examlab_input/);
+  assert.match(read('src/app/exams/generate/route.ts'), /start_preset_exam/);
+  assert.match(read('src/app/(workspace)/workspace/exam/ExamPage.tsx'), /request<\{ ok: true; exam: Exam \}>\('\/exams\/generate'/);
+  assert.match(read('src/app/(workspace)/workspace/exam/ExamPage.tsx'), /`\/exams\/\$\{exam.id\}\/submit`/);
   assert.match(read('public/assets/workspace/areas/practice.css'), /border: 1px solid #1b1b21/);
 });

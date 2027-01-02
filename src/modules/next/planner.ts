@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { gzipSync } from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { owner_key, source_limit } from '../db/sqlite.ts';
 import { realtime_jobs } from '../realtime/jobs.ts';
@@ -14,6 +14,8 @@ import { output_format } from '../ai/schema.ts';
 import { parse_upload } from '../documents/upload.ts';
 import { extract } from '../documents/extract.ts';
 import { schedule, type slot, type task } from '../planner/scheduler.ts';
+import { delete_routine, import_timetable, list_routines, planner_ics_export, reschedule_all_missed, save_routine, smart_overview, sync_revisions, toggle_routine } from '../planner/smart.ts';
+import { routine_occurrence_slots } from '../planner/timetable.ts';
 
 type file_meta = { id: string; taskId: string; filename: string; originalName: string; mimeType: string; size: number; uploadedAt: string };
 type stored_task = task & { title?: string; files?: file_meta[]; updatedAt: string; metrics?: { sessions?: number; minutesSpent?: number } };
@@ -45,6 +47,7 @@ const db = () => {
   return database = planner_db();
 };
 const get_task = (key: string, id: string) => db().prepare('select data from tasks where owner = ? and id = ?').get(key, id);
+const routine_occupied = (key: string) => routine_occurrence_slots(list_routines(db(), key), undefined, 14);
 const source_usage = (key: string) => {
   const row = db().prepare('select coalesce(sum(length(f.data)), 0) as n from task_files f join tasks t on t.id = f.task where t.owner = ?').get(key);
   return { used: Number(row?.n || 0), limit: source_limit() };
@@ -60,7 +63,7 @@ const replan = (key: string, current: stored_task, skip?: string) => {
   if (!current.plan) return null;
   const now = Date.now(), active = active_slots(key, current.id);
   const preserved = current.plan.slots.filter(slot => slot.id !== skip && (slot.done || active.has(slot.id) || Date.parse(slot.start) >= now));
-  const occupied = list_tasks(key).filter(task => task.id !== current.id).flatMap(task => task.plan?.slots || []);
+  const occupied = [...list_tasks(key).filter(task => task.id !== current.id).flatMap(task => task.plan?.slots || []), ...routine_occupied(key)];
   const skipped = current.plan.slots.find(slot => slot.id === skip);
   const used = preserved.reduce((total, slot) => total + (Date.parse(slot.end) - Date.parse(slot.start)) / 60000, 0);
   const [next] = schedule([{ ...current, estMins: Math.max(0, current.estMins - used) }], current.plan.policy, [...occupied, ...preserved], undefined, skipped ? [skipped] : []);
@@ -281,7 +284,7 @@ export async function tasks(req: NextRequest, parts: string[]) {
       let planned;
       if (resource === 'replan') planned = replan(key, current);
       else {
-        const occupied = list_tasks(key).filter(task => task.id !== id).flatMap(task => task.plan?.slots || []);
+        const occupied = [...list_tasks(key).filter(task => task.id !== id).flatMap(task => task.plan?.slots || []), ...routine_occupied(key)];
         const active = active_slots(key, id), pinned = (current.plan?.slots || []).filter(slot => slot.done || active.has(slot.id));
         const remaining = Math.max(0, current.estMins - pinned.reduce((sum, slot) => sum + (Date.parse(slot.end) - Date.parse(slot.start)) / 60000, 0));
         const fresh = schedule([{ ...current, estMins: remaining }], { pomodoroMins: 25, breakMins: 5, maxDailyMins: 240 }, [...occupied, ...pinned])[0];
@@ -428,6 +431,58 @@ export async function planner(req: NextRequest, parts: string[]) {
   const key = owner_key(session.token);
   const respond = (data: unknown) => set_session(reply(data), req, session);
   if (parts.length !== 1) return invalid('not found', 404);
+  if (req.method === 'GET' && parts[0] === 'calendar.ics') {
+    const ics = planner_ics_export(db(), key);
+    const response = new NextResponse(ics, {
+      status: 200,
+      headers: {
+        'content-type': 'text/calendar; charset=utf-8',
+        'content-disposition': 'attachment; filename="pagelm-planner.ics"',
+        'cache-control': 'private, no-store',
+        'x-content-type-options': 'nosniff'
+      }
+    });
+    return set_session(response, req, session);
+  }
+  if (req.method === 'GET' && parts[0] === 'smart') return respond({ ok: true, ...smart_overview(db(), key) });
+  if (req.method === 'GET' && parts[0] === 'routines') return respond({ ok: true, routines: list_routines(db(), key) });
+  if (req.method === 'POST' && parts[0] === 'revisions') {
+    const result = sync_revisions(db(), session.token, key);
+    return respond({ ok: true, ...result });
+  }
+  if (req.method === 'POST' && parts[0] === 'reschedule') {
+    const result = reschedule_all_missed(db(), key);
+    return respond({ ok: true, rescheduled: result.rescheduled, changes: result.changes });
+  }
+  if (req.method === 'POST' && parts[0] === 'routines') {
+    const raw = await body(req);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return invalid('invalid routine');
+    const data = raw as Record<string, unknown>;
+    const action = typeof data.action === 'string' ? data.action : data.id ? 'update' : 'create';
+    try {
+      if (action === 'delete') {
+        const result = delete_routine(db(), key, data.id);
+        return respond({ ok: true, removed: result.removed, routines: result.routines });
+      }
+      if (action === 'toggle') {
+        const routine = toggle_routine(db(), key, data.id);
+        return routine ? respond({ ok: true, routine, routines: list_routines(db(), key) }) : invalid('routine not found', 404);
+      }
+      const { action: _action, ...fields } = data;
+      const routine = save_routine(db(), key, fields);
+      return routine ? respond({ ok: true, routine, routines: list_routines(db(), key) }) : invalid('routine not found', 404);
+    } catch (err) {
+      return invalid(err instanceof Error && /limit/.test(err.message) ? err.message : 'invalid routine');
+    }
+  }
+  if (req.method === 'POST' && parts[0] === 'timetable') {
+    try {
+      const result = import_timetable(db(), key, await body(req));
+      return respond({ ok: true, ...result });
+    } catch (err) {
+      return invalid(err instanceof Error && /limit/.test(err.message) ? err.message : 'invalid timetable');
+    }
+  }
   if (req.method === 'POST' && parts[0] === 'weekly') {
     const parsed = policy_input.safeParse(await body(req));
     if (!parsed.success) return invalid('invalid policy');
@@ -442,7 +497,7 @@ export async function planner(req: NextRequest, parts: string[]) {
         active.get(row.task)?.add(row.slot);
       }
       const pinned = new Map(tasks.map(task => [task.id, (task.plan?.slots || []).filter(slot => slot.done || active.get(task.id)?.has(slot.id))]));
-      const occupied = all.flatMap(task => task.status === 'todo' ? pinned.get(task.id) || [] : (task.plan?.slots || []).filter(slot => task.status !== 'done' || slot.done));
+      const occupied = [...all.flatMap(task => task.status === 'todo' ? pinned.get(task.id) || [] : (task.plan?.slots || []).filter(slot => task.status !== 'done' || slot.done)), ...routine_occupied(key)];
       const inputs = tasks.map(task => ({ ...task, estMins: Math.max(0, task.estMins - (pinned.get(task.id) || []).reduce((sum, slot) => sum + (Date.parse(slot.end) - Date.parse(slot.start)) / 60000, 0)) }));
       const next = schedule(inputs, policy, occupied).map((task, index) => ({ ...task, estMins: tasks[index].estMins, plan: { ...task.plan, slots: [...pinned.get(task.id) || [], ...task.plan.slots].sort((a, b) => a.start.localeCompare(b.start)) }, updatedAt: new Date().toISOString() }));
       for (const task of next) save_task(key, task);

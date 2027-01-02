@@ -1,0 +1,692 @@
+@layer components {
+  .react-study-tool {
+    min-width: 0;
+    color: #e7e7e4;
+    --tool-muted: #a0a0a7;
+    --tool-line: #25252b;
+    --tool-surface: #080809;
+    --tool-accent: #a8b6eb;
+  }
+
+  .react-study-tool h2,
+  .react-study-tool h3,
+  .react-study-tool h4 {
+    overflow-wrap: anywhere;
+  }
+
+  .react-study-actions,
+  .react-study-tool :is(.studio-actions, .studio-saved-actions, .video-buttons, .bottom-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .react-study-tool .action,
+  .react-study-actions .action,
+  .studio-reveal .action {
+    display: inline-flex;
+    min-height: 38px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 7px 12px;
+    border: 1px solid #2b2b31;
+    border-radius: 10px;
+    background: #0c0c0e;
+    color: #eeeeef;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .react-study-tool .action.primary {
+    background: #202025;
+    border-color: #34343b;
+  }
+
+  .react-study-tool .action.danger {
+    color: #e9a4a4;
+  }
+
+  .react-study-tool .action:not(:disabled):hover,
+  .react-study-actions .action:not(:disabled):hover,
+  .studio-reveal .action:hover {
+    background: #212126;
+    border-color: #46464e;
+  }
+
+  .react-study-tool :is(.action, .row, .icon-button):disabled {
+    opacity: .5;
+    cursor: default;
+  }
+
+  .react-study-tool :is(button, input, select, textarea, summary):focus-visible,
+  .react-study-actions button:focus-visible,
+  .studio-reveal button:focus-visible {
+    outline: 2px solid var(--focus-ring, #a8b6eb);
+    outline-offset: 2px;
+  }
+
+  .react-study-tool .live-card-form {
+    display: grid;
+    min-width: 0;
+    gap: 12px;
+    margin: 16px 0 26px;
+  }
+
+  .react-study-tool .live-card-form.studio-form {
+    grid-template-columns: minmax(0, 1fr) minmax(120px, auto) auto;
+    align-items: end;
+  }
+
+  .react-study-tool .live-card-form label {
+    display: grid;
+    min-width: 0;
+    gap: 6px;
+    color: var(--tool-muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .react-study-tool .live-card-form label.check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .react-study-tool .live-card-form :is(input:not([type=checkbox]), select, textarea) {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 39px;
+    min-width: 0;
+    padding: 9px 11px;
+    border: 1px solid #2b2b31;
+    border-radius: 9px;
+    background: #060607;
+    color: #eee;
+    font: inherit;
+    font-size: 14px;
+  }
+
+  .react-study-tool .live-card-form textarea {
+    min-height: 90px;
+    resize: vertical;
+  }
+
+  .react-study-tool .live-card-form .action {
+    justify-self: start;
+  }
+
+  .react-study-tool .live-card-form > small {
+    grid-column: 1 / -1;
+    color: var(--tool-muted);
+    line-height: 1.5;
+  }
+
+  .react-study-tool [role=alert] {
+    color: #e9a4a4;
+  }
+
+  .react-study-tool :is([role=status], .learning-empty) {
+    color: var(--tool-muted);
+    font-size: 13px;
+  }
+
+  .react-study-tool :is(.studio-saved, .learning-insights, .learning-side, .report-body, .learning-events) {
+    display: grid;
+    min-width: 0;
+    gap: 12px;
+    align-content: start;
+  }
+
+  .react-study-tool .studio-saved {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--tool-line);
+  }
+
+  .react-study-tool :is(.studio-saved-head, .studio-saved-row, .learning-section-head, .mastery-top, .activity-goal, .video-controls, .video-meta) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .react-study-tool :is(.studio-saved-head, .learning-section-head, .mastery-top, .activity-goal) > span {
+    font-size: 12px;
+    color: var(--tool-muted);
+  }
+
+  .react-study-tool :is(.studio-saved-head, .learning-section, .learning-panel) h2 {
+    margin: 0;
+    font-size: 16px;
+  }
+
+  .react-study-tool .studio-saved-row {
+    flex-wrap: wrap;
+    padding: 11px 12px;
+    border: 1px solid var(--tool-line);
+    border-radius: 11px;
+    background: var(--tool-surface);
+  }
+
+  .react-study-tool .studio-saved-row.selected {
+    border-color: #60647b;
+  }
+
+  .react-study-tool :is(.studio-saved-copy, .learning-event-copy) {
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+    font-size: 14px;
+  }
+
+  .react-study-tool :is(.studio-saved-copy, .learning-event-copy) small {
+    color: var(--tool-muted);
+  }
+
+  .react-study-tool :is(.report-sheet, .report-empty, .learning-section, .learning-panel, .video-stage) {
+    min-width: 0;
+    border: 1px solid var(--tool-line);
+    border-radius: 14px;
+    background: var(--tool-surface);
+  }
+
+  .react-study-tool :is(.report-empty, .learning-section, .learning-panel) {
+    padding: 18px;
+  }
+
+  .react-study-tool .report-empty h2 {
+    margin: 0 0 8px;
+    font-size: 20px;
+  }
+
+  .react-study-tool .report-empty p {
+    margin: 0;
+    max-width: 64ch;
+    color: var(--tool-muted);
+    line-height: 1.6;
+  }
+
+  .react-study-tool .report-sheet {
+    padding: clamp(19px, 4vw, 42px);
+    line-height: 1.65;
+  }
+
+  .react-study-tool .report-head {
+    padding-bottom: 19px;
+    border-bottom: 1px solid var(--tool-line);
+  }
+
+  .react-study-tool .report-head h2 {
+    margin: 9px 0 0;
+    font-size: clamp(26px, 4.4vw, 46px);
+    font-weight: 700;
+    letter-spacing: -.04em;
+    line-height: 1.12;
+  }
+
+  .react-study-tool :is(.report-kind, .report-num) {
+    color: var(--tool-accent);
+    font-size: 12px;
+    font-weight: 650;
+  }
+
+  .react-study-tool .report-num {
+    margin-inline-end: 8px;
+  }
+
+  .react-study-tool .report-subtitle {
+    color: var(--tool-muted);
+  }
+
+  .react-study-tool :is(.report-section, .report-terms, .report-questions) {
+    margin-top: 22px;
+  }
+
+  .react-study-tool :is(.report-section, .report-terms, .report-questions) h3 {
+    margin: 0 0 9px;
+    font-size: 19px;
+  }
+
+  .react-study-tool .report-section :is(p, ul) {
+    margin: 0 0 9px;
+  }
+
+  .react-study-tool :is(.report-section ul, .video-copy ul, .learning-recommendations) {
+    padding-inline-start: 1.25em;
+  }
+
+  .react-study-tool .report-terms dt {
+    font-weight: 650;
+  }
+
+  .react-study-tool .report-terms dd {
+    margin: 0 0 10px;
+  }
+
+  .react-study-tool .report-questions details {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--tool-line);
+  }
+
+  .react-study-tool .report-questions summary {
+    cursor: pointer;
+  }
+
+  .react-study-tool .report-pending {
+    display: grid;
+    gap: 13px;
+  }
+
+  .react-study-tool .report-pending i {
+    width: 85%;
+    height: 9px;
+    border-radius: 5px;
+    background: #242429;
+  }
+
+  .react-study-tool .report-pending i:nth-child(3n) {
+    width: 55%;
+  }
+
+  .react-study-tool .video-stage {
+    overflow: hidden;
+  }
+
+  .react-study-tool .video-frame {
+    display: flex;
+    min-height: clamp(250px, 45vw, 490px);
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    padding: clamp(18px, 4vw, 38px);
+    background: radial-gradient(ellipse at 15% 0, #191922, #080809 68%);
+  }
+
+  .react-study-tool .video-meta,
+  .react-study-tool .video-narration > span {
+    color: var(--tool-muted);
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  .react-study-tool .video-scene {
+    color: var(--tool-accent);
+    font-size: 13px;
+  }
+
+  .react-study-tool .video-copy h2 {
+    margin: 0;
+    font-size: clamp(26px, 4.6vw, 49px);
+    letter-spacing: -.045em;
+    line-height: 1.05;
+  }
+
+  .react-study-tool .video-copy li,
+  .react-study-tool .video-narration p {
+    line-height: 1.55;
+  }
+
+  .react-study-tool :is(.video-narration, .video-controls) {
+    padding: 14px clamp(12px, 3vw, 25px);
+    border-top: 1px solid var(--tool-line);
+  }
+
+  .react-study-tool .video-controls {
+    flex-wrap: wrap;
+  }
+
+  .react-study-tool .video-dots {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .react-study-tool .video-dot {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 30px;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .react-study-tool .video-dot::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #595962;
+  }
+
+  .react-study-tool .video-dot.active::before {
+    background: var(--tool-accent);
+  }
+
+  .react-study-tool .learning-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .react-study-tool .live-form-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .react-study-tool .live-form-row > label {
+    flex: 1 1 115px;
+  }
+
+  .react-study-tool .learning-form {
+    margin-bottom: 0;
+  }
+
+  .react-study-tool :is(.mastery-top, .activity-goal) {
+    margin: 11px 0 7px;
+  }
+
+  .react-study-tool .mastery-track {
+    width: 100%;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #222228;
+  }
+
+  .react-study-tool .mastery-track i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--tool-accent);
+    transform-origin: left center;
+  }
+
+  .react-study-tool .activity-ring {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 4px 0 12px;
+  }
+
+  .react-study-tool .activity-ring .am-donut { flex: 0 0 126px; }
+  .react-study-tool .activity-ring p {
+    margin: 0;
+    color: var(--tool-muted);
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .react-study-tool .activity-days {
+    display: grid;
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+    gap: 3px;
+    margin-top: 15px;
+  }
+
+  .react-study-tool .activity-day {
+    display: grid;
+    grid-template-rows: 48px auto;
+    justify-items: center;
+    align-items: end;
+    color: var(--tool-muted);
+    font-size: 11px;
+  }
+
+  .react-study-tool .activity-day i {
+    display: block;
+    width: min(100%, 16px);
+    min-height: 3px;
+    border-radius: 5px;
+    background: #26262c;
+  }
+
+  .react-study-tool .activity-day.active i {
+    background: var(--tool-accent);
+  }
+
+  .react-study-tool :is(.activity-day.is-today, .weak-chip b) {
+    color: var(--tool-accent);
+  }
+
+  .react-study-tool .focus-clock {
+    display: block;
+    margin: 10px 0;
+    font-size: 37px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .react-study-tool .learning-focus .mastery-track {
+    margin-bottom: 14px;
+  }
+
+  .react-study-tool .weak-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+  }
+
+  .react-study-tool .weak-chip {
+    padding: 5px 8px;
+    border: 1px solid var(--tool-line);
+    border-radius: 8px;
+    font-size: 12px;
+  }
+
+  .react-study-tool :is(.learning-events, .learning-recommendations) {
+    margin-top: 12px;
+  }
+
+  .react-study-tool .learning-event {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 5px 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--tool-line);
+  }
+
+  .react-study-tool .learning-event-copy {
+    flex: 1 1 120px;
+  }
+
+  .react-study-tool :is(.learning-event-kind, .learning-event-meta) {
+    color: var(--tool-muted);
+    font-size: 11px;
+  }
+
+  .react-study-tool .debate-discussion {
+    max-width: 70ch;
+    line-height: 1.7;
+  }
+
+  .react-study-tool .debate-discussion article p {
+    white-space: pre-wrap;
+  }
+
+  .react-study-tool .debate-history {
+    margin-top: 24px;
+  }
+
+  .react-study-tool .debate-history .history-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-top: 1px solid var(--tool-line);
+  }
+
+  .react-study-tool .debate-history :is(.row, .icon-button) {
+    display: flex;
+    min-height: 40px;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .react-study-tool .debate-history .row {
+    min-width: 0;
+    flex: 1;
+    padding: 10px 4px;
+    text-align: start;
+  }
+
+  .react-study-tool .debate-history .row .grow {
+    display: grid;
+    gap: 4px;
+    flex: 1;
+  }
+
+  .react-study-tool .debate-history small {
+    color: var(--tool-muted);
+  }
+
+  dialog.studio-reveal {
+    position: fixed;
+    inset: 0;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    background: #000;
+    color: #efefef;
+  }
+
+  dialog.studio-reveal[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .studio-reveal-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 18px;
+    border-bottom: 1px solid #242429;
+  }
+
+  .studio-reveal-bar > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .studio-reveal-bar small {
+    display: block;
+    color: #a0a0a7;
+  }
+
+  .studio-reveal-bar .action {
+    flex-shrink: 0;
+  }
+
+  .studio-reveal .studio-reveal-deck {
+    flex: 1;
+    min-height: 0;
+    max-width: none;
+    background: #000;
+    color: #efefef;
+    --r-link-color: #a8b6eb;
+    --r-main-color: #efefef;
+    --r-background-color: #000;
+  }
+
+  .studio-reveal .studio-reveal-deck .slides {
+    text-align: start;
+  }
+
+  .studio-reveal .studio-reveal-deck .controls {
+    color: #e7e7e4;
+  }
+
+  .studio-reveal .studio-reveal-deck .controls button:focus-visible {
+    outline: 2px solid #a8b6eb;
+    outline-offset: 2px;
+  }
+
+  .studio-reveal .studio-reveal-slide {
+    box-sizing: border-box;
+    padding: clamp(12px, 5vw, 55px);
+    overflow-wrap: anywhere;
+  }
+
+  .studio-reveal .studio-reveal-slide h2 {
+    margin: 10px 0;
+    font-size: clamp(26px, 4.5vw, 56px);
+    line-height: 1.1;
+  }
+
+  .studio-reveal .studio-reveal-slide li {
+    font-size: clamp(16px, 2.25vw, 28px);
+    line-height: 1.45;
+  }
+
+  .studio-reveal-kicker {
+    color: #a8b6eb;
+  }
+
+  .studio-reveal-narration {
+    color: #b3b3bb;
+    line-height: 1.6;
+  }
+
+  .studio-reveal .studio-reveal-fallback {
+    overflow: auto;
+  }
+
+  @media (max-width: 780px) {
+    .react-study-tool .learning-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 600px) {
+    .react-study-tool .live-card-form.studio-form {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media print {
+    body:has(#reportSheet) :not(#reportSheet):not(#reportSheet *):not(:has(#reportSheet)) {
+      display: none !important;
+    }
+
+    body:has(#reportSheet),
+    body:has(#reportSheet) :has(#reportSheet) {
+      position: static !important;
+      display: block !important;
+      width: auto !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      overflow: visible !important;
+      background: transparent !important;
+    }
+
+    #reportSheet.report-sheet {
+      color: #111;
+      background: #fff;
+      box-shadow: none;
+      border: 0;
+    }
+
+    #reportSheet :is(.report-kind, .report-num, .report-subtitle) {
+      color: #333;
+    }
+  }
+}

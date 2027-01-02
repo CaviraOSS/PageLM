@@ -1,7 +1,18 @@
 'use client';
-import { usePageModel } from '../../_components/useWorkspaceBridge';
-import PodcastPage from './PodcastPage';
+import { Suspense } from 'react';
+import { useWorkspace } from '../../_components/WorkspaceProvider';
+import dynamic from 'next/dynamic';
+import { WorkspaceRouteSkeleton } from '../../_components/LowResourceController';
+import { usePodcastModel } from './usePodcastModel';
+
+const PodcastPage = dynamic(() => import('./PodcastPage'), {
+  loading: () => <WorkspaceRouteSkeleton title="Loading Podcast Studio…" />,
+});
+
+function Podcast() {
+  return <PodcastPage model={usePodcastModel(useWorkspace())} />;
+}
+
 export default function Page() {
-  const model = usePageModel('podcast');
-  return model ? <PodcastPage model={model} /> : null;
+  return <Suspense><Podcast /></Suspense>;
 }

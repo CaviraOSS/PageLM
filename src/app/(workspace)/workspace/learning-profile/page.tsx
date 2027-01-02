@@ -1,4 +1,8 @@
-import WorkspacePage from '../../_components/WorkspacePage';
+'use client';
+
+import { useWorkspace } from '../../_components/WorkspaceProvider';
+import LearningProfilePage from './LearningProfilePage';
+
 export default function Page() {
-  return <WorkspacePage route="learning" />;
+  return <LearningProfilePage {...useWorkspace()} />;
 }

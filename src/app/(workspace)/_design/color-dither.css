@@ -1,0 +1,54 @@
+/* Color Dither scene: one pixelated canvas over pure black. */
+
+.lm-cd {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #000;
+  isolation: isolate;
+}
+
+.lm-cd__dots {
+  position: absolute;
+  inset: -2%;
+  width: 104%;
+  height: 104%;
+  image-rendering: pixelated;
+  opacity: 0;
+  translate: calc(var(--lm-cd-x, 0) * 4px) calc(var(--lm-cd-y, 0) * 4px);
+  transform: translate3d(0, 0, 0);
+  transition: opacity 240ms var(--lm-ease, ease), translate 420ms cubic-bezier(0.22, 0.8, 0.22, 1);
+}
+.lm-cd__dots[data-ready] { opacity: 1; }
+
+/* Slow drift only while visible and motion is allowed. */
+.lm-cd--alive .lm-cd__dots[data-ready] {
+  animation: lm-cd-drift 110s ease-in-out infinite alternate;
+}
+.lm-cd[data-paused='true'] .lm-cd__dots { animation-play-state: paused; }
+
+@keyframes lm-cd-drift {
+  from { transform: translate3d(-0.7%, -0.45%, 0) scale(1.005); }
+  to { transform: translate3d(0.7%, 0.45%, 0) scale(1.02); }
+}
+
+.lm-cd--quiet .lm-cd__dots[data-ready] { opacity: 0.78; }
+
+@media (max-width: 640px) {
+  .lm-cd:not(.lm-cd--thumb):not(.lm-cd--full) .lm-cd__dots[data-ready] {
+    opacity: 0.46;
+  }
+}
+
+.lm-cd--thumb { position: absolute; inset: 0; background: #000; }
+.lm-cd--thumb .lm-cd__dots { inset: 0; width: 100%; height: 100%; translate: none; transition: opacity 240ms ease; }
+
+/* Compare preview: full-frame dither, no extra fade. */
+.lm-cd--full { position: absolute; inset: 0; }
+.lm-cd--full .lm-cd__dots { inset: 0; width: 100%; height: 100%; translate: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-cd--alive .lm-cd__dots[data-ready] { animation: none; }
+  .lm-cd__dots { transition-duration: 0.001ms; translate: none; }
+}

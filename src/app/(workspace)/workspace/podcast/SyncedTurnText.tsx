@@ -157,7 +157,6 @@ function SyncedTurnTextComponent({
             }
             onClick={(event: SyntheticEvent) => {
               event.stopPropagation();
-              event.nativeEvent.stopImmediatePropagation();
               onSeekTime(token.time);
             }}
           >

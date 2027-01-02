@@ -1,0 +1,53 @@
+/* Artwork plate: one canvas holds the lamplight halo, halftone dots and fade.
+   Nothing to blur, nothing to blend. The only motion is a very slow transform
+   drift on that single layer. */
+
+.lm-plate {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #000;
+  isolation: isolate;
+}
+
+.lm-plate__dots {
+  position: absolute;
+  inset: -3%;
+  width: 106%;
+  height: 106%;
+  image-rendering: pixelated;
+  opacity: 0;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 0.5s var(--lm-ease);
+}
+.lm-plate__dots[data-ready] { opacity: 1; }
+
+.lm-plate__pen {
+  position: absolute;
+  right: 7%;
+  bottom: 9%;
+  width: clamp(22px, 7%, 70px);
+  height: auto;
+  color: var(--lm-ember, #eba048);
+  opacity: 0.72;
+  transform: rotate(-10deg);
+  mask-image: radial-gradient(circle, #000 48%, transparent 72%);
+  mask-size: 3px 3px;
+}
+
+.lm-plate--alive .lm-plate__dots[data-ready] {
+  animation: lm-plate-drift 90s ease-in-out infinite alternate;
+}
+@keyframes lm-plate-drift {
+  from { transform: translate3d(-0.8%, -0.4%, 0) scale(1); }
+  to { transform: translate3d(0.8%, 0.5%, 0) scale(1.02); }
+}
+
+/* Quiet plates (behind tool pages) sit further back so text reads first. */
+.lm-plate--quiet .lm-plate__dots { opacity: 0.7; }
+.lm-plate--quiet .lm-plate__dots[data-ready] { opacity: 0.7; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-plate--alive .lm-plate__dots[data-ready] { animation: none; }
+}

@@ -187,7 +187,11 @@ test('routes, chats flag, wizard, styling and docs are wired', () => {
   const setup_route = read('src/app/api/v1/setup/route.ts');
   const discover_route = read('src/app/api/v1/setup/discover/route.ts');
   const chats_route = read('src/app/chats/[[...id]]/route.ts');
-  const live = read('src/app/(workspace)/_runtime/live.js');
+  const wizard = read('src/app/(workspace)/_components/SetupPage.tsx');
+  const intro = read('src/app/(workspace)/_design/Onboarding.tsx');
+  const intro_css = read('src/app/(workspace)/_design/onboarding.css');
+  const providers = read('src/app/(workspace)/_components/ProviderSettings.tsx');
+  const models = read('src/app/(workspace)/workspace/models/ModelsPage.tsx');
   const css = read('public/assets/workspace/style.css');
   const env = read('.env.example');
   const readme = read('README.md');
@@ -196,34 +200,65 @@ test('routes, chats flag, wizard, styling and docs are wired', () => {
   assert.match(setup_route, /export async function POST/);
   assert.match(discover_route, /allowed\(req\)/);
   assert.match(chats_route, /setupRequired/);
-  const page_shell = read('src/app/(workspace)/_components/WorkspaceShell.tsx');
-  for (const needle of ['/api/v1/setup', '/api/v1/setup/discover', 'liveSetupForm', 'setup-provider', 'setup-provider-grid', 'setup-provider-mark', 'setup-provider-check', 'liveSetupProviderSearch', 'setup-model-list', 'setup-field-grid', 'pixel-loader', 'inline-loading', 'data-setup-action', 'views.models']) {
-    assert.ok(live.includes(needle), `live.js should include ${needle}`);
+  assert.match(wizard, /<ProviderSettings\b[^>]*onComplete=\{onComplete\}/);
+  assert.match(models, /<ProviderSettings\b/);
+  assert.match(providers, /onClick=\{onComplete\}[^>]*>Skip for now/);
+  assert.match(providers, /await .*?['"]\/api\/v1\/setup['"][\s\S]*?onSaved\(/);
+  for (const needle of ['/api/v1/setup', '/api/v1/setup/discover', 'setup-provider-grid', 'setup-provider-mark', 'setup-provider-check', 'setup-provider-search', 'setup-model-list', 'setup-field-grid', 'pixel-loader', 'inline-loading']) {
+    assert.ok(providers.includes(needle), `ProviderSettings should include ${needle}`);
   }
-  assert.match(live, /renderNav\('Setup'\)/);
+  assert.doesNotMatch(wizard + providers + models, /(?:innerHTML|localStorage|sessionStorage|indexedDB|document\.cookie)/);
+  assert.match(providers, /type="password"/);
+  assert.match(providers, /autoComplete="new-password"/);
   assert.match(css, /^\/\*! tailwindcss v4/);
   assert.match(css, /@layer utilities/);
   assert.ok(css.includes('#tw-sheet-style'));
-  for (const token of ['setup-layout', 'setup-panel', 'setup-provider-grid', 'setup-provider-mark', 'setup-provider-selected', 'setup-model-list', 'setup-field-grid', 'pixel-loader', 'setup-provider-fallback', 'setup-section', 'setup-panel-chip', 'setup-provider-search']) {
-    assert.ok(live.includes(token), `setup markup should include ${token}`);
+  assert.match(wizard, /<SetupTitleBar\s*\/>/);
+  assert.match(wizard, /ariaLabel="Decorative pen" checked=\{prefs\.showPen\}/);
+  assert.match(intro, /Understand what you’re reading/);
+  assert.match(intro, /View a sample session/);
+  assert.match(intro, /Open workspace/);
+  assert.match(intro_css, /border-radius: 8px/);
+  assert.doesNotMatch(intro_css, /box-shadow: 0 10px 34px/);
+  for (const token of ['lm-setup-split', 'setup-panel', 'setup-provider-fallback', 'setup-section', 'setup-panel-chip']) {
+    assert.ok((wizard + providers).includes(token), `setup markup should include ${token}`);
   }
   assert.doesNotMatch(css, /body\.setup-mode [^{]*display:\s*none/);
   assert.match(css, /@keyframes pixel-loader/);
   assert.match(css, /overflow-wrap: anywhere/);
-  assert.match(live, /provider\.logo/);
-  assert.match(live, /provider\.accent/);
-  assert.match(live, /setup_provider_mark\(/);
-  assert.ok(live.includes('data-brand='));
-  assert.ok(live.includes("icon('search', 15)"));
-  assert.ok(live.includes('ArrowDown'));
+  assert.match(providers, /provider\.logo/);
+  assert.match(providers, /provider\.accent/);
+  assert.match(providers, /data-brand=/);
+  assert.match(providers, /<Icon name="search"/);
+  assert.match(providers, /type="radio"/);
   assert.match(css, /@keyframes setup-card-in/);
   assert.match(css, /@keyframes setup-check-pop/);
   assert.match(css, /@keyframes setup-model-in/);
   assert.match(css, /--pixel-base/);
   assert.match(css, /--pixel-peak/);
-  assert.match(page_shell, /pixel-loader/);
-  assert.match(page_shell, /workspaceLoading/);
   assert.match(env, /web setup|first-run|first run|\.env/i);
   assert.match(readme, /first-run|first run|setup/i);
   assert.match(readme, /\/api\/v1\/setup/);
+});
+
+test('React settings retain provider capabilities and settings API contracts', () => {
+  const read = path => readFileSync(join(root, 'src/app/(workspace)/_components', path), 'utf8');
+  const providers = read('ProviderSettings.tsx');
+  const tools = read('SettingsTools.tsx');
+  assert.match(providers, /function mergeProviders\(/);
+  assert.match(providers, /item\.id === 'eleven' \? 'elevenlabs'/);
+  assert.match(providers, /settingsProviderCatalog/);
+  assert.match(providers, /role="group" aria-label="Provider capabilities"/);
+  assert.match(providers, /<SpeechConnection\b/);
+  assert.match(providers, /<SwitchModelList\b/);
+  assert.match(providers, /<ModelPicker\b|export function ModelPicker\(/);
+  assert.match(providers, /\/api\/v1\/models/);
+  assert.match(providers, /\/api\/v1\/tts/);
+  assert.match(providers, /\/api\/v1\/tasks/);
+  assert.match(tools, /\/api\/v1\/instructions/);
+  assert.match(tools, /\/api\/v1\/usage/);
+  assert.match(tools, /\/api\/v1\/usage\/pricing/);
+  assert.match(tools, /Save instructions/);
+  assert.match(tools, /Recent requests/);
+  assert.match(tools, /Reset rate/);
 });

@@ -160,14 +160,16 @@ test('report and video API endpoints enforce auth, validation and listing', asyn
 });
 
 test('workspace UI exposes studio reports, video overview and learning profile', () => {
-  const live = readFileSync(join(root, 'src', 'app', '(workspace)', '_runtime', 'live.js'), 'utf8');
+  const view = name => readFileSync(join(root, 'src', 'app', '(workspace)', 'workspace', name), 'utf8');
+  const report = view('report/ReportPage.tsx');
+  const video = view('video/VideoPage.tsx');
+  const learning = view('learning-profile/LearningProfilePage.tsx');
+  const timer = view('learning-profile/FocusTimer.tsx');
   const css = readFileSync(join(root, 'public', 'assets', 'workspace', 'style.css'), 'utf8');
-  for (const needle of ['/report', '/video', '/learning', '/learning/events', '/learning/preferences']) assert.ok(live.includes(needle), `live.js should call ${needle}`);
-  assert.match(live, /views\.report\s*=/);
-  assert.match(live, /views\.video\s*=/);
-  assert.match(live, /views\.learning\s*=/);
-  assert.match(css, /^\/\*! tailwindcss v4/);
-  for (const token of ['report-sheet', 'video-stage', 'learning-grid']) {
-    assert.match(live, new RegExp(`class="[^"]*\\b${token}\\b[^"]*#tw-sheet-`), token);
+  for (const needle of ['/report', '/video', '/learning', '/learning/events', '/learning/preferences']) assert.ok((report + video + learning + timer).includes(needle), needle);
+  for (const [source, component, token] of [[report, 'ReportPage', 'report-sheet'], [video, 'VideoPage', 'video-stage'], [learning, 'LearningProfilePage', 'learning-grid']]) {
+    assert.ok(source.includes(`export default function ${component}`));
+    assert.ok(source.includes(token), token);
   }
+  assert.match(css, /^\/\*! tailwindcss v4/);
 });

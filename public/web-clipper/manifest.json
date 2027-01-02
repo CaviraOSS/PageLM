@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "PageLM Web Clipper",
+  "version": "1.0.0",
+  "description": "Clip the current webpage, article text, or selection directly into your PageLM Sources library.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["<all_urls>"],
+  "action": {
+    "default_title": "Clip to PageLM",
+    "default_popup": "popup.html"
+  }
+}

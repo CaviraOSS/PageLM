@@ -1,7 +1,5 @@
-'use client';
-import { usePageModel } from '../../_components/useWorkspaceBridge';
-import SessionsPage from './SessionsPage';
+import { SessionsView } from '../../_design/Library';
+
 export default function Page() {
-  const model = usePageModel('history');
-  return model ? <SessionsPage model={model} /> : null;
+  return <SessionsView />;
 }

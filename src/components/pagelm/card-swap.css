@@ -1,0 +1,208 @@
+/* ══ Bencho Card Swap — PageLM AMOLED adaptation ══════════════════════════
+   Source: https://bencho.dev/blocks/card-swap (MIT, © Lorenzo Cabra)
+   Preserves exact flat perspective stage, slot-based z-index paint order,
+   STEP_X=34 / STEP_Y=26 / STEP_Z=70 / skewY(6deg) geometry, concentric
+   20px outer / 17px inner frame, and 600ms cubic-bezier(0.22, 1, 0.36, 1). */
+
+.csw-root {
+  --csw-slab: #121212;
+  --csw-inner: #080808;
+  --csw-on: var(--lm-ink, #f2ede2);
+  --csw-muted: var(--lm-ink-soft, #aba598);
+  --csw-faint: var(--lm-ink-faint, #858585);
+  --csw-accent: var(--lm-ember, #d99b52);
+  --csw-hairline: rgba(242, 237, 226, 0.14);
+  --csw-hairline-front: rgba(242, 237, 226, 0.24);
+  --csw-scale: 1;
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.csw-viewport {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.csw-scaler {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform-origin: top center;
+  transform: translateX(-50%) scale(var(--csw-scale, 1));
+  will-change: transform;
+}
+
+.csw {
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.csw-stage {
+  position: absolute;
+  left: 30px;
+  bottom: 24px;
+  /* Flat stage (NO preserve-3d): paint order strictly follows z-index so a card
+     sent to the back drops behind the stack immediately. */
+  perspective: 1000px;
+  perspective-origin: 150px 95px;
+}
+
+.csw-card {
+  position: absolute;
+  inset: 0;
+  padding: 3px;
+  border-radius: 20px;
+  background: var(--csw-slab);
+  color: var(--csw-on);
+  box-shadow: 0 0 0 1px var(--csw-hairline);
+  transform: var(--t);
+  transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease;
+  backface-visibility: hidden;
+  will-change: transform;
+}
+
+.csw-card[data-front] {
+  cursor: grab;
+  touch-action: none;
+  box-shadow: 0 0 0 1px var(--csw-hairline-front);
+}
+
+.csw-card[data-front]:active {
+  cursor: grabbing;
+}
+
+.csw-card[data-reduced="true"] {
+  transition: none !important;
+}
+
+.csw-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 17px;
+  background: var(--csw-inner);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.csw-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 17px;
+  pointer-events: none;
+}
+
+.csw-tag {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(12, 12, 12, 0.88);
+  border: 1px solid rgba(242, 237, 226, 0.14);
+  color: var(--csw-on);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  pointer-events: none;
+}
+
+/* Keyboard & accessible prev/next footer */
+.csw-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.csw-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(242, 237, 226, 0.12);
+  background: #0c0c0c;
+  color: var(--csw-on);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 180ms ease, background 180ms ease;
+}
+
+.csw-nav-btn:hover:not(:disabled) {
+  border-color: rgba(242, 237, 226, 0.28);
+  background: #151515;
+}
+
+.csw-nav-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.csw-counter {
+  min-width: 68px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--csw-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ══ Optional Page Peel corner reveal (original PageLM implementation inspired by Bencho Page Peel) ══ */
+.csw-peel-corner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  z-index: 6;
+  overflow: hidden;
+  border-top-right-radius: 17px;
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1), height 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.csw-peel-corner:hover,
+.csw-peel-corner:focus-visible {
+  width: 46px;
+  height: 46px;
+}
+
+.csw-peel-corner[data-peeled="true"] {
+  width: 50px;
+  height: 50px;
+}
+
+.csw-peel-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.csw-peel-corner[data-reduced="true"] {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .csw-card,
+  .csw-peel-corner,
+  .csw-peel-corner::after {
+    transition: none !important;
+  }
+}

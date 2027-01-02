@@ -1,0 +1,206 @@
+/* AiButton — tactile AI action button adapted to PageLM's AMOLED palette. */
+
+.pagelm-aib-wrap {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.pagelm-aib {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  overflow: hidden;
+  font-family: var(--lm-font, inherit);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.005em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    transform 160ms cubic-bezier(0.34, 1.36, 0.64, 1);
+}
+
+.pagelm-aib__inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+.pagelm-aib[data-icon-only] {
+  width: 36px;
+}
+.pagelm-aib[data-icon-only] .pagelm-aib__inner {
+  padding: 0;
+}
+
+.pagelm-aib:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.pagelm-aib:focus-visible {
+  outline: 1.5px solid var(--lm-ember, #e8a646);
+  outline-offset: 2px;
+}
+.pagelm-aib:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+
+.pagelm-aib--solid {
+  background: var(--lm-ink, #f2ede2);
+  color: #0b0a08;
+}
+.pagelm-aib--solid:hover:not(:disabled) {
+  background: #fff;
+}
+
+.pagelm-aib--ember {
+  background: var(--lm-ember, #e8a646);
+  color: #171005;
+}
+.pagelm-aib--ember:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--lm-ember, #e8a646), #fff 14%);
+}
+
+.pagelm-aib--gradient {
+  color: #fff;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--lm-ember, #e8a646) 92%, #fff 10%) 0%,
+    var(--lm-ember, #e8a646) 46%,
+    color-mix(in srgb, var(--lm-ember, #e8a646) 56%, #7c301c) 100%
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.pagelm-aib--gradient:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.pagelm-aib--mesh {
+  color: var(--lm-ink, #f2ede2);
+  border-color: var(--lm-line-strong, rgba(242, 237, 226, 0.16));
+  background:
+    radial-gradient(
+      115px 52px at 14% 0%,
+      color-mix(in srgb, var(--lm-ember, #e8a646) 30%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      95px 48px at 90% 108%,
+      color-mix(in srgb, var(--lm-ember, #e8a646) 20%, #b44a32 18%),
+      transparent 72%
+    ),
+    #121212;
+}
+.pagelm-aib--mesh:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--lm-ember, #e8a646) 52%, transparent);
+}
+
+.pagelm-aib--soft {
+  color: var(--lm-ink, #f2ede2);
+  background: #141414;
+  border-color: var(--lm-line-strong, rgba(242, 237, 226, 0.14));
+}
+.pagelm-aib--soft:hover:not(:disabled) {
+  background: #1b1b1b;
+  border-color: color-mix(in srgb, var(--lm-ember, #e8a646) 44%, transparent);
+}
+
+.pagelm-aib[data-phase='error'] {
+  border-color: color-mix(in srgb, var(--lm-bad, #d99a8f) 55%, transparent);
+}
+
+.pagelm-aib__icon,
+.pagelm-aib__sparkle-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.pagelm-aib__sparkle.is-turning {
+  animation: pagelm-aib-turn 1.5s linear infinite;
+  transform-origin: center;
+}
+
+@keyframes pagelm-aib-turn {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pagelm-aib__stop {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.pagelm-aib__label {
+  display: inline-block;
+}
+
+.pagelm-aib__label--shimmer {
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, currentColor 58%, transparent) 0% 32%,
+    currentColor 50%,
+    color-mix(in srgb, currentColor 58%, transparent) 68% 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: pagelm-aib-shimmer 1.65s linear infinite;
+}
+
+@keyframes pagelm-aib-shimmer {
+  from {
+    background-position: 180% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+
+.pagelm-aib__kbd {
+  margin-left: 2px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  font: inherit;
+  font-size: 10px;
+  line-height: 1.3;
+  opacity: 0.72;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pagelm-aib {
+    transition-duration: 0.001ms;
+  }
+  .pagelm-aib__sparkle.is-turning,
+  .pagelm-aib__label--shimmer {
+    animation: none;
+  }
+  .pagelm-aib__label--shimmer {
+    color: inherit;
+    -webkit-text-fill-color: inherit;
+    background: none;
+  }
+}

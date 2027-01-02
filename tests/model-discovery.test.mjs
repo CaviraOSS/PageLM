@@ -195,24 +195,24 @@ test('manual models and selected model persist in config state and drive generat
 });
 
 test('website and docs wire provider model discovery with manual fallback', () => {
-  const live = readFileSync(join(root, 'src', 'app', '(workspace)', '_runtime', 'live.js'), 'utf8');
-  const app = readFileSync(join(root, 'src', 'app', '(workspace)', '_runtime', 'app.js'), 'utf8');
-  const css = readFileSync(join(root, 'public', 'assets', 'workspace', 'style.css'), 'utf8');
-  const env = readFileSync(join(root, '.env.example'), 'utf8');
-  const readme = readFileSync(join(root, 'README.md'), 'utf8');
-  const route = readFileSync(join(root, 'src', 'app', 'api', 'v1', 'models', 'route.ts'), 'utf8');
-  const manual_route = readFileSync(join(root, 'src', 'app', 'api', 'v1', 'models', 'manual', 'route.ts'), 'utf8');
-  for (const needle of ['/api/v1/models', 'liveModelManualForm', 'views.models', 'model-provider', 'data-model-action', 'data-model-switcher', 'modelPicker', 'data-settings-tab', 'liveSettingsProviderForm', 'liveSettingsManualForm', 'data-settings-model-action']) {
-    assert.ok(live.includes(needle), `live.js should include ${needle}`);
-  }
-  for (const needle of ["['models'", "'models'", 'models']) assert.ok(app.includes(needle));
+  const read = (...parts) => readFileSync(join(root, ...parts), 'utf8');
+  const providers = read('src', 'app', '(workspace)', '_components', 'ProviderSettings.tsx');
+  const overlays = read('src', 'app', '(workspace)', '_components', 'WorkspaceOverlays.tsx');
+  const composer = read('src', 'app', '(workspace)', 'workspace', 'chat', 'Composer.tsx');
+  const page = read('src', 'app', '(workspace)', 'workspace', 'models', 'ModelsPage.tsx');
+  const css = read('public', 'assets', 'workspace', 'style.css');
+  const env = read('.env.example');
+  const readme = read('README.md');
+  const route = read('src', 'app', 'api', 'v1', 'models', 'route.ts');
+  const manual_route = read('src', 'app', 'api', 'v1', 'models', 'manual', 'route.ts');
+  for (const token of ['/api/v1/models', 'settingsProviderCatalog', 'Manual model ID', 'modelsUrl}/manual', 'Available models', 'setup-provider-grid', 'Provider capabilities']) assert.ok(providers.includes(token), token);
+  assert.match(page, /<ProviderSettings/);
+  assert.match(composer, /openDialog\('model'\)/);
+  assert.match(providers, /export function ModelPicker/);
+  assert.match(providers, /item\.source === 'manual'/);
+  assert.match(overlays, /workspace-dialog-\$\{name\}/);
+  assert.match(overlays, /react-settings-tabs/);
   assert.match(css, /^\/\*! tailwindcss v4/);
-  for (const token of ['models-grid', 'model-list', 'model-source', 'model-picker-panel']) {
-    assert.match(live, new RegExp(`class="[^"]*\\b${token}\\b[^"]*#tw-sheet-`), token);
-  }
-  assert.match(app, /setAttribute\('data-dialog',type\)/);
-  assert.match(live, /data-settings-tab=/);
-  assert.match(css, /data-settings-tab/);
   assert.match(readme, /Settings → AI providers/);
   assert.match(readme, /chat composer/);
   assert.match(env, /LLM_MANUAL_MODELS/);

@@ -1,0 +1,70 @@
+/* The tool pages (Flashcards, SmartNotes, Quiz, Podcasts…) keep their own
+   layouts, but their accents and surfaces now read from the Lantern tokens so
+   the interiors belong to the same workspace as the shell around them. */
+
+.lm-view--legacy {
+  --study-accent: var(--lm-ember);
+  --study-muted: var(--lm-ink-faint);
+  --study-border: rgba(242, 237, 226, 0.11);
+  --study-surface: var(--lm-panel);
+  --study-raised: var(--lm-panel-raised);
+  --study-choice: color-mix(in srgb, var(--lm-ember) 14%, var(--lm-panel));
+  --tool-accent: var(--lm-ember);
+  --tool-line: var(--lm-line-strong);
+  --tool-muted: var(--lm-ink-faint);
+  --tool-surface: var(--lm-panel);
+  --pod-accent: var(--lm-ember);
+  --pod-accent-soft: var(--lm-ember-soft);
+  --pod-panel: var(--lm-panel);
+  --pod-field: #0d0d0b;
+  --pod-border: var(--lm-line);
+  --pod-border-strong: var(--lm-line-strong);
+  --mm-text: var(--lm-ink);
+  --accent: var(--lm-ember);
+  --ring: var(--lm-ember);
+  --tone: var(--lm-ember);
+  color: var(--lm-ink);
+}
+
+.lm-view--legacy .study-page {
+  --study-accent: var(--lm-ember);
+  --study-muted: var(--lm-ink-faint);
+  --study-border: rgba(242, 237, 226, 0.11);
+  --study-surface: var(--lm-panel);
+  --study-raised: var(--lm-panel-raised);
+  --study-choice: color-mix(in srgb, var(--lm-ember) 14%, var(--lm-panel));
+  color: var(--lm-ink);
+  font-family: var(--lm-font);
+}
+
+.lm-view--legacy :is(.study-page, .studio-page) :is(h1, h2, h3) {
+  color: var(--lm-ink);
+  letter-spacing: -0.02em;
+}
+
+.lm-view--legacy .study-page h1 {
+  font-size: clamp(24px, 2.4vw, 30px);
+  font-weight: 450;
+  line-height: 1.15;
+}
+
+.lm-view--legacy .study-head p {
+  color: var(--lm-ink-faint);
+}
+
+/* The old uppercase kickers above tool titles are gone from the new surfaces. */
+.lm-view--legacy :is(.study-kicker, .st-kicker, .studio-reveal-kicker, .sn-sample-kicker, .pod-ask-kicker) {
+  display: none !important;
+}
+
+/* Empty-state glyph tiles lose their violet halo for the lamplight ink. */
+.lm-view--legacy .st-empty-icon {
+  background: color-mix(in srgb, var(--lm-ember) 16%, #0c0b0a) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  color: var(--lm-ember) !important;
+}
+
+/* Keep the backdrop quiet on tool pages: the plate already sits behind them. */
+.lm-view--legacy :is(.study-page, .studio-page) {
+  background: transparent;
+}

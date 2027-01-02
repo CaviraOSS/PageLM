@@ -1,0 +1,232 @@
+/* Pure AMOLED #000000 high-focus Fleck document surface for SmartNotes.
+   Suppresses ambient background artwork and removes card soup around the writing area. */
+
+.sn-fleck-page {
+  position: relative;
+  min-height: 100%;
+  background: #000000;
+  color: #f2f2f5;
+}
+
+.sn-fleck-page .study-page.smartnotes-shell {
+  background: #000000;
+  padding-top: 18px;
+  padding-bottom: 72px;
+}
+
+/* Flatten outer card soup into a crisp AMOLED document frame */
+.sn-fleck-studio {
+  display: grid;
+  gap: 16px;
+  padding: 0;
+  border: 0;
+  background: #000000;
+  min-width: 0;
+}
+
+.sn-fleck-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 40px;
+  padding: 6px 0 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.sn-fleck-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #8b8b97;
+}
+.sn-fleck-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #7ad3a6;
+}
+
+/* Sticky Fleck formatting & export ribbon */
+.sn-fleck-ribbon {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 0;
+  background: rgba(0, 0, 0, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.sn-fleck-layout {
+  display: grid;
+  grid-template-columns: 206px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  min-width: 0;
+}
+
+.sn-fleck-rail {
+  position: sticky;
+  top: 60px;
+  display: grid;
+  gap: 14px;
+  padding: 6px 8px 12px 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+}
+
+.sn-fleck-mobile-outline-toggle {
+  display: none;
+}
+
+.sn-fleck-doc-column {
+  min-width: 0;
+  width: 100%;
+  max-width: min(68ch, 100%);
+  margin: 0 auto;
+}
+.sn-fleck-doc-column.is-split {
+  max-width: 100%;
+}
+
+/* Quiet Fleck document typography — hairline dividers, no noisy boxes around every paragraph */
+.sn-fleck-doc-column .sn-doc-header {
+  border: 0 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  padding: 4px 0 18px !important;
+  gap: 10px !important;
+}
+.sn-fleck-doc-column .sn-title-input {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  padding: 2px 0 !important;
+  font-size: clamp(26px, 3vw, 32px) !important;
+  font-weight: 650 !important;
+  line-height: 1.15 !important;
+  letter-spacing: -0.03em !important;
+  color: #f7f7fa !important;
+}
+.sn-fleck-doc-column .sn-title-input:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.sn-fleck-doc-column .sn-block-card {
+  border: 1px solid transparent !important;
+  border-bottom-color: rgba(255, 255, 255, 0.06) !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  padding: 12px 10px !important;
+  transition: border-color 150ms ease, background-color 150ms ease !important;
+}
+.sn-fleck-doc-column .sn-block-card:hover,
+.sn-fleck-doc-column .sn-block-card:focus-within {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  background: #050507 !important;
+}
+.sn-fleck-doc-column .sn-block-card textarea {
+  border-color: transparent !important;
+  background: transparent !important;
+  font-size: 16px !important;
+  line-height: 1.65 !important;
+  color: #ececf2 !important;
+  padding: 4px 2px !important;
+}
+.sn-fleck-doc-column .sn-block-card textarea:focus {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  background: #08080b !important;
+}
+
+/* Neutral pure-AMOLED panels for Generation & Style settings below the document */
+.sn-fleck-page .sn-panel,
+.sn-fleck-page .sn-drawer,
+.sn-fleck-page .sn-format-card {
+  background: #050506 !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+}
+.sn-fleck-page .sn-format-card-active,
+.sn-fleck-page .sn-seg-btn-active,
+.sn-fleck-page .sn-pill-btn-accent {
+  background: #141418 !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+.sn-fleck-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.sn-fleck-stat {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: #050506;
+  font-size: 11px;
+  color: #888894;
+}
+.sn-fleck-stat strong {
+  display: block;
+  font-size: 13px;
+  color: #f0f0f5;
+}
+
+.sn-fleck-gen-details {
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  background: #050506;
+  padding: 14px 16px;
+}
+.sn-fleck-gen-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: #f3f3f7;
+}
+.sn-fleck-gen-summary::-webkit-details-marker { display: none; }
+.sn-fleck-gen-summary small {
+  font-weight: 400;
+  font-size: 12px;
+  color: #8f8f9b;
+}
+
+@media (max-width: 1024px) {
+  .sn-fleck-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .sn-fleck-rail {
+    position: static;
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 8px 0 12px;
+    max-height: none;
+  }
+  .sn-fleck-rail[data-mobile-open="false"] {
+    display: none;
+  }
+  .sn-fleck-mobile-outline-toggle {
+    display: inline-flex;
+  }
+}
