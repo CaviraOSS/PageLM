@@ -564,6 +564,7 @@
   z-index: 200;
   width: 100vw;
   height: 100vh;
+  background: #000000;
   pointer-events: none;
 }
 .lm-boot__mark {
