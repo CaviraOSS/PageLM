@@ -450,3 +450,12 @@
 
 /* Clean Sources page header actions */
 .src-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* Sources route shell inside the accent page frame. */
+.sources-amoled .pl-page__inner { width: min(1120px, 100%); gap: 16px; }
+.src-viewgroup.pl-bgroup { background: #070708; border-color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 24%, #252525); }
+.sources-amoled .libws-head-meta { display: none; }
+.sources-amoled .libws-head { justify-content: flex-end; padding-bottom: 0; }
+.sources-amoled .libws-btn.primary { background: var(--pl-accent, #2dd4bf); border-color: transparent; color: #06110f; font-weight: 620; }
+.sources-amoled .libws-btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--pl-accent, #2dd4bf) 84%, #ffffff); border-color: transparent; color: #06110f; }
+.sources-amoled .libws-import-tab[aria-selected='true'] { background: var(--pl-accent, #2dd4bf); color: #06110f; }

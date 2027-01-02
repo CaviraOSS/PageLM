@@ -50,6 +50,41 @@ const studyDestinations = [
 ] as const;
 const studyRoutes = studyDestinations.map(item => item.route);
 
+/** One accent hue per workspace area (Wensity / beUI palette). Home and chat stay neutral. */
+const routeAccents: Record<string, string> = {
+  learn: '#e5e5e8',
+  history: '#38bdf8',
+  notebooks: '#fbbf24',
+  library: '#2dd4bf',
+  practice: '#a78bfa',
+  notes: '#e879f9',
+  cards: '#c4b5fd',
+  quiz: '#34d399',
+  exam: '#fb7185',
+  planner: '#60a5fa',
+  podcast: '#fb923c',
+  mindmap: '#2dd4bf',
+  report: '#fbbf24',
+  video: '#f472b6',
+  models: '#60a5fa',
+  collab: '#34d399',
+  simulations: '#22d3ee',
+  'math-lab': '#f59e0b',
+  'code-lab': '#4ade80',
+  'concept-atlas': '#818cf8',
+  viva: '#c084fc',
+  'answer-evaluator': '#4ade80',
+  assignments: '#f472b6',
+  courses: '#2dd4bf',
+  slides: '#60a5fa',
+  infographics: '#f472b6',
+  whiteboard: '#34d399',
+  transcript: '#38bdf8',
+  companion: '#fbbf24',
+  learning: '#a78bfa',
+  debate: '#fb7185',
+};
+
 const destinations = [
   { route: 'learn', label: 'Home', icon: 'home', match: ['learn'] },
   { route: 'history', label: 'Sessions', icon: 'history', match: ['history'] },
@@ -258,7 +293,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
 
   const style = {
     '--lm-bg-ink': bgInkHex,
-    '--lm-ember': '#e5e5e8',
+    '--lm-ember': routeAccents[routeKey] ?? '#e5e5e8',
     '--lm-rail-w': `${compactRail ? 66 : railWidth}px`,
   } as CSSProperties;
 
@@ -266,11 +301,10 @@ function ShellRoot({ children }: { children: ReactNode }) {
     pathname && (pathname.startsWith('/workspace/chat') || pathname.startsWith('/workspace/sessions/')),
   );
   const home = routeKey === 'learn' && !sessionChat && !encoded;
-  // The dither/artwork stage belongs to the Home landing and the Studio hub only.
-  // Every tool page inside Studio renders on pure #000000 with no background artwork.
-  const isStudioHub = routeKey === 'practice';
-  const isHighFocus = sessionChat || isSessionPath || !(isStudioHub || home);
-  const showStage = status !== 'error' && !isHighFocus;
+  // The artwork stage lives on the Home landing only. Chat and every other
+  // workspace route render on plain #000000 with no background artwork.
+  const isHighFocus = sessionChat || isSessionPath || !home;
+  const showStage = status !== 'error' && !isHighFocus && pathname === '/';
   const title = home ? 'Home'
     : sessionChat ? (activeSummary?.title || 'Session')
     : (routeLabels[routeKey as keyof typeof routeLabels] ?? 'PageLM');
@@ -671,7 +705,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
             />
           )}
           {notification && <div className="lm-toast" role="status" key={notification}>{notification}</div>}
-          {dustReveal && <DitherDustReveal reduce={lite || !prefs.motion} onDone={() => setDustReveal(false)} />}
+          {dustReveal && home && <DitherDustReveal reduce={lite || !prefs.motion} onDone={() => setDustReveal(false)} />}
           <noscript>JavaScript is required to use PageLM.</noscript>
         </div>
         </SoundProvider>

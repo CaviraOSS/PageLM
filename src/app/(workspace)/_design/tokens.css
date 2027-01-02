@@ -4,6 +4,7 @@
 
 .lm-app {
   --lm-void: #000;
+  --lm-ember: #e5e5e8;
   --lm-canvas: #000;
   --lm-panel: #050506;
   --lm-panel-raised: #080809;
@@ -15,9 +16,25 @@
   --lm-hover: rgba(255, 255, 255, 0.055);
   --lm-active: rgba(255, 255, 255, 0.095);
   /* Foreground UI stays pure AMOLED dark; chosen ink color applies ONLY to the background layer (--lm-bg-ink). */
-  --lm-ember-soft: rgba(255, 255, 255, 0.06);
-  --lm-ember-line: #363636;
-  --lm-ember-glow: rgba(255, 255, 255, 0.08);
+  /* Wensity / beUI accent palette — one coherent hue family per workspace area. */
+  --lm-violet: #a78bfa;
+  --lm-fuchsia: #e879f9;
+  --lm-sky: #38bdf8;
+  --lm-cyan: #22d3ee;
+  --lm-teal: #2dd4bf;
+  --lm-emerald: #34d399;
+  --lm-lime: #a3e635;
+  --lm-amber: #fbbf24;
+  --lm-orange: #fb923c;
+  --lm-rose: #fb7185;
+  --lm-blue: #60a5fa;
+  --lm-accent: var(--lm-ember);
+  --lm-accent-soft: color-mix(in srgb, var(--lm-ember) 15%, transparent);
+  --lm-accent-line: color-mix(in srgb, var(--lm-ember) 42%, #252525);
+  --lm-accent-ink: color-mix(in srgb, var(--lm-ember) 82%, #ffffff);
+  --lm-ember-soft: color-mix(in srgb, var(--lm-ember) 13%, transparent);
+  --lm-ember-line: color-mix(in srgb, var(--lm-ember) 38%, #252525);
+  --lm-ember-glow: color-mix(in srgb, var(--lm-ember) 32%, transparent);
   --lm-ember-ink: #050506;
   --lm-good: #a9c9a4;
   --lm-bad: #d99a8f;

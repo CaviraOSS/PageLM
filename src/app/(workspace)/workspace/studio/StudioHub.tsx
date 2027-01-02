@@ -5,8 +5,9 @@ import { ArrowUpRight, Search, Users, X } from 'lucide-react';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import ToolGlyph, { type GlyphKind } from '../../_design/ToolGlyph';
 import { ButtonGroup, ButtonGroupItem } from '@/components/pagelm/button-group';
-import { Heading, Text } from '@/components/pagelm/typography';
-import { Separator } from '@/components/pagelm/separator';
+import { Heading } from '@/components/pagelm/typography';
+import { EmptyState } from '@/components/pagelm/empty-state';
+import { Badge, IconTile, Meter, PageFrame, PageHeader, SectionHeading, StatChip, accentStyle } from '@/components/pagelm/page-kit';
 import './studio-hub.css';
 
 type StudioCategory = 'Creative' | 'Study' | 'STEM' | 'Assessment' | 'Planning';
@@ -80,6 +81,23 @@ const CATEGORY_NOTES: Record<StudioCategory, string> = {
   STEM: 'Interactive labs, symbolic solvers and technical practice',
   Assessment: 'Timed papers, oral exams, rubrics and written grading',
   Planning: 'Deadlines, syllabi, coaching, mastery and classrooms',
+};
+
+const CATEGORY_ACCENTS: Record<StudioCategory, string> = {
+  Creative: '#a78bfa',
+  Study: '#fbbf24',
+  STEM: '#22d3ee',
+  Assessment: '#fb7185',
+  Planning: '#34d399',
+};
+
+const TOOL_ACCENTS: Record<string, string> = {
+  notes: '#e879f9', slides: '#60a5fa', infographics: '#f472b6', podcast: '#fb923c',
+  whiteboard: '#34d399', video: '#e879f9', report: '#fbbf24',
+  cards: '#c4b5fd', quiz: '#34d399', mindmap: '#2dd4bf', transcript: '#38bdf8', debate: '#fb7185',
+  simulations: '#22d3ee', 'math-lab': '#f59e0b', 'code-lab': '#4ade80', 'concept-atlas': '#818cf8',
+  exam: '#fb7185', viva: '#c084fc', assignments: '#f472b6', 'answer-evaluator': '#4ade80',
+  planner: '#60a5fa', courses: '#2dd4bf', companion: '#fbbf24', learning: '#a78bfa', collab: '#34d399',
 };
 
 const DEFAULT_FREQUENT_ROUTES = ['notes', 'cards', 'slides', 'infographics'];
@@ -309,14 +327,15 @@ export default function StudioHub() {
 
   const showOverviewBands = category === 'All' && !query.trim();
 
+  const toolAccent = (route: string, category: StudioCategory) => TOOL_ACCENTS[route] ?? CATEGORY_ACCENTS[category];
+
   return (
-    <section className="wp sh-page" aria-label="Studio">
-      <div className="wp-inner sh-inner">
-        <header className="sh-head">
-          <div className="sh-head__copy">
-            <Heading level={1}>Studio</Heading>
-            <Text role="body">Create study material, practise active recall, and organise your work.</Text>
-          </div>
+    <PageFrame accent="violet" className="sh-page">
+      <PageHeader
+        kicker="Workspace · Studio"
+        title="Studio"
+        lede="Create study material, practise active recall, and organise your work. Twenty-five focused tools, one launch pad."
+        actions={
           <label className="sh-search">
             <Search size={14} strokeWidth={1.7} aria-hidden="true" />
             <input
@@ -340,122 +359,135 @@ export default function StudioHub() {
               </button>
             )}
           </label>
-        </header>
+        }
+      >
+        <div className="sh-stats">
+          <StatChip label="tools ready" value={STUDIO_TOOLS.length} accent="violet" />
+          <StatChip label="flashcards saved" value={flashcards.length} accent="amber" />
+          <StatChip label="recent creations" value={recent.length} accent="emerald" />
+        </div>
+      </PageHeader>
 
-        <ButtonGroup label="Tool categories" className="sh-cats">
-          {CATEGORIES.map(item => (
-            <ButtonGroupItem
-              key={item}
-              active={category === item}
-              onClick={() => setCategory(item)}
-            >
-              {item}
-              <small>{counts[item] ?? 0}</small>
-            </ButtonGroupItem>
-          ))}
-        </ButtonGroup>
+      <ButtonGroup label="Tool categories" className="sh-cats pl-bgroup--accent">
+        {CATEGORIES.map(item => (
+          <ButtonGroupItem
+            key={item}
+            active={category === item}
+            onClick={() => setCategory(item)}
+          >
+            {item}
+            <small>{counts[item] ?? 0}</small>
+          </ButtonGroupItem>
+        ))}
+      </ButtonGroup>
 
-        {showOverviewBands && (
-          <div className="sh-overview" aria-label="Overview">
-            <section className="sh-band">
-              <header className="sh-band__head">
-                <Text role="kicker" as="h2">Frequently used</Text>
-                <Text role="caption">Quick launch</Text>
-              </header>
-              <ul className="sh-quick">
-                {frequentTools.map(tool => (
-                  <li key={tool.route}>
-                    <button type="button" data-route={tool.route} onClick={() => openTool(tool.route)}>
-                      <span className="sh-glyph" aria-hidden="true">{tool.glyph === 'collab' ? <Users size={15} strokeWidth={1.6} /> : <ToolGlyph kind={tool.glyph} />}</span>
-                      <span className="sh-quick__copy">
-                        <strong>{tool.label}</strong>
-                        <span>{tool.category}</span>
-                      </span>
-                      <ArrowUpRight size={14} strokeWidth={1.7} aria-hidden="true" />
+      {showOverviewBands && (
+        <div className="sh-overview" aria-label="Overview">
+          <section className="sh-band sh-band--quick" style={accentStyle('violet')}>
+            <SectionHeading title="Frequently used" note="Quick launch" />
+            <ul className="sh-quick">
+              {frequentTools.map(tool => (
+                <li key={tool.route}>
+                  <button type="button" data-route={tool.route} onClick={() => openTool(tool.route)} style={accentStyle(toolAccent(tool.route, tool.category))}>
+                    <IconTile size="sm" accent={toolAccent(tool.route, tool.category)}>
+                      {tool.glyph === 'collab' ? <Users size={15} strokeWidth={1.6} /> : <ToolGlyph kind={tool.glyph} />}
+                    </IconTile>
+                    <span className="sh-quick__copy">
+                      <strong>{tool.label}</strong>
+                      <span>{tool.category}</span>
+                    </span>
+                    <ArrowUpRight size={14} strokeWidth={1.7} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="sh-band sh-band--recent" style={accentStyle('emerald')}>
+            <SectionHeading
+              title="Recent"
+              note="Your latest artifacts"
+              actions={<button type="button" className="sh-link" onClick={() => openTool('cards')}>Open flashcards</button>}
+            />
+            {recent.length > 0 ? (
+              <ul className="sh-recent">
+                {recent.map(item => (
+                  <li key={item.id}>
+                    <button type="button" onClick={() => navigate(item.route)} style={accentStyle(toolAccent(item.route, 'Creative'))}>
+                      <Badge accent={toolAccent(item.route, 'Creative')} tone="outline">{item.kindLabel}</Badge>
+                      <span className="sh-recent__title">{item.title}</span>
+                      <span className="sh-recent__time">{formatShortDate(item.updatedAt)}</span>
                     </button>
                   </li>
                 ))}
               </ul>
-            </section>
-
-            <Separator orientation="vertical" className="sh-overview__rule" />
-
-            <section className="sh-band">
-              <header className="sh-band__head">
-                <Text role="kicker" as="h2">Recent</Text>
-                <button type="button" className="sh-link" onClick={() => openTool('cards')}>
-                  Open flashcards
-                </button>
-              </header>
-              {recent.length > 0 ? (
-                <ul className="sh-recent">
-                  {recent.map(item => (
-                    <li key={item.id}>
-                      <button type="button" onClick={() => navigate(item.route)}>
-                        <span className="sh-recent__kind">{item.kindLabel}</span>
-                        <span className="sh-recent__title">{item.title}</span>
-                        <span className="sh-recent__time">{formatShortDate(item.updatedAt)}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <Text role="small" as="p" className="sh-band__note">
-                  {recentLoaded
-                    ? 'Nothing created yet. Generate SmartNotes, slide decks, infographics or quizzes from any tool below.'
-                    : 'Loading recent creations…'}
-                </Text>
-              )}
-              {flashcards.length > 0 && (
-                <Text role="small" as="p" className="sh-band__note">
+            ) : (
+              <p className="sh-band__note">
+                {recentLoaded
+                  ? 'Nothing created yet. Generate SmartNotes, slide decks, infographics or quizzes from any tool below.'
+                  : 'Loading recent creations…'}
+              </p>
+            )}
+            {flashcards.length > 0 && (
+              <>
+                <p className="sh-band__note">
                   {flashcards.length} flashcard{flashcards.length === 1 ? '' : 's'} ready to review —{' '}
                   <button type="button" className="sh-link" onClick={() => openTool('cards')}>review deck</button>
-                </Text>
-              )}
-            </section>
-          </div>
-        )}
+                </p>
+                <Meter value={Math.min(flashcards.length, 20)} max={20} accent="amber" label="Flashcard deck readiness" />
+              </>
+            )}
+          </section>
+        </div>
+      )}
 
-        <div className="sh-groups">
-          {groupedVisible.map(group => (
-            <section key={group.category} className="sh-group" aria-label={`${group.category} tools`}>
-              <header className="sh-group__head">
-                <Heading level={4} as="h2">{group.category}</Heading>
-                <Text role="small">{CATEGORY_NOTES[group.category]}</Text>
-              </header>
-              <ul className="sh-list">
-                {group.tools.map(tool => (
-                  <li key={tool.route}>
-                    <button
-                      type="button"
-                      className="sh-tool"
-                      data-route={tool.route}
-                      onClick={() => openTool(tool.route)}
-                    >
-                      <span className="sh-glyph" aria-hidden="true">{tool.glyph === 'collab' ? <Users size={15} strokeWidth={1.6} /> : <ToolGlyph kind={tool.glyph} />}</span>
-                      <span className="sh-tool__copy">
-                        <strong>{tool.label}</strong>
-                        <span>{tool.description}</span>
-                      </span>
-                      <ArrowUpRight size={15} strokeWidth={1.7} aria-hidden="true" className="sh-tool__go" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+      <div className="sh-groups">
+        {groupedVisible.map(group => (
+          <section key={group.category} className="sh-group" aria-label={`${group.category} tools`} style={accentStyle(CATEGORY_ACCENTS[group.category])}>
+            <div className="sh-group__head">
+              <span className="sh-group__rule" aria-hidden="true" />
+              <Heading level={4} as="h2">{group.category}</Heading>
+              <p>{CATEGORY_NOTES[group.category]}</p>
+              <Badge accent={CATEGORY_ACCENTS[group.category]}>{group.tools.length}</Badge>
+            </div>
+            <ul className="sh-list">
+              {group.tools.map(tool => (
+                <li key={tool.route}>
+                  <button
+                    type="button"
+                    className="sh-tool"
+                    data-route={tool.route}
+                    onClick={() => openTool(tool.route)}
+                    style={accentStyle(toolAccent(tool.route, tool.category))}
+                  >
+                    <IconTile accent={toolAccent(tool.route, tool.category)}>
+                      {tool.glyph === 'collab' ? <Users size={16} strokeWidth={1.6} /> : <ToolGlyph kind={tool.glyph} />}
+                    </IconTile>
+                    <span className="sh-tool__copy">
+                      <strong>{tool.label}</strong>
+                      <span>{tool.description}</span>
+                    </span>
+                    <ArrowUpRight size={15} strokeWidth={1.7} aria-hidden="true" className="sh-tool__go" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
 
-          {groupedVisible.length === 0 && (
-            <div className="sh-empty" role="status">
-              <Heading level={3} as="h2">No Studio tool matches “{query}”</Heading>
-              <Text role="small" as="p">Try another word, or show every tool.</Text>
-              <button type="button" className="sh-btn" onClick={() => { setQuery(''); setCategory('All'); }}>
+        {groupedVisible.length === 0 && (
+          <EmptyState
+            icon={<Search size={18} strokeWidth={1.6} />}
+            title={`No Studio tool matches “${query}”`}
+            description="Try another word, or show every tool."
+            action={
+              <button type="button" className="pl-btn pl-btn--solid" onClick={() => { setQuery(''); setCategory('All'); }}>
                 Show all {STUDIO_TOOLS.length} tools
               </button>
-            </div>
-          )}
-        </div>
+            }
+          />
+        )}
       </div>
-    </section>
+    </PageFrame>
   );
 }

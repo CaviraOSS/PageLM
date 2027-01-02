@@ -22,6 +22,7 @@ import { clearNotesResult, isFileId, notesJob, pdfPath, resumeNotesJob, startNot
 import { accentHex, appearanceKey, defaultAppearance, defaultGuides, designs, details, guideHint, guideKey, lengths, noteInput, palettes, papers, previewAccent, readAppearance, readGuides, saveSetting, swatches, type Appearance, type Guide } from './notes-settings';
 import { sn } from './styles';
 import { AiButton } from '@/components/pagelm/ai-button';
+import { IconTile, PageFrame, PageHeader } from '@/components/pagelm/page-kit';
 import { GenStatus } from '../_studio/gen-status';
 import './smartnotes-v2.css';
 import './smartnotes-fleck.css';
@@ -377,19 +378,21 @@ export default function SmartNotesPage() {
   );
 
   return (
-    <div className="study-scroll sn-fleck-page">
-      <section className={'study-page smartnotes-shell ' + sn.shellWide} aria-labelledby="smartnotesTitle">
-        <header className="study-head">
-          <div>
-            <h1 id="smartnotesTitle">SmartNotes</h1>
-            <p>Focused study document editor with LaTeX equations, source diffs, and PDF/MD/HTML/DOCX export.</p>
-          </div>
-          <div className={sn.rowWrap}>
-            <SourceUpdatesButton doc={blockDoc} onApplied={updateBlockDoc} />
-            <button type="button" className="action secondary" onClick={exportText}><Icon name="download" size={16} /> Export text</button>
-            <a ref={exportRef} download="pagelm-notes.txt" hidden />
-          </div>
-        </header>
+    <PageFrame accent="fuchsia" className="sn-fleck-page">
+      <section className={'smartnotes-shell ' + sn.shellWide} aria-labelledby="smartnotesTitle">
+        <PageHeader
+          kicker="Workspace · SmartNotes"
+          title={<span id="smartnotesTitle">SmartNotes</span>}
+          lede="Focused study document editor with LaTeX equations, source diffs, and PDF/MD/HTML/DOCX export."
+          icon={<Icon name="notes" size={20} />}
+          actions={
+            <>
+              <SourceUpdatesButton doc={blockDoc} onApplied={updateBlockDoc} />
+              <button type="button" className="pl-btn" onClick={exportText}><Icon name="download" size={15} /> Export text</button>
+              <a ref={exportRef} download="pagelm-notes.txt" hidden />
+            </>
+          }
+        />
 
         {/* Interactive Block-Based Notes Editor, Live TOC, Specialized Formats & Multi-Format Exports */}
         <SmartNotesBlockEditor
@@ -522,6 +525,6 @@ export default function SmartNotesPage() {
         {input.mode !== 'notes' && <section className="sn-panel">{editor}</section>}
         <SavedPdfs file={job.file} ready={ready} onOpenInEditor={id => void loadSavedDocumentIntoEditor(id, true)} />
       </section>
-    </div>
+    </PageFrame>
   );
 }

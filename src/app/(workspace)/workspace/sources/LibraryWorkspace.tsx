@@ -311,6 +311,21 @@ const LIBRARY_CSS = `
   .libws-row { flex-wrap: wrap; }
   .libws-row-actions { width: 100%; padding-left: 26px; }
 }
+.libws-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.libws-page .pl-page__inner { width: min(1180px, 100%); }
+.libws-page .libws { gap: 14px; }
+.libws-btn.primary { background: var(--pl-accent, #2dd4bf); border-color: transparent; color: #06110f; font-weight: 620; }
+.libws-btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--pl-accent, #2dd4bf) 84%, #ffffff); border-color: transparent; color: #06110f; }
+.libws-btn { border-color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 22%, #252525); }
+.libws-btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 52%, #2a2a2a); background: color-mix(in srgb, var(--pl-accent, #2dd4bf) 8%, #08080a); }
+.libws-search { border-color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 26%, #252525); background: color-mix(in srgb, var(--pl-accent, #2dd4bf) 5%, #08080a); }
+.libws-search:focus-within { border-color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 60%, #2a2a2a); }
+.libws-badge.accent { border-color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 42%, #1c1c1c); color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 82%, #ffffff); background: color-mix(in srgb, var(--pl-accent, #2dd4bf) 12%, transparent); }
+.libws-row, .libws-result, .libws-card, .libws-import { border-color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 18%, #1c1c1c); }
+.libws-row:hover { border-color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 48%, #262626); background: color-mix(in srgb, var(--pl-accent, #2dd4bf) 7%, #08080a); }
+.libws-tagrow .libws-chip[aria-pressed='true'], .libws-chip.active { background: var(--pl-accent, #2dd4bf); color: #06110f; border-color: transparent; }
+.libws-import-tab[aria-selected='true'] { color: var(--pl-accent, #2dd4bf); border-color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 46%, #252525); }
+
 `;
 
 export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {

@@ -16,6 +16,7 @@ import { AgentStateOrb } from '../chat/_orbui/components/agent-state-orb';
 import { StatusPill } from '../chat/_orbui/components/status-pill';
 import { ThinkingSphere } from '../chat/_orbui/components/thinking-sphere';
 import '../chat/orbui.css';
+import { PageFrame, PageHeader } from '@/components/pagelm/page-kit';
 import './sources.css';
 
 const SourceReader = dynamic(() => import('./SourceReader'), { ssr: false });
@@ -185,23 +186,29 @@ export default function SourcesPage({ ready, layout, toast, onStudy, query }: So
   };
 
   return (
-    <div className="page-scroll sources-amoled" data-react-sources="">
-      <div className="page">
-        <header className="page-head">
-          <div><h1>{layout === 'workspace' ? 'Sources' : 'Library'}</h1>
-            <p>{mode === 'library' ? 'Import, read, annotate and compare your owner-scoped source library'
-              : total ? <><span className="pagelm-orbui source-total"><AnimatedNumber value={total} /></span> study material{total === 1 ? '' : 's'} ready for active recall</>
-              : '0 study materials'}</p></div>
-          <div className="src-head-actions">
-            <ButtonGroup label="Sources view">
-              <ButtonGroupItem active={mode === 'library'} onClick={() => setMode('library')}>Library</ButtonGroupItem>
-              <ButtonGroupItem active={mode === 'tasks'} onClick={() => setMode('tasks')}>Task shelf</ButtonGroupItem>
-            </ButtonGroup>
-            {mode !== 'library' && (
-              <button className="action primary" type="button" disabled={busy} onClick={openAddFiles}><Icon name="plus" size={16} /> Add files</button>
-            )}
-          </div>
-        </header>
+    <PageFrame accent="teal" className="sources-amoled">
+      <div data-react-sources="">
+        <PageHeader
+          kicker="Workspace · Sources"
+          title={layout === 'workspace' ? 'Sources' : 'Library'}
+          lede={mode === 'library'
+            ? 'Import, read, annotate and compare your owner-scoped source library.'
+            : total
+              ? `${total} study material${total === 1 ? '' : 's'} ready for active recall.`
+              : 'No study materials yet. Attach a source to a planner task to start.'}
+          icon={<Icon name="folder" size={20} />}
+          actions={
+            <>
+              <ButtonGroup label="Sources view" className="pl-bgroup--accent src-viewgroup">
+                <ButtonGroupItem active={mode === 'library'} onClick={() => setMode('library')}>Library</ButtonGroupItem>
+                <ButtonGroupItem active={mode === 'tasks'} onClick={() => setMode('tasks')}>Task shelf</ButtonGroupItem>
+              </ButtonGroup>
+              {mode !== 'library' && (
+                <button className="pl-btn pl-btn--solid" type="button" disabled={busy} onClick={openAddFiles}><Icon name="plus" size={16} /> Add files</button>
+              )}
+            </>
+          }
+        />
         {mode === 'library' ? <LibraryWorkspace toast={toast} clip={clip} onClipConsumed={consumeClip} /> : (
         <div className="sources-shell">
           <div className="sources-stats" aria-label="Source summary">
@@ -306,6 +313,6 @@ export default function SourcesPage({ ready, layout, toast, onStudy, query }: So
       {reader && <SourceReader key={reader.path} source={sources.find(source => sourcePath(source) === reader.path)} trigger={reader.trigger}
         fallback={focusSearch} preview={previews[reader.path]} cachePreview={cachePreview} busy={busy || creating}
         onClose={() => setReader(null)} onStudy={(action, source) => void study(action, source)} toast={toast} />}
-    </div>
+    </PageFrame>
   );
 }
