@@ -1,0 +1,35 @@
+:root {
+  --workspace-amber: #d6b384;
+  --workspace-blue: #9bb9d4;
+  --workspace-green: #9cbea8;
+  --workspace-lilac: #b9abcd;
+  --workspace-rose: #cfa7a8;
+  --workspace-teal: #8ebbbb;
+}
+
+.study-tool.fc-page, .notebooks-index, .nx { --workspace-accent: var(--workspace-lilac); }
+.study-tool.qz-page, .source-workspace, .evidence-workspace { --workspace-accent: var(--workspace-green); }
+.study-tool.exam-workspace, .sn-workbench { --workspace-accent: var(--workspace-rose); }
+.study-tool.pln-root, .sx { --workspace-accent: var(--workspace-blue); }
+.study-tool.pod-root, .st-dir { --workspace-accent: var(--workspace-amber); }
+.study-tool.cmp-page, .chat-study, .react-chat-session { --workspace-accent: var(--workspace-teal); }
+
+.st-dir .st-detail__icon,
+.st-dir .st-launch svg,
+.chat-study .pg-chat__avatar,
+.chat-study .chat-canvas-views [aria-selected="true"],
+.react-chat-session .chat-context-tabs [aria-selected="true"],
+.source-workspace .libws-glyph,
+.evidence-workspace .evx-badge.accent,
+.sn-workbench .sn-workbench-generate svg,
+.nx .nx__primary svg,
+.nx .nx__flag--active,
+.sx .sx__primary svg {
+  color: var(--workspace-accent);
+}
+
+.source-workspace input[type="checkbox"] { accent-color: var(--workspace-accent); }
+.chat-study .lm-rm-split__handle:focus-visible > span { background: var(--workspace-accent); }
+:is(.st-dir, .source-workspace, .evidence-workspace, .sn-workbench, .nx, .sx) :is(a, button, input, select, textarea):focus-visible {
+  outline-color: var(--workspace-accent);
+}

@@ -1,0 +1,82 @@
+.study-tool {
+  --study-ink: #f3f1ed;
+  --study-muted: #a5a39e;
+  --study-line: #292827;
+  --study-surface: #10100f;
+  --study-emphasis: var(--workspace-accent, #ded3bb);
+  --pl-accent: var(--study-emphasis);
+  color: var(--study-ink);
+  width: min(100%, 1192px);
+  min-width: 0;
+  margin-inline: auto;
+  padding: 24px clamp(16px, 3vw, 40px) 72px;
+}
+
+.study-tool__bar, .study-tool__bar > div, .study-tool__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.study-tool__bar { justify-content: space-between; padding-bottom: 19px; margin-bottom: clamp(20px, 3vw, 34px); border-bottom: 1px solid var(--study-line); }
+.study-tool__bar h1 { margin: 0; border-inline-start: 1px solid var(--study-line); padding-inline-start: 16px; font-size: 16px; font-weight: 620; letter-spacing: -.014em; }
+.study-tool__back { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0; border: 0; background: none; color: var(--study-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.study-tool__back:hover { color: var(--study-ink); }
+.study-tool :is(button, input, textarea, select, summary):focus-visible { outline: 2px solid var(--study-emphasis); outline-offset: 3px; }
+
+.study-tool .study-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid #363431;
+  border-radius: 7px;
+  background: #151413;
+  color: var(--study-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 540;
+  text-align: center;
+  cursor: pointer;
+}
+.study-tool .study-button:not(:disabled):hover { border-color: #706a5d; background: #1b1a18; }
+.study-tool .study-button:disabled { opacity: .45; cursor: default; }
+.study-tool .study-button[data-primary] { background: #eee8dc; border-color: transparent; color: #171511; }
+.study-tool .study-button[data-primary]:not(:disabled):hover { background: #fffcf4; }
+.study-tool :is([role="tab"][aria-selected="true"], [role="radio"][aria-checked="true"]) { color: var(--study-emphasis) !important; }
+.study-tool [role="tab"][aria-selected="true"] > span.absolute { background: var(--study-emphasis) !important; }
+.study-tool__back svg { color: var(--study-emphasis); }
+.study-tool [role="radio"] { width: 18px; height: 18px; border-width: 1.5px; border-color: #69655e; background: #121110; }
+.study-tool [role="radio"][data-state="checked"] { border-color: var(--study-emphasis); }
+.study-tool [role="radio"][data-state="checked"] span { inset: 3px; background: var(--study-emphasis); }
+.study-tool [role="radio"] + span .text-muted-foreground { color: var(--study-muted); }
+.study-tool .study-field {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #353330;
+  border-radius: 7px;
+  background: #0c0c0b;
+  color: var(--study-ink);
+  font: inherit;
+  font-size: 14px;
+}
+.study-tool textarea.study-field { resize: vertical; }
+.study-tool .study-field::placeholder { color: #928f88; }
+
+.study-empty { min-height: 220px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; text-align: center; padding: 24px 18px; }
+.study-empty__icon { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--study-line); border-radius: 10px; color: var(--study-emphasis); background: var(--study-surface); }
+.study-empty h2, .study-empty p { margin: 0; }
+.study-empty h2 { font-size: 17px; font-weight: 600; }
+.study-empty p { max-width: 36ch; font-size: 14px; line-height: 1.55; color: var(--study-muted); }
+
+.study-progress__steps { display: flex; gap: 4px; }
+.study-progress__steps span { flex: 1; height: 3px; border-radius: 2px; background: #33302b; transition: background-color .2s ease; }
+.study-progress__steps [data-step="done"] { background: var(--study-emphasis); }
+.study-progress__steps [data-step="active"] { background: color-mix(in srgb, var(--study-emphasis) 55%, white); }
+@media (prefers-reduced-motion: reduce) { .study-progress__steps span { transition: none; } }
+.optical-still .study-progress__steps span { transition: none; }

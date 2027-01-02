@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type SyntheticEvent } from 'react';
-import ToolPage from '../../_components/ToolPage';
 import { Icon } from '../../_components/Icon';
 import SourcePicker from '../../_components/SourcePicker';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
@@ -15,6 +14,8 @@ import { AiButton } from '@/components/pagelm/ai-button';
 import { DitherChart } from '@/components/pagelm/dither-chart';
 import { PerformancePanels, formatSeconds } from './AnalyticsPanels';
 import { STYLES as C } from './styles';
+import { Tabs, TabsList, TabsTrigger } from '../../_components/ui-kit/components/motion/tabs';
+import { StudyEmpty, StudyTool } from '../_study-tool/StudyTool';
 import './exam.css';
 import type {
   AnswerValue,
@@ -640,25 +641,6 @@ export default function ExamPage({ model }: { model: ExamModel }) {
 
   const providerProblem = ['no_provider', 'provider_auth', 'provider_rate_limit', 'provider_unreachable', 'generation_failed'].includes(setupErrorCode);
 
-  const header = {
-    setup: {
-      title: 'ExamLab',
-      description: 'Create a timed exam, review your saved mistakes, and start focused revision.'
-    },
-    taking: {
-      title: 'ExamLab',
-      description: 'Your answers are saved locally as you go — reload the page and pick up where you left off.'
-    },
-    grading: {
-      title: 'ExamLab',
-      description: 'Grading your answers and saving the result.'
-    },
-    results: {
-      title: 'ExamLab',
-      description: 'Your score, explanations and focus areas.'
-    }
-  }[stage];
-
   const historyChartPoints = [...history].reverse().map(item => ({
     label: `${item.title} (${formatDate(item.submittedAt)})`,
     shortLabel: formatDate(item.submittedAt),
@@ -667,34 +649,18 @@ export default function ExamPage({ model }: { model: ExamModel }) {
   }));
 
   return (
-    <ToolPage accent="rose" icon={<Icon name="evaluator" size={20} />} back={model.back} title={header.title} description={header.description}>
-      <style>{`
-        .examlab-card, .examlab-hud, .examlab-review, .examlab-adaptive-summary, .examlab-hint-panel, .examlab-analytics-card {
-          background: transparent !important;
-          border: 0 !important;
-          border-top: 1px solid #252525 !important;
-          border-radius: 0 !important;
-          box-shadow: none !important;
-        }
-        .examlab-review { border-left: 2px solid var(--pl-accent) !important; padding: 14px 0 0 !important; }
-        .examlab-segment-active, .examlab-chip-active { background: var(--pl-accent) !important; color: #060606 !important; box-shadow: none !important; border-color: transparent !important; }
-        .examlab-chip-active { color: #060606 !important; }
-        .examlab-btn-primary { background: var(--pl-accent) !important; border-color: transparent !important; color: #060606 !important; }
-        .examlab-btn:hover { border-color: color-mix(in srgb, var(--pl-accent) 45%, #252525) !important; }
-        .examlab-input:focus, .examlab-textarea:focus, .examlab-select:focus { border-color: color-mix(in srgb, var(--pl-accent) 58%, #2a2a2a) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--pl-accent) 14%, transparent) !important; }
-        .examlab-timer { border-color: color-mix(in srgb, var(--pl-accent) 35%, #252525) !important; color: var(--pl-accent) !important; }
-        .examlab-score-badge { border-color: color-mix(in srgb, var(--pl-accent) 32%, #252525) !important; color: var(--pl-accent) !important; }
-        .examlab-error { border-color: #3a2327 !important; border-left: 2px solid #fb7185 !important; background: #0a0506 !important; color: #e5b3ac !important; }
-        .examlab-notice { border-color: #252525 !important; background: #050506 !important; }
-      `}</style>
+    <StudyTool title="ExamLab" back={model.back} className="exam-workspace">
       {stage === 'setup' && (
-        <div className={C.wrap}>
-          <div className={C.segmentGroup} role="group" aria-label="ExamLab mode">
-            <button type="button" className={`${C.segment} ${mode === 'presets' ? C.segmentActive : ''}`} aria-pressed={mode === 'presets'} disabled={generating || startingAdaptive} data-exam-mode="presets" onClick={() => setMode('presets')}>Presets</button>
-            <button type="button" className={`${C.segment} ${mode === 'create' ? C.segmentActive : ''}`} aria-pressed={mode === 'create'} data-exam-mode="create" onClick={() => setMode('create')}>Create</button>
-            <button type="button" className={`${C.segment} ${mode === 'adaptive' ? C.segmentActive : ''}`} aria-pressed={mode === 'adaptive'} disabled={generating || startingAdaptive} data-exam-mode="adaptive" onClick={() => setMode('adaptive')}>Adaptive</button>
-            <button type="button" className={`${C.segment} ${mode === 'mistakes' ? C.segmentActive : ''}`} aria-pressed={mode === 'mistakes'} disabled={generating || startingAdaptive} data-exam-mode="mistakes" onClick={() => setMode('mistakes')}>Mistakes</button>
-          </div>
+        <div className={`${C.wrap} exam-workbench`}>
+          <Tabs value={mode} onValueChange={setMode} variant="underline" className="exam-mode-strip">
+            <TabsList aria-label="ExamLab mode">
+              <TabsTrigger value="presets" id="exam-mode-presets" aria-controls="exam-mode-workbench" disabled={generating || startingAdaptive} data-exam-mode="presets">Presets</TabsTrigger>
+              <TabsTrigger value="create" id="exam-mode-create" aria-controls="exam-mode-workbench" data-exam-mode="create">Create</TabsTrigger>
+              <TabsTrigger value="adaptive" id="exam-mode-adaptive" aria-controls="exam-mode-workbench" disabled={generating || startingAdaptive} data-exam-mode="adaptive">Adaptive</TabsTrigger>
+              <TabsTrigger value="mistakes" id="exam-mode-mistakes" aria-controls="exam-mode-workbench" disabled={generating || startingAdaptive} data-exam-mode="mistakes">Mistakes</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <div id="exam-mode-workbench" role="tabpanel" aria-labelledby={`exam-mode-${mode}`} className="exam-mode-body">
           {mode === 'presets' ? <PresetBrowser onStart={beginExam} onOpenModels={model.openModels} /> : mode === 'adaptive' ? (
             <AdaptivePanel
               focus={historyFocus}
@@ -722,15 +688,10 @@ export default function ExamPage({ model }: { model: ExamModel }) {
               sourceIds={sourceIds}
               onSourcesChange={ids => setSourceSelection({ notebookId: scopeId, ids })}
             />
-          ) : mode === 'mistakes' ? <MistakeNotebook onStart={beginExam} onOpenModels={model.openModels} /> : <form className={C.card} onSubmit={generate}>
-            <p className={C.eyebrow}>New exam</p>
-            <h2 className={C.heading}>Build your exam</h2>
-            <p className={C.sub}>
-              Pick a topic or ground the questions in your notes and uploaded sources. Choose the mix,
-              difficulty and timer, then sit the exam.
-            </p>
-
-            <div className={`${C.column} exam-margin-top-18px`}>
+          ) : mode === 'mistakes' ? <MistakeNotebook onStart={beginExam} onOpenModels={model.openModels} /> : <form className="exam-paper-form" onSubmit={generate}>
+            <section className={`${C.column} exam-paper-section`} aria-labelledby="exam-material-heading">
+              <h2 id="exam-material-heading" className={C.heading}>Exam material</h2>
+              <p className={C.sub}>Start with a topic or build the paper around your notes and sources.</p>
               <div className={C.field}>
                 <label className={C.label} htmlFor="exam-topic">Topic or exam title</label>
                 <input
@@ -794,8 +755,11 @@ export default function ExamPage({ model }: { model: ExamModel }) {
               <SourcePicker compact notebookId={scopeId} onNotebookChange={setNotebookId}
                 selectedSourceIds={sourceIds} onSourcesChange={ids => setSourceSelection({ notebookId: scopeId, ids })}
                 disabled={generating} />
-
-              <div className={C.grid2}>
+            </section>
+            <section className={`${C.column} exam-paper-section`} aria-labelledby="exam-format-heading">
+              <h2 id="exam-format-heading" className={C.heading}>Paper settings</h2>
+              <p className={C.sub}>Choose the question mix, difficulty and timer.</p>
+              <div className="exam-paper-settings">
                 <div className={C.field}>
                   <label className={C.label} htmlFor="exam-count">Questions</label>
                   <input
@@ -879,7 +843,9 @@ export default function ExamPage({ model }: { model: ExamModel }) {
                   <span className={C.muted}>Open answers are graded against a rubric.</span>
                 </div>
               </div>
+            </section>
 
+            <footer className="exam-paper-footer">
               {setupError && (
                 <div className={C.errorBanner} role="alert">
                   <Icon name="info" size={17} />
@@ -901,7 +867,7 @@ export default function ExamPage({ model }: { model: ExamModel }) {
                 </div>
               )}
 
-              <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <div className="exam-paper-action">
                 <AiButton
                   variant="solid"
                   loadingLabel={['Drafting questions', 'Writing your exam']}
@@ -912,11 +878,12 @@ export default function ExamPage({ model }: { model: ExamModel }) {
                   Generate exam
                 </AiButton>
               </div>
-              <p className={`${C.muted} exam-text-align-center`}>
+              <p className={C.muted}>
                 {generating ? `Drafting ${questionCount} question${questionCount === 1 ? '' : 's'} with your AI model. This can take a few seconds.` : 'Your exam stays available after a reload, and finished attempts are saved to history.'}
               </p>
-            </div>
+            </footer>
           </form>}
+          </div>
 
           {historyAnalytics && historyAnalytics.attempts > 0 && (
             <section className={C.card} aria-labelledby="exam-analytics-title">
@@ -939,10 +906,9 @@ export default function ExamPage({ model }: { model: ExamModel }) {
             </section>
           )}
 
-          <section className={C.card} aria-labelledby="exam-history-title">
+          <section className="exam-attempts" aria-labelledby="exam-history-title">
             <div className={C.headingRow}>
               <div>
-                <p className={C.eyebrow}>History</p>
                 <h2 id="exam-history-title" className={C.heading}>Recent attempts</h2>
                 <p className={C.sub}>Open any attempt to review answers, explanations and focus areas.</p>
               </div>
@@ -959,8 +925,9 @@ export default function ExamPage({ model }: { model: ExamModel }) {
               </button>
             </div>
 
-            {!historyLoading && !historyError && (
-              <div style={{ marginTop: 14 }}>
+            {!historyLoading && !historyError && history.length > 0 && (
+              <details className="exam-history-trend">
+                <summary>Score trend</summary>
                 <DitherChart
                   title="Score trend across attempts"
                   data={historyChartPoints}
@@ -981,7 +948,7 @@ export default function ExamPage({ model }: { model: ExamModel }) {
                   emptyTitle="No exam history yet"
                   emptyBody="Complete a preset or generated exam and your score progression will plot here."
                 />
-              </div>
+              </details>
             )}
 
             <div className={`${C.listStack} exam-margin-top-14px`}>
@@ -992,7 +959,9 @@ export default function ExamPage({ model }: { model: ExamModel }) {
                   <Icon name="info" size={16} />
                   <span>{historyError}</span>
                 </div>
-              ) : history.length === 0 ? null : (
+              ) : history.length === 0 ? (
+                <StudyEmpty icon="history" title="No attempts yet">Complete an exam to review your answers and see how your score changes over time.</StudyEmpty>
+              ) : (
                 history.map(item => (
                   <div key={item.id} className={C.historyRow}>
                     <button
@@ -1100,6 +1069,6 @@ export default function ExamPage({ model }: { model: ExamModel }) {
           onClose={() => setPrintPaper(false)}
         />
       )}
-    </ToolPage>
+    </StudyTool>
   );
 }

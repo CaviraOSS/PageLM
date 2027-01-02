@@ -10,9 +10,9 @@
   align-items: center;
   gap: 16px;
   padding: 18px 10px 14px;
-  border: 1px solid rgba(242, 237, 226, 0.085);
-  border-radius: 16px;
-  background: radial-gradient(ellipse at 50% 0%, rgba(242, 237, 226, 0.03), transparent 70%), #050505;
+  border: 1px solid var(--study-line);
+  border-radius: 10px;
+  background: #0b0b0a;
 }
 
 .fc-toolbar-split {
@@ -60,14 +60,14 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 10px;
-  background: linear-gradient(168deg, #111111 0%, #070707 100%);
+  background: #1a1916;
   color: var(--lm-ink, #f2ede2);
   text-align: left;
   overflow: hidden;
 }
 
 .fc-swap-card.is-revealed {
-  background: linear-gradient(168deg, #131311 0%, #080908 100%);
+  background: #201d17;
 }
 
 .fc-swap-top {
@@ -84,20 +84,13 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  border: 1px solid rgba(242, 237, 226, 0.12);
-  background: rgba(242, 237, 226, 0.04);
-  font-size: 10.5px;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  padding: 2px 0;
+  font-size: 12px;
   color: var(--lm-ink-soft, #aba598);
 }
 
 .fc-swap-badge.is-answer {
-  border-color: color-mix(in srgb, var(--lm-ember, #d99b52) 48%, transparent);
-  color: var(--lm-ember, #d99b52);
-  background: color-mix(in srgb, var(--lm-ember, #d99b52) 12%, transparent);
+  color: var(--study-emphasis);
 }
 
 .fc-swap-tag {
@@ -121,10 +114,10 @@
 .fc-swap-question {
   margin: 0;
   padding-right: 22px;
-  font-size: 16px;
-  font-weight: 500;
-  line-height: 1.4;
-  letter-spacing: -0.01em;
+  font-size: clamp(18px, 2.1vw, 25px);
+  font-weight: 570;
+  line-height: 1.24;
+  letter-spacing: -0.025em;
   color: var(--lm-ink, #f2ede2);
   white-space: pre-wrap;
   word-break: break-word;
@@ -132,10 +125,8 @@
 
 .fc-swap-answer-box {
   margin-top: 4px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--lm-ember, #d99b52) 32%, rgba(242, 237, 226, 0.1));
-  background: rgba(242, 237, 226, 0.045);
+  padding: 9px 0 0;
+  border-top: 1px solid #4c4437;
   color: #f6f2e8;
   font-size: 14.5px;
   line-height: 1.45;
@@ -150,7 +141,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--lm-ember, #d99b52);
+  color: var(--study-emphasis);
 }
 
 .fc-swap-foot {

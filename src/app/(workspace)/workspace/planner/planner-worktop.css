@@ -1,0 +1,27 @@
+.pln-worktop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(244px, .46fr); align-items: start; gap: clamp(16px, 4vw, 44px); }
+.pln-agenda, .pln-entry { min-width: 0; }
+.pln-agenda-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
+.pln-agenda-heading h2, .pln-entry h2 { margin: 0; font-size: 23px; letter-spacing: -.028em; font-weight: 600; }
+.pln-agenda-heading p { margin: 0; font-size: 13px; color: var(--study-muted); }
+.pln-entry { display: grid; gap: 12px; padding: 16px; background: var(--study-surface); border: 1px solid var(--study-line); border-radius: 12px; }
+.pln-entry h2 { font-size: 18px; }
+.pln-root .pln-entry #taskForm { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; align-items: stretch !important; gap: 11px !important; margin: 0 !important; padding: 0 0 12px !important; border-top: 0 !important; border-bottom: 1px solid var(--study-line); }
+.pln-root .pln-entry #taskForm > * { width: 100%; min-width: 0; flex: none !important; }
+.pln-entry #taskForm button { justify-self: start; }
+.pln-entry .live-reminder-details { min-width: 0; }
+.pln-entry :is(input, select) { min-width: 0; max-width: 100%; }
+.pln-days { display: grid; gap: 15px; }
+.pln-day h3 { margin: 4px 0 0; padding: 8px 11px; border-radius: 6px 6px 0 0; background: #181714; color: var(--study-emphasis); font-size: 13px; font-weight: 620; }
+.pln-root .pln-day .live-task { min-width: 0; padding-inline: 10px; }
+.pln-root .live-task-title { overflow-wrap: anywhere; }
+.pln-root .studio-calendar-panel:not([hidden]) { display: grid; gap: 13px; min-width: 0; }
+.pln-root .studio-calendar { min-width: 0; max-width: 100%; border: 1px solid var(--study-line); border-radius: 9px; }
+.pln-root .studio-day { border: 1px solid var(--study-line); background: #131210; border-radius: 8px; }
+.pln-root .pl-heat { min-width: 0; overflow-x: auto; }
+@media (max-width: 800px) {
+  .pln-worktop { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 430px) {
+  .pln-root .pln-day .live-task { display: grid; grid-template-columns: 22px minmax(0, 1fr); }
+  .pln-root .live-task-tools { grid-column: 2; }
+}

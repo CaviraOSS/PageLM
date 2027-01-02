@@ -13,8 +13,10 @@ import {
   type RefObject,
 } from 'react';
 import { Icon } from '../../_components/Icon';
-import { PageFrame, PageHeader } from '@/components/pagelm/page-kit';
-import { toolGlyph } from '../_studio/tool-glyphs';
+import { Button } from '../../_components/ui-kit/components/motion/button/base';
+import { RadioGroup, RadioGroupItem } from '../../_components/ui-kit/components/motion/radio';
+import { Tabs, TabsList, TabsTrigger } from '../../_components/ui-kit/components/motion/tabs';
+import { StudyEmpty, StudyTool } from '../_study-tool/StudyTool';
 import dynamic from 'next/dynamic';
 import {
   type PlaybackHandle,
@@ -57,15 +59,6 @@ export type { PodcastModel } from './podcast-types';
 type StageTab = 'lyrics' | 'keypoints' | 'pinned';
 type SpeakerFilter = 'all' | 'A' | 'B' | 'pinned';
 
-const formatIcons: Record<string, string> = {
-  explainer: 'learn',
-  'deep-dive': 'notes',
-  'quick-review': 'clock',
-  'exam-prep': 'quiz',
-  story: 'library',
-  debate: 'learn',
-};
-
 function downloadMarkdown(filename: string, content: string) {
   if (typeof Blob !== 'function' || typeof URL.createObjectURL !== 'function') return;
   const url = URL.createObjectURL(new Blob([content], { type: 'text/markdown;charset=utf-8' }));
@@ -76,59 +69,6 @@ function downloadMarkdown(filename: string, content: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-
-const styleTints: Record<string, string> = {
-  explainer: '#fb923c',
-  'deep-dive': '#f472b6',
-  'quick-review': '#fbbf24',
-  'exam-prep': '#a78bfa',
-  story: '#2dd4bf',
-  debate: '#34d399',
-};
-
-const sculpturePaths = Array.from({ length: 70 }, (_, i) => {
-  const t = (i / 70) * Math.PI * 2;
-  let d = '';
-  for (let j = 0; j <= 100; j++) {
-    const a = (j / 100) * Math.PI * 2;
-    const r = 51 + 19 * Math.cos(a * 3 + t);
-    const x = 110 + Math.cos(a) * (r + 14 * Math.sin(t));
-    const y = 88 + Math.sin(a) * r * 0.76 + 14 * Math.cos(t) + 8 * Math.sin(a * 2 + t);
-    d += (j ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2);
-  }
-  return d + 'Z';
-});
-
-function PodcastSculpture() {
-  return (
-    <svg className="pod-sculpture" viewBox="0 0 220 176" aria-hidden="true">
-      <defs>
-        <radialGradient id="pod-sculpture-glow">
-          <stop stopColor="#4b6bff" stopOpacity=".42" />
-          <stop offset="1" stopColor="#000" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="pod-sculpture-metal">
-          <stop stopColor="#1b2b5c" />
-          <stop offset=".3" stopColor="#c7d4ff" />
-          <stop offset=".6" stopColor="#5a79d6" />
-          <stop offset=".8" stopColor="#eef3ff" />
-          <stop offset="1" stopColor="#152144" />
-        </linearGradient>
-      </defs>
-      <ellipse cx="110" cy="88" rx="110" ry="88" fill="url(#pod-sculpture-glow)" />
-      {sculpturePaths.map((d, index) => (
-        <path
-          key={index}
-          d={d}
-          stroke="url(#pod-sculpture-metal)"
-          strokeWidth=".65"
-          fill="none"
-          opacity=".55"
-        />
-      ))}
-    </svg>
-  );
-}
 
 function CreateEpisode({ model }: { model: PodcastModel }) {
   const { scope, picker } = useSourceScope();
@@ -154,46 +94,18 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
     return () => controller.abort();
   }, []);
 
-  const activeStyle = model.styles.find(([id]) => id === model.style);
   const isLecture = model.sourceMode === 'lecture';
   const canCreate = isLecture ? model.lectureTranscript.trim().length >= 20 : !!model.topic.trim();
 
   return (
     <div className="pod-creator-view">
-      <div className="pod-hero">
-        <div>
-          <h2>Learn by listening.</h2>
-          <p>
-            Turn your notes, chapters and questions
-            <br />
-            into conversations.
-          </p>
-        </div>
-      </div>
-
-      <div className="pod-source-toggle" role="group" aria-label="Episode source">
-        <button
-          type="button"
-          className={'pod-study-pill' + (!isLecture ? ' is-active' : '')}
-          aria-pressed={!isLecture}
-          disabled={disabled || model.lectureBusy}
-          onClick={() => model.change('sourceMode', 'topic')}
-        >
-          <Icon name="notes" size={14} />
-          <span>From a topic</span>
-        </button>
-        <button
-          type="button"
-          className={'pod-study-pill' + (isLecture ? ' is-active' : '')}
-          aria-pressed={isLecture}
-          disabled={disabled || model.lectureBusy}
-          onClick={() => model.change('sourceMode', 'lecture')}
-        >
-          <Icon name="audio" size={14} />
-          <span>From a lecture recording</span>
-        </button>
-      </div>
-
+      <section className="pod-material" aria-labelledby="podcast-create">
+      <h2 id="podcast-create">New episode</h2>
+      <p>Start with a topic or turn a lecture recording into a conversation.</p>
+      <RadioGroup orientation="horizontal" aria-label="Episode source" value={model.sourceMode} onValueChange={value => model.change('sourceMode', value)}>
+        <RadioGroupItem value="topic" label="Topic" disabled={disabled || model.lectureBusy} />
+        <RadioGroupItem value="lecture" label="Lecture recording" disabled={disabled || model.lectureBusy} />
+      </RadioGroup>
       <SourcePicker compact {...picker} disabled={model.busy} />
       <form
         id="livePodcastForm"
@@ -232,58 +144,18 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
         )}
       </form>
 
-      <h3 className="pod-learn-title">How would you like to learn?</h3>
-      <div className="pod-format-grid pod-style-row" role="group" aria-label="Podcast format">
-        {model.styles.map(([id, label, description]) => {
-          const FormatGlyph = toolGlyph(formatIcons[id] || 'audio', 'audio');
-          return (
-            <button
-              className={'pod-format pod-style' + (model.style === id ? ' selected' : '')}
-              key={id}
-              type="button"
-              disabled={disabled}
-              aria-pressed={model.style === id}
-              title={description}
-              onClick={() => model.change('style', id)}
-            >
-              <span
-                className="pod-style-tile"
-                style={{ '--tile-tint': styleTints[id] || '#fb923c' } as CSSProperties}
-              >
-                <FormatGlyph size={26} stroke={1.7} aria-hidden />
-              </span>
-              <span>{label}</span>
-              <span className="pod-style-dot" aria-hidden="true" />
-            </button>
-          );
-        })}
-      </div>
-      <p className="pod-style-description">{activeStyle?.[2] || ''}</p>
-
-      <div className="pod-line pod-length-row">
-        <div>
-          <strong>Listening time</strong>
-          <p>Choose how detailed it should be.</p>
-        </div>
-        <div className="pod-length-grid pod-seg" role="group" aria-label="Episode length">
-          {model.lengths.map(([id, label, description]) => (
-            <button
-              className={'pod-length' + (model.length === id ? ' selected' : '')}
-              key={id}
-              type="button"
-              disabled={disabled}
-              aria-pressed={model.length === id}
-              title={description}
-              onClick={() => model.change('length', id)}
-            >
-              <strong>{label}</strong>
-              <small>{description}</small>
-            </button>
-          ))}
-        </div>
-      </div>
-
       <HostConfigPanel model={model} />
+      </section>
+      <aside className="pod-brief" aria-labelledby="podcast-format">
+        <h3 id="podcast-format">Episode format</h3>
+        <RadioGroup aria-labelledby="podcast-format" value={model.style} onValueChange={value => model.change('style', value)} className="pod-choice-list">
+          {model.styles.map(([id, label, description]) => <RadioGroupItem key={id} value={id} label={label} description={description} disabled={disabled} />)}
+        </RadioGroup>
+        <h3 id="podcast-length">Listening time</h3>
+        <RadioGroup aria-labelledby="podcast-length" value={model.length} onValueChange={value => model.change('length', value)} className="pod-choice-list">
+          {model.lengths.map(([id, label, description]) => <RadioGroupItem key={id} value={id} label={label} description={description} disabled={disabled} />)}
+        </RadioGroup>
+      </aside>
 
       <div className="pod-line pod-generate-row">
         <div>
@@ -295,8 +167,8 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
           </p>
         </div>
         <div className="pod-generate-actions">
-          <button
-            className="pod-study-pill pod-draft-btn"
+          <Button
+            className="study-button"
             type="button"
             disabled={disabled || !canCreate}
             title="Generate an editable script first, then synthesize audio"
@@ -304,15 +176,15 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
           >
             <Icon name="edit" size={14} />
             <span>Draft script first</span>
-          </button>
-          <button
-            className="pod-generate"
+          </Button>
+          <Button
+            className="study-button" data-primary
             type="button"
             disabled={disabled || !canCreate}
             onClick={() => model.generate(scope)}
           >
             {model.busy ? 'Generating…' : 'Create podcast'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -471,41 +343,13 @@ function StudyStage({
   return (
     <section ref={sectionRef} className="pod-transcript" aria-label="Transcript and keypoints">
       <div className="pod-stage-tabs-bar">
-        <div className="pod-tabs" role="tablist" aria-label="Episode study views">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'lyrics'}
-            className={'pod-tab' + (tab === 'lyrics' ? ' is-active' : '')}
-            onClick={() => setTab('lyrics')}
-          >
-            <Icon name="audio" size={15} />
-            <span>Lyrics</span>
-            <small>{episode.segments.length}</small>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'keypoints'}
-            className={'pod-tab' + (tab === 'keypoints' ? ' is-active' : '')}
-            onClick={() => setTab('keypoints')}
-          >
-            <Icon name="chapters" size={15} />
-            <span>Keypoints</span>
-            <small>{points.length}</small>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'pinned'}
-            className={'pod-tab' + (tab === 'pinned' ? ' is-active' : '')}
-            onClick={() => setTab('pinned')}
-          >
-            <Icon name="bookmark" size={14} />
-            <span>Notes</span>
-            <small>{bookmarks.length}</small>
-          </button>
-        </div>
+        <Tabs value={tab} onValueChange={setTab} variant="underline">
+          <TabsList aria-label="Episode study views" className="pod-reader-tabs">
+            <TabsTrigger value="lyrics" id="pod-view-lyrics" aria-controls="pod-view-content">Transcript</TabsTrigger>
+            <TabsTrigger value="keypoints" id="pod-view-keypoints" aria-controls="pod-view-content">Keypoints</TabsTrigger>
+            <TabsTrigger value="pinned" id="pod-view-pinned" aria-controls="pod-view-content">Notes</TabsTrigger>
+          </TabsList>
+        </Tabs>
 
         <div className="pod-section-actions">
           <button
@@ -579,6 +423,7 @@ function StudyStage({
         </div>
       </div>
 
+      <div id="pod-view-content" role="tabpanel" aria-labelledby={`pod-view-${tab}`}>
       {points.length > 0 && tab === 'lyrics' && (
         <div className="pod-chapter-bar">
           <div className="pod-chapter-nav" role="group" aria-label="Chapter navigation">
@@ -1033,6 +878,7 @@ function StudyStage({
           readOnly
         />
       )}
+      </div>
     </section>
   );
 }
@@ -1059,7 +905,7 @@ function Library({
   reducedMotion: boolean;
   compact?: boolean;
 }) {
-  const [viewMode, setViewMode] = useState<LibraryViewMode>('coverflow');
+  const [viewMode, setViewMode] = useState<LibraryViewMode>('list');
   const [sortBy, setSortBy] = useState<LibrarySort>('newest');
   const [coverIndex, setCoverIndex] = useState(() => (model.saved.length >= 3 ? Math.min(2, Math.floor(model.saved.length / 2)) : 0));
   const initializedCover = useRef(model.saved.length > 0);
@@ -1181,7 +1027,7 @@ function Library({
     >
       <div className="pod-continue-head">
         <div className="pod-continue-title">
-          <h3>Continue listening</h3>
+          <h3>Episode library</h3>
           <span className="pod-continue-count">{rows.length}</span>
         </div>
         <div className="pod-continue-tools">
@@ -1366,25 +1212,11 @@ function Library({
         </div>
       )}
 
-      {!rows.length && !model.savedError && (
-        <div className="pod-library-empty">
-          <Icon name="audio" size={26} />
-          <strong>
-            {model.savedBusy || !model.savedLoaded
-              ? 'Loading episodes…'
-              : model.saved.length
-                ? 'No matching episodes'
-                : 'No episodes yet'}
-          </strong>
-          <p>
-            {model.savedBusy || !model.savedLoaded
-              ? ''
-              : model.saved.length
-                ? 'Try a different search.'
-                : 'Generated podcasts will appear here automatically.'}
-          </p>
-        </div>
-      )}
+      {!rows.length && !model.savedError && (model.savedBusy || !model.savedLoaded
+        ? <p role="status">Loading episodes…</p>
+        : <StudyEmpty icon="audio" title={model.saved.length ? 'No matching episodes' : 'No episodes yet'}>
+          {model.saved.length ? 'Try a different search.' : 'Your saved recordings will appear in this library.'}
+        </StudyEmpty>)}
 
       {model.more && (
         <button
@@ -1622,31 +1454,10 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
   const hasNextTrack = hasQueue && model.queueIndex < model.queue.length - 1;
 
   return (
-    <PageFrame accent="orange" className="pod-root">
-      <div className="pod-page podcast-redesign" data-react-podcast="">
-        <style>{`
-          .pod-root .pod-header, .pod-root .pod-titleblock h1 { color: #f5f5f5; }
-          .pod-root .pod-page { max-width: none; padding: 0; }
-          .pod-root .pod-window-dots, .pod-root .pod-kicker { display: none; }
-          .pod-root .pod-new, .pod-root .pod-lib-toggle { border-color: color-mix(in srgb, var(--pl-accent) 35%, #252525); color: var(--pl-accent); }
-          .pod-root .pod-new:hover, .pod-root .pod-lib-toggle:hover { background: color-mix(in srgb, var(--pl-accent) 12%, transparent); }
-          .pod-root .pod-view-btn.is-active { background: var(--pl-accent); color: #060606; }
-          .pod-root .pod-icon-action:hover { color: var(--pl-accent); border-color: color-mix(in srgb, var(--pl-accent) 35%, #252525); }
-        `}</style>
-        <button type="button" className="pl-back" data-route="practice" onClick={() => model.back()}>
-          <Icon name="left" size={14} /> Studio
-        </button>
-
-        <PageHeader
-          kicker="Creative · Audio"
-          title="Podcasts"
-          lede="Turn a topic or lecture into a two-host conversation with live lyrics, notes and chapter quizzes."
-          actions={
+    <StudyTool title="Podcasts" back={model.back} className="pod-root" actions={
             <>
               {model.episode && (
-                <button
-                  type="button"
-                  className={'pod-lib-toggle' + (libraryOpen ? ' is-open' : '')}
+                <Button type="button" className="study-button"
                   aria-expanded={libraryOpen}
                   onClick={() => {
                     if (showCreator) {
@@ -1660,12 +1471,12 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
                   <Icon name="panel" size={16} />
                   <span>Library</span>
                   <small>{model.saved.length}</small>
-                </button>
+                </Button>
               )}
               {model.episode && (
-                <button
+                <Button
                   type="button"
-                  className="pod-new"
+                  className="study-button" data-primary
                   onClick={() => {
                     setCreatorOpen(value => !value);
                     setLibraryOpen(false);
@@ -1674,11 +1485,11 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
                 >
                   <Icon name={showCreator ? 'close' : 'plus'} size={16} />
                   <span>{showCreator ? 'Close creator' : 'New episode'}</span>
-                </button>
+                </Button>
               )}
             </>
-          }
-        />
+    }>
+      <div className="pod-page podcast-redesign" data-react-podcast="">
 
         <div className={'pod-layout' + (!libraryOpen && model.episode ? ' is-focus' : '')}>
           <div className="pod-main">
@@ -1796,6 +1607,6 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
           </div>
         </div>
       </div>
-    </PageFrame>
+    </StudyTool>
   );
 }

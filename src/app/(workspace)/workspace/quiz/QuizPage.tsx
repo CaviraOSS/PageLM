@@ -3,9 +3,14 @@
 import SourcePicker from '../../_components/SourcePicker';
 import { useSourceScope, type SourceScope } from '../../_components/useSourceScope';
 import { Icon } from '../../_components/Icon';
-import { EmptyState, LoadingState } from '../../_components/PracticeState';
+import { LoadingState } from '../../_components/PracticeState';
 import { AiButton } from '@/components/pagelm/ai-button';
-import { Meter, Notice, PageFrame, PageHeader, Panel, StatChip, Toolbar } from '@/components/pagelm/page-kit';
+import { Notice } from '@/components/pagelm/page-kit';
+import { Button } from '../../_components/ui-kit/components/motion/button/base';
+import { RadioGroup, RadioGroupItem } from '../../_components/ui-kit/components/motion/radio';
+import { BouncyAccordion } from '../../_components/ui-kit/components/motion/bouncy-accordion';
+import { StudyEmpty, StudyProgress, StudyTool } from '../_study-tool/StudyTool';
+import './quiz.css';
 
 type Question = {
   question: string;
@@ -51,16 +56,17 @@ function Action({
   onClick: () => void;
 }) {
   return (
-    <button
+    <Button
       type="button"
-      className={`pl-btn${primary ? ' pl-btn--solid' : ''}`}
+      className="study-button"
+      data-primary={primary || undefined}
       data-action={action}
       disabled={disabled}
       onClick={onClick}
     >
       <Icon name={icon} size={15} />
       <span>{label}</span>
-    </button>
+    </Button>
   );
 }
 
@@ -81,18 +87,11 @@ export default function QuizPage({ model }: { model: QuizModel }) {
   const checkedCount = Object.keys(model.checkedItems).length;
 
   return (
-    <PageFrame accent="emerald" className="qz-page">
-      <button type="button" className="pl-back" data-route="practice" onClick={model.back}>
-        <Icon name="left" size={14} /> Studio
-      </button>
-      <PageHeader
-        kicker="Study tools"
-        title={model.finished ? 'Session complete' : 'Practice quiz'}
-        lede={item ? model.topic : 'Check your understanding'}
-      />
-
-      <Panel>
-        <SourcePicker compact {...picker} disabled={model.busy} />
+    <StudyTool title="Practice quiz" back={model.back} className="qz-page">
+      <div className="qz-workspace">
+      <aside className="qz-setup" aria-labelledby="quiz-setup">
+        <h2 id="quiz-setup">{item ? 'New practice' : 'Set up a quiz'}</h2>
+        <p>Choose what to practice. Add sources to ground the questions in your material.</p>
         <form
           id="liveQuizForm"
           className="qz-form"
@@ -102,6 +101,7 @@ export default function QuizPage({ model }: { model: QuizModel }) {
           }}
         >
           <input
+            className="study-field"
             name="topic"
             aria-label="Quiz topic"
             placeholder="What would you like to practise?"
@@ -111,6 +111,7 @@ export default function QuizPage({ model }: { model: QuizModel }) {
             disabled={model.busy}
             onChange={event => model.setTopic(event.target.value)}
           />
+          <SourcePicker compact {...picker} disabled={model.busy} />
           <AiButton
             variant="solid"
             loadingLabel={['Drafting questions', 'Checking answers']}
@@ -122,79 +123,41 @@ export default function QuizPage({ model }: { model: QuizModel }) {
           </AiButton>
         </form>
         {model.error ? <Notice tone="error">{model.error}</Notice> : null}
-      </Panel>
+      </aside>
 
+      <section className="qz-work" aria-label="Quiz worksheet">
       {!item ? (
         model.busy ? (
           <LoadingState label="Creating questions…" rows={5} />
         ) : (
-          <EmptyState
-            icon="quiz"
-            title="No quiz yet"
-            description="Name a topic above. You get multiple-choice questions with a hint and an explanation for each."
-          />
+          <StudyEmpty icon="quiz" title="No quiz yet">Your questions will appear here. Each one has a hint and an explanation.</StudyEmpty>
         )
       ) : model.finished ? (
         <>
-          <Panel>
-            <div className="qz-result">
-              <div className="qz-ring" style={{ ['--score' as string]: pct }} role="img" aria-label={pct + '% correct'}>
-                <span aria-hidden="true">{pct}%</span>
-              </div>
-              <div className="qz-result__copy">
-                <b className="am-tabular">{score}<span>/{model.items.length}</span></b>
-                <p>Correct answers</p>
-              </div>
-              <button className="pl-btn" type="button" data-quiz-again="" onClick={model.again}>
-                <Icon name="quiz" size={15} />
-                <span>Try again</span>
-              </button>
-            </div>
-          </Panel>
-
-          <Panel title="Review" note={`${model.items.length} question${model.items.length === 1 ? '' : 's'}`}>
-            <ul className="pl-list qz-review">
-              {model.items.map((question, index) => (
-                <li key={index} className="qz-review__row">
-                  <span className={`qz-mark${right(index) ? ' is-right' : ' is-wrong'}`} aria-hidden="true">
-                    <Icon name={right(index) ? 'check' : 'close'} size={14} />
-                  </span>
-                  <div className="qz-review__copy">
-                    <h3>{question.question}</h3>
-                    <p className="qz-answer">
-                      {!right(index) && (
-                        <>
-                          You chose: {model.checkedItems[index] ? question.options[model.answers[index]] : 'No answer'}
-                          <br />
-                        </>
-                      )}
-                      Answer: {question.options[question.correct - 1]}
-                    </p>
-                    <p>{question.explanation}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Panel>
+          <header className="qz-result">
+            <div><p>{model.topic}</p><h2>Session complete</h2><p>{score} of {model.items.length} correct · {pct}%</p></div>
+            <Button className="study-button" type="button" data-quiz-again="" onClick={model.again}>Try again</Button>
+          </header>
+          <h3 className="qz-review-title">Review your answers</h3>
+          <BouncyAccordion items={model.items.map((question, index) => ({
+            id: String(index),
+            title: `${index + 1}. ${question.question}`,
+            icon: <Icon name={right(index) ? 'check' : 'close'} size={16} />,
+            description: <div className="qz-explanation">
+              {!right(index) && <p>Your answer: {model.checkedItems[index] ? question.options[model.answers[index]] : 'No answer'}</p>}
+              <p><strong>Answer:</strong> {question.options[question.correct - 1]}</p>
+              <p>{question.explanation}</p>
+            </div>,
+          }))} />
         </>
       ) : (
         <>
-          <Panel>
-            <Toolbar className="pl-row--between">
-              <StatChip label="question" value={`${model.index + 1} / ${model.items.length}`} accent="emerald" />
-              <StatChip label="checked" value={checkedCount} accent="emerald" />
-            </Toolbar>
-            <Meter
-              value={checkedCount}
-              max={model.items.length}
-              accent="emerald"
-              label="Questions checked"
-            />
-          </Panel>
-
-          <Panel>
-            <h2 className="qz-question">{item.question}</h2>
-            <div className={'qz-options ' + model.moved}>
+          <header className="qz-progress">
+            <div><span>Question {model.index + 1} of {model.items.length}</span><span>{checkedCount} checked</span></div>
+            <StudyProgress count={checkedCount} label="Questions checked" states={model.items.map((_, i) => i === model.index && !model.checkedItems[i] ? 'active' : model.checkedItems[i] ? 'done' : 'waiting')} />
+          </header>
+          <h2 id="quiz-prompt" className="qz-question">{item.question}</h2>
+            <RadioGroup aria-labelledby="quiz-prompt" className={'qz-options ' + model.moved} value={model.answers[model.index]?.toString() ?? ''} onValueChange={value => model.pick(Number(value))}>
               {item.options.map((option, index) => {
                 const mark = !model.checked
                   ? ''
@@ -204,26 +167,17 @@ export default function QuizPage({ model }: { model: QuizModel }) {
                       ? 'wrong'
                       : '';
                 return (
-                  <button
-                    type="button"
+                  <RadioGroupItem
                     key={index}
                     className={`qz-option${model.answers[model.index] === index ? ' is-selected' : ''}${mark ? ` is-${mark}` : ''}`}
-                    data-pick={index}
-                    aria-pressed={model.answers[model.index] === index}
+                    value={String(index)}
                     disabled={model.checked}
-                    onClick={() => model.pick(index)}
-                  >
-                    <span className="qz-letter">
-                      {mark ? <Icon name={mark === 'correct' ? 'check' : 'close'} size={14} /> : String.fromCharCode(65 + index)}
-                    </span>
-                    <span className="qz-option__text">{option}</span>
-                    {mark && (
-                      <span className="sr-only">{mark === 'correct' ? 'Correct answer' : 'Your answer, incorrect'}</span>
-                    )}
-                  </button>
+                    label={`${String.fromCharCode(65 + index)}. ${option}`}
+                    description={mark === 'correct' ? 'Correct answer' : mark === 'wrong' ? 'Your answer, incorrect' : undefined}
+                  />
                 );
               })}
-            </div>
+            </RadioGroup>
 
             {model.checked ? (
               <Notice tone={right(model.index) ? 'success' : 'error'}>
@@ -235,9 +189,9 @@ export default function QuizPage({ model }: { model: QuizModel }) {
               </Notice>
             ) : null}
 
-            <Toolbar className="pl-row--between">
+            <footer className="qz-actions">
               <Action label="Previous" icon="left" action="quiz-prev" disabled={model.index === 0} onClick={() => model.action('quiz-prev')} />
-              <div className="pl-row">
+              <div>
                 {!model.checked && (
                   <Action label={model.hint ? 'Hide hint' : 'Hint'} icon="info" action="quiz-hint" onClick={() => model.action('quiz-hint')} />
                 )}
@@ -260,43 +214,11 @@ export default function QuizPage({ model }: { model: QuizModel }) {
                   />
                 )}
               </div>
-            </Toolbar>
-          </Panel>
+            </footer>
         </>
       )}
-
-      <style>{`
-        .qz-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-        .qz-form input { flex: 1 1 260px; }
-        .qz-result { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-        .qz-ring { --score: 0; display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; border: 2px solid #252525; background: conic-gradient(var(--pl-accent) calc(var(--score) * 1%), #161616 0); }
-        .qz-ring span { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: #050506; color: var(--pl-accent); font-size: 13px; font-weight: 650; }
-        .qz-result__copy { flex: 1; min-width: 120px; }
-        .qz-result__copy b { display: block; font-size: 30px; line-height: 1; letter-spacing: -0.03em; color: var(--pl-accent); }
-        .qz-result__copy b span { font-size: 15px; color: #858585; font-weight: 500; }
-        .qz-result__copy p { margin: 4px 0 0; font-size: 12px; color: #858585; }
-        .qz-review__row { display: flex; gap: 12px; align-items: flex-start; }
-        .qz-mark { display: grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 7px; border: 1px solid #252525; }
-        .qz-mark.is-right { color: #34d399; border-color: #24382c; background: #06120c; }
-        .qz-mark.is-wrong { color: #fb7185; border-color: #3a2327; background: #120708; }
-        .qz-review__copy { display: grid; gap: 4px; min-width: 0; }
-        .qz-review__copy h3 { font-size: 13.5px; font-weight: 600; }
-        .qz-review__copy p { margin: 0; font-size: 12.5px; line-height: 1.55; color: #b5b5b5; }
-        .qz-answer { color: #e4e4e8 !important; }
-        .qz-question { margin: 0; font-size: clamp(1.2rem, 2.4vw, 1.45rem); line-height: 1.25; letter-spacing: -0.02em; font-weight: 620; color: #f5f5f5; }
-        .qz-options { display: grid; gap: 8px; }
-        .qz-option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 10px 14px; border: 1px solid #252525; border-radius: 10px; background: transparent; color: #e4e4e8; font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; transition: border-color 160ms ease, background 160ms ease; }
-        .qz-option:hover:not(:disabled) { border-color: color-mix(in srgb, var(--pl-accent) 45%, #252525); background: #060606; }
-        .qz-option:disabled { cursor: default; }
-        .qz-option.is-selected { border-color: color-mix(in srgb, var(--pl-accent) 70%, #252525); background: color-mix(in srgb, var(--pl-accent) 9%, transparent); }
-        .qz-option.is-correct { border-color: #2c4a38; background: #06120c; color: #d5f2e3; }
-        .qz-option.is-wrong { border-color: #4a2a2a; background: #120708; color: #f2d5d5; }
-        .qz-letter { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 8px; border: 1px solid #252525; background: #050506; font-size: 11.5px; font-weight: 650; color: #b5b5b5; }
-        .qz-option.is-selected .qz-letter { border-color: transparent; background: var(--pl-accent); color: #060606; }
-        .qz-option.is-correct .qz-letter { border-color: transparent; background: #34d399; color: #04140c; }
-        .qz-option.is-wrong .qz-letter { border-color: transparent; background: #fb7185; color: #16060a; }
-        .qz-option__text { min-width: 0; overflow-wrap: anywhere; }
-      `}</style>
-    </PageFrame>
+      </section>
+      </div>
+    </StudyTool>
   );
 }

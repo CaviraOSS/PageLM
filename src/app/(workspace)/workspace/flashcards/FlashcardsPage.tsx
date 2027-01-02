@@ -10,11 +10,13 @@ import { cardsCsv, clozeAnswer, dueLabel, importCards, isCloze, ratings, readRat
 import { flashcardJob, generateFlashcards, prepareFlashcardTopic, resumeFlashcardJob, setFlashcardTopic } from './flashcard-job';
 import { CardSwap, PagePeelCorner } from '@/components/pagelm/card-swap';
 import './flashcards-card-swap.css';
-import { StudyGlyph } from '../_studio/tool-glyphs';
 import { Loader } from '../_studio/loader';
-import { Progress } from '../_studio/shadcn/ui/progress';
 import { Skeleton } from '../_studio/shadcn/ui/skeleton';
-import { Field, Meter, Notice, PageFrame, PageHeader, Panel, StatChip, Toolbar } from '@/components/pagelm/page-kit';
+import { Field, Notice, Toolbar } from '@/components/pagelm/page-kit';
+import { Button } from '../../_components/ui-kit/components/motion/button/base';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../_components/ui-kit/components/motion/tabs';
+import { RadioGroup, RadioGroupItem } from '../../_components/ui-kit/components/motion/radio';
+import { StudyEmpty, StudyTool } from '../_study-tool/StudyTool';
 
 const emptyDraft: DraftCard = { question: '', answer: '', tag: '' };
 const emptyDeck: Card[] = [];
@@ -378,43 +380,29 @@ export default function FlashcardsPage() {
   const clozePreview = cardType === 'cloze' ? clozeAnswer(draft.question) : '';
 
   return (
-    <PageFrame accent="violet" className="fc-page">
-      <button type="button" className="pl-back" onClick={() => navigate('learn')}><Icon name="left" size={14} /> Back to chat</button>
-      <PageHeader
-        kicker="Study tools"
-        title="Flashcards"
-        lede="Active recall · FSRS spaced repetition · cloze and occlusion cards"
-      />
-      <SourcePicker compact {...picker} disabled={!ready || generation.busy} />
-      <Panel>
-        <form className="fc-form" onSubmit={event => { event.preventDefault(); if (ready) void generateFlashcards(generation.topic, scope); }}>
-          <input name="topic" aria-label="Flashcard topic" placeholder="Topic or question to turn into flashcards" maxLength={4000} value={generation.topic} required disabled={!ready || generation.busy} onChange={event => setFlashcardTopic(event.target.value)} />
-          <button className="pl-btn pl-btn--solid" type="submit" disabled={!ready || generation.busy}>{generation.busy ? 'Generating…' : 'Generate 10+ cards'}</button>
-        </form>
-        {generation.error ? <Notice tone="error">{generation.error}</Notice> : generation.notice && <Notice tone="info">{generation.notice}</Notice>}
+    <StudyTool title="Flashcards" backLabel="Back to chat" back={() => navigate('learn')} className="fc-page">
+      <div className="fc-worktop">
+      <section className="fc-review" aria-label="Flashcard review">
+        <header className="fc-review-head">
+          <div>
+            <h2>Review deck</h2>
+            <p>{deck.length ? `${reviewedCount} of ${deck.length} reviewed · ${due} due today` : 'Reveal each answer, then rate your recall.'}</p>
+          </div>
+          {cards.length > 0 && <RadioGroup orientation="horizontal" aria-label="Deck presentation" value={viewMode} onValueChange={value => changeViewMode(value as DeckViewMode)} className="fc-presentation">
+            <RadioGroupItem value="browse" label="Browse stack" />
+            <RadioGroupItem value="focus" label="Focus card" />
+          </RadioGroup>}
+        </header>
         {error && (
           <Toolbar>
             <Notice tone="error">{error}</Notice>
             <button className="pl-btn" type="button" disabled={!ready || loading} onClick={() => void load()}>Try again</button>
           </Toolbar>
         )}
-      </Panel>
-
-      <Panel aria-label="Flashcard review">
         {cards.length > 0 && (
-          <Toolbar className="pl-row--between">
-            <div className="fc-modes" role="group" aria-label="Review mode">
-              {modes.map(([id, label]) => (
-                <button type="button" className="fc-mode" aria-pressed={mode === id} disabled={working} key={id} onClick={() => changeMode(id)}>
-                  {label} ({id === 'all' ? cards.length : id === 'due' ? due : newCount})
-                </button>
-              ))}
-            </div>
-            <div className="fc-modes" role="group" aria-label="Deck presentation">
-              <button type="button" className="fc-mode" aria-pressed={viewMode === 'browse'} onClick={() => changeViewMode('browse')}>Browse stack</button>
-              <button type="button" className="fc-mode" aria-pressed={viewMode === 'focus'} onClick={() => changeViewMode('focus')}>Focus card</button>
-            </div>
-          </Toolbar>
+          <RadioGroup orientation="horizontal" aria-label="Review mode" value={mode} onValueChange={value => changeMode(value as Mode)} className="fc-scope">
+            {modes.map(([id, label]) => <RadioGroupItem key={id} value={id} label={`${label} (${id === 'all' ? cards.length : id === 'due' ? due : newCount})`} disabled={working} />)}
+          </RadioGroup>
         )}
 
         {loading ? (
@@ -424,16 +412,6 @@ export default function FlashcardsPage() {
           </div>
         ) : !error || cards.length > 0 ? (
           <>
-            {deck.length > 0 && (
-              <div className="fc-progress">
-                <Toolbar className="pl-row--between">
-                  <span className="pl-hint">{reviewedCount} of {deck.length} reviewed</span>
-                  <StatChip label="due today" value={due} accent="violet" />
-                </Toolbar>
-                <Meter value={reviewedCount} max={deck.length} accent="violet" label="Cards reviewed" />
-              </div>
-            )}
-
             {done ? (
               <div className="fc-done">
                 <div>
@@ -565,16 +543,17 @@ export default function FlashcardsPage() {
 
                 <div className="fc-controls">
                   <Toolbar>
-                    <button
+                    <Button
                       ref={viewMode === 'browse' ? cardRef : undefined}
-                      className="pl-btn pl-btn--solid"
+                      className="study-button"
+                      data-primary
                       type="button"
                       disabled={disabled}
                       aria-pressed={revealed}
                       onClick={reveal}
                     >
                       {revealed ? 'Hide answer' : 'Show answer'} <kbd aria-hidden="true">Space</kbd>
-                    </button>
+                    </Button>
                     {viewMode === 'focus' && remaining.length > 1 && (
                       <>
                         <button className="pl-btn" type="button" disabled={disabled} onClick={prevFocusCard}><Icon name="left" size={15} /> Previous</button>
@@ -589,17 +568,17 @@ export default function FlashcardsPage() {
                       <p className="pl-hint">Rate recall to schedule your next FSRS review (browsing cards never grades automatically):</p>
                       <div className="fc-fsrs__buttons">
                         {ratings.map((rating, position) => (
-                          <button
+                          <Button
                             type="button"
                             key={rating}
                             data-rating={rating}
-                            className="fc-fsrs__btn"
+                            className="study-button fc-fsrs__btn"
                             disabled={disabled}
                             onClick={() => rate(rating)}
                           >
                             {rating}
                             <kbd aria-hidden="true">{position + 1}</kbd>
-                          </button>
+                          </Button>
                         ))}
                       </div>
                     </div>
@@ -616,21 +595,30 @@ export default function FlashcardsPage() {
                 </div>
               </>
             ) : (
-              <>
-                <div className="report-empty">
-                  <StudyGlyph route="cards" accent="var(--pl-accent)" />
-                  <div>
-                    <h2>{mode === 'new' ? 'No new flashcards' : mode === 'due' ? 'Nothing is due today' : 'No flashcards yet'}</h2>
-                    <p className="pl-hint">{mode === 'all' ? 'Generate a deck from a topic above, or write your first card below.' : 'Choose All cards to review the rest of your deck.'}</p>
-                  </div>
-                </div>
-              </>
+              <StudyEmpty icon="card" title={mode === 'new' ? 'No new flashcards' : mode === 'due' ? 'Nothing is due today' : 'No flashcards yet'}>
+                {mode === 'all' ? 'Generate a deck from a topic, write a card, or import an existing deck.' : 'Choose All cards to review the rest of your deck.'}
+              </StudyEmpty>
             )}
           </>
         ) : null}
-      </Panel>
-
-      <Panel title="Add a card">
+      </section>
+      <aside className="fc-tools" aria-labelledby="deck-tools">
+        <h2 id="deck-tools">Deck tools</h2>
+        <Tabs defaultValue="generate" variant="underline">
+          <TabsList aria-label="Deck tools">
+            <TabsTrigger value="generate">Generate</TabsTrigger>
+            <TabsTrigger value="write">Write a card</TabsTrigger>
+            <TabsTrigger value="import">Import / export</TabsTrigger>
+          </TabsList>
+          <TabsContent value="generate" className="fc-tools-panel">
+            <form className="fc-form" onSubmit={event => { event.preventDefault(); if (ready) void generateFlashcards(generation.topic, scope); }}>
+              <Field label="Flashcard topic"><input className="study-field" name="topic" placeholder="e.g. The citric acid cycle" maxLength={4000} value={generation.topic} required disabled={!ready || generation.busy} onChange={event => setFlashcardTopic(event.target.value)} /></Field>
+              <SourcePicker compact {...picker} disabled={!ready || generation.busy} />
+              <Button className="study-button" data-primary type="submit" disabled={!ready || generation.busy}>{generation.busy ? 'Generating…' : 'Generate 10+ cards'}</Button>
+            </form>
+            {generation.error ? <Notice tone="error">{generation.error}</Notice> : generation.notice && <Notice tone="info">{generation.notice}</Notice>}
+          </TabsContent>
+          <TabsContent value="write" className="fc-tools-panel">
         <div className="fc-modes" role="group" aria-label="Card type">
           {cardTypes.map(([id, label]) => (
             <button type="button" key={id} className="fc-mode" aria-pressed={cardType === id} disabled={disabled} onClick={() => changeCardType(id)}>{label}</button>
@@ -672,11 +660,8 @@ export default function FlashcardsPage() {
             <button className="pl-btn pl-btn--solid" type="submit" disabled={disabled}>Save card</button>
           </Toolbar>
         </form>
-      </Panel>
-
-      <Panel>
-        <details className="fc-import">
-          <summary>Import or export deck</summary>
+          </TabsContent>
+          <TabsContent value="import" className="fc-tools-panel fc-import">
           <form className="fc-card-form" onSubmit={importDeck}>
             <Field label="Paste cards (CSV, TSV, Anki text or JSON)">
               <textarea name="cards" maxLength={200000} placeholder={'#separator:tab\n#columns:front\tback\ttags\nWhy is the sky blue?\tRayleigh scattering\tPhysics'} value={importText} onChange={event => { importDraft = event.target.value; setImportText(importDraft); }} />
@@ -702,17 +687,36 @@ export default function FlashcardsPage() {
               <button className="pl-btn" type="button" disabled={!cards.length || !!exporting} onClick={() => void downloadExport('json')}>{exporting === 'json' ? 'Exporting…' : 'Export JSON'}</button>
             </Toolbar>
           </div>
-        </details>
-      </Panel>
+          </TabsContent>
+        </Tabs>
+      </aside>
+      </div>
 
       <style>{`
-        .fc-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-        .fc-form input { flex: 1 1 260px; }
+        .fc-worktop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(275px, .55fr); align-items: start; gap: clamp(20px, 4vw, 44px); }
+        .fc-review { min-width: 0; display: grid; gap: 12px; }
+        .fc-review-head { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+        .fc-review-head h2, .fc-tools h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.025em; }
+        .fc-review-head p { margin: 5px 0 0; font-size: 13px; color: var(--study-muted); }
+        .fc-scope { padding: 8px 0; border-bottom: 1px solid var(--study-line); }
+        .fc-scope label, .fc-presentation label { align-items: center; gap: 5px; }
+        .fc-page .fc-controls > .pl-row { justify-content: center; }
+        .fc-tools { min-width: 0; background: var(--study-surface); border: 1px solid var(--study-line); border-radius: 12px; padding: 16px; }
+        .fc-tools h2 { margin-bottom: 9px; }
+        .fc-tools-panel:not([hidden]) { display: grid; gap: 14px; }
+        .fc-tools input[type='file'] { max-width: 100%; }
+        .fc-tools .fc-card-form :is(textarea, input:not([type='file'])) { width: 100%; min-width: 0; background: #0c0c0b; border: 1px solid #353330; border-radius: 7px; padding: 9px 11px; color: var(--study-ink); font: inherit; }
+        .fc-tools .fc-card-form textarea { min-height: 76px; resize: vertical; }
+        .fc-review .fc-recall { min-height: 270px; border: 1px solid #39342a; background: #1a1916; }
+        .fc-review .fc-recall.is-revealed { background: #201d17; }
+        .fc-page kbd { color: inherit; opacity: .75; }
+        @media (max-width: 760px) { .fc-worktop { grid-template-columns: minmax(0, 1fr); } }
+        .fc-form { display: grid; gap: 12px; }
+        .fc-form > button { justify-self: start; }
         .fc-modes { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; border: 1px solid #252525; border-radius: 10px; background: #050506; }
         .fc-mode { appearance: none; border: 0; background: transparent; color: #858585; font: inherit; font-size: 12px; font-weight: 500; padding: 6px 11px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
         .fc-mode:hover:not(:disabled) { color: #f5f5f5; }
         .fc-mode[aria-pressed='true'] { background: var(--pl-accent); color: #060606; font-weight: 650; }
-        .fc-progress { display: grid; gap: 8px; }
         .fc-done { display: grid; gap: 14px; }
         .fc-done h2 { font-size: 18px; }
         .fc-tally { margin: 0; display: flex; flex-wrap: wrap; gap: 14px; }
@@ -748,17 +752,13 @@ export default function FlashcardsPage() {
         .fc-card-form { display: grid; gap: 12px; }
         .fc-file-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         .fc-import { display: grid; gap: 12px; }
-        .fc-import > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: #f5f5f5; }
-        .fc-import[open] > summary { margin-bottom: 12px; }
         .fc-import > div, .fc-import > form { margin-top: 14px; }
         .fc-loading-line { display: inline-flex; align-items: center; gap: 8px; }
         .fc-loading-skeleton { display: grid; gap: 10px; max-width: 420px; }
         .fc-skeleton-card { height: 160px; border-radius: 12px; }
         .fc-skeleton-row { height: 14px; }
         .fc-skeleton-row.is-short { width: 60%; }
-        .report-empty { display: flex; gap: 14px; align-items: flex-start; }
-        @media (max-width: 640px) { .fc-toolbar-split { grid-template-columns: minmax(0, 1fr); } }
       `}</style>
-    </PageFrame>
+    </StudyTool>
   );
 }

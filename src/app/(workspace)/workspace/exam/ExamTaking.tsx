@@ -3,6 +3,7 @@
 import type { SyntheticEvent } from 'react';
 import { Icon } from '../../_components/Icon';
 import { STYLES as C } from './styles';
+import { StudyProgress } from '../_study-tool/StudyTool';
 import type { AnswerValue, ConfidenceLevel, Exam, QuestionType } from './types';
 
 const TYPE_LABEL: Record<QuestionType, string> = {
@@ -115,7 +116,6 @@ export default function ExamTaking({
   const question = exam.questions[safeIndex];
   const answeredCount = exam.questions.filter(item => answeredQuestion(answers[item.id])).length;
   const flaggedCount = exam.questions.filter(item => flagged[item.id]).length;
-  const progress = total ? Math.round((answeredCount / total) * 100) : 0;
   const activeSection = question.sectionId && exam.sections
     ? exam.sections.find(sec => sec.id === question.sectionId) ?? null
     : null;
@@ -138,8 +138,8 @@ export default function ExamTaking({
       : exam.difficulty[0].toUpperCase() + exam.difficulty.slice(1) + ' difficulty';
 
   return (
-    <div className={C.wrap}>
-      <div className={C.hud}>
+    <div className="exam-taking-layout">
+      <aside className={C.hud} aria-label="Exam controls">
         <div className={C.hudTop}>
           <div>
             <p className={C.eyebrow}>Exam in progress</p>
@@ -167,10 +167,9 @@ export default function ExamTaking({
             </button>
           </div>
         </div>
-        <div className={C.progress} role="progressbar" aria-label="Questions answered" aria-valuemin={0} aria-valuemax={total} aria-valuenow={answeredCount}>
-          <span className={C.progressFill} style={{ width: `${progress}%` }} />
-        </div>
-        <div className={C.flexBetween}>
+        <StudyProgress count={answeredCount} label="Questions answered" states={exam.questions.map((item, itemIndex) =>
+          itemIndex === safeIndex && !answeredQuestion(answers[item.id]) ? 'active' : answeredQuestion(answers[item.id]) ? 'done' : 'waiting')} />
+        <div className="exam-question-index">
           <span className={C.muted}>
             {answeredCount} of {total} answered{flaggedCount ? ` · ${flaggedCount} flagged` : ''}
           </span>
@@ -235,8 +234,10 @@ export default function ExamTaking({
             })}
           </div>
         </div>
-      </div>
+        <p className={C.muted}>Answers are saved locally while you work.</p>
+      </aside>
 
+      <div className="exam-answer-sheet">
       {exam.sections && exam.sections.length > 0 && (
         <div className="exam-sections-bar" role="tablist" aria-label="Exam sections">
           {exam.sections.map(sec => {
@@ -531,6 +532,7 @@ export default function ExamTaking({
         </div>
       </div>
 
+      </div>
       {confirmSubmit && (
         <div
           className={C.modalBackdrop}

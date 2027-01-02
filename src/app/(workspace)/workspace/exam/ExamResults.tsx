@@ -199,8 +199,8 @@ export default function ExamResults({
         : '';
 
   return (
-    <div className={C.wrap}>
-      <div className={C.card}>
+    <div className="exam-results-layout">
+      <section className={`${C.card} exam-result-summary`} aria-label="Result summary">
         <div className={C.scoreRow}>
           <div>
             <p className={C.eyebrow}>Exam complete</p>
@@ -330,10 +330,10 @@ export default function ExamResults({
             Delete result
           </button>
         </div>
-      </div>
+      </section>
 
       {analytics && (
-        <div className={C.card}>
+        <section className={`${C.card} exam-result-analytics`} aria-label="Exam analytics">
           <div className={C.headingRow}>
             <div>
               <p className={C.eyebrow}>Exam analytics</p>
@@ -349,10 +349,10 @@ export default function ExamResults({
           <div className={`exam-display-flex exam-flex-direction-column exam-gap-14px exam-margin-top-16px`}>
             <PerformancePanels analytics={analytics} />
           </div>
-        </div>
+        </section>
       )}
 
-      <div className={C.card}>
+      <section className={`${C.card} exam-result-review`} aria-label="Answer review">
         <div className={C.headingRow}>
           <div>
             <p className={C.eyebrow}>Answer review</p>
@@ -365,7 +365,7 @@ export default function ExamResults({
             <ReviewItem key={item.id} item={item} index={index} />
           ))}
         </div>
-      </div>
+      </section>
 
       {printMode && (
         <PrintSheet

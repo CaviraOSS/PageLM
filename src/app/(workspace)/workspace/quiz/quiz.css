@@ -1,0 +1,27 @@
+.qz-workspace { display: grid; grid-template-columns: minmax(225px, .42fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 52px); align-items: start; }
+.qz-setup { min-width: 0; display: grid; gap: 12px; padding-block: 8px; }
+.qz-setup h2 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -.025em; }
+.qz-setup > p { margin: 0 0 8px; color: var(--study-muted); font-size: 14px; line-height: 1.5; }
+.qz-form { display: grid; gap: 10px; }
+.qz-form .lm-ai-button { justify-self: start; }
+.qz-work { min-width: 0; min-height: 300px; display: grid; align-content: start; gap: 20px; border: 1px solid var(--study-line); border-radius: 13px; padding: clamp(16px, 3vw, 30px); background: #0e0e0d; }
+.qz-progress { display: grid; gap: 10px; }
+.qz-progress > div:first-child, .qz-actions, .qz-actions > div, .qz-result { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 10px; }
+.qz-progress > div:first-child { color: var(--study-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.qz-question { margin: 4px 0 0; font-size: clamp(21px, 3.1vw, 32px); font-weight: 580; letter-spacing: -.035em; line-height: 1.2; overflow-wrap: anywhere; }
+.qz-options .qz-option { min-height: 48px; min-width: 0; padding: 9px 12px; align-items: center; border: 1px solid #302e2a; border-radius: 7px; background: #171614; }
+.qz-options .qz-option > div { overflow-wrap: anywhere; }
+.qz-options .qz-option.is-selected { border-color: #8b7d63; }
+.qz-options .qz-option.is-correct { border-color: #55816e; background: #14221a; color: #d4ecdd; opacity: 1; }
+.qz-options .qz-option.is-wrong { border-color: #99675f; background: #281a18; color: #f4ddd8; opacity: 1; }
+.qz-actions { padding-top: 15px; border-top: 1px solid var(--study-line); }
+.qz-result { padding-bottom: 22px; border-bottom: 1px solid var(--study-line); align-items: end; }
+.qz-result h2 { margin: 5px 0; font-size: clamp(26px, 4vw, 41px); letter-spacing: -.04em; font-weight: 580; }
+.qz-result p, .qz-explanation p { margin: 0; color: var(--study-muted); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.qz-explanation { display: grid; gap: 6px; padding-bottom: 4px; }
+.qz-review-title { margin: 0; font-size: 16px; }
+@media (max-width: 690px) {
+  .qz-workspace { grid-template-columns: minmax(0, 1fr); }
+  .qz-work { min-height: 0; }
+  .qz-workspace:has(.qz-question, .qz-result) .qz-work { grid-row: 1; }
+}

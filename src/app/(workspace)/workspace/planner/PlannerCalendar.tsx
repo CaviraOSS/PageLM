@@ -188,6 +188,18 @@ export default function PlannerCalendar({ tasks }: { tasks: Task[] }) {
 
   return (
     <>
+      <div className="studio-calendar" data-color-scheme="dark" ref={host} />
+      {failed && <p className="studio-fallback" role="alert">Calendar view is unavailable right now. Your tasks are still available in the Agenda tab.</p>}
+      <div className="studio-calendar-key"><span className="is-due">Deadline</span><span className="is-study">Study time</span></div>
+      <section className="studio-day" aria-live="polite" aria-label="Selected day">
+        {day ? <>
+          <h3>{day.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
+          {rows.length ? <ul>{rows.map(event => <li className={event.className} key={event.id}>
+            <time dateTime={event.start.toISOString()}>{clock(event.start)}{event.end ? ` – ${clock(event.end)}` : ''}</time>
+            <span><strong>{event.title}</strong><small>{event.extendedProps.detail}</small></span>
+          </li>)}</ul> : <p>Nothing planned for this day.</p>}
+        </> : !failed ? <p role="status">Loading calendar…</p> : null}
+      </section>
       <section className="pl-heat" aria-label="Study load over the last twelve weeks">
         <div className="pl-heat-head">
           <h3>Study load</h3>
@@ -207,18 +219,6 @@ export default function PlannerCalendar({ tasks }: { tasks: Task[] }) {
             setDay(local);
           }}
         />
-      </section>
-      <div className="studio-calendar" data-color-scheme="dark" ref={host} />
-      {failed && <p className="studio-fallback" role="alert">Calendar view is unavailable right now. Your tasks are still available in the List tab.</p>}
-      <div className="studio-calendar-key"><span className="is-due">Deadline</span><span className="is-study">Study time</span></div>
-      <section className="studio-day" aria-live="polite" aria-label="Selected day">
-        {day ? <>
-          <h3>{day.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
-          {rows.length ? <ul>{rows.map(event => <li className={event.className} key={event.id}>
-            <time dateTime={event.start.toISOString()}>{clock(event.start)}{event.end ? ` – ${clock(event.end)}` : ''}</time>
-            <span><strong>{event.title}</strong><small>{event.extendedProps.detail}</small></span>
-          </li>)}</ul> : <p>Nothing planned for this day.</p>}
-        </> : !failed ? <p role="status">Loading calendar…</p> : null}
       </section>
     </>
   );

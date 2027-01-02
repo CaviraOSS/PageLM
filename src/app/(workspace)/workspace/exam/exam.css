@@ -1,6 +1,40 @@
 /* ExamLab inner panes — AMOLED tokens, hairline #252525, per-area rose accent. */
 .examlab-wrap { display:flex; flex-direction:column; gap:18px; width:100%; min-width:0px; max-width:860px; margin:0 auto; }
 .examlab-wrap * { box-sizing:border-box; }
+.exam-workspace .exam-workbench { max-width: none; }
+.exam-workspace .exam-mode-strip { max-width: 100%; }
+.exam-workspace .exam-mode-body { min-width: 0; }
+.exam-paper-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .86fr); gap: 14px; align-items: start; }
+.exam-paper-section { min-width: 0; padding: clamp(14px, 2.5vw, 23px); border: 1px solid var(--study-line); background: #11100e; border-radius: 11px; }
+.exam-paper-section > .examlab-sub { margin-top: -6px; }
+.exam-paper-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.exam-paper-settings > :nth-child(n+3) { grid-column: 1 / -1; }
+.exam-paper-footer { grid-column: 1 / -1; display: grid; justify-items: start; gap: 9px; }
+.exam-paper-footer p { margin: 0; }
+.exam-attempts { min-width: 0; padding: 20px 0; border-top: 1px solid var(--study-line); }
+.exam-attempts .study-empty { min-height: 140px; }
+.exam-history-trend { margin: 14px 0; padding: 11px; border: 1px solid var(--study-line); border-radius: 7px; }
+.exam-history-trend summary { cursor: pointer; font-size: 14px; }
+.exam-workspace .preset-item { border-radius: 5px; }
+.exam-workspace .preset-detail { border-radius: 10px; }
+.exam-workspace .preset-item-title { white-space: normal; overflow-wrap: anywhere; }
+.exam-workspace :is(.examlab-btn-primary, .examlab-segment-active, .examlab-chip-active) { background: #e7ddca; color: #171511; border-color: transparent; }
+.exam-taking-layout, .exam-results-layout { display: grid; grid-template-columns: minmax(225px, .48fr) minmax(0, 1fr); align-items: start; gap: 18px; min-width: 0; }
+.exam-taking-layout .examlab-hud { background: #11100e; border-radius: 10px; min-width: 0; }
+.exam-taking-layout .examlab-hud .examlab-timer { border: 0; background: none; padding-inline: 0; font-size: 22px; font-variant-numeric: tabular-nums; }
+.exam-question-index, .exam-answer-sheet { display: grid; gap: 13px; min-width: 0; }
+.exam-taking-layout .examlab-question-card { border-radius: 10px; background: #151411; }
+.exam-taking-layout .examlab-question-text { font-size: clamp(19px, 2.5vw, 28px); }
+.exam-taking-layout .examlab-question-top .examlab-pill { background: transparent; border: 0; padding-inline: 0; color: var(--study-muted); }
+.exam-results-layout .exam-result-summary { grid-column: 1 / -1; }
+.exam-results-layout .exam-result-review { grid-column: 1 / -1; }
+.exam-results-layout .exam-result-analytics { grid-column: 1 / -1; }
+.exam-result-summary .examlab-stats-grid { display: flex; align-items: stretch; flex-wrap: wrap; gap: 0; }
+.exam-result-summary .examlab-stat-box { border: 0; border-inline-start: 1px solid #393631; border-radius: 0; background: none; }
+.exam-result-review .examlab-review { border-radius: 6px; background: #11100e; }
+@media (max-width: 740px) {
+  .exam-paper-form, .exam-taking-layout, .exam-results-layout { grid-template-columns: minmax(0, 1fr); }
+}
 .examlab-card { position:relative; min-width:0px; border:1px solid #252525; border-radius:18px; background:#080809; padding:22px; box-shadow:inset 0 1px 0 rgba(255,255,255,0.035); }
 @media (max-width:600px) { .examlab-card { padding:16px; border-radius:16px; } }
 .examlab-eyebrow { display:none; }

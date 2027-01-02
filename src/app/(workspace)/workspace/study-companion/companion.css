@@ -1,0 +1,24 @@
+.cmp-layout { display: grid; grid-template-columns: minmax(270px, .55fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 48px); align-items: start; }
+.cmp-material { min-width: 0; padding: 18px; background: var(--study-surface); border: 1px solid var(--study-line); border-radius: 12px; }
+.cmp-material h2 { margin: 0; font-size: 21px; letter-spacing: -.025em; font-weight: 600; }
+.cmp-material > p, .cmp-material-note { margin: 8px 0 16px; color: var(--study-muted); font-size: 14px; line-height: 1.55; }
+.cmp-material-tabs { margin-bottom: 13px; max-width: 100%; }
+.cmp-material .cmp-editor { min-height: 215px; line-height: 1.55; }
+.cmp-thread { display: grid; min-width: 0; align-content: start; gap: 14px; }
+.cmp-turns { display: grid; gap: 28px; margin: 0; padding: 0; list-style: none; }
+.cmp-turns:empty { display: none; }
+.cmp-turn { display: grid; gap: 14px; }
+.cmp-question { justify-self: end; max-width: min(90%, 50ch); margin: 0; padding: 10px 14px; border-radius: 14px 14px 4px 14px; background: #25221d; color: #f9f1e2; overflow-wrap: anywhere; white-space: pre-wrap; font-size: 14px; }
+.cmp-answer { display: grid; gap: 10px; min-width: 0; max-width: 70ch; padding: 5px 0; }
+.cmp-answer__byline { display: flex; align-items: center; gap: 7px; color: var(--study-emphasis); font-size: 13px; font-weight: 600; }
+.cmp-answer p { margin: 0; font-size: 15px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cmp-answer h3 { margin: 7px 0 0; font-size: 14px; font-weight: 620; }
+.cmp-card { display: grid; justify-items: start; gap: 8px; }
+.cmp-form { display: grid; gap: 9px; padding: 12px; background: #11100f; border: 1px solid #34302a; border-radius: 12px; }
+.cmp-form textarea { min-height: 80px; }
+.cmp-send { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--study-muted); }
+@media (max-width: 710px) {
+  .cmp-layout { grid-template-columns: minmax(0, 1fr); }
+  .cmp-material .cmp-editor { min-height: 116px; }
+  .cmp-thread .study-empty { min-height: 122px; }
+}

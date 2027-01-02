@@ -12,6 +12,7 @@ import {
 import { Icon } from '../../_components/Icon';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import { AudioWaveform, type AudioWaveformStatus } from '../../../../components/pagelm/audio-waveform';
+import { Button } from '../../_components/ui-kit/components/motion/button/base';
 import { ChapterScrubber, type ScrubberChapter } from '../../../../components/pagelm/chapter-scrubber';
 import { EpisodeArtwork } from './EpisodeArtwork';
 import {
@@ -727,7 +728,7 @@ function AudioControls({
             <Icon name="left" size={17} />
             <span>10</span>
           </button>
-          <button
+          <Button
             type="button"
             className={'pod-play' + (playing ? ' is-playing' : '')}
             aria-label={playing ? 'Pause podcast' : 'Play podcast'}
@@ -735,7 +736,7 @@ function AudioControls({
             onClick={toggle}
           >
             <Icon name={playing ? 'pause' : 'play'} size={22} />
-          </button>
+          </Button>
           <button
             type="button"
             className="pod-skip"
