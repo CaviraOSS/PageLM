@@ -1,12 +1,13 @@
 'use client';
 
 import {
-  useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent,
+  useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import {
   ArrowUp, AudioLines, BookOpen, BrainCircuit, Check, ChevronDown, Columns2, FileText, Globe, GraduationCap,
   Layers, Mic, MicOff, Paperclip, ShieldCheck, SlidersHorizontal, Sparkles, Square, Wand2, X,
 } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { useWorkspace } from '../../../_components/WorkspaceProvider';
 import SourcePicker from '../../../_components/SourcePicker';
 import { jsonPost, modelSettingsChanged, settingsRequest } from '../../../_components/ProviderSettings';
@@ -96,6 +97,9 @@ export default function ReimaginationComposer({
 
   const [models, setModels] = useState<ModelsState | null>(null);
   const [menu, setMenu] = useState<'model' | 'notebook' | 'sources' | 'studio' | 'options' | null>(null);
+  const modelTriggerRef = useRef<HTMLButtonElement>(null);
+  const modelPopRef = useRef<HTMLDivElement>(null);
+  const [modelPopStyle, setModelPopStyle] = useState<CSSProperties | undefined>(undefined);
   const [popDown, setPopDown] = useState(false);
   const [menuProvider, setMenuProvider] = useState('');
   const [catalog, setCatalog] = useState<CatalogState | null>(null);
@@ -135,6 +139,39 @@ export default function ReimaginationComposer({
   }, [ready, loadModels]);
 
   useEffect(() => {
+    if (menu !== 'model') return;
+    const place = () => {
+      const trigger = modelTriggerRef.current;
+      if (!trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const margin = 12;
+      const width = Math.min(440, vw - margin * 2);
+      const left = Math.max(margin, Math.min(rect.right - width, vw - margin - width));
+      const above = rect.top - margin * 2;
+      const below = vh - rect.bottom - margin * 2;
+      const openUp = above >= 240 || above >= below;
+      const maxHeight = Math.min(vh * 0.7, Math.max(200, openUp ? above : below));
+      setModelPopStyle({
+        position: 'fixed',
+        left,
+        width,
+        maxHeight,
+        top: openUp ? 'auto' : Math.round(rect.bottom + 8),
+        bottom: openUp ? Math.round(vh - rect.top + 8) : 'auto',
+      });
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [menu]);
+
+  useEffect(() => {
     if (menu !== 'model' || !models) return;
     const provider = menuProvider || models.activeProvider || '';
     if (!provider) return;
@@ -151,7 +188,8 @@ export default function ReimaginationComposer({
   useEffect(() => {
     if (!menu) return;
     const onDown = (event: MouseEvent) => {
-      if (!composer.current?.contains(event.target as Node)) setMenu(null);
+      const target = event.target as Node;
+      if (!composer.current?.contains(target) && !modelPopRef.current?.contains(target)) setMenu(null);
     };
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') { event.stopPropagation(); setMenu(null); input.current?.focus(); }
@@ -670,6 +708,7 @@ export default function ReimaginationComposer({
           <div className="lm-rm-composer__tools lm-rm-composer__tools--right">
             <div className="lm-rm-popwrap">
               <button
+                ref={modelTriggerRef}
                 type="button"
                 className="lm-rm-tool lm-rm-tool--model"
                 aria-haspopup="menu"
@@ -688,8 +727,8 @@ export default function ReimaginationComposer({
                 <span className="lm-rm-tool__label">{activeModel || 'Model'}</span>
                 <ChevronDown size={13} strokeWidth={1.6} />
               </button>
-              {menu === 'model' && (
-                <div className="lm-rm-pop lm-rm-pop--up lm-rm-pop--model" role="menu" aria-label="Model">
+              {menu === 'model' && typeof document !== 'undefined' && createPortal(
+                <div ref={modelPopRef} className="lm-rm-pop lm-rm-pop--model" role="menu" aria-label="Model" style={modelPopStyle}>
                   <div className="lm-rm-pop__cols">
                     <div className="lm-rm-pop__col">
                       <p className="lm-rm-pop__label">Provider</p>
@@ -734,7 +773,8 @@ export default function ReimaginationComposer({
                   <button type="button" className="lm-rm-pop__foot" onClick={() => { setMenu(null); openDialog('models'); }}>
                     Manage providers, keys &amp; models
                   </button>
-                </div>
+                </div>,
+                document.querySelector('.lm-app') ?? document.body,
               )}
             </div>
 
@@ -772,12 +812,6 @@ export default function ReimaginationComposer({
         </div>
 
         {session.uploading && <p className="lm-rm-composer__note" role="status">Reading your files…</p>}
-        {variant === 'home' && (
-          <p className="lm-rm-composer__hint">
-            Enter sends · Shift + Enter for a new line
-            {isTemporary && <span className="lm-rm-composer__temp">Temporary chat · nothing is remembered</span>}
-          </p>
-        )}
       </div>
     </div>
   );

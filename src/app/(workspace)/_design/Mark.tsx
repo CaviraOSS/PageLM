@@ -19,7 +19,6 @@ export function Mark({ size = 20 }: { size?: number }) {
 export function Wordmark({ className = '' }: { className?: string }) {
   return (
     <span className={`lm-wordmark ${className}`.trim()}>
-      <Mark size={19} />
       <span>PageLM</span>
     </span>
   );

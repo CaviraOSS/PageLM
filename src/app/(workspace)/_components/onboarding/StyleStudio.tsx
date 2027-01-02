@@ -19,7 +19,7 @@ import BackgroundStage from '../../_design/BackgroundStage';
 import Plate from '../../_design/Plate';
 import ColorDither from '../../_design/ColorDither';
 import FullColorScene from '../../_design/FullColorScene';
-import { colorScenes, plates } from '../../_design/art';
+import { scenes } from '../../_design/art';
 import {
   CUSTOM_BACKGROUND_ACCEPT,
   CUSTOM_BACKGROUND_MAX_MB,
@@ -153,7 +153,7 @@ export default function StyleStudio({
             <BackgroundStage
               backdrop={activePreset}
               art={prefs.art}
-              colorScene={prefs.colorScene}
+              colorScene={prefs.art}
               accentHex={accentHex}
               intensity={prefs.intensity}
               ditherStrength={prefs.ditherStrength}
@@ -248,9 +248,9 @@ export default function StyleStudio({
                     aria-hidden="true"
                   >
                     {entry.id === 'full-color' ? (
-                      <FullColorScene scene={prefs.colorScene} customSrc={customBg?.src ?? null} thumb motion={false} />
+                      <FullColorScene scene={prefs.art} customSrc={customBg?.src ?? null} thumb motion={false} />
                     ) : entry.id === 'color-dither' ? (
-                      <ColorDither scene={prefs.colorScene} customSrc={customBg?.src ?? null} strength={prefs.ditherStrength} thumb lite motion={false} />
+                      <ColorDither scene={prefs.art} customSrc={customBg?.src ?? null} strength={prefs.ditherStrength} thumb lite motion={false} />
                     ) : (
                       <Plate plate={prefs.art} finish={entry.id} accent={accentHex} customSrc={customBg?.src ?? null} intensity={prefs.intensity} motion={false} thumb lite />
                     )}
@@ -384,63 +384,36 @@ export default function StyleStudio({
           <section className="ob-pref" aria-label="Scene">
             <div className="ob-pref-head">
               <strong>Background scene</strong>
-              <small>
-                {scenicMode
-                  ? 'Pick one of four full-color painted scenes.'
-                  : 'Pick the engraved artwork behind the dither.'}
-              </small>
+              <small>Every scene works across Dither, Dither AMOLED, Color Dither and Full Color.</small>
             </div>
-            {scenicMode ? (
-              <RadioGroup
-                value={prefs.colorScene}
-                onValueChange={value => setPreferences({ colorScene: value as Preferences['colorScene'] })}
-                orientation="horizontal"
-                aria-label="Scenic background"
-                className="ob-scene-grid ob-scene-grid--two"
-              >
-                {colorScenes.map(scene => (
-                  <Card
-                    key={scene.id}
-                    interactive
-                    selected={!customBg && prefs.colorScene === scene.id}
-                    className="ob-scene-card"
-                    onClick={() => setPreferences({ colorScene: scene.id })}
-                  >
-                    <span className="relative block h-14 overflow-hidden rounded-lg border border-white/10" aria-hidden="true">
-                      {fullColorMode ? (
-                        <FullColorScene scene={scene.id} thumb motion={false} />
-                      ) : (
-                        <ColorDither scene={scene.id} strength={prefs.ditherStrength} thumb motion={false} lite />
-                      )}
-                    </span>
-                    <RadioGroupItem value={scene.id} label={scene.name} description={scene.note} />
-                  </Card>
-                ))}
-              </RadioGroup>
-            ) : (
-              <RadioGroup
-                value={prefs.art}
-                onValueChange={value => setPreferences({ art: value as Preferences['art'] })}
-                orientation="horizontal"
-                aria-label="Scene"
-                className="ob-scene-grid"
-              >
-                {plates.map(plate => (
-                  <Card
-                    key={plate.id}
-                    interactive
-                    selected={!customBg && prefs.art === plate.id}
-                    className="ob-scene-card"
-                    onClick={() => setPreferences({ art: plate.id })}
-                  >
-                    <span className="relative block h-12 overflow-hidden rounded-lg border border-white/10" aria-hidden="true">
-                      <Plate plate={plate.id} finish={prefs.material} accent={accentHex} intensity={prefs.intensity} thumb motion={false} lite />
-                    </span>
-                    <RadioGroupItem value={plate.id} label={plate.name} description={plate.note} />
-                  </Card>
-                ))}
-              </RadioGroup>
-            )}
+            <RadioGroup
+              value={prefs.art}
+              onValueChange={value => setPreferences({ art: value as Preferences['art'] })}
+              orientation="horizontal"
+              aria-label="Background scene"
+              className="ob-scene-grid"
+            >
+              {scenes.map(scene => (
+                <Card
+                  key={scene.id}
+                  interactive
+                  selected={!customBg && prefs.art === scene.id}
+                  className="ob-scene-card"
+                  onClick={() => setPreferences({ art: scene.id })}
+                >
+                  <span className="relative block h-12 overflow-hidden rounded-lg border border-white/10" aria-hidden="true">
+                    {fullColorMode ? (
+                      <FullColorScene scene={scene.id} thumb motion={false} />
+                    ) : colorDitherMode ? (
+                      <ColorDither scene={scene.id} strength={prefs.ditherStrength} thumb motion={false} lite />
+                    ) : (
+                      <Plate plate={scene.id} finish={activePreset} accent={accentHex} intensity={prefs.intensity} thumb motion={false} lite />
+                    )}
+                  </span>
+                  <RadioGroupItem value={scene.id} label={scene.name} description={scene.note} />
+                </Card>
+              ))}
+            </RadioGroup>
           </section>
 
           <section className="ob-pref ob-pref--row" aria-label="Motion">
@@ -544,7 +517,7 @@ export default function StyleStudio({
 
       <ImageCompare
         plate={prefs.art}
-        colorScene={prefs.colorScene}
+        colorScene={prefs.art}
         finish={activePreset}
         finishLabel={presetMeta.name}
         accent={accentHex}

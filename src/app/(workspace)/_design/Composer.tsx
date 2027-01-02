@@ -4,7 +4,7 @@ import {
   useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent,
 } from 'react';
 import {
-  ArrowUp, AudioLines, BookOpen, Check, ChevronDown, FileText, Layers, Mic, MicOff, Paperclip, Plus,
+  ArrowUp, AudioLines, BookOpen, Check, ChevronDown, FileText, Layers, Mic, MicOff, Paperclip,
   ShieldCheck, Sparkles, Square, X,
 } from 'lucide-react';
 import { useWorkspace } from '../_components/WorkspaceProvider';
@@ -538,12 +538,6 @@ export default function Composer({
       </div>
 
       {session.uploading && <p className="lm-composer__note" role="status">Reading your files…</p>}
-      {variant === 'home' && (
-        <p className="lm-composer__hint" id="composer-shortcuts">
-          <Plus size={11} strokeWidth={1.8} aria-hidden="true" /> Enter sends · Shift + Enter for a new line
-          {temporary && <span className="lm-composer__temp">Temporary chat · nothing is remembered</span>}
-        </p>
-      )}
     </div>
   );
 }

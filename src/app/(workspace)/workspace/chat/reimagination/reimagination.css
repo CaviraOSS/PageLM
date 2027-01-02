@@ -240,7 +240,30 @@
 .lm-rm-pop--wide { min-width: 250px; }
 .lm-rm-pop--down { bottom: auto; top: calc(100% + 8px); }
 .lm-rm-pop--options { min-width: 300px; width: min(340px, 94vw); max-height: min(56vh, 380px); }
-.lm-rm-pop--model { min-width: 400px; width: min(440px, 94vw); }
+.lm-rm-pop--model {
+  position: fixed;
+  z-index: 220;
+  min-width: 0;
+  width: min(440px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: 70vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.lm-rm-pop--model .lm-rm-pop__cols {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-columns: minmax(120px, 0.85fr) minmax(0, 1.15fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.lm-rm-pop--model .lm-rm-pop__col {
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.lm-rm-pop--model .lm-rm-pop__foot { flex: none; }
 .lm-rm-pop__head { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 8px; font-size: 12px; color: var(--lm-ink-soft); }
 .lm-rm-pop__head button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; }
 .lm-rm-pop__head button:hover { background: var(--lm-hover); color: var(--lm-ink); }
@@ -728,9 +751,9 @@
   .lm-rm-tool--model { max-width: 128px; }
   .lm-rm-tool--model .lm-rm-tool__label { display: inline; }
   .lm-rm-pop { max-width: min(96vw, 52ch); }
-  .lm-rm-pop--model { min-width: 0; width: min(380px, 94vw); }
-  .lm-rm-pop__cols { grid-template-columns: 1fr; }
-  .lm-rm-pop__col { border-right: 0; padding-right: 0; border-bottom: 1px solid var(--lm-line); padding-bottom: 6px; }
+  .lm-rm-pop--model { width: min(380px, calc(100vw - 24px)); max-width: calc(100vw - 24px); }
+  .lm-rm-pop--model .lm-rm-pop__cols { grid-template-columns: 1fr; grid-template-rows: none; overflow-y: auto; }
+  .lm-rm-pop--model .lm-rm-pop__col { max-height: none; overflow: visible; border-right: 0; padding-right: 0; border-bottom: 1px solid var(--lm-line); padding-bottom: 6px; }
   .lm-rm-home__context { font-size: 12px; }
   .lm-rm-session__bar { padding: 0 10px; }
   .lm-rm-scroll { padding: 20px 14px 10px; }

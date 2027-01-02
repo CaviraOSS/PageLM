@@ -84,7 +84,7 @@ function StorageError({ message, onRetry, reduce }: { message: string; onRetry: 
       intensity={prefs.intensity}
       ditherStrength={prefs.ditherStrength}
       art={prefs.art}
-      colorScene={prefs.colorScene}
+      colorScene={prefs.art}
       drift={prefs.drift}
       lite={lite}
       customSrc={customBg?.src ?? null}
@@ -132,7 +132,7 @@ function WebSetup({ onComplete, reduce }: { onComplete: () => void; reduce: bool
       backdrop={prefs.backdrop}
       accentHex={accentHex}
       art={prefs.art}
-      colorScene={prefs.colorScene}
+      colorScene={prefs.art}
       intensity={prefs.intensity}
       ditherStrength={prefs.ditherStrength}
       drift={prefs.drift}
@@ -147,7 +147,7 @@ function WebSetup({ onComplete, reduce }: { onComplete: () => void; reduce: bool
               <BackgroundStage
                 backdrop={prefs.backdrop}
                 art={prefs.art}
-                colorScene={prefs.colorScene}
+                colorScene={prefs.art}
                 accentHex={accentHex}
                 intensity={Math.max(65, prefs.intensity)}
                 ditherStrength={prefs.ditherStrength}
@@ -190,6 +190,7 @@ export function SetupPage({ onComplete, onNativeComplete }: {
   onNativeComplete?: () => void;
 }) {
   const [status, setStatus] = useState<NativeStatus>(undefined);
+  const [onboarded, setOnboarded] = useState<boolean | null>(null);
   const { lite, prefs } = useWorkspace();
   const customBg = useCustomBackground();
   const osReduced = useReducedMotion() ?? false;
@@ -203,16 +204,39 @@ export function SetupPage({ onComplete, onNativeComplete }: {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  useEffect(() => {
+    try { setOnboarded(localStorage.getItem('pagelm-onboarding-v2') === 'done'); } catch { setOnboarded(true); }
+  }, []);
+
+  const onboardingFrame = (onDone: (result: NativeStatus) => void) => (
+    <SetupFrame
+      className="ob-frame"
+      backdrop={prefs.backdrop}
+      accentHex={accentHex}
+      intensity={prefs.intensity}
+      ditherStrength={prefs.ditherStrength}
+      art={prefs.art}
+      colorScene={prefs.art}
+      drift={prefs.drift}
+      lite={reduce || lite}
+      showPen={prefs.showPen}
+      customSrc={customBg?.src ?? null}
+      data-reduced={reduce ? 'true' : undefined}
+    >
+      <OnboardingFlow reduce={reduce} lowResource={lite} onComplete={onDone} />
+    </SetupFrame>
+  );
+
   return (
     <MotionConfig reducedMotion={reduce ? 'always' : 'user'}>
-      {status === undefined ? (
+      {status === undefined || onboarded === null ? (
         <SetupFrame
           backdrop={prefs.backdrop}
           accentHex={accentHex}
           intensity={prefs.intensity}
           ditherStrength={prefs.ditherStrength}
           art={prefs.art}
-          colorScene={prefs.colorScene}
+          colorScene={prefs.art}
           drift={prefs.drift}
           lite={lite}
           customSrc={customBg?.src ?? null}
@@ -227,26 +251,9 @@ export function SetupPage({ onComplete, onNativeComplete }: {
       ) : status && status.state === 'storage-error' ? (
         <StorageError reduce={reduce} message={status.message} onRetry={() => { setStatus(undefined); void refresh(); }} />
       ) : status && status.state === 'required' ? (
-        <SetupFrame
-          className="ob-frame"
-          backdrop={prefs.backdrop}
-          accentHex={accentHex}
-          intensity={prefs.intensity}
-          ditherStrength={prefs.ditherStrength}
-          art={prefs.art}
-          colorScene={prefs.colorScene}
-          drift={prefs.drift}
-          lite={reduce || lite}
-          showPen={prefs.showPen}
-          customSrc={customBg?.src ?? null}
-          data-reduced={reduce ? 'true' : undefined}
-        >
-          <OnboardingFlow
-            reduce={reduce}
-            lowResource={lite}
-            onComplete={result => { setStatus(result); onNativeComplete?.(); }}
-          />
-        </SetupFrame>
+        onboardingFrame(result => { setStatus(result); onNativeComplete?.(); })
+      ) : onboarded === false ? (
+        onboardingFrame(() => { setOnboarded(true); onComplete(); })
       ) : (
         <WebSetup reduce={reduce || lite} onComplete={onComplete} />
       )}

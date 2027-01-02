@@ -6,7 +6,7 @@ import { workspaceDestination, workspacePath } from './routes';
 import { createChatStore } from '../workspace/chat/chat-store';
 import { apiRequest, type NotebookSummary } from './workspace-api';
 import { isBackgroundFinish, type BackgroundFinish, type BackgroundMode } from './background-mode';
-import { isColorSceneId, isPlateId, type ColorSceneId, type PlateId } from '../_design/art';
+import { isSceneId, type ColorSceneId, type PlateId, type SceneId } from '../_design/art';
 
 // Ember inks for the Lantern design. Keys match the stored workspace colours so
 // existing preferences keep working; the values are tuned for lamplit artwork.
@@ -246,6 +246,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         : resolvedColorDither
           ? 'color-dither'
           : resolvedMaterial;
+      const scenicBackdrop = resolvedBackdrop === 'color-dither' || resolvedBackdrop === 'full-color';
+      const resolvedScene: SceneId = scenicBackdrop && isSceneId(colorScene)
+        ? colorScene
+        : isSceneId(art) ? art : isSceneId(colorScene) ? colorScene : defaults.art;
       const next: Preferences = {
         layout: layouts.some(option => option[0] === layout) ? layout! : defaults.layout,
         backdrop: resolvedBackdrop,
@@ -257,10 +261,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         focus: typeof focus === 'boolean' ? focus : defaults.focus,
         performance: performance === 'lite' || performance === 'full' ? performance : 'auto',
         loader: chatLoaders.some(option => option[0] === loader) ? loader! : defaults.loader,
-        art: isPlateId(art) ? art : defaults.art,
+        art: resolvedScene,
         showPen: typeof saved.showPen === 'boolean' ? saved.showPen : defaults.showPen,
         colorDither: resolvedBackdrop === 'color-dither',
-        colorScene: isColorSceneId(colorScene) ? colorScene : defaults.colorScene,
+        colorScene: resolvedScene,
         ditherStrength: typeof ditherStrength === 'number' && Number.isFinite(ditherStrength) ? Math.max(0, Math.min(100, ditherStrength)) : defaults.ditherStrength,
         drift: typeof drift === 'boolean' ? drift : defaults.drift,
         sound: typeof sound === 'boolean' ? sound : defaults.sound,
@@ -319,6 +323,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const setPreferences = useCallback((patch: Partial<Preferences>) => {
     setPrefs(existing => {
       const next = { ...existing, ...patch };
+      if (patch.art !== undefined) next.colorScene = next.art;
+      else if (patch.colorScene !== undefined) next.art = next.colorScene;
       if (patch.backdrop !== undefined && isBackgroundFinish(patch.backdrop)) {
         next.backdrop = patch.backdrop;
         next.colorDither = patch.backdrop === 'color-dither';

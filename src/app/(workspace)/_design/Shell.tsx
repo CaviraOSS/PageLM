@@ -35,7 +35,6 @@ import LegacyStyles from './LegacyCss';
 import { Mark, Wordmark } from './Mark';
 import CommandMenu from './CommandMenu';
 import SettingsSheet from './SettingsSheet';
-import Onboarding from './Onboarding';
 import './tokens.css';
 import './chrome.css';
 import './legacy-skin.css';
@@ -106,6 +105,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [notebookMenu, setNotebookMenu] = useState(false);
   const [nativeSetup, setNativeSetup] = useState<'required' | 'complete' | 'storage-error' | null>(null);
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const notebookMenuRef = useRef<HTMLDivElement>(null);
   const dragging = useRef<{ startX: number; startWidth: number } | null>(null);
   const pinned = layout === 'library' || layout === 'compact' || layout === 'inset';
@@ -130,7 +130,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
     setNotebookMenu(false);
   }, [layout, destination]);
 
-  const gated = setupRequired || nativeSetup === 'required' || nativeSetup === 'storage-error';
+  const gated = setupRequired || nativeSetup === 'required' || nativeSetup === 'storage-error' || needsOnboarding;
 
   useEffect(() => {
     try {
@@ -192,6 +192,16 @@ function ShellRoot({ children }: { children: ReactNode }) {
     return () => { cancelled = true; };
   }, []);
 
+  useEffect(() => {
+    try { setNeedsOnboarding(localStorage.getItem('pagelm-onboarding-v2') !== 'done'); } catch {}
+  }, []);
+
+  const finishSetup = useCallback(() => {
+    try { localStorage.setItem('pagelm-onboarding-v2', 'done'); } catch {}
+    setNeedsOnboarding(false);
+    setupComplete();
+  }, [setupComplete]);
+
   const startSession = useCallback(() => {
     chat.startDraft();
     setDrawerOpen(false);
@@ -239,7 +249,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
         style={{ '--lm-bg-ink': bgInkHex, '--lm-ember': '#e5e5e8' } as CSSProperties}
       >
         <LegacyStyles />
-        <SetupPage onComplete={setupComplete} onNativeComplete={() => setNativeSetup('complete')} />
+        <SetupPage onComplete={finishSetup} onNativeComplete={() => setNativeSetup('complete')} />
       </div>
     );
   }
@@ -585,10 +595,10 @@ function ShellRoot({ children }: { children: ReactNode }) {
                   aria-hidden="true"
                 >
                   <BackgroundStage
-                    key={`${prefs.backdrop}-${prefs.backdrop === 'color-dither' || prefs.backdrop === 'full-color' ? prefs.colorScene : prefs.art}-${home ? 'home' : 'quiet'}`}
+                    key={`${prefs.backdrop}-${prefs.art}-${home ? 'home' : 'quiet'}`}
                     backdrop={prefs.backdrop}
                     art={prefs.art}
-                    colorScene={prefs.colorScene}
+                    colorScene={prefs.art}
                     accentHex={bgInkHex}
                     intensity={home ? prefs.intensity : Math.min(prefs.intensity, 56)}
                     ditherStrength={home ? prefs.ditherStrength : Math.min(prefs.ditherStrength, 62)}
@@ -661,7 +671,6 @@ function ShellRoot({ children }: { children: ReactNode }) {
 
           <CommandMenu open={dialog === 'search'} onClose={closeDialog} />
           <SettingsSheet open={dialog === 'appearance' || dialog === 'layout'} showLayout={dialog === 'layout'} onClose={closeDialog} />
-          <Onboarding />
           {dialog && !['search', 'appearance', 'layout'].includes(dialog) && (
             <WorkspaceOverlays
               font={font}

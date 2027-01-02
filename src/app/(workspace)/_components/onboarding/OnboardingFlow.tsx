@@ -88,7 +88,7 @@ export default function OnboardingFlow({
     setFailure('');
     completed.current = false;
     try {
-      const next = await platform.setup.complete();
+      const next = platform.runtime.isTauri() ? await platform.setup.complete() : null;
       if (next && next.state === 'storage-error') {
         setAttempt('error');
         setFailure(next.message || 'PageLM couldn’t save the setup. Try once more.');

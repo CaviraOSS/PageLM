@@ -9,7 +9,7 @@ import {
   emberColors, emberNames, layouts, normalizeHexColor, resolveAccentHex, resolveAccentLabel, useWorkspace, workspaceColors,
 } from '../_components/WorkspaceProvider';
 import { backgroundFinishes } from '../_components/background-mode';
-import { colorScenes, plateById, plates } from './art';
+import { sceneById, scenes } from './art';
 import Plate from './Plate';
 import ColorDither from './ColorDither';
 import FullColorScene from './FullColorScene';
@@ -180,8 +180,8 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
     models?.activeProvider === 'groq' || activeModelMeta?.metadata?.reasoning === true,
   );
   const effortDefault = models?.activeProvider === 'groq' && models.activeModel?.includes('gpt-oss') ? 'low' : 'default';
-  const scene = colorScenes.find(item => item.id === prefs.colorScene) ?? colorScenes[0];
-  const activePlate = plateById[prefs.art] ?? plates[0];
+  const scene = sceneById[prefs.art] ?? scenes[0];
+  const activePlate = scene;
   const activeBackdrop = prefs.backdrop;
   const fullColorMode = activeBackdrop === 'full-color';
   const colorMode = activeBackdrop === 'color-dither';
@@ -315,18 +315,18 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
                       </div>
                       <FollowCursorLabel>
                         <div className="lm-plates" role="radiogroup" aria-label="Full Color scene">
-                          {colorScenes.map(item => (
+                          {scenes.map(item => (
                             <FollowCursorLabelTarget key={item.id} label={item.name} className="lm-pick">
                               <button
                                 type="button"
                                 role="radio"
-                                aria-checked={!customBg && prefs.colorScene === item.id}
+                                aria-checked={!customBg && prefs.art === item.id}
                                 className="lm-platepick"
-                                onClick={() => setPreferences({ colorScene: item.id })}
+                                onClick={() => setPreferences({ art: item.id })}
                               >
                                 <span className="lm-platepick__frame">
                                   <FullColorScene scene={item.id} thumb motion={false} />
-                                  {!customBg && prefs.colorScene === item.id && <span className="lm-platepick__check"><Check size={11} strokeWidth={2.2} /></span>}
+                                  {!customBg && prefs.art === item.id && <span className="lm-platepick__check"><Check size={11} strokeWidth={2.2} /></span>}
                                 </span>
                                 <span className="lm-platepick__name">{item.name}</span>
                                 <span className="lm-platepick__note">{item.note}</span>
@@ -352,18 +352,18 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
                       </div>
                       <FollowCursorLabel>
                         <div className="lm-plates" role="radiogroup" aria-label="Color Dither scene">
-                          {colorScenes.map(item => (
+                          {scenes.map(item => (
                             <FollowCursorLabelTarget key={item.id} label={item.name} className="lm-pick">
                               <button
                                 type="button"
                                 role="radio"
-                                aria-checked={!customBg && prefs.colorScene === item.id}
+                                aria-checked={!customBg && prefs.art === item.id}
                                 className="lm-platepick"
-                                onClick={() => setPreferences({ colorScene: item.id })}
+                                onClick={() => setPreferences({ art: item.id })}
                               >
                                 <span className="lm-platepick__frame">
                                   <ColorDither scene={item.id} strength={prefs.ditherStrength} thumb lite motion={false} />
-                                  {!customBg && prefs.colorScene === item.id && <span className="lm-platepick__check"><Check size={11} strokeWidth={2.2} /></span>}
+                                  {!customBg && prefs.art === item.id && <span className="lm-platepick__check"><Check size={11} strokeWidth={2.2} /></span>}
                                 </span>
                                 <span className="lm-platepick__name">{item.name}</span>
                                 <span className="lm-platepick__note">{item.note}</span>
@@ -424,7 +424,7 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
                       </div>
                       <FollowCursorLabel>
                         <div className="lm-plates" role="radiogroup" aria-label="Background artwork">
-                          {plates.map(plate => (
+                          {scenes.map(plate => (
                             <FollowCursorLabelTarget key={plate.id} label={plate.name} className="lm-pick">
                               <button
                                 type="button"

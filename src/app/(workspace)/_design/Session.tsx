@@ -8,7 +8,6 @@ import LessonView, { lessonHeading } from '../workspace/chat/LessonView';
 import ChatArtifact from '../workspace/chat/ChatArtifact';
 import { lessonText } from '../workspace/chat/lesson-text';
 import type { ChatBranchLink } from '../workspace/chat/chat-store';
-import { Mark } from './Mark';
 import Composer from './Composer';
 import './session.css';
 
@@ -199,7 +198,6 @@ export default function Session({ sessionId }: { sessionId: string }) {
               return (
                 <li className="lm-turn lm-turn--assistant" key={key}>
                   <header className="lm-turn__id">
-                    <Mark size={15} />
                     <span>PageLM</span>
                     {message.tutor && <em>{message.tutor.name}</em>}
                   </header>
@@ -230,7 +228,7 @@ export default function Session({ sessionId }: { sessionId: string }) {
 
           {session.partial && (
             <article className="lm-turn lm-turn--assistant is-streaming" aria-live="polite">
-              <header className="lm-turn__id"><Mark size={15} /><span>PageLM</span></header>
+              <header className="lm-turn__id"><span>PageLM</span></header>
               <div className="lm-lesson"><LessonView raw={session.partial} streaming /></div>
             </article>
           )}
