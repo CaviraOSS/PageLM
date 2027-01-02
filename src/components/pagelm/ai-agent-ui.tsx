@@ -82,7 +82,7 @@ export default function AiAgentTrace({
       : null;
 
   const summaryText = live
-    ? `${liveLabel || 'Working'}${formattedDuration ? ` ${formattedDuration}` : ''}`
+    ? `${(liveLabel || 'Working').replace(/…$/, '')}${formattedDuration ? ` ${formattedDuration}` : ''}`
     : formattedDuration
       ? `Worked for ${formattedDuration}`
       : `${steps.length} step${steps.length === 1 ? '' : 's'}`;
@@ -96,7 +96,11 @@ export default function AiAgentTrace({
         aria-controls={bodyId}
         onClick={() => setOpen(v => !v)}
       >
-        <ConstellationIcon live={live} />
+        {live ? (
+          <span className="pg-agent__dots" aria-hidden="true"><i /><i /><i /></span>
+        ) : (
+          <ConstellationIcon live={false} />
+        )}
         <span className={live ? 'pg-agent__label pg-shimmer' : 'pg-agent__label'}>{summaryText}</span>
         <ChevronDown size={13} strokeWidth={1.7} className="pg-agent__chev" aria-hidden="true" />
       </button>

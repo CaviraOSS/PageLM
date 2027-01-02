@@ -130,7 +130,10 @@
 }
 .lm-rm-composer-wrap--home .lm-rm-composer { padding: 15px 14px 11px; box-shadow: 0 22px 60px -28px rgba(0, 0, 0, 0.9); }
 .lm-rm-composer-wrap--session .lm-rm-composer { border-radius: 16px; background: #060606; }
-.lm-rm-composer:focus-within { border-color: rgba(242, 237, 226, 0.24); }
+.lm-rm-composer:focus-within {
+  border-color: rgba(242, 237, 226, 0.24);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 0 0 4px rgba(184, 199, 255, 0.07);
+}
 .lm-rm-composer-wrap.is-dragging .lm-rm-composer { border-color: var(--lm-ember-line); background: #0b0906; }
 
 .lm-rm-composer__input {
@@ -147,7 +150,7 @@
   outline: none;
 }
 .lm-rm-composer__input::placeholder { color: var(--lm-ink-faint); }
-.lm-rm-composer__input:focus-visible { outline: none !important; box-shadow: none !important; }
+.lm-rm-composer__input:focus-visible { outline: none !important; box-shadow: none !important; border-radius: 0; }
 
 .lm-rm-composer__chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 2px 8px; }
 .lm-rm-chip {

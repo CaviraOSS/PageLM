@@ -214,7 +214,7 @@ function SpeechSection() {
   );
 }
 
-export default function ConnectAI({ onSkip }: { onSkip: () => void }) {
+export default function ConnectAI({ onSkip, registerCommit }: { onSkip: () => void; registerCommit?: (commit: (() => Promise<boolean>) | null) => void }) {
   const [providers, setProviders] = useState<SetupProvider[]>([]);
   const [loadError, setLoadError] = useState('');
   const [selected, setSelected] = useState('');
@@ -318,16 +318,16 @@ export default function ConnectAI({ onSkip }: { onSkip: () => void }) {
     }
   };
 
-  const saveConnection = async () => {
-    if (!entry || pending.current) return;
+  const saveConnection = async (): Promise<boolean> => {
+    if (!entry || pending.current) return false;
     const trimmedKey = apiKey.trim();
-    if (entry.keyRequired && !trimmedKey && !entry.configured) {
+    if (entry.keyRequired && !trimmedKey && !entry.configured && !savedIds.includes(entry.id)) {
       setStatus({ tone: 'error', text: `Enter your ${entry.label} API key to connect.` });
-      return;
+      return false;
     }
     if (!model.trim()) {
       setStatus({ tone: 'error', text: 'Choose a model ID, or test the connection to fetch available models.' });
-      return;
+      return false;
     }
     pending.current = true;
     setBusy('saving');
@@ -344,13 +344,26 @@ export default function ConnectAI({ onSkip }: { onSkip: () => void }) {
       setProviders(current => current.map(provider => provider.id === entry.id ? { ...provider, configured: true } : provider));
       window.dispatchEvent(new Event(modelSettingsChanged));
       setStatus({ tone: 'ok', text: `${entry.label} connected. ${model.trim()} is now the default chat model.` });
+      return true;
     } catch (error) {
       setStatus({ tone: 'error', text: error instanceof Error ? error.message : 'Could not save the provider connection.' });
+      return false;
     } finally {
       pending.current = false;
       setBusy(null);
     }
   };
+
+  useEffect(() => {
+    if (!registerCommit) return;
+    registerCommit(async () => {
+      if (!entry || !model.trim()) return true;
+      const already = entry.configured || savedIds.includes(entry.id);
+      if (!already && !apiKey.trim()) return true;
+      return saveConnection();
+    });
+    return () => registerCommit(null);
+  }, [entry, model, apiKey, baseUrl, savedIds, registerCommit]);
 
   const connected = ordered.filter(provider => savedIds.includes(provider.id));
 

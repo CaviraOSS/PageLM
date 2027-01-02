@@ -5,7 +5,7 @@ import { MotionConfig, motion, useReducedMotion } from 'motion/react';
 import { workspace_asset_version } from '../_runtime/assets.generated';
 import { platform, type NativeSetupState } from '../../../modules/platform';
 import { ProviderSettings } from './ProviderSettings';
-import { Icon, Mark } from './Icon';
+import { Icon } from './Icon';
 import { resolveAccentHex, useWorkspace } from './WorkspaceProvider';
 import { type BackgroundFinish } from './background-mode';
 import { plates, type ColorSceneId, type PlateId } from '../_design/art';
@@ -117,7 +117,7 @@ function StorageError({ message, onRetry, reduce }: { message: string; onRetry: 
 function SetupTitleBar() {
   return <header className="lm-setup-titlebar">
     <span className="lm-setup-lights" aria-hidden="true"><i /><i /><i /></span>
-    <span><Mark size={15} /> PageLM Setup Assistant</span>
+    <span>PageLM Setup Assistant</span>
   </header>;
 }
 
@@ -159,7 +159,6 @@ function WebSetup({ onComplete, reduce }: { onComplete: () => void; reduce: bool
               />
             </div>
             <div className="lm-setup-scene__copy">
-              <span className="lm-setup-appicon"><Mark size={30} /></span>
               <h2>Your sources.<br />Your workspace.</h2>
               <p>Bring your readings, questions, and study tools together in one place.</p>
             </div>
@@ -251,7 +250,7 @@ export function SetupPage({ onComplete, onNativeComplete }: {
       ) : status && status.state === 'storage-error' ? (
         <StorageError reduce={reduce} message={status.message} onRetry={() => { setStatus(undefined); void refresh(); }} />
       ) : status && status.state === 'required' ? (
-        onboardingFrame(result => { setStatus(result); onNativeComplete?.(); })
+        onboardingFrame(result => { setStatus(result); onNativeComplete?.(); onComplete(); })
       ) : onboarded === false ? (
         onboardingFrame(() => { setOnboarded(true); onComplete(); })
       ) : (

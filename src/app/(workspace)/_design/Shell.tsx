@@ -11,7 +11,6 @@ import { Button } from '../_components/ui-kit/components/motion/button/base';
 import { Drawer } from '../_components/ui-kit/components/motion/drawer';
 import { Dock, DockItem, DockSeparator } from '../_components/ui-kit/components/motion/dock';
 import { HamburgerMenu } from '../_components/ui-kit/components/wensity/animated-hamburger-menu';
-import { StatusPill } from '../_components/ui-kit/components/orbui/status-pill';
 import { Icon as WorkspaceIcon } from '../_components/Icon';
 import { usePathname } from 'next/navigation';
 import { WorkspaceProvider, resolveAccentHex, useWorkspace } from '../_components/WorkspaceProvider';
@@ -32,7 +31,8 @@ import { workspaceRoutes } from '../_components/routes';
 import BackgroundStage from './BackgroundStage';
 import { useCustomBackground } from './custom-background';
 import LegacyStyles from './LegacyCss';
-import { Mark, Wordmark } from './Mark';
+import { Wordmark } from './Mark';
+import DitherDustReveal from './DitherDustReveal';
 import CommandMenu from './CommandMenu';
 import SettingsSheet from './SettingsSheet';
 import './tokens.css';
@@ -107,6 +107,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
   const [notebookMenu, setNotebookMenu] = useState(false);
   const [nativeSetup, setNativeSetup] = useState<'required' | 'complete' | 'storage-error' | null>(null);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
+  const [dustReveal, setDustReveal] = useState(false);
   const notebookMenuRef = useRef<HTMLDivElement>(null);
   const dragging = useRef<{ startX: number; startWidth: number } | null>(null);
   const pinned = layout === 'library' || layout === 'compact' || layout === 'inset';
@@ -201,6 +202,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
     try { localStorage.setItem('pagelm-onboarding-v2', 'done'); } catch {}
     setNeedsOnboarding(false);
     setupComplete();
+    setDustReveal(true);
   }, [setupComplete]);
 
   const startSession = useCallback(() => {
@@ -615,23 +617,15 @@ function ShellRoot({ children }: { children: ReactNode }) {
                   {!home && <div className="lm-stage__scrim" />}
                 </div>
               )}
-              {status === 'ready'
+              {status !== 'error'
                 ? <FocusTimerProvider ready={ready} toast={toast}>
                     <div className={`lm-view${isMine ? '' : ' lm-view--legacy'}${sessionChat ? ' lm-view--session' : ''}${isHighFocus ? ' lm-view--focus-black' : ''}`} key={sessionChat ? 'session' : home ? 'home' : routeKey}>
                       {children}
                     </div>
                   </FocusTimerProvider>
-                : <div className="lm-boot" role={status === 'error' ? 'alert' : 'status'}>
-                    {status === 'error' ? (
-                      <>
-                        <p>The workspace could not load.</p>
-                        <button type="button" className="lm-btn" onClick={retry}>Retry</button>
-                      </>
-                    ) : (
-                      <>
-                        <StatusPill size="md" label="Opening your workspace" active={prefs.motion && !lite} icon={<Mark size={17} />} />
-                      </>
-                    )}
+                : <div className="lm-boot" role="alert">
+                    <p>The workspace could not load.</p>
+                    <button type="button" className="lm-btn" onClick={retry}>Retry</button>
                   </div>}
             </main>
             {layout === 'dock' && (
@@ -687,6 +681,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
             />
           )}
           {notification && <div className="lm-toast" role="status" key={notification}>{notification}</div>}
+          {dustReveal && <DitherDustReveal reduce={lite || !prefs.motion} onDone={() => setDustReveal(false)} />}
           <noscript>JavaScript is required to use PageLM.</noscript>
         </div>
         </SoundProvider>

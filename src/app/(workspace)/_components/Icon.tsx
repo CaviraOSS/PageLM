@@ -341,22 +341,3 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
     </svg>
   );
 }
-
-export function Mark({ size = 29 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M16 26V8C12 5 7 4 3 6v17c4-2 9-1 13 3Zm0 0V8c4-3 9-4 13-2v17c-4-2-9-1-13 3Z" />
-      <path d="M7 11c2-.2 4 .3 6 1M19 12c2-.7 4-1.2 6-1" />
-    </svg>
-  );
-}

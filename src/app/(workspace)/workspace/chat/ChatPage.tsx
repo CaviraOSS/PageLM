@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { Icon, Mark } from '../../_components/Icon';
+import { Icon } from '../../_components/Icon';
 import { chatLoaders, useWorkspace } from '../../_components/WorkspaceProvider';
 import { apiRequest } from '../../_components/workspace-api';
 import dynamic from 'next/dynamic';
@@ -605,9 +605,9 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
       }
     }}
   />;
-  const progress = session.phase && !session.partial && <div className="pagelm-beui pagelm-orbui react-chat-state chat-loader" data-chat-loader={loader} role="status">
-    <span className="chat-loader-mark" aria-hidden="true" />
-    <StatusPill className="chat-loader-pill" size="sm" icon={<ThinkingSphere size={24} />} label={session.phase} active />
+  const progress = session.phase && !session.partial && <div className="pagelm-beui react-chat-state chat-loader" data-chat-loader={loader} role="status" aria-live="polite">
+    <span className="chat-loader-dots" aria-hidden="true"><i /><i /><i /></span>
+    <span className="chat-loader-label">{session.phase.replace(/…$/, '')}</span>
   </div>;
 
   function insertHomePrompt(draft: string) {
@@ -729,7 +729,6 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
                   </div>
                 : <article className="message assistant react-chat-answer" key={message.seq ?? `local-${index}`}>
                     <div className="assistant-id">
-                      <Mark size={21} />
                       <span>PageLM</span>
                       {message.tutor && (
                         <span className="chat-msg-tutor-badge" title={`Subject: ${message.tutor.subject}`}>
@@ -790,7 +789,7 @@ export default function ChatPage({ sessionId = '' }: { sessionId?: string }) {
               <LiveResearchStepsCard steps={session.liveResearchSteps} />
             )}
 
-            {session.partial && <article className="message assistant react-chat-answer"><div className="assistant-id"><Mark size={21} />PageLM</div>
+            {session.partial && <article className="message assistant react-chat-answer"><div className="assistant-id">PageLM</div>
               <div className="lesson streaming-lesson"><LessonView raw={session.partial} streaming /></div></article>}
             {session.suspended && <p className="react-chat-state">Answer updates paused. The server may still be working. <button type="button" className="chat-link" onClick={() => void chat.load(sessionId, request.current?.signal, true)}>Reconnect</button></p>}
             {session.error && <div className="react-chat-error" role="alert">{session.error}{' '}

@@ -2751,8 +2751,39 @@
   animation: am-rise 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .react-chat .react-chat-answer { animation: am-rise 360ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.react-chat-state.chat-loader { color: #c3c3cf; }
+.react-chat-state.chat-loader { color: #c3c3cf; gap: 10px; align-items: center; min-height: 24px; }
 .chat-loader-phase { font-weight: 500; letter-spacing: 0.01em; }
+.chat-loader-dots { display: inline-flex; align-items: center; gap: 4px; height: 16px; flex: none; }
+.chat-loader-dots i {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: #d5d9e8; opacity: 0.35;
+  animation: chat-loader-dot 1.05s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.chat-loader-dots i:nth-child(2) { animation-delay: 0.14s; }
+.chat-loader-dots i:nth-child(3) { animation-delay: 0.28s; }
+.chat-loader-label {
+  display: inline-block; line-height: 1.45; font-size: 13px; letter-spacing: 0.01em;
+  background: linear-gradient(90deg, #8f93a2 0%, #f4f5fa 42%, #8f93a2 78%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: chat-loader-shimmer 2.1s linear infinite;
+}
+@keyframes chat-loader-dot {
+  0%, 70%, 100% { transform: translateY(0); opacity: 0.32; }
+  35% { transform: translateY(-4px); opacity: 1; }
+}
+@keyframes chat-loader-shimmer {
+  0% { background-position: 120% 0; }
+  100% { background-position: -100% 0; }
+}
+:is(.perf-lite, .optical-still) .chat-loader-dots i,
+:is(.perf-lite, .optical-still) .chat-loader-label,
+.lm-app[data-motion='off'] .chat-loader-dots i,
+.lm-app[data-motion='off'] .chat-loader-label { animation: none; }
+:is(.perf-lite, .optical-still) .chat-loader-dots i,
+.lm-app[data-motion='off'] .chat-loader-dots i { opacity: 0.6; }
+:is(.perf-lite, .optical-still) .chat-loader-label,
+.lm-app[data-motion='off'] .chat-loader-label { color: #c3c3cf; background: none; -webkit-background-clip: border-box; background-clip: border-box; }
 
 /* Composer drawers and menus */
 .composer-drawer { animation: am-panel-rise 300ms cubic-bezier(0.16, 1, 0.3, 1) both; }
@@ -2763,6 +2794,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .chat-loader-dots i { animation: none; opacity: 0.6; }
+  .chat-loader-label { animation: none; color: #c3c3cf; background: none; -webkit-background-clip: border-box; background-clip: border-box; }
   .chat-hero-signal,
   .react-chat .react-chat-recent li,
   .react-chat .react-chat-user .user-text,

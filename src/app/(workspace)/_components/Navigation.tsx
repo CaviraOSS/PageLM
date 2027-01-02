@@ -2,7 +2,7 @@
 
 import { forwardRef, type ReactNode } from 'react';
 import { MotionConfig, motion } from 'motion/react';
-import { Icon, Mark } from './Icon';
+import { Icon } from './Icon';
 import { useWorkspace } from './WorkspaceProvider';
 import { SharedLayoutBg } from './ui-kit/components/motion/shared-layout-bg';
 import { Dock, DockItem, DockSeparator } from './ui-kit/components/motion/dock';
@@ -151,7 +151,6 @@ function RailBrand({ model, compact }: ModelProps & { compact: boolean }) {
         onClick={() => model.action(workspace ? 'home' : 'new')}
         aria-label={workspace ? 'PageLM home' : 'PageLM new chat'}
       >
-        <Mark size={28} />
         <span>PageLM</span>
       </button>
       {!compact && (
@@ -568,7 +567,7 @@ export function IslandStack({ model }: ModelProps) {
           title="New chat"
           aria-label="New chat"
         >
-          <Mark size={27} />
+          <Icon name="plus" size={18} />
         </button>
         <IslandAction model={model} action="new" label="New" icon="plus" />
       </div>

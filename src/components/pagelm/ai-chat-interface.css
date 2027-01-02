@@ -228,13 +228,14 @@
   transition: border-color 0.2s, border-radius 0.2s;
 }
 .pg-chat__composer.is-multiline { border-radius: 18px; padding: 10px 10px 8px; }
-.pg-chat__composer:focus-within { border-color: #363636; }
+.pg-chat__composer:focus-within { border-color: #363636; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 0 0 4px rgba(184, 199, 255, 0.07); }
 .pg-chat__composer.is-dragging { border-color: var(--lm-ember-line, #eba048); background: #0e0c09; }
 .pg-chat__composer-row { display: flex; align-items: flex-end; gap: 6px; }
 .pg-chat__textarea {
   flex: 1; min-width: 0; border: 0; background: transparent; resize: none;
-  padding: 8px 4px; font-size: 14.5px; line-height: 1.5; color: #f5f5f5; outline: none;
+  padding: 8px 4px; font-size: 14.5px; line-height: 1.5; color: #f5f5f5; outline: none; border-radius: 0;
 }
+.pg-chat__textarea:focus-visible { outline: none !important; box-shadow: none !important; }
 .pg-chat__textarea::placeholder { color: #858585; }
 .pg-chat__composer-right { display: flex; align-items: center; gap: 4px; flex: none; padding-bottom: 2px; }
 .pg-chat__tool {
@@ -310,6 +311,19 @@
   transition: color 0.16s, background 0.16s;
 }
 .pg-agent__trigger:hover { color: #b5b5b5; background: rgba(255, 255, 255, 0.03); }
+.pg-agent__dots { display: inline-flex; align-items: center; gap: 3px; height: 15px; flex: none; }
+.pg-agent__dots i {
+  width: 4px; height: 4px; border-radius: 50%;
+  background: currentColor; opacity: 0.4;
+  animation: pg-agent-dot 1.05s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.pg-agent__dots i:nth-child(2) { animation-delay: 0.14s; }
+.pg-agent__dots i:nth-child(3) { animation-delay: 0.28s; }
+@keyframes pg-agent-dot {
+  0%, 70%, 100% { transform: translateY(0); opacity: 0.32; }
+  35% { transform: translateY(-3px); opacity: 1; }
+}
+.lm-app[data-motion='off'] .pg-agent__dots i { animation: none !important; opacity: 0.6; }
 .pg-agent__chev { transition: transform 0.2s cubic-bezier(0.23, 1, 0.32, 1); }
 .pg-agent.is-open .pg-agent__chev { transform: rotate(180deg); }
 
@@ -425,6 +439,7 @@ a.pg-agent__source-row:hover { background: rgba(255, 255, 255, 0.04); color: #ff
   .pg-shimmer { animation: none !important; color: #858585; background: none; }
   .pg-agent__constellation,
   .pg-agent__star,
+  .pg-agent__dots i,
   .pg-glow__beam { animation: none !important; }
 }
 @keyframes pg-word-fade { from { opacity: 0; } to { opacity: 1; } }

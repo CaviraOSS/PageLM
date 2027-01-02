@@ -1807,53 +1807,28 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 14px;
   flex: 1;
-  min-height: 60vh;
+  min-height: 64vh;
   padding: clamp(24px, 6vh, 64px) 16px 40px;
   text-align: center;
-  background: radial-gradient(560px 320px at 50% 48%, rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0.35) 55%, transparent 82%);
 }
-.ob-ready-mark {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 78px;
-  height: 78px;
-  border-radius: 24px;
-  border: 1px solid var(--ob-line-strong);
-  background: rgba(10, 10, 10, 0.8);
-  color: var(--ob-accent);
-  box-shadow: 0 30px 70px -34px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-.ob-ready-ring {
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  border: 1px solid var(--ob-accent);
-  pointer-events: none;
+.ob-ready-wordmark {
+  margin: 0;
+  color: var(--ob-soft);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
 }
 .ob-ready-title {
-  margin: 14px 0 0;
+  margin: 0;
   font-size: clamp(28px, 3.8vw, 46px);
   line-height: 1.05;
   letter-spacing: -0.045em;
   font-weight: 670;
   text-wrap: balance;
 }
-.ob-ready-sub { margin: 0; max-width: 48ch; color: var(--ob-soft); font-size: clamp(14px, 1.1vw, 16px); line-height: 1.55; }
-.ob-ready-chips {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 10px;
-  margin: 8px 0 0;
-  color: var(--ob-faint);
-  font-size: 12px;
-}
-.ob-ready-chips span { display: inline-flex; align-items: center; gap: 6px; }
-.ob-ready-chips span + span::before { content: '·'; margin-right: 6px; color: rgba(255, 255, 255, 0.22); }
-.ob-ready-chips i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .ob-ready-error {
   margin: 6px 0 0;
   padding: 8px 14px;
@@ -1863,9 +1838,8 @@
   color: #fecaca;
   font-size: 13px;
 }
-.ob-ready-action { display: grid; justify-items: center; gap: 10px; margin-top: 18px; }
+.ob-ready-action { display: grid; justify-items: center; gap: 10px; margin-top: 14px; }
 .ob-ready-button { min-width: 176px; }
-.ob-ready-hint { margin: 0; color: var(--ob-faint); font-size: 12px; }
 
 /* ── Responsive (1280, 768, 390) ────────────────────────────────────────── */
 
@@ -2092,7 +2066,6 @@ select.ob-connect-input { appearance: none; cursor: pointer; }
   .plm-atabs__media { aspect-ratio: 4 / 3; }
   .plm-atabs__foot { padding: 11px 14px 14px; }
   .ob-compare { padding: 12px; }
-  .ob-ready-chips span + span::before { content: ''; margin: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -12,7 +12,6 @@ import AiChat, { type AiChatMessage, type AiChatStreamingState } from '@/compone
 import type { AgentTraceStep } from '@/components/pagelm/ai-agent-ui';
 import { useWorkspace } from '../../../_components/WorkspaceProvider';
 import { apiRequest } from '../../../_components/workspace-api';
-import { Mark } from '../../../_design/Mark';
 import LessonView, { lessonHeading } from '../LessonView';
 import ChatArtifact from '../ChatArtifact';
 import { lessonText } from '../lesson-text';
@@ -735,7 +734,6 @@ export default function ReimaginationSession({ sessionId }: { sessionId: string 
         const raw = msg.meta as ChatMessage | undefined;
         return (
           <header className="lm-rm-turn__id">
-            <Mark size={16} />
             <span>PageLM</span>
             {raw?.tutor && <em title={`Subject: ${raw.tutor.subject}`}><strong>{raw.tutor.monogram}</strong> · {raw.tutor.name}</em>}
             {raw?.verification && <VerificationBadge report={raw.verification} />}

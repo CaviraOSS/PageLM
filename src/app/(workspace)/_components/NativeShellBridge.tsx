@@ -20,7 +20,7 @@ import {
   type PlatformRuntimeInfo,
   type TrayAction,
 } from '../../../modules/platform';
-import { Icon, Mark } from './Icon';
+import { Icon } from './Icon';
 import { useWorkspace } from './WorkspaceProvider';
 import { apiRequest } from './workspace-api';
 
@@ -481,7 +481,6 @@ export default function NativeShellBridge({
           }}
         >
           <div className="native-shell-brand" {...platform.window.dragRegionProps()}>
-            <Mark size={16} />
             <strong {...platform.window.dragRegionProps()}>PageLM</strong>
             <span className="native-shell-route" {...platform.window.dragRegionProps()}>
               {title}

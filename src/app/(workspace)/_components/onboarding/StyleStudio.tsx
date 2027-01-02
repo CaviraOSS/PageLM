@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, RotateCcw } from 'lucide-react';
 import { motion } from 'motion/react';
-import { Icon, Mark } from '../Icon';
+import { Icon } from '../Icon';
 import {
   emberColors,
   emberNames,
@@ -168,7 +168,7 @@ export default function StyleStudio({
           <div className="ob-mini-window">
             <header className="ob-mini-bar">
               <span className="ob-mini-dots" aria-hidden="true"><i /><i /><i /></span>
-              <span className="ob-mini-brand"><Mark size={13} />PageLM</span>
+              <span className="ob-mini-brand">PageLM</span>
               <span className="ob-mini-live" style={{ background: accentHex }} aria-hidden="true" />
             </header>
             <aside className="ob-mini-rail" aria-label="Workspace navigation">

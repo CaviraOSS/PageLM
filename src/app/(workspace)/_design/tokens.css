@@ -66,6 +66,21 @@
   box-shadow: none !important;
   border-radius: 0;
 }
+
+@layer utilities {
+  .lm-app .lm-composer__input:focus-visible,
+  .lm-app .lm-cmd__field input:focus-visible,
+  .lm-app .lm-lib__search input:focus-visible,
+  .lm-app .lm-studio__search input:focus-visible,
+  .lm-app .react-composer textarea:focus-visible,
+  .lm-app .react-composer #prompt:focus-visible,
+  .lm-app .lm-rm-composer__input:focus-visible,
+  .lm-app .pg-chat__textarea:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+    border-radius: 0;
+  }
+}
 .lm-app .lm-composer { border-radius: 18px !important; }
 .lm-app .lm-composer--session { border-radius: 16px !important; }
 

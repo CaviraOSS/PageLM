@@ -558,6 +558,14 @@
   color: var(--lm-ink-soft);
   font-size: 13px;
 }
+.lm-dust-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
 .lm-boot__mark {
   width: 58px;
   height: 58px;

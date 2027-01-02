@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { platform, type NativeSetupState } from '../../../../modules/platform';
-import { Icon, Mark } from '../Icon';
+import { Icon } from '../Icon';
 import { resolveAccentHex, resolveAccentRgb, useWorkspace } from '../WorkspaceProvider';
 import { Button, MagneticButton, type ButtonState } from '../ui-kit/components/motion/button';
 import { EASE_OUT } from '../ui-kit/lib/ease';
@@ -46,10 +46,9 @@ export default function OnboardingFlow({
   const [step, setStep] = useState(0);
   const [attempt, setAttempt] = useState<ButtonState>('idle');
   const [failure, setFailure] = useState('');
-  const [done, setDone] = useState(false);
-  const [result, setResult] = useState<NativeStatus>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const completed = useRef(false);
+  const connectCommit = useRef<(() => Promise<boolean>) | null>(null);
 
   const current = steps[step];
   const busy = attempt === 'loading' || attempt === 'success';
@@ -84,6 +83,14 @@ export default function OnboardingFlow({
     setStep(Math.max(0, Math.min(steps.length - 1, next)));
   };
 
+  const advance = async () => {
+    if (current.id === 'connect' && connectCommit.current) {
+      const ok = await connectCommit.current();
+      if (!ok) return;
+    }
+    go(step + 1);
+  };
+
   const finish = async () => {
     if (busy) return;
     setAttempt('loading');
@@ -97,9 +104,8 @@ export default function OnboardingFlow({
         return;
       }
       try { localStorage.setItem('pagelm-onboarding-v2', 'done'); } catch {}
-      setResult(next ?? null);
       setAttempt('success');
-      setDone(true);
+      completeNow(next ?? null);
     } catch (error) {
       setAttempt('error');
       setFailure(error instanceof Error ? error.message : 'PageLM couldn’t finish setup. Try once more.');
@@ -120,7 +126,6 @@ export default function OnboardingFlow({
       >
         <header className="ob-chrome">
           <span className="ob-brand">
-            <Mark size={20} />
             <span>PageLM</span>
             <em>Setup</em>
           </span>
@@ -161,19 +166,15 @@ export default function OnboardingFlow({
               {current.id === 'walkthrough' && (
                 <StickyWalkthrough reduce={reduce} onSkip={() => go(step + 1)} onContinue={() => go(step + 1)} />
               )}
-              {current.id === 'connect' && <ConnectAI onSkip={() => go(step + 1)} />}
+              {current.id === 'connect' && <ConnectAI onSkip={() => go(step + 1)} registerCommit={commit => { connectCommit.current = commit; }} />}
               {current.id === 'outputs' && <OutputTabs />}
               {current.id === 'local' && <LocalShelf reduce={reduce} />}
               {current.id === 'style' && <StyleStudio prefs={prefs} setPreferences={setPreferences} reduce={reduce} />}
               {current.id === 'ready' && (
                 <Completion
-                  prefs={prefs}
                   attempt={attempt}
                   failure={failure}
-                  done={done}
                   onConfirm={() => void finish()}
-                  onRevealComplete={() => completeNow(result)}
-                  reduce={reduce}
                 />
               )}
             </motion.div>
@@ -183,7 +184,7 @@ export default function OnboardingFlow({
         {current.id !== 'walkthrough' && (
           <footer className="ob-foot">
             <div className="ob-foot-side">
-              {step > 0 && !done ? (
+              {step > 0 ? (
                 <Button variant="ghost" size="md" onClick={() => go(step - 1)} disabled={busy}>
                   <Icon name="left" size={15} />Back
                 </Button>
@@ -194,7 +195,7 @@ export default function OnboardingFlow({
             </p>
             <div className="ob-foot-side ob-foot-side--end">
               {step < steps.length - 1 && (
-                <MagneticButton variant="primary" size="lg" onClick={() => go(step + 1)} disabled={busy} className="ob-next">
+                <MagneticButton variant="primary" size="lg" onClick={() => void advance()} disabled={busy} className="ob-next">
                   Next
                   <Icon name="right" size={16} />
                 </MagneticButton>
