@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../../_components/Icon';
+import type { Layout } from '../../_components/WorkspaceProvider';
 import { Loader } from '../_studio/loader';
 import { Skeleton } from '../_studio/shadcn/ui/skeleton';
 import { SPRING_LAYOUT } from '../_studio/core';
@@ -15,7 +16,7 @@ import { useTasks } from './useTasks';
 
 export type PlannerPageProps = {
   ready: boolean;
-  layout: 'workspace' | 'library' | 'dock' | 'islands';
+  layout: Layout;
   navigate: (destination: string) => void;
   toast: (message: string) => void;
 };

@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Check, ChevronRight, Focus, KeyRound, Monitor, Moon, SlidersHorizontal, X } from 'lucide-react';
-import { emberColors, emberNames, useWorkspace, workspaceColors } from '../_components/WorkspaceProvider';
+import { emberColors, emberNames, layouts, useWorkspace, workspaceColors } from '../_components/WorkspaceProvider';
 import { plates } from './art';
 import Plate from './Plate';
+import { Switch } from '../_components/ui-kit/components/motion/switch';
 import './settings.css';
 
 type ModelSummary = {
@@ -13,7 +14,7 @@ type ModelSummary = {
   providers?: { id: string; label?: string; configured?: boolean; logo?: string }[];
 };
 
-export default function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function SettingsSheet({ open, showLayout, onClose }: { open: boolean; showLayout: boolean; onClose: () => void }) {
   const { prefs, setPreferences, setFocus, openDialog, lite } = useWorkspace();
   const [models, setModels] = useState<ModelSummary | null>(null);
   const [compactRail, setCompactRail] = useState(false);
@@ -44,6 +45,16 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (!open || !showLayout) return;
+    const frame = requestAnimationFrame(() => {
+      const choice = panel.current?.querySelector<HTMLInputElement>('input[name="navigation-layout"]:checked');
+      choice?.closest('fieldset')?.scrollIntoView({ block: 'start' });
+      choice?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, showLayout]);
+
   if (!open) return null;
 
   const ember = emberColors[prefs.color];
@@ -71,7 +82,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             <h3 id="lm-set-atmosphere"><SlidersHorizontal size={13} strokeWidth={1.6} /> Atmosphere</h3>
 
             <div className="lm-settings__label-row">
-              <span>Plate</span>
+              <span>Dither themes</span>
               <span className="lm-settings__value">{plates.find(plate => plate.id === prefs.art)?.name}</span>
             </div>
             <div className="lm-plates" role="radiogroup" aria-label="Background artwork">
@@ -92,6 +103,11 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                   <span className="lm-platepick__note">{plate.note}</span>
                 </button>
               ))}
+            </div>
+
+            <div className="lm-toggle-row">
+              <div><strong>Decorative pen</strong><span>Hide the pen without changing your dither scene.</span></div>
+              <Switch ariaLabel="Decorative pen" checked={prefs.showPen} onCheckedChange={showPen => setPreferences({ showPen })} />
             </div>
 
             <div className="lm-settings__label-row">
@@ -166,15 +182,30 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
 
           <section className="lm-settings__group" aria-labelledby="lm-set-workspace">
             <h3 id="lm-set-workspace"><Monitor size={13} strokeWidth={1.6} /> Workspace</h3>
-            <div className="lm-toggle-row">
-              <div>
-                <strong>Compact sidebar</strong>
-                <span>Collapse the sidebar to icons only</span>
+            <fieldset className="lm-layouts">
+              <legend>Navigation layout</legend>
+              <div className="lm-layouts__grid">
+                {layouts.map(([id, label, description]) => (
+                  <label key={id} className="lm-layout-choice">
+                    <input className="lm-sr" type="radio" name="navigation-layout" value={id} checked={prefs.layout === id} onChange={() => setPreferences({ layout: id })} aria-labelledby={`lm-layout-${id}`} aria-describedby={`lm-layout-description-${id}`} />
+                    <span className="lm-layout-choice__preview" data-layout-preview={id} aria-hidden="true"><i /><i /><i /></span>
+                    <strong id={`lm-layout-${id}`} className="lm-layout-choice__title">{label}</strong>
+                    <span id={`lm-layout-description-${id}`} className="lm-layout-choice__description">{description}</span>
+                  </label>
+                ))}
               </div>
-              <button type="button" role="switch" aria-checked={compactRail} aria-label="Compact sidebar" className="lm-switch" onClick={() => setCompact(!compactRail)}>
-                <span />
-              </button>
-            </div>
+            </fieldset>
+            {prefs.layout === 'library' && (
+              <div className="lm-toggle-row">
+                <div>
+                  <strong>Compact sidebar</strong>
+                  <span>Collapse the desktop sidebar to icons</span>
+                </div>
+                <button type="button" role="switch" aria-checked={compactRail} aria-label="Compact sidebar" className="lm-switch" onClick={() => setCompact(!compactRail)}>
+                  <span />
+                </button>
+              </div>
+            )}
             <div className="lm-toggle-row">
               <div>
                 <strong>Focus mode</strong>

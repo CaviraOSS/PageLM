@@ -1,16 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
+import { workspace_asset_version } from '../_runtime/assets.generated';
 import { platform, type NativeSetupLocations, type NativeSetupState } from '../../../modules/platform';
 import { ProviderSettings } from './ProviderSettings';
 import { Icon, Mark } from './Icon';
-import { useWorkspace, workspaceColors, type Preferences } from './WorkspaceProvider';
+import { useWorkspace, workspaceColors, layouts, type Preferences } from './WorkspaceProvider';
 import { backgroundModes, type BackgroundMode } from './background-mode';
+import { plates, type PlateId } from '../_design/art';
+import Plate from '../_design/Plate';
 import DitherLayer from './DitherLayer';
 import { Button, MagneticButton, StatefulButton, type ButtonState } from './ui-kit/components/motion/button';
 import { Input } from './ui-kit/components/motion/input';
 import { Switch } from './ui-kit/components/motion/switch';
+import { RangeSlider } from './ui-kit/components/motion/range-slider';
 import { Loader } from './ui-kit/components/motion/loader';
 import { BouncyAccordion } from './ui-kit/components/motion/bouncy-accordion';
 import { RadioGroup, RadioGroupItem } from './ui-kit/components/motion/radio';
@@ -31,6 +35,7 @@ import { OrbNebula, type OrbNebulaState } from './ui-kit/components/orbui/orb-ne
 import { BorderBeam } from './ui-kit/components/magicui/border-beam';
 import { DotPattern } from './ui-kit/components/magicui/dot-pattern';
 import { EASE_OUT, SPRING_PANEL } from './ui-kit/lib/ease';
+import '../_design/setup-window.css';
 
 type NativeStatus = NativeSetupState | null | undefined;
 type StepId = 'preview' | 'local' | 'style' | 'ready';
@@ -138,19 +143,23 @@ function useTypewriter(text: string, speed = 18, instant = false) {
 /* ── Frame and background ───────────────────────────────────────────────── */
 
 function SetupFrame({
-  material, color, intensity, lite, intro, className = '', children, ref, ...rest
+  material, color, intensity, art, lite, intro, showPen, className = '', children, ref, ...rest
 }: {
   material: BackgroundMode;
   color: keyof typeof workspaceColors;
+  art: PlateId;
   intensity: number;
   lite: boolean;
   intro?: boolean;
+  showPen?: boolean;
   className?: string;
   children: ReactNode;
   ref?: Ref<HTMLDivElement>;
 } & HTMLAttributes<HTMLDivElement>) {
   return (
     <div className="pagelm-ui" style={{ height: '100%', minHeight: 0, background: '#000' }}>
+      <link rel="stylesheet" href={`/assets/workspace/amoled.css?v=${workspace_asset_version}`} />
+      <link rel="stylesheet" href={`/assets/workspace/vendor/studio-ui.css?v=${workspace_asset_version}`} />
       <div
         className={`pui-setup ${className}`}
         data-background={material}
@@ -158,7 +167,7 @@ function SetupFrame({
         {...rest}
       >
         <div className="pui-setup-bg" data-background={material} aria-hidden="true">
-          <DitherLayer mode={material} color={color} intensity={intensity} lite={lite} />
+          <Plate plate={art} finish={material} accent={rgbToHex(workspaceColors[color])} intensity={intensity} motion={!lite} lite={lite} showPen={showPen} quiet />
         </div>
         <div ref={ref} className="pui-setup-scroll">{children}</div>
       </div>
@@ -769,25 +778,53 @@ function StyleStep({ prefs, setPreferences, reduce }: {
           />
         </section>
 
-        <section className="pui-pref-group" aria-label="Backdrop">
+        <section className="pui-pref-group !grid !items-stretch" aria-label="Dither themes">
           <div className="pui-pref-head">
-            <strong>Backdrop</strong>
-            <small>The dithered texture behind the workspace.</small>
+            <strong>Dither themes</strong>
+            <small>Choose a scene; the original forest, tree and landscape colors stay in the dithered artwork.</small>
+          </div>
+          <RadioGroup
+            value={prefs.art}
+            onValueChange={value => setPreferences({ art: value as Preferences['art'] })}
+            orientation="horizontal"
+            aria-label="Dither themes"
+            className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+          >
+            {plates.map(plate => (
+              <Card
+                key={plate.id}
+                interactive
+                selected={prefs.art === plate.id}
+                className="!gap-1 !rounded-xl !border-white/10 !bg-black/70 !p-2"
+              >
+                <span className="relative block h-14 overflow-hidden rounded-lg border border-white/10" aria-hidden="true">
+                  <Plate plate={plate.id} finish={prefs.material} accent={rgbToHex(accent)} intensity={prefs.intensity} thumb motion={false} lite />
+                </span>
+                <RadioGroupItem value={plate.id} label={plate.name} description={plate.note} />
+              </Card>
+            ))}
+          </RadioGroup>
+        </section>
+
+        <section className="pui-pref-group" aria-label="Artwork details">
+          <div className="pui-pref-head"><strong>Decorative pen</strong><small>Hide the pen without changing your scene.</small></div>
+          <Switch ariaLabel="Decorative pen" checked={prefs.showPen} onCheckedChange={showPen => setPreferences({ showPen })} />
+        </section>
+
+        <section className="pui-pref-group" aria-label="Dither finish">
+          <div className="pui-pref-head">
+            <strong>Dither finish</strong>
+            <small>Keep the existing Dither or Dither AMOLED finish.</small>
           </div>
           <RadioGroup
             value={prefs.material}
             onValueChange={value => setPreferences({ material: value as BackgroundMode })}
             orientation="horizontal"
-            aria-label="Backdrop"
+            aria-label="Dither finish"
             className="pui-theme-grid"
           >
             {backgroundModes.map(([mode, name, description]) => (
-              <Card
-                key={mode}
-                interactive
-                selected={prefs.material === mode}
-                className="pui-theme-card"
-              >
+              <Card key={mode} interactive selected={prefs.material === mode} className="pui-theme-card">
                 {prefs.material === mode && !reduce && (
                   <BorderBeam size={120} duration={8} colorFrom={accentHex} colorTo="#F5F5F5" className="pui-theme-beam" />
                 )}
@@ -799,11 +836,78 @@ function StyleStep({ prefs, setPreferences, reduce }: {
             ))}
           </RadioGroup>
         </section>
+
+        <section className="pui-pref-group !grid" aria-label="Lamplight intensity">
+          <span className="flex items-center justify-between gap-3 text-[13px] font-medium text-[var(--lm-ink)]">
+            <span>Lamplight intensity</span><output className="tabular-nums text-xs text-[var(--lm-ink-faint)]">{prefs.intensity}%</output>
+          </span>
+          <RangeSlider
+            value={prefs.intensity}
+            min={10}
+            max={100}
+            step={1}
+            showTicks={false}
+            aria-label="Lamplight intensity"
+            formatValueText={value => `${value}%`}
+            onValueChange={intensity => setPreferences({ intensity })}
+            className="!h-7 !rounded-md !bg-white/5"
+          />
+        </section>
+
+        <details className="pui-pref-group !block">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-[var(--lm-ink)]">
+            <span>More options</span>
+            <span className="text-xs font-normal text-[var(--lm-ink-faint)]">Layout and rendering</span>
+          </summary>
+          <div className="mt-4 grid gap-4">
+            <section className="grid gap-2" aria-label="Workspace layout">
+              <div className="pui-pref-head">
+                <strong>Workspace layout</strong>
+                <small>Choose the navigation shape you want to start with.</small>
+              </div>
+              <RadioGroup
+                value={prefs.layout}
+                onValueChange={value => setPreferences({ layout: value as Preferences['layout'] })}
+                orientation="horizontal"
+                aria-label="Workspace layout"
+                className="grid grid-cols-2 gap-x-3 gap-y-2"
+              >
+                {layouts.map(([id, label, description]) => (
+                  <RadioGroupItem key={id} value={id} label={label} description={description} className="rounded-md px-2 py-2 hover:bg-white/5" />
+                ))}
+              </RadioGroup>
+            </section>
+
+            <section className="grid gap-2" aria-label="Rendering preference">
+              <div className="pui-pref-head">
+                <strong>Rendering</strong>
+                <small>Automatic adapts to this device; Full and Lite remain available.</small>
+              </div>
+              <RadioGroup
+                value={prefs.performance}
+                onValueChange={value => setPreferences({ performance: value as Preferences['performance'] })}
+                orientation="horizontal"
+                aria-label="Rendering preference"
+                className="grid grid-cols-1 gap-1 sm:grid-cols-3"
+              >
+                {(['auto', 'full', 'lite'] as const).map(value => (
+                  <RadioGroupItem
+                    key={value}
+                    value={value}
+                    label={value === 'auto' ? 'Automatic' : value === 'full' ? 'Full detail' : 'Lite'}
+                    description={value === 'auto' ? 'Device-aware' : value === 'full' ? 'Fine grain' : 'Lower GPU use'}
+                    className="rounded-md px-2 py-2 hover:bg-white/5"
+                  />
+                ))}
+              </RadioGroup>
+            </section>
+          </div>
+        </details>
       </div>
 
       <div className="pui-mini" data-backdrop={prefs.material} data-motion={prefs.motion ? 'on' : 'off'}>
         <div className="pui-mini-bg" aria-hidden="true">
-          <DitherLayer mode={prefs.material} color={prefs.color} intensity={prefs.intensity} lite={reduce} />
+          <Plate plate={prefs.art} finish={prefs.material} accent={accentHex} intensity={prefs.intensity} motion={prefs.motion} lite={reduce} showPen={prefs.showPen} quiet />
         </div>
         <div className="pui-mini-window" aria-label="Live workspace preview">
           <aside className="pui-mini-rail" aria-label="Workspace navigation">
@@ -836,11 +940,10 @@ function StyleStep({ prefs, setPreferences, reduce }: {
               <span className="pui-mini-chip">SmartNotes</span>
               <i className="pui-mini-live" aria-hidden="true" />
             </div>
-            <div className="pui-mini-rows" aria-hidden="true">
-              <span className="pui-mini-row"><i style={{ width: '72%' }} /></span>
-              <span className="pui-mini-row"><i style={{ width: '48%' }} /></span>
-              <span className="pui-mini-row"><i style={{ width: '60%' }} /></span>
-            </div>
+            <article className="pui-mini-rows" aria-label="Sample source-grounded answer">
+              <p className="m-0 text-xs leading-relaxed text-[var(--lm-ink-soft)]">The light reactions produce ATP and NADPH. The Calvin cycle spends both to build sugars in the stroma.</p>
+              <p className="m-0 text-[11px] text-[var(--lm-ink-faint)]">Biology notes · page 4</p>
+            </article>
             <div className="pui-mini-composer">
               <Icon name="plus" size={13} />
               <span>Ask your notes…</span>
@@ -1067,15 +1170,19 @@ function SetupWizard({ onComplete, reduce }: {
   return (
     <SetupFrame
       material={prefs.material}
-      color={prefs.color}
-      intensity={prefs.intensity}
-      lite={reduce}
+        color={prefs.color}
+        intensity={prefs.intensity}
+        art={prefs.art}
+        lite={reduce}
       intro={intro}
+      className="lm-setup-desktop"
+      showPen={prefs.showPen && current.id !== 'style'}
       data-setup-step={current.id}
       data-reduced={reduce ? 'true' : undefined}
       ref={scroller}
     >
-      <div className="pui-onboard">
+      <div className="pui-onboard lm-setup-window lm-setup-window--native" inert={intro} style={{ '--optical-rgb': accent.join(',') } as CSSProperties}>
+        <SetupTitleBar />
         <header className="pui-onboard-top">
           <span className="pui-wiz-brand">
             <Mark size={22} />
@@ -1165,7 +1272,7 @@ function StorageError({ message, onRetry, reduce }: { message: string; onRetry: 
   const { prefs, lite } = useWorkspace();
   const accent = workspaceColors[prefs.color] ?? workspaceColors.blue;
   return (
-    <SetupFrame material={prefs.material} color={prefs.color} intensity={prefs.intensity} lite={lite}>
+    <SetupFrame material={prefs.material} color={prefs.color} intensity={prefs.intensity} art={prefs.art} lite={lite}>
       <div className="pui-onboard pui-wiz-center">
         <motion.section
           className="pui-error-card"
@@ -1188,6 +1295,51 @@ function StorageError({ message, onRetry, reduce }: { message: string; onRetry: 
   );
 }
 
+function SetupTitleBar() {
+  return <header className="lm-setup-titlebar">
+    <span className="lm-setup-lights" aria-hidden="true"><i /><i /><i /></span>
+    <span><Mark size={15} /> PageLM Setup Assistant</span>
+  </header>;
+}
+
+function WebSetup({ onComplete, reduce }: { onComplete: () => void; reduce: boolean }) {
+  const { prefs, setPreferences } = useWorkspace();
+  const scene = plates.find(entry => entry.id === prefs.art)!;
+  const accent = rgbToHex(workspaceColors[prefs.color]);
+  return (
+    <SetupFrame className="lm-setup-web" material={prefs.material} color={prefs.color} art={prefs.art} intensity={prefs.intensity} lite={reduce}>
+      <article className="lm-setup-window lm-setup-window--web" aria-labelledby="lm-web-setup-title">
+        <SetupTitleBar />
+        <div className="lm-setup-split">
+          <aside className="lm-setup-scene" aria-label="Workspace appearance preview">
+            <div className="lm-setup-scene__image">
+              <Plate plate={prefs.art} finish={prefs.material} accent={accent} intensity={Math.max(65, prefs.intensity)} showPen={prefs.showPen} motion={!reduce} lite={reduce} />
+            </div>
+            <div className="lm-setup-scene__copy">
+              <span className="lm-setup-appicon"><Mark size={30} /></span>
+              <h2>Your sources.<br />Your workspace.</h2>
+              <p>Bring your readings, questions, and study tools together in one place.</p>
+            </div>
+            <div className="lm-setup-scene__foot">
+              <div><small>{scene.name}</small><strong>Decorative pen</strong></div>
+              <Switch ariaLabel="Decorative pen" checked={prefs.showPen} onCheckedChange={showPen => setPreferences({ showPen })} />
+            </div>
+          </aside>
+          <main className="lm-setup-content">
+            <header className="lm-setup-heading">
+              <p className="pui-wiz-kicker"><Icon name="settings" size={15} /> First-run setup</p>
+              <h1 id="lm-web-setup-title">Connect your AI provider</h1>
+              <p>Choose the model for chat, notes, and study tools. You can do this later from Settings.</p>
+            </header>
+            <ProviderSettings setup onComplete={onComplete} />
+            <div className="lm-setup-private"><Icon name="info" size={17} /><p><strong>Keys stay on your PageLM server.</strong> They aren’t stored in your browser or shown again after saving.</p></div>
+          </main>
+        </div>
+      </article>
+    </SetupFrame>
+  );
+}
+
 export function SetupPage({ onComplete, onNativeComplete }: {
   onComplete: () => void;
   onNativeComplete?: () => void;
@@ -1206,7 +1358,7 @@ export function SetupPage({ onComplete, onNativeComplete }: {
   return (
     <MotionConfig reducedMotion={reduce ? 'always' : 'user'}>
       {status === undefined ? (
-        <SetupFrame material={prefs.material} color={prefs.color} intensity={prefs.intensity} lite={lite} role="status" aria-live="polite">
+        <SetupFrame material={prefs.material} color={prefs.color} intensity={prefs.intensity} art={prefs.art} lite={lite} role="status" aria-live="polite">
           <div className="pui-setup-loading">
             <Loader variant="dither" size={30} label="Checking this device" />
             <span>Checking this device…</span>
@@ -1217,22 +1369,7 @@ export function SetupPage({ onComplete, onNativeComplete }: {
       ) : status && status.state === 'required' ? (
         <SetupWizard reduce={reduce} onComplete={result => { setStatus(result); onNativeComplete?.(); }} />
       ) : (
-        <div className="page-scroll setup-page-scroll">
-          <article className="setup-page">
-            <header className="setup-header">
-              <p className="setup-kicker">First-run setup</p>
-              <h1>Connect your AI provider</h1>
-              <p className="setup-lede">Choose the model PageLM uses for lessons, notes, and study tools. You can change it later in Settings.</p>
-            </header>
-            <div className="setup-layout">
-              <ProviderSettings setup onComplete={onComplete} />
-              <aside aria-label="Setup overview" className="setup-aside">
-                <h2>Kept on this machine</h2>
-                <p>PageLM saves your key to the server’s <code>.env</code> file with owner-only permissions. It isn’t stored in your browser or displayed again.</p>
-              </aside>
-            </div>
-          </article>
-        </div>
+        <WebSetup reduce={reduce} onComplete={onComplete} />
       )}
     </MotionConfig>
   );

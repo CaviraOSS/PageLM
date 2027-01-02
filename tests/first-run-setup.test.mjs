@@ -188,6 +188,8 @@ test('routes, chats flag, wizard, styling and docs are wired', () => {
   const discover_route = read('src/app/api/v1/setup/discover/route.ts');
   const chats_route = read('src/app/chats/[[...id]]/route.ts');
   const wizard = read('src/app/(workspace)/_components/SetupPage.tsx');
+  const intro = read('src/app/(workspace)/_design/Onboarding.tsx');
+  const intro_css = read('src/app/(workspace)/_design/onboarding.css');
   const providers = read('src/app/(workspace)/_components/ProviderSettings.tsx');
   const models = read('src/app/(workspace)/workspace/models/ModelsPage.tsx');
   const css = read('public/assets/workspace/style.css');
@@ -211,7 +213,14 @@ test('routes, chats flag, wizard, styling and docs are wired', () => {
   assert.match(css, /^\/\*! tailwindcss v4/);
   assert.match(css, /@layer utilities/);
   assert.ok(css.includes('#tw-sheet-style'));
-  for (const token of ['setup-layout', 'setup-panel', 'setup-provider-fallback', 'setup-section', 'setup-panel-chip']) {
+  assert.match(wizard, /<SetupTitleBar\s*\/>/);
+  assert.match(wizard, /ariaLabel="Decorative pen" checked=\{prefs\.showPen\}/);
+  assert.match(intro, /Understand what you’re reading/);
+  assert.match(intro, /View a sample session/);
+  assert.match(intro, /Open workspace/);
+  assert.match(intro_css, /border-radius: 8px/);
+  assert.doesNotMatch(intro_css, /box-shadow: 0 10px 34px/);
+  for (const token of ['lm-setup-split', 'setup-panel', 'setup-provider-fallback', 'setup-section', 'setup-panel-chip']) {
     assert.ok((wizard + providers).includes(token), `setup markup should include ${token}`);
   }
   assert.doesNotMatch(css, /body\.setup-mode [^{]*display:\s*none/);

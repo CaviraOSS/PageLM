@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { PenTool } from 'lucide-react';
 import { plateById, type PlateId } from './art';
 import './plate.css';
 
@@ -45,7 +46,7 @@ for (let y = 0; y < 64; y++) {
 }
 
 type RGB = [number, number, number];
-type LuminanceMap = { data: Float32Array; width: number; height: number };
+type LuminanceMap = { data: Float32Array; colors: Uint8ClampedArray; width: number; height: number };
 
 const luminanceCache = new Map<string, Promise<LuminanceMap>>();
 const artCache = new Map<string, HTMLCanvasElement>();
@@ -69,11 +70,19 @@ function loadLuminance(src: string) {
         context.drawImage(image, 0, 0, width, height);
         const { data } = context.getImageData(0, 0, width, height);
         const luminance = new Float32Array(width * height);
+        const colors = new Uint8ClampedArray(width * height * 3);
         for (let index = 0, pixel = 0; index < luminance.length; index++, pixel += 4) {
-          const value = (0.2126 * data[pixel] + 0.7152 * data[pixel + 1] + 0.0722 * data[pixel + 2]) / 255;
+          const red = data[pixel];
+          const green = data[pixel + 1];
+          const blue = data[pixel + 2];
+          const value = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
           luminance[index] = Math.pow(value, 0.82);
+          const colorOffset = index * 3;
+          colors[colorOffset] = red;
+          colors[colorOffset + 1] = green;
+          colors[colorOffset + 2] = blue;
         }
-        resolve({ data: luminance, width, height });
+        resolve({ data: luminance, colors, width, height });
       };
       image.onerror = () => reject(new Error('plate failed to load'));
       image.src = src;
@@ -100,6 +109,7 @@ export type PlateProps = {
   thumb?: boolean;
   /** Mute the plate for surfaces where text must dominate. */
   quiet?: boolean;
+  showPen?: boolean;
   className?: string;
 };
 
@@ -108,14 +118,6 @@ function hexToRgb(hex: string): RGB {
   if (!match) return [232, 165, 70];
   const value = parseInt(match[1], 16);
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-}
-
-function mix(from: RGB, to: RGB, amount: number): RGB {
-  return [
-    from[0] + (to[0] - from[0]) * amount,
-    from[1] + (to[1] - from[1]) * amount,
-    from[2] + (to[2] - from[2]) * amount,
-  ];
 }
 
 function renderArt(
@@ -136,18 +138,8 @@ function renderArt(
   const image = context.createImageData(cols, rows);
   const pixels = image.data;
 
-  const ivory: RGB = finish === 'dither' ? [251, 232, 191] : [226, 235, 245];
-  const lowInk = finish === 'dither' ? mix(ember, [16, 12, 8], 0.58) : mix(ember, [6, 8, 12], 0.62);
-  // 64-step ramps replace per-dot colour mixing.
-  const ramp = new Float32Array(64 * 3);
-  for (let step = 0; step < 64; step++) {
-    const blend = step / 63;
-    ramp[step * 3] = lowInk[0] + (ivory[0] - lowInk[0]) * blend;
-    ramp[step * 3 + 1] = lowInk[1] + (ivory[1] - lowInk[1]) * blend;
-    ramp[step * 3 + 2] = lowInk[2] + (ivory[2] - lowInk[2]) * blend;
-  }
-
-  const { data, width: sourceWidth, height: sourceHeight } = lum;
+  const shadowInk: RGB = finish === 'dither' ? [14, 12, 8] : [4, 7, 11];
+  const { data, colors, width: sourceWidth, height: sourceHeight } = lum;
   const canvasRatio = cols / rows;
   const imageRatio = sourceWidth / sourceHeight;
   const cropW = canvasRatio > imageRatio ? sourceWidth : sourceHeight * canvasRatio;
@@ -180,7 +172,7 @@ function renderArt(
   // The plate is one self-contained layer: lamplight halo, halftone dots and
   // edge fade are all written into these pixels, so nothing else is stacked on top.
   const halo: RGB = [ember[0] * 0.68 + 4, ember[1] * 0.68 + 3, ember[2] * 0.68 + 2];
-  const haloGain = 0.28 * strength * 255;
+  const haloGain = 0.13 * strength * 255;
 
   let pixel = 0;
   for (let y = 0; y < rows; y++) {
@@ -194,7 +186,7 @@ function renderArt(
       const lumValue = data[sourceRow + srcX[x]];
       // Lamplight mask: gathered around the subject, gone at the edges.
       const ellipse = 1 - Math.sqrt(ex2[x] + ey);
-      const focus = smooth(-0.32, 0.58, ellipse);
+      const focus = smooth(-0.62, 0.44, ellipse);
       const edge = colEdge[x];
       const glow = smooth(-0.24, 0.46, ellipse) * edge * haloRow;
       if (glow > 0.5) {
@@ -212,12 +204,13 @@ function renderArt(
         let tone = (lumValue - 0.22) / 0.64;
         tone = tone < 0 ? 0 : tone > 1 ? 1 : tone;
         tone = tone * tone * (3 - 2 * tone);
-        const step = ((tone * 63) | 0) * 3;
-        // Dots pick up the lamplight color near the subject, like ink under a lantern.
-        const tint = glow * 0.0052;
-        pixels[pixel] = ramp[step] + (ember[0] - ramp[step]) * tint;
-        pixels[pixel + 1] = ramp[step + 1] + (ember[1] - ramp[step + 1]) * tint;
-        pixels[pixel + 2] = ramp[step + 2] + (ember[2] - ramp[step + 2]) * tint;
+        const sourcePixel = (sourceRow + srcX[x]) * 3;
+        const colorLift = 0.64 + tone * 0.62;
+        const tint = 0.012 + glow * 0.0004;
+        for (let channel = 0; channel < 3; channel++) {
+          const natural = colors[sourcePixel + channel] * colorLift;
+          pixels[pixel + channel] = Math.min(255, shadowInk[channel] + (natural - shadowInk[channel]) * 0.88 + (ember[channel] - natural) * tint);
+        }
         const presence = clamp01((lit - threshold) / 0.22);
         pixels[pixel + 3] = 82 + presence * 173;
       }
@@ -238,6 +231,7 @@ export default function Plate({
   lite = false,
   thumb = false,
   quiet = false,
+  showPen = false,
   className = '',
 }: PlateProps) {
   const meta = plateById[plate];
@@ -337,6 +331,7 @@ export default function Plate({
       aria-hidden="true"
     >
       <canvas ref={canvas} className="lm-plate__dots" />
+      {showPen && <PenTool className="lm-plate__pen" strokeWidth={1.15} aria-hidden="true" />}
     </div>
   );
 }

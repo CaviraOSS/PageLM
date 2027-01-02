@@ -24,7 +24,7 @@
   max-height: min(64vh, 560px);
   display: flex;
   flex-direction: column;
-  background: #0b0b0a;
+  background: var(--lm-panel);
   border: 1px solid var(--lm-line-strong);
   border-radius: 16px;
   box-shadow: 0 34px 90px rgba(0, 0, 0, 0.68);

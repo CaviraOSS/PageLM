@@ -12,6 +12,7 @@ tmp
 build
 /storage/
 .next/
+.next-dev/
 public/assets/workspace/amoled.css
 public/assets/workspace/areas/*.css
 public/assets/workspace/fonts.css

@@ -1,13 +1,43 @@
-@import "tailwindcss";
+@layer theme, base, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
 
-/* AMOLED tokens for the shadcn/ui CLI registry. PageLM compiles its own
-   sheets through scripts/build-studio-ui.mjs, so this file exists for the
-   CLI's theme lookup and to document the palette the installed components
-   are converted to: pure black surfaces, restrained ink accent. */
+/* AMOLED tokens for the shadcn/ui CLI registry. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --text-orb-md: 0.875rem;
+  --color-orb-fg-muted: var(--muted-foreground);
+  --color-orb-fg-tertiary: var(--muted-foreground);
+}
+.lm-shell {
+  --orb-surface-panel: var(--lm-panel-raised);
+  --orb-shimmer-base: var(--lm-ink-soft);
+  --orb-shimmer-highlight: var(--lm-ink);
+}
 :root {
   --background: #000000;
   --foreground: #f2f2f1;
-  --card: #050507;
+  --card: #080807;
   --card-foreground: #f2f2f1;
   --popover: #050507;
   --popover-foreground: #f2f2f1;
@@ -22,6 +52,6 @@
   --destructive: #e07a7a;
   --border: #ffffff12;
   --input: #ffffff16;
-  --ring: #5f70ad;
+  --ring: var(--lm-ember, #e8a646);
   --radius: 0.75rem;
 }

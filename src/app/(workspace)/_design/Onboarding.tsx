@@ -4,7 +4,10 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import {
   ArrowRight, BookOpen, Check, ChevronRight, Clock3, FileText, Home as HomeIcon, Layers, RotateCcw, Search, Settings2, Sparkles, X,
 } from 'lucide-react';
-import { emberColors, emberNames, useWorkspace, workspaceColors } from '../_components/WorkspaceProvider';
+import { workspace_asset_version } from '../_runtime/assets.generated';
+import { emberColors, emberNames, layouts, useWorkspace, workspaceColors } from '../_components/WorkspaceProvider';
+import { RangeSlider } from '../_components/ui-kit/components/motion/range-slider';
+import { Select } from '../_components/ui-kit/components/wensity/select';
 import { plates } from './art';
 import Plate from './Plate';
 import { Mark } from './Mark';
@@ -83,6 +86,7 @@ export default function Onboarding() {
 
   return (
     <div className={`lm-onboard${leaving ? ' lm-onboard--leaving' : ''}`} role="dialog" aria-modal="true" aria-label="Welcome to PageLM">
+      <link rel="stylesheet" href={`/assets/workspace/vendor/studio-ui.css?v=${workspace_asset_version}`} />
       <div className="lm-onboard__art" aria-hidden="true">
         <Plate
           plate={prefs.art}
@@ -119,19 +123,16 @@ export default function Onboarding() {
         <section className="lm-onboard__stage lm-onboard__welcome" key="welcome">
           <div className="lm-onboard__column">
             <h1 className="lm-onboard__title">
-              <span>Read deeply.</span>
-              <span>Ask freely.</span>
-              <span className="lm-onboard__title-soft">Keep what you learn.</span>
+              <span>{"Understand what you’re reading."}</span>
             </h1>
             <p className="lm-onboard__lede">
-              PageLM answers from the sources you bring, cites the page it found it on, then shapes the answer into notes,
-              cards and practice — all inside one workspace.
+              Ask about a source. PageLM finds the passage, cites its page, and helps you save what matters as notes, cards, or practice.
             </p>
             <div className="lm-onboard__actions">
               <button type="button" className="lm-cta" onClick={() => setStep(1)}>
-                See it work <ArrowRight size={15} strokeWidth={1.8} />
+                View a sample session <ArrowRight size={15} strokeWidth={1.6} />
               </button>
-              <button type="button" className="lm-ghost" onClick={finish}>Go straight to the workspace</button>
+              <button type="button" className="lm-ghost" onClick={finish}>Open workspace</button>
             </div>
           </div>
         </section>
@@ -290,7 +291,7 @@ export default function Onboarding() {
 
             <div className="lm-personal">
               <div className="lm-personal__preview" aria-hidden="true">
-                <Plate plate={prefs.art} finish={prefs.material} accent={ember} intensity={prefs.intensity} motion={false} lite thumb />
+                <Plate plate={prefs.art} finish={prefs.material} accent={ember} intensity={prefs.intensity} motion={false} showPen={prefs.showPen} lite thumb />
                 <div className="lm-mock">
                   <div className="lm-mock__rail">
                     <span className="lm-mock__brand"><Mark size={13} /></span>
@@ -329,10 +330,10 @@ export default function Onboarding() {
                 </div>
               </div>
 
-              <div className="lm-personal__controls">
+              <div className="lm-personal__controls pagelm-ui">
                 <div>
-                  <p className="lm-personal__label">Plate <span>{plates.length} scenes</span></p>
-                  <div className="lm-personal__plates" role="radiogroup" aria-label="Plate">
+                  <p className="lm-personal__label">Dither themes <span>{plates.length} full-color scenes</span></p>
+                  <div className="lm-personal__plates" role="radiogroup" aria-label="Dither themes">
                     {plates.map(plate => (
                       <button
                         key={plate.id}
@@ -382,6 +383,44 @@ export default function Onboarding() {
                       </button>
                     ))}
                   </div>
+                </div>
+
+                <div>
+                  <p className="lm-personal__label">Lamplight <span>{prefs.intensity}%</span></p>
+                  <RangeSlider
+                    value={prefs.intensity}
+                    min={10}
+                    max={100}
+                    step={1}
+                    showTicks={false}
+                    aria-label="Lamplight intensity"
+                    formatValueText={value => `${value}%`}
+                    onValueChange={intensity => setPreferences({ intensity })}
+                    className="h-8 border border-[var(--lm-line)] bg-[var(--lm-hover)]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <Select
+                    label="Workspace layout"
+                    value={prefs.layout}
+                    options={layouts.map(([value, label, description]) => ({ value, label, description }))}
+                    onValueChange={layout => setPreferences({ layout: layout as typeof prefs.layout })}
+                    selectSize="sm"
+                    variant="filled"
+                  />
+                  <Select
+                    label="Rendering"
+                    value={prefs.performance}
+                    options={[
+                      { value: 'auto', label: 'Automatic', description: 'Device-aware' },
+                      { value: 'full', label: 'Full detail', description: 'Fine grain' },
+                      { value: 'lite', label: 'Lite', description: 'Lower GPU use' },
+                    ]}
+                    onValueChange={performance => setPreferences({ performance: performance as typeof prefs.performance })}
+                    selectSize="sm"
+                    variant="filled"
+                  />
                 </div>
 
                 <div className="lm-toggle-row">
