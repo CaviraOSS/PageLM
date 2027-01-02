@@ -18,6 +18,26 @@ export type CanvasOpenSeed = {
   lessonRaw?: string;
 };
 
+type CanvasEdit = { id: string; title: string; content: string };
+type CanvasResponse = { document: CanvasDocumentDetail; versions: CanvasVersionEntry[] };
+const pendingWrites = new Map<string, Promise<CanvasResponse>>();
+
+function writeCanvasEdit({ id, title, content }: CanvasEdit, keepalive: boolean) {
+  const previous = pendingWrites.get(id);
+  const write = (previous ? previous.catch(() => {}) : Promise.resolve()).then(() =>
+    apiRequest<CanvasResponse>(`/api/v1/canvas/${encodeURIComponent(id)}`, {
+      ...jsonInit({ title, content }, 'PATCH'),
+      keepalive,
+    }),
+  );
+  pendingWrites.set(id, write);
+  const done = () => {
+    if (pendingWrites.get(id) === write) pendingWrites.delete(id);
+  };
+  void write.then(done, done);
+  return write;
+}
+
 function renderSafeMarkdownPreview(md: string) {
   const blocks = md.split(/\n{2,}/);
   return blocks.map((rawBlock, idx) => {
@@ -93,6 +113,7 @@ export default function CanvasPane({
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const lastHandledNonce = useRef<number>(0);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingEdit = useRef<CanvasEdit | null>(null);
 
   const [docs, setDocs] = useState<CanvasDocumentSummary[]>([]);
   const [activeDoc, setActiveDoc] = useState<CanvasDocumentDetail | null>(null);
@@ -117,10 +138,36 @@ export default function CanvasPane({
     return res.documents;
   }, [notebookId]);
 
+  const takePendingEdit = useCallback(() => {
+    if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+    autosaveTimer.current = null;
+    const edit = pendingEdit.current;
+    pendingEdit.current = null;
+    return edit;
+  }, []);
+
+  const flushAutosave = useCallback((leaving = false) => {
+    const edit = takePendingEdit();
+    if (!edit) return;
+    // Browsers cap the size of keepalive requests at 64 KiB.
+    const keepalive = leaving && new TextEncoder().encode(JSON.stringify(edit)).length < 60 * 1024;
+    const write = writeCanvasEdit(edit, keepalive);
+    void write.then(({ document }) => {
+      if (leaving) return;
+      setActiveDoc((curr) => curr?.id === edit.id
+        ? { ...curr, version: document.version, updatedAt: document.updatedAt }
+        : curr);
+      void refreshList().catch(() => {});
+    }, () => toast('Could not autosave the Canvas edit.'));
+    return write;
+  }, [refreshList, takePendingEdit, toast]);
+
   const openDocById = useCallback(async (id: string) => {
     setLoading(true);
     setExportedLink(null);
     try {
+      await flushAutosave();
+      await pendingWrites.get(id);
       const res = await apiRequest<{ ok: boolean; document: CanvasDocumentDetail; versions: CanvasVersionEntry[] }>(
         `/api/v1/canvas/${encodeURIComponent(id)}`,
       );
@@ -132,12 +179,13 @@ export default function CanvasPane({
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [flushAutosave, toast]);
 
   const createNewCanvas = useCallback(async (payload: { title?: string; lessonRaw?: string }) => {
     setLoading(true);
     setExportedLink(null);
     try {
+      await flushAutosave();
       const res = await apiRequest<{ ok: boolean; document: CanvasDocumentDetail; versions: CanvasVersionEntry[] }>(
         '/api/v1/canvas',
         jsonInit(
@@ -161,7 +209,7 @@ export default function CanvasPane({
     } finally {
       setLoading(false);
     }
-  }, [chatId, notebookId, refreshList, sourceIds, toast]);
+  }, [chatId, flushAutosave, notebookId, refreshList, sourceIds, toast]);
 
   useEffect(() => {
     let cancelled = false;
@@ -188,23 +236,14 @@ export default function CanvasPane({
     void init();
     return () => {
       cancelled = true;
-      if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+      flushAutosave(true);
     };
-  }, [seed, chatId, createNewCanvas, openDocById, refreshList]);
+  }, [seed, chatId, createNewCanvas, flushAutosave, openDocById, refreshList]);
 
   function scheduleAutosave(nextTitle: string, nextContent: string, docId: string) {
     if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
-    autosaveTimer.current = setTimeout(() => {
-      void apiRequest<{ ok: boolean; document: CanvasDocumentDetail; versions: CanvasVersionEntry[] }>(
-        `/api/v1/canvas/${encodeURIComponent(docId)}`,
-        jsonInit({ title: nextTitle, content: nextContent }, 'PATCH'),
-      )
-        .then((res) => {
-          setActiveDoc((curr) => (curr && curr.id === docId ? { ...curr, version: res.document.version, wordCount: res.document.wordCount, updatedAt: res.document.updatedAt } : curr));
-          void refreshList().catch(() => {});
-        })
-        .catch(() => {});
-    }, 650);
+    pendingEdit.current = { id: docId, title: nextTitle.trim() || 'Study Canvas', content: nextContent };
+    autosaveTimer.current = setTimeout(() => flushAutosave(), 650);
   }
 
   function handleContentChange(nextContent: string) {
@@ -224,9 +263,10 @@ export default function CanvasPane({
 
   async function saveSnapshot() {
     if (!activeDoc || saving) return;
-    if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+    takePendingEdit();
     setSaving(true);
     try {
+      await pendingWrites.get(activeDoc.id)?.catch(() => {});
       const res = await apiRequest<{ ok: boolean; document: CanvasDocumentDetail; versions: CanvasVersionEntry[] }>(
         `/api/v1/canvas/${encodeURIComponent(activeDoc.id)}`,
         jsonInit(
@@ -254,6 +294,8 @@ export default function CanvasPane({
     if (!activeDoc || saving) return;
     setSaving(true);
     try {
+      await flushAutosave();
+      await pendingWrites.get(activeDoc.id);
       const res = await apiRequest<{ ok: boolean; document: CanvasDocumentDetail; versions: CanvasVersionEntry[] }>(
         `/api/v1/canvas/${encodeURIComponent(activeDoc.id)}`,
         jsonInit({ restoreVersionId: versionId }, 'PATCH'),
@@ -286,12 +328,10 @@ export default function CanvasPane({
 
   async function runTransform(action: CanvasTransformAction, customText?: string) {
     if (!activeDoc || !selectionRange || transforming) return;
-    if (autosaveTimer.current) {
-      clearTimeout(autosaveTimer.current);
-      autosaveTimer.current = null;
-    }
+    takePendingEdit();
     setTransforming(true);
     try {
+      await pendingWrites.get(activeDoc.id)?.catch(() => {});
       // Flush latest local edits before transforming selection
       await apiRequest(
         `/api/v1/canvas/${encodeURIComponent(activeDoc.id)}`,
@@ -336,8 +376,10 @@ export default function CanvasPane({
 
   async function handleExport(target: 'artifact' | 'smartnotes') {
     if (!activeDoc || exporting) return;
+    takePendingEdit();
     setExporting(target);
     try {
+      await pendingWrites.get(activeDoc.id)?.catch(() => {});
       await apiRequest(
         `/api/v1/canvas/${encodeURIComponent(activeDoc.id)}`,
         jsonInit({ title: activeDoc.title.trim() || 'Study Canvas', content: activeDoc.content }, 'PATCH'),
