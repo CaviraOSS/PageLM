@@ -4,10 +4,8 @@ import {
   useCallback, useEffect, useRef, useState, useSyncExternalStore,
   type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode,
 } from 'react';
-import {
-  AudioLines, BookOpen, Boxes, CalendarDays, Check, ChevronDown, ClipboardCheck, Clock3, FileBarChart2, FilePlus2,
-  Home, Library, Menu, Network, PanelLeftClose, PanelLeftOpen, Search, Settings2, Users, X,
-} from 'lucide-react';
+import { Check, ChevronDown, Menu, X } from 'lucide-react';
+import { Icon as WorkspaceIcon } from '../_components/Icon';
 import { WorkspaceProvider, emberColors, useWorkspace } from '../_components/WorkspaceProvider';
 import { workspace_asset_version } from '../_runtime/assets.generated';
 import { useWorkspaceFont } from '../_components/useWorkspaceFont';
@@ -33,21 +31,21 @@ import './chrome.css';
 import './legacy-skin.css';
 
 const studyDestinations = [
-  { route: 'planner', label: 'Planner', icon: CalendarDays },
-  { route: 'podcast', label: 'Podcasts', icon: AudioLines },
-  { route: 'mindmap', label: 'Mind maps', icon: Network },
-  { route: 'exam', label: 'ExamLab', icon: ClipboardCheck },
-  { route: 'report', label: 'Reports', icon: FileBarChart2 },
+  { route: 'planner', label: 'Planner', icon: 'clock' },
+  { route: 'podcast', label: 'Podcasts', icon: 'audio' },
+  { route: 'mindmap', label: 'Mind maps', icon: 'map' },
+  { route: 'exam', label: 'ExamLab', icon: 'evaluator' },
+  { route: 'report', label: 'Reports', icon: 'file' },
 ] as const;
 const studyRoutes = studyDestinations.map(item => item.route);
 
 const destinations = [
-  { route: 'learn', label: 'Home', icon: Home, match: ['learn'] },
-  { route: 'history', label: 'Sessions', icon: Clock3, match: ['history'] },
-  { route: 'notebooks', label: 'Notebooks', icon: BookOpen, match: ['notebooks'] },
-  { route: 'library', label: 'Sources', icon: Library, match: ['library'] },
-  { route: 'practice', label: 'Studio', icon: Boxes, match: ['practice', ...Object.keys(workspaceRoutes).filter(key => !['learn', 'history', 'notebooks', 'library', 'practice', 'collab', 'models'].includes(key) && !studyRoutes.includes(key as typeof studyRoutes[number]))] },
-  { route: 'collab', label: 'Collab', icon: Users, match: ['collab'] },
+  { route: 'learn', label: 'Home', icon: 'home', match: ['learn'] },
+  { route: 'history', label: 'Sessions', icon: 'history', match: ['history'] },
+  { route: 'notebooks', label: 'Notebooks', icon: 'book', match: ['notebooks'] },
+  { route: 'library', label: 'Sources', icon: 'folder', match: ['library'] },
+  { route: 'practice', label: 'Studio', icon: 'studio', match: ['practice', ...Object.keys(workspaceRoutes).filter(key => !['learn', 'history', 'notebooks', 'library', 'practice', 'collab', 'models'].includes(key) && !studyRoutes.includes(key as typeof studyRoutes[number]))] },
+  { route: 'collab', label: 'Collab', icon: 'collab', match: ['collab'] },
 ] as const;
 
 export default function Shell({ children }: { children: ReactNode }) {
@@ -82,7 +80,25 @@ function ShellRoot({ children }: { children: ReactNode }) {
   const [nativeSetup, setNativeSetup] = useState<'required' | 'complete' | 'storage-error' | null>(null);
   const notebookMenuRef = useRef<HTMLDivElement>(null);
   const dragging = useRef<{ startX: number; startWidth: number } | null>(null);
-  const legacyLayout = layout;
+  const floatingNav = layout === 'dock' || layout === 'islands';
+  const usesDrawer = narrow || floatingNav;
+  const compactRail = compact && !usesDrawer;
+  const drawerTrigger = useRef<HTMLButtonElement>(null);
+  const drawerClose = useRef<HTMLButtonElement>(null);
+
+  const closeDrawer = useCallback(() => {
+    setDrawerOpen(false);
+    requestAnimationFrame(() => drawerTrigger.current?.focus());
+  }, []);
+
+  useEffect(() => {
+    if (usesDrawer && drawerOpen) drawerClose.current?.focus();
+  }, [drawerOpen, usesDrawer]);
+
+  useEffect(() => {
+    setDrawerOpen(false);
+    setNotebookMenu(false);
+  }, [layout, destination]);
 
   const gated = setupRequired || nativeSetup === 'required' || nativeSetup === 'storage-error';
 
@@ -96,7 +112,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
       try { setCompact(localStorage.getItem('pagelm-rail-compact') === '1'); } catch {}
     };
     window.addEventListener('pagelm-rail', syncRail);
-    const media = matchMedia('(max-width: 520px)');
+    const media = matchMedia('(max-width: 900px)');
     const syncNarrow = () => { setNarrow(media.matches); setDrawerOpen(false); };
     syncNarrow();
     media.addEventListener('change', syncNarrow);
@@ -116,19 +132,21 @@ function ShellRoot({ children }: { children: ReactNode }) {
         openDialog('search');
       } else if (mod && !event.shiftKey && event.key.toLowerCase() === 'b') {
         event.preventDefault();
-        try {
-          const next = !(localStorage.getItem('pagelm-rail-compact') === '1');
-          localStorage.setItem('pagelm-rail-compact', next ? '1' : '0');
-          setCompact(next);
-        } catch {}
+        if (usesDrawer) {
+          if (drawerOpen) closeDrawer();
+          else setDrawerOpen(true);
+        } else {
+          setCompact(!compact);
+          try { localStorage.setItem('pagelm-rail-compact', compact ? '0' : '1'); } catch {}
+        }
       } else if (event.key === 'Escape') {
         if (notebookMenu) setNotebookMenu(false);
-        else if (drawerOpen) setDrawerOpen(false);
+        else if (drawerOpen) closeDrawer();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [status, gated, openDialog, notebookMenu, drawerOpen]);
+  }, [status, gated, openDialog, notebookMenu, drawerOpen, usesDrawer, compact, closeDrawer]);
 
   useEffect(() => {
     if (!notebookMenu) return;
@@ -202,56 +220,65 @@ function ShellRoot({ children }: { children: ReactNode }) {
     '--lm-rail-w': `${compact ? 62 : railWidth}px`,
   } as CSSProperties;
 
-  const showStage = status === 'ready' && !sessionChat;
+  const showStage = status !== 'error' && !sessionChat;
   const home = routeKey === 'learn' && !sessionChat && !encoded;
   const title = home ? 'Home'
     : sessionChat ? (activeSummary?.title || 'Session')
     : (routeLabels[routeKey as keyof typeof routeLabels] ?? 'PageLM');
 
+  const isCurrent = (item: (typeof destinations)[number]) => item.route === 'learn'
+    ? home
+    : item.route === 'history'
+      ? routeKey === 'history' || sessionChat
+      : (item.match as readonly string[]).includes(routeKey);
+
   const rail = (
-    <div className={`lm-rail !bg-[var(--lm-panel)]${compact ? ' lm-rail--compact' : ''}`}>
+    <div className={`lm-rail${compactRail ? ' lm-rail--compact' : ''}`}>
       <div className="lm-rail__top">
         <button type="button" className="lm-rail__brand" onClick={() => go('learn')} aria-label="PageLM home">
           <Wordmark />
         </button>
-        <button
-          type="button"
-          className="lm-iconbtn lm-rail__collapse !hidden min-[521px]:!inline-flex"
-          aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
-          title={compact ? 'Expand sidebar (⌘B)' : 'Collapse sidebar (⌘B)'}
-          onClick={() => {
-            const next = !compact;
-            setCompact(next);
-            try { localStorage.setItem('pagelm-rail-compact', next ? '1' : '0'); } catch {}
-          }}
-        >
-          {compact ? <PanelLeftOpen size={16} strokeWidth={1.6} /> : <PanelLeftClose size={16} strokeWidth={1.6} />}
-        </button>
-        <button
-          type="button"
-          className="lm-iconbtn !inline-flex min-[521px]:!hidden"
-          aria-label="Close navigation"
-          onClick={() => setDrawerOpen(false)}
-        >
-          <X size={17} strokeWidth={1.6} />
-        </button>
+        {usesDrawer ? (
+          <button ref={drawerClose} type="button" className="lm-iconbtn" aria-label="Close navigation" onClick={closeDrawer}>
+            <X size={17} strokeWidth={1.6} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="lm-iconbtn lm-rail__collapse max-[900px]:!hidden"
+            aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={compact ? 'Expand sidebar (⌘B)' : 'Collapse sidebar (⌘B)'}
+            onClick={() => {
+              const next = !compact;
+              setCompact(next);
+              try { localStorage.setItem('pagelm-rail-compact', next ? '1' : '0'); } catch {}
+            }}
+          >
+            <WorkspaceIcon name={compact ? 'panel' : 'left'} size={16} />
+          </button>
+        )}
       </div>
 
-      <nav className="lm-rail__nav !min-h-0 !flex-1 !overflow-y-auto" aria-label="Workspace">
+      <div className="lm-rail__body">
+      <button type="button" className="lm-rail__new" aria-label="New session" onClick={startSession}>
+        <WorkspaceIcon name="plus" size={17} />
+        <span className="lm-navrow__label">New session</span>
+      </button>
+      <nav className="lm-rail__nav" aria-label="Workspace">
         <ul>
           {destinations.map(item => {
-            const active = (item.match as readonly string[]).includes(routeKey);
-            const Icon = item.icon;
+            const active = isCurrent(item);
             return (
               <li key={item.route}>
                 <button
                   type="button"
-                  className={`lm-navrow !text-sm before:!shadow-none${active ? ' is-active' : ''}`}
+                  className={`lm-navrow${active ? ' is-active' : ''}`}
                   aria-current={active ? 'page' : undefined}
-                  title={compact ? item.label : undefined}
+                  aria-label={item.label}
+                  title={compactRail ? item.label : undefined}
                   onClick={() => go(item.route)}
                 >
-                  <Icon size={16} strokeWidth={1.6} aria-hidden="true" />
+                  <WorkspaceIcon name={item.icon} size={16} />
                   <span className="lm-navrow__label">{item.label}</span>
                 </button>
               </li>
@@ -259,21 +286,21 @@ function ShellRoot({ children }: { children: ReactNode }) {
           })}
         </ul>
         <div role="group" aria-label="Study tools" className="mt-2 border-t border-[var(--lm-line)] pt-2">
-          {!compact && <div className="px-2.5 pb-2 pt-2 text-lg font-normal leading-none text-[var(--lm-ink)]">Study</div>}
+          {!compact && <div className="px-2.5 pb-2 pt-3 text-xs font-medium leading-none text-[var(--lm-ink-soft)]">Study tools</div>}
           <ul>
             {studyDestinations.map(item => {
               const active = routeKey === item.route;
-              const Icon = item.icon;
               return (
                 <li key={item.route}>
                   <button
                     type="button"
-                    className={`lm-navrow !text-sm before:!shadow-none${active ? ' is-active' : ''}`}
+                    className={`lm-navrow${active ? ' is-active' : ''}`}
                     aria-current={active ? 'page' : undefined}
-                    title={compact ? item.label : undefined}
+                    aria-label={item.label}
+                  title={compactRail ? item.label : undefined}
                     onClick={() => go(item.route)}
                   >
-                    <Icon size={16} strokeWidth={1.6} aria-hidden="true" />
+                    <WorkspaceIcon name={item.icon} size={16} />
                     <span className="lm-navrow__label">{item.label}</span>
                   </button>
                 </li>
@@ -283,16 +310,43 @@ function ShellRoot({ children }: { children: ReactNode }) {
         </div>
       </nav>
 
-      {!compact && (
+      {!compactRail && (layout === 'library' || usesDrawer || summaries.length > 0) && (
         <section className="lm-rail__sessions" aria-label="Recent sessions">
-          <div className="lm-rail__section-head">
-            <span>Recents</span>
-            <button type="button" onClick={() => go('history')} aria-label="All sessions" title="All sessions">
-              <Clock3 size={13} strokeWidth={1.6} />
-            </button>
+          <div className="flex items-center justify-between gap-2 px-2.5 pb-2 text-xs font-medium text-[var(--lm-ink-soft)]">
+            <span>Recent sessions</span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                className="inline-flex size-6 items-center justify-center rounded-md text-[var(--lm-ink-faint)] transition-colors hover:bg-[var(--lm-hover)] hover:text-[var(--lm-ink)]"
+                onClick={() => openDialog('search')}
+                aria-label="Search sessions"
+                title="Search sessions"
+              >
+                <WorkspaceIcon name="search" size={13} />
+              </button>
+              <button
+                type="button"
+                className="inline-flex size-6 items-center justify-center rounded-md text-[var(--lm-ink-faint)] transition-colors hover:bg-[var(--lm-hover)] hover:text-[var(--lm-ink)]"
+                onClick={() => go('history')}
+                aria-label="All sessions"
+                title="All sessions"
+              >
+                <WorkspaceIcon name="right" size={13} />
+              </button>
+            </div>
           </div>
           {summaries.length === 0 ? (
-            <p className="lm-rail__empty">Your conversations will collect here.</p>
+            <div className="px-1 py-1">
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs text-[var(--lm-ink-soft)] transition-colors hover:bg-[var(--lm-hover)] hover:text-[var(--lm-ink)]"
+                onClick={startSession}
+              >
+                <WorkspaceIcon name="plus" size={14} />
+                <span>Start a session</span>
+              </button>
+              <p className="m-0 px-2 py-1 text-[11px] leading-relaxed text-[var(--lm-ink-faint)]">Your recent questions will appear here.</p>
+            </div>
           ) : (
             <ul>
               {summaries.slice(0, 8).map(session => (
@@ -315,8 +369,10 @@ function ShellRoot({ children }: { children: ReactNode }) {
         </section>
       )}
 
+      </div>
+
       <div className="lm-rail__foot">
-        {!compact && (
+        {!compactRail && (
           <div className="lm-nb" ref={notebookMenuRef}>
             <button
               type="button"
@@ -356,17 +412,31 @@ function ShellRoot({ children }: { children: ReactNode }) {
           </div>
         )}
         <button type="button" className="lm-navrow" onClick={() => { setDrawerOpen(false); openDialog('appearance'); }} title={compact ? 'Settings' : undefined}>
-          <Settings2 size={16} strokeWidth={1.6} aria-hidden="true" />
+          <WorkspaceIcon name="settings" size={16} />
           <span className="lm-navrow__label">Settings</span>
         </button>
       </div>
 
-      {!compact && !narrow && (
+      {!compactRail && !usesDrawer && (
         <div
           className="lm-rail__resize"
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize sidebar"
+          aria-valuemin={208}
+          aria-valuemax={336}
+          aria-valuenow={railWidth}
+          tabIndex={0}
+          onKeyDown={event => {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            event.preventDefault();
+            const amount = event.shiftKey ? 24 : 12;
+            setRailWidth(width => {
+              const next = Math.max(208, Math.min(336, width + (event.key === 'ArrowRight' ? amount : -amount)));
+              try { localStorage.setItem('pagelm-rail-w', String(next)); } catch {}
+              return next;
+            });
+          }}
           onPointerDown={onResizeStart}
           onPointerMove={onResizeMove}
           onPointerUp={onResizeEnd}
@@ -380,9 +450,10 @@ function ShellRoot({ children }: { children: ReactNode }) {
     <PlannerReminders ready={ready}>
       <NativeShellBridge title={title}>
         <div
-          className={`lm-app lm-shell${compact ? ' lm-shell--compact' : ''}${drawerOpen ? ' lm-shell--drawer' : ''}`}
+          className="lm-app lm-shell"
           style={style}
-          data-layout={legacyLayout}
+          data-layout={layout}
+          data-motion={prefs.motion ? undefined : 'off'}
         >
           <link rel="stylesheet" href={`/assets/workspace/areas/shadcn.css?v=${workspace_asset_version}`} />
           {needsLegacyCss && <LegacyStyles />}
@@ -391,53 +462,35 @@ function ShellRoot({ children }: { children: ReactNode }) {
 
           <a href="#main" className="lm-skip">Skip to content</a>
 
-          {narrow ? (
-            <>
-              <button
-                type="button"
-                className={`lm-drawer-scrim${drawerOpen ? ' is-open' : ''}`}
-                aria-label="Close navigation"
-                tabIndex={drawerOpen ? 0 : -1}
-                onClick={() => setDrawerOpen(false)}
-              />
-              <aside className={`lm-drawer${drawerOpen ? ' is-open' : ''}`} id="rail" aria-label="Navigation" inert={!drawerOpen ? true : undefined}>
-                {rail}
-              </aside>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className={`lm-drawer-scrim${drawerOpen ? ' is-open' : ''}`}
-                aria-label="Close navigation"
-                tabIndex={drawerOpen ? 0 : -1}
-                hidden={!drawerOpen}
-                onClick={() => setDrawerOpen(false)}
-              />
-              <aside
-                className={`lm-side${drawerOpen ? ' is-mobile-open' : ''} max-[520px]:!fixed max-[520px]:!inset-y-0 max-[520px]:!left-0 max-[520px]:!w-[85vw] max-[520px]:!max-w-[304px] max-[520px]:!z-[60] max-[520px]:!-translate-x-[104%] max-[520px]:!transition-transform max-[520px]:!duration-300 max-[520px]:!invisible max-[520px]:data-[mobile-open=true]:!visible max-[520px]:data-[mobile-open=true]:!translate-x-0 max-[520px]:pointer-events-none max-[520px]:data-[mobile-open=true]:pointer-events-auto`}
-                id="rail"
-                aria-label="Navigation"
-                data-mobile-open={drawerOpen ? 'true' : 'false'}
-              >
-                {rail}
-              </aside>
-            </>
+          {usesDrawer && (
+            <div className={`lm-drawer-scrim${drawerOpen ? ' is-open' : ''}`} aria-hidden="true" onClick={closeDrawer} />
           )}
+          <aside
+            className={usesDrawer ? `lm-drawer${drawerOpen ? ' is-open' : ''}` : 'lm-side'}
+            id="rail"
+            aria-label="Navigation"
+            inert={usesDrawer && !drawerOpen}
+          >
+            {rail}
+          </aside>
 
-          <div className="lm-workspace">
+          <div className="lm-workspace" inert={usesDrawer && drawerOpen}>
             <header className="lm-topbar">
               <div className="lm-topbar__left">
-                <button
-                  type="button"
-                  className="lm-iconbtn !hidden max-[520px]:!inline-flex"
-                  aria-label="Open navigation"
-                  aria-controls="rail"
-                  aria-expanded={drawerOpen}
-                  onClick={() => setDrawerOpen(true)}
-                >
-                  <Menu size={18} strokeWidth={1.6} />
-                </button>
+                {usesDrawer && (
+                  <button
+                    ref={drawerTrigger}
+                    type="button"
+                    className="lm-iconbtn lm-topbar__menu"
+                    aria-label="Open navigation"
+                    aria-controls="rail"
+                    aria-expanded={drawerOpen}
+                    onClick={() => setDrawerOpen(true)}
+                  >
+                    <Menu size={18} strokeWidth={1.6} />
+                  </button>
+                )}
+                {home && narrow && <Wordmark />}
                 {!home && (
                   <div className="lm-crumbs">
                     <span className="lm-crumbs__root">{destinations.find(item => (item.match as readonly string[]).includes(routeKey))?.label ?? 'Studio'}</span>
@@ -451,13 +504,16 @@ function ShellRoot({ children }: { children: ReactNode }) {
                 )}
               </div>
               <div className="lm-topbar__right">
-                <button type="button" className="lm-searchbtn" onClick={() => openDialog('search')}>
-                  <Search size={14} strokeWidth={1.6} aria-hidden="true" />
+                <button type="button" className="lm-searchbtn" onClick={() => openDialog('search')} aria-label="Search">
+                  <WorkspaceIcon name="search" size={14} />
                   <span>Search</span>
                   <kbd>⌘K</kbd>
                 </button>
-                <button type="button" className="lm-iconbtn" aria-label="New chat" title="New chat" onClick={startSession}>
-                  <FilePlus2 size={16} strokeWidth={1.6} />
+                <button type="button" className="lm-iconbtn lm-topbar__menu" aria-label="Navigation layout" title="Navigation layout" onClick={() => openDialog('layout')}>
+                  <WorkspaceIcon name="panel" size={16} />
+                </button>
+                <button type="button" className="lm-iconbtn lm-topbar__menu" aria-label="New chat" title="New chat" onClick={startSession}>
+                  <WorkspaceIcon name="plus" size={16} />
                 </button>
               </div>
             </header>
@@ -498,10 +554,28 @@ function ShellRoot({ children }: { children: ReactNode }) {
                     )}
                   </div>}
             </main>
+            {floatingNav && (
+              <nav className={`lm-floatnav lm-floatnav--${layout}`} aria-label="Quick navigation">
+                {[destinations.slice(0, 4), destinations.slice(4)].map((group, index) => (
+                  <div className="lm-floatnav__group" key={group[0].route}>
+                    {group.map(item => (
+                      <button key={item.route} type="button" className="lm-floatnav__item" aria-current={isCurrent(item) ? 'page' : undefined} aria-label={item.label} title={item.label} onClick={() => go(item.route)}>
+                        <WorkspaceIcon name={item.icon} size={17} />
+                      </button>
+                    ))}
+                    {index === 1 && (
+                      <button type="button" className="lm-floatnav__item" aria-label="Settings" title="Settings" onClick={() => openDialog('appearance')}>
+                        <WorkspaceIcon name="settings" size={17} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </nav>
+            )}
           </div>
 
           <CommandMenu open={dialog === 'search'} onClose={closeDialog} />
-          <SettingsSheet open={dialog === 'appearance' || dialog === 'layout'} onClose={closeDialog} />
+          <SettingsSheet open={dialog === 'appearance' || dialog === 'layout'} showLayout={dialog === 'layout'} onClose={closeDialog} />
           <Onboarding />
           {dialog && !['search', 'appearance', 'layout'].includes(dialog) && (
             <WorkspaceOverlays

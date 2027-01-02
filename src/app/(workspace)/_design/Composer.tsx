@@ -243,7 +243,7 @@ export default function Composer({
   return (
     <div
       ref={composer}
-      className={`lm-composer lm-composer--${variant} !rounded-xl !border-border !bg-card !bg-none !p-2 !shadow-none !backdrop-blur-none before:!hidden${session.pending ? ' is-pending' : ''}${dragging ? ' is-dragging' : ''}`}
+      className={`lm-composer lm-composer--${variant}${session.pending ? ' is-pending' : ''}${dragging ? ' is-dragging' : ''}`}
       onDragOver={event => {
         if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(!blocked); }
       }}
@@ -320,6 +320,7 @@ export default function Composer({
               aria-haspopup="menu"
               aria-expanded={menu === 'notebook'}
               disabled={established}
+              aria-label={`Notebook: ${notebooks.find(item => item.id === notebookId)?.title ?? activeNotebook?.title ?? 'None'}`}
               title={established ? 'This session stays in its notebook' : 'Choose a notebook for this question'}
               onClick={() => setMenu(menu === 'notebook' ? null : 'notebook')}
             >
@@ -358,6 +359,7 @@ export default function Composer({
                 aria-haspopup="dialog"
                 aria-expanded={menu === 'sources'}
                 onClick={() => setMenu(menu === 'sources' ? null : 'sources')}
+                aria-label={sourceIds.length ? `Choose notebook sources (${sourceIds.length} selected)` : 'Choose notebook sources'}
                 title="Choose notebook sources"
               >
                 <Layers size={15} strokeWidth={1.6} />
@@ -393,6 +395,7 @@ export default function Composer({
               aria-haspopup="menu"
               aria-expanded={menu === 'studio'}
               onClick={() => setMenu(menu === 'studio' ? null : 'studio')}
+              aria-label="Create in Studio"
               title="Turn this into study material"
             >
               <Sparkles size={15} strokeWidth={1.6} />
@@ -439,6 +442,7 @@ export default function Composer({
                 setMenu(menu === 'model' ? null : 'model');
                 setMenuProvider(models?.activeProvider ?? '');
               }}
+              aria-label={activeModel ? `Change model: ${activeModel}` : 'Choose a model'}
               title={activeModel ? `${provider?.label ?? models?.activeProvider ?? 'Model'} · ${activeModel}` : 'Choose a model'}
             >
               {provider?.logo

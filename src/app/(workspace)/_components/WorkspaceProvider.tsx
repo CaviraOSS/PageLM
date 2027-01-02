@@ -40,10 +40,10 @@ export const emberNames: Record<keyof typeof workspaceColors, string> = {
 };
 
 export const layouts = [
-  ['workspace', 'Workspace', 'Floating sidebar and bottom composer'],
-  ['library', 'Library', 'Full sidebar and recent chats'],
-  ['dock', 'Dock', 'Bottom app navigation'],
-  ['islands', 'Islands', 'Separate floating navigation groups'],
+  ['workspace', 'Workspace', 'Inset sidebar'],
+  ['library', 'Library', 'Full-height sidebar with sessions'],
+  ['dock', 'Dock', 'One toolbar along the bottom'],
+  ['islands', 'Islands', 'Separated floating controls'],
 ] as const;
 export type Layout = typeof layouts[number][0];
 export const workspaceColors = {

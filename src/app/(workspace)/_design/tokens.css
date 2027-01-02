@@ -2,13 +2,13 @@
    One warm accent drawn from the plates, warm paper ink, AMOLED black. */
 
 .lm-app {
-  --lm-void: #040404;
-  --lm-canvas: #000000;
-  --lm-panel: #0a0a09;
-  --lm-panel-raised: #10100e;
+  --lm-void: #000;
+  --lm-canvas: #000;
+  --lm-panel: #000;
+  --lm-panel-raised: #111;
   --lm-ink: #f2ede2;
   --lm-ink-soft: #aba598;
-  --lm-ink-faint: #736e63;
+  --lm-ink-faint: #a09b90;
   --lm-line: rgba(242, 237, 226, 0.085);
   --lm-line-strong: rgba(242, 237, 226, 0.16);
   --lm-hover: rgba(242, 237, 226, 0.055);
@@ -115,6 +115,14 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+.lm-app[data-motion='off'] *,
+.lm-app[data-motion='off'] *::before,
+.lm-app[data-motion='off'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
