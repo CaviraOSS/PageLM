@@ -24,6 +24,7 @@ import QuizPanel from './QuizPanel';
 import ClassroomPanel from './ClassroomPanel';
 import LibraryPanel from './LibraryPanel';
 import ModerationPanel from './ModerationPanel';
+import { PageFrame, PageHeader } from '@/components/pagelm/page-kit';
 
 const TABS = [
   { id: 'groups', label: 'Groups & Sharing' },
@@ -120,18 +121,14 @@ export default function CollabPage() {
   const user = me?.authenticated && me.user ? me.user : null;
 
   return (
-    <div className="clb-page">
+    <PageFrame accent="emerald" className="clb-page">
       <CollabStyles />
-      <div className="clb-inner">
-      <header className="clb-head">
-        <div>
-          <h1 className="clb-title">Collaboration</h1>
-          <p className="clb-sub">
-            Study groups, shared docs and graphs, decks, classrooms, multiplayer quizzes and public library.
-          </p>
-        </div>
-        <div className="clb-head-actions">
-          {user ? (
+      <PageHeader
+        kicker="Workspace · Collab"
+        title="Collaboration"
+        lede="Study groups, shared docs and graphs, decks, classrooms, multiplayer quizzes and public library."
+        actions={
+          user ? (
             <>
               <span className="clb-userpill">
                 <Avatar name={user.displayName} />
@@ -145,9 +142,9 @@ export default function CollabPage() {
               <span className="clb-dot" style={{ background: me?.workspaceSession ? '#3de08a' : '#555' }} />
               {me?.workspaceSession ? 'Local workspace session active' : 'Local mode'}
             </span>
-          )}
-        </div>
-      </header>
+          )
+        }
+      />
 
       {loading ? (
         <Card><p className="clb-muted">Checking collaboration session…</p></Card>
@@ -196,8 +193,7 @@ export default function CollabPage() {
           {tab === 'moderation' && <ModerationPanel user={user} />}
         </>
       )}
-      </div>
-    </div>
+    </PageFrame>
   );
 }
 

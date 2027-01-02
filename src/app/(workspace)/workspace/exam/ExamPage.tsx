@@ -666,8 +666,26 @@ export default function ExamPage({ model }: { model: ExamModel }) {
   }));
 
   return (
-    <div style={{ minHeight: '100%', background: '#000000' }}>
-    <ToolPage back={model.back} title={header.title} description={header.description}>
+    <ToolPage accent="rose" icon={<Icon name="evaluator" size={20} />} back={model.back} title={header.title} description={header.description}>
+      <style>{`
+        .examlab-card, .examlab-hud, .examlab-review, .examlab-adaptive-summary, .examlab-hint-panel, .examlab-analytics-card {
+          background: transparent !important;
+          border: 0 !important;
+          border-top: 1px solid #252525 !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+        }
+        .examlab-review { border-left: 2px solid var(--pl-accent) !important; padding: 14px 0 0 !important; }
+        .examlab-segment-active, .examlab-chip-active { background: var(--pl-accent) !important; color: #060606 !important; box-shadow: none !important; border-color: transparent !important; }
+        .examlab-chip-active { color: #060606 !important; }
+        .examlab-btn-primary { background: var(--pl-accent) !important; border-color: transparent !important; color: #060606 !important; }
+        .examlab-btn:hover { border-color: color-mix(in srgb, var(--pl-accent) 45%, #252525) !important; }
+        .examlab-input:focus, .examlab-textarea:focus, .examlab-select:focus { border-color: color-mix(in srgb, var(--pl-accent) 58%, #2a2a2a) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--pl-accent) 14%, transparent) !important; }
+        .examlab-timer { border-color: color-mix(in srgb, var(--pl-accent) 35%, #252525) !important; color: var(--pl-accent) !important; }
+        .examlab-score-badge { border-color: color-mix(in srgb, var(--pl-accent) 32%, #252525) !important; color: var(--pl-accent) !important; }
+        .examlab-error { border-color: #3a2327 !important; border-left: 2px solid #fb7185 !important; background: #0a0506 !important; color: #e5b3ac !important; }
+        .examlab-notice { border-color: #252525 !important; background: #050506 !important; }
+      `}</style>
       {stage === 'setup' && (
         <div className={C.wrap}>
           <div className={C.segmentGroup} role="group" aria-label="ExamLab mode">
@@ -1082,6 +1100,5 @@ export default function ExamPage({ model }: { model: ExamModel }) {
         />
       )}
     </ToolPage>
-    </div>
   );
 }

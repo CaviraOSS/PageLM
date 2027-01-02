@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { PageFrame, PageHeader } from '@/components/pagelm/page-kit';
 
 const CSS = `
-.ssl-page{min-height:100%;width:100%;background:#000000;color:#f5f5f5;font-family:var(--lm-font,'PageLM OPSans',OPSans,Inter,-apple-system,sans-serif);box-sizing:border-box;--ssl-accent:#f5f5f5;--ssl-accent-soft:rgba(255,255,255,.08);}
+.ssl-page{min-height:100%;width:100%;background:#000000;color:#f5f5f5;font-family:var(--lm-font,'PageLM OPSans',OPSans,Inter,-apple-system,sans-serif);box-sizing:border-box;--ssl-accent:var(--pl-accent,#a78bfa);--ssl-accent-soft:color-mix(in srgb,var(--pl-accent,#a78bfa) 12%,transparent);}
 .ssl-inner{width:100%;max-width:1080px;margin:0 auto;padding:clamp(20px,3vw,34px) clamp(16px,3vw,32px) 96px;display:flex;flex-direction:column;gap:18px;}
 .ssl-page *,.ssl-page *::before,.ssl-page *::after{box-sizing:border-box;}
 .ssl-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid #252525;}
@@ -27,15 +28,15 @@ const CSS = `
 .ssl-hint{font-size:11.5px;color:#858585;line-height:1.45;margin:0;}
 .ssl-input,.ssl-select,.ssl-textarea{width:100%;min-width:0;background:#050506;border:1px solid #252525;border-radius:9px;color:#f5f5f5;font:inherit;font-size:13px;line-height:1.5;padding:8px 11px;outline:none;transition:border-color .16s ease;}
 .ssl-textarea{min-height:88px;resize:vertical;font-family:var(--lm-mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:12.5px;}
-.ssl-input:focus,.ssl-select:focus,.ssl-textarea:focus{border-color:#363636;}
+.ssl-input:focus,.ssl-select:focus,.ssl-textarea:focus{border-color:color-mix(in srgb,var(--ssl-accent) 58%,#2a2a2a);box-shadow:0 0 0 3px color-mix(in srgb,var(--ssl-accent) 14%,transparent);}
 .ssl-input:disabled,.ssl-select:disabled,.ssl-textarea:disabled{opacity:.5;cursor:not-allowed;}
 .ssl-select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#858585 50%),linear-gradient(135deg,#858585 50%,transparent 50%);background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:30px;}
 .ssl-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 12px;border-radius:9px;border:1px solid #252525;background:transparent;color:#f5f5f5;font:inherit;font-size:12.5px;font-weight:500;line-height:1.2;cursor:pointer;transition:border-color .15s ease,background-color .15s ease,color .15s ease;white-space:nowrap;}
 .ssl-btn:hover:not(:disabled){border-color:#363636;background:#080809;}
 .ssl-btn:active:not(:disabled){transform:scale(.985);}
 .ssl-btn:disabled{opacity:.45;cursor:not-allowed;}
-.ssl-btn-primary{background:#f5f5f5;border-color:#f5f5f5;color:#050506;font-weight:600;}
-.ssl-btn-primary:hover:not(:disabled){background:#ffffff;border-color:#ffffff;color:#050506;}
+.ssl-btn-primary{background:var(--ssl-accent);border-color:transparent;color:#060606;font-weight:650;}
+.ssl-btn-primary:hover:not(:disabled){background:color-mix(in srgb,var(--ssl-accent) 86%,#ffffff);border-color:transparent;color:#060606;}
 .ssl-btn-accent{background:#080809;border-color:#363636;color:#f5f5f5;}
 .ssl-btn-danger{color:#d99a8f;border-color:#3a2727;}
 .ssl-btn-danger:hover:not(:disabled){background:#120a0a;border-color:#4f3333;}
@@ -43,10 +44,10 @@ const CSS = `
 .ssl-tabs{display:flex;gap:2px;flex-wrap:wrap;padding:3px;background:#050506;border:1px solid #252525;border-radius:10px;width:fit-content;max-width:100%;}
 .ssl-tab{appearance:none;border:0;background:transparent;color:#858585;font:inherit;font-size:12px;font-weight:500;padding:6px 11px;border-radius:7px;cursor:pointer;white-space:nowrap;transition:background-color .14s ease,color .14s ease;}
 .ssl-tab:hover{color:#f5f5f5;}
-.ssl-tab[aria-selected="true"]{background:#f5f5f5;color:#050506;font-weight:600;}
+.ssl-tab[aria-selected="true"]{background:var(--ssl-accent);color:#060606;font-weight:650;}
 .ssl-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1px solid #252525;background:transparent;color:#b5b5b5;font:inherit;font-size:11.5px;font-weight:500;cursor:pointer;line-height:1.2;transition:border-color .14s ease,color .14s ease;}
 .ssl-chip:hover{border-color:#363636;color:#f5f5f5;}
-.ssl-chip[data-active="true"]{border-color:#363636;background:#080809;color:#f5f5f5;}
+.ssl-chip[data-active="true"]{border-color:color-mix(in srgb,var(--ssl-accent) 55%,#252525);background:color-mix(in srgb,var(--ssl-accent) 14%,transparent);color:var(--ssl-accent);}
 .ssl-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:600;letter-spacing:.02em;border:1px solid #252525;background:transparent;color:#b5b5b5;line-height:1.4;}
 .ssl-badge-good{border-color:#2c3f33;color:#a9c9a4;}
 .ssl-badge-warn{border-color:#4a3f2c;color:#e2c28f;}
@@ -66,18 +67,18 @@ const CSS = `
 .ssl-kv{display:grid;grid-template-columns:minmax(0,120px) minmax(0,1fr);gap:5px 12px;font-size:12px;}
 .ssl-kv dt{color:#858585;font-weight:500;}
 .ssl-kv dd{margin:0;color:#e8e8ee;min-width:0;overflow-wrap:anywhere;}
-.ssl-stat{padding:0 0 0 12px;border-left:1px solid #252525;background:transparent;}
-.ssl-stat b{display:block;font-size:20px;font-weight:600;letter-spacing:-0.025em;color:#f5f5f5;line-height:1.1;font-variant-numeric:tabular-nums;}
+.ssl-stat{padding:0 0 0 12px;border-left:2px solid color-mix(in srgb,var(--ssl-accent) 45%,#252525);background:transparent;}
+.ssl-stat b{display:block;font-size:20px;font-weight:600;letter-spacing:-0.025em;color:var(--ssl-accent);line-height:1.1;font-variant-numeric:tabular-nums;}
 .ssl-stat span{display:block;margin-top:3px;font-size:11px;color:#858585;font-weight:500;}
 .ssl-pre{margin:0;padding:11px 12px;border-radius:9px;background:#050506;border:1px solid #252525;color:#e4e4e8;font-family:var(--lm-mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:12px;line-height:1.6;overflow:auto;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;}
-.ssl-step{padding:10px 0 10px 14px;border-left:1px solid #252525;background:transparent;}
+.ssl-step{padding:10px 0 10px 14px;border-left:2px solid color-mix(in srgb,var(--ssl-accent) 45%,#252525);background:transparent;}
 .ssl-step h4{margin:0 0 3px;font-size:12.5px;font-weight:600;color:#f5f5f5;}
 .ssl-step p{margin:0;font-size:12px;color:#b5b5b5;line-height:1.5;}
 .ssl-empty{padding:22px 0;text-align:left;border:0;border-top:1px solid #252525;border-radius:0;background:transparent;}
 .ssl-empty h3{margin:0 0 4px;font-size:13.5px;color:#f5f5f5;font-weight:600;}
 .ssl-empty p{margin:0;max-width:46ch;font-size:12.5px;color:#858585;line-height:1.55;}
 .ssl-progress{height:3px;border-radius:0;background:#252525;overflow:hidden;border:0;}
-.ssl-progress>span{display:block;height:100%;border-radius:0;background:#f5f5f5;transform-origin:left center;transition:width .35s cubic-bezier(.16,1,.3,1);}
+.ssl-progress>span{display:block;height:100%;border-radius:0;background:var(--ssl-accent);transform-origin:left center;transition:width .35s cubic-bezier(.16,1,.3,1);}
 .ssl-divider{height:1px;background:#252525;margin:14px 0;border:0;}
 .ssl-modal-backdrop{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.8);display:flex;align-items:flex-start;justify-content:center;padding:clamp(14px,4vh,48px) clamp(10px,3vw,24px);overflow:auto;}
 .ssl-modal{width:min(100%,760px);background:#050506;border:1px solid #252525;border-radius:12px;box-shadow:0 24px 64px rgba(0,0,0,.8);padding:20px;color:#f5f5f5;}
@@ -100,12 +101,12 @@ const CSS = `
 export type AccentName = 'blue' | 'violet' | 'emerald' | 'amber' | 'cyan' | 'rose';
 
 export const ACCENTS: Record<AccentName, string> = {
-  blue: '#f5f5f5',
-  violet: '#f5f5f5',
-  emerald: '#f5f5f5',
-  amber: '#f5f5f5',
-  cyan: '#f5f5f5',
-  rose: '#f5f5f5',
+  blue: '#60a5fa',
+  violet: '#a78bfa',
+  emerald: '#34d399',
+  amber: '#fbbf24',
+  cyan: '#22d3ee',
+  rose: '#fb7185',
 };
 
 export function StudioStyles() {
@@ -127,22 +128,13 @@ export function StudioShell({
   accent?: AccentName;
   children: ReactNode;
 }) {
-  void kicker;
-  const style = { '--ssl-accent': ACCENTS[accent] ?? '#f5f5f5', '--ssl-accent-soft': 'rgba(255,255,255,0.08)' } as CSSProperties;
   return (
-    <section className="ssl-page" style={style}>
+    <PageFrame accent={ACCENTS[accent] ?? ACCENTS.blue} className="ssl-page">
       <StudioStyles />
-      <div className="ssl-inner">
-        <header className="ssl-head">
-          <div>
-            <h1 className="ssl-title">{title}</h1>
-            {subtitle && <p className="ssl-sub">{subtitle}</p>}
-          </div>
-          {actions && <div className="ssl-head-actions">{actions}</div>}
-        </header>
-        {children}
-      </div>
-    </section>
+      {kicker ? <span className="pl-back">{kicker}</span> : null}
+      <PageHeader title={title} lede={subtitle} actions={actions} />
+      {children}
+    </PageFrame>
   );
 }
 

@@ -13,6 +13,7 @@ import {
   type RefObject,
 } from 'react';
 import { Icon } from '../../_components/Icon';
+import { PageFrame, PageHeader } from '@/components/pagelm/page-kit';
 import { toolGlyph } from '../_studio/tool-glyphs';
 import dynamic from 'next/dynamic';
 import {
@@ -1622,60 +1623,64 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
   const hasNextTrack = hasQueue && model.queueIndex < model.queue.length - 1;
 
   return (
-    <div className="page-scroll [&:where(*,#tw-sheet-style)]:[height:100%] [&:where(*,#tw-sheet-style)]:[overflow:auto] [&:where(*,#tw-sheet-style)]:[scrollbar-width:thin] [&:where(*,#tw-sheet-style)]:[scrollbar-color:#393939_transparent] [&:where(*,#tw-sheet-style)]:[overscroll-behavior:contain] [@media_print]:[&:where(*,#tw-sheet-style)]:[overflow:visible]! [@media_print]:[&:where(*,#tw-sheet-style)]:[height:auto]! [@media_print]:[&:where(*,#tw-sheet-style)]:[max-height:none]! [@media_print]:[&:where(*,#tw-sheet-style)]:[position:static]! [@media_print]:[&:where(*,#tw-sheet-style)]:[background:transparent]! [@media_print]:[&:where(*,#tw-sheet-style)]:[padding:0px]! [@media_print]:[&:where(*,#tw-sheet-style)]:[border:0]! [@media_print]:[&:where(*,#tw-sheet-style)]:[box-shadow:none]! [&:where(*,#tw-sheet-style)]:[max-width:100%] [&:where(*,#tw-sheet-style)]:[min-width:0px] [&:where(*,#tw-sheet-style)]:[background:#000]" style={{ background: "#000" }}>
-      <div className={'page pod-page podcast-redesign ' + podcastDesign} data-react-podcast="">
+    <PageFrame accent="orange" className="pod-root">
+      <div className={'pod-page podcast-redesign ' + podcastDesign} data-react-podcast="">
         <style>{podcastRedesignCss}</style>
-        <button
-          type="button"
-          className="backlink [&:where(*,#tw-sheet-style)]:[display:flex] [&:where(*,#tw-sheet-style)]:[align-items:center] [&:where(*,#tw-sheet-style)]:[gap:7px] [&:where(*,#tw-sheet-style)]:[color:#a7a7a7] [&:where(*,#tw-sheet-style)]:[margin-bottom:17px] [&:where(*,#tw-sheet-style)]:[min-height:35px] [&:where(*,#tw-sheet-style)]:[font-size:13px] [&:where(*,#tw-sheet-amoled)]:[margin-bottom:16px] [&:where(*,#tw-sheet-amoled)]:[display:inline-flex] [&:where(*,#tw-sheet-amoled)]:[align-items:center] [&:where(*,#tw-sheet-amoled)]:[gap:6px] [&:where(*,#tw-sheet-amoled)]:[padding:0px] [&:where(*,#tw-sheet-amoled)]:[color:#8d8d94] [&:where(*,#tw-sheet-amoled)]:[background:transparent] [&:where(*,#tw-sheet-amoled)]:[border:0] [&:where(*,#tw-sheet-amoled)]:[cursor:pointer] [&:where(*,#tw-sheet-amoled)]:[font-size:12px] [&:where(*,#tw-sheet-amoled)]:[font-weight:600] [&:where(*,#tw-sheet-amoled):hover]:[color:#fff] [&:where(*,#tw-sheet-amoled)]:[-webkit-tap-highlight-color:transparent] [&:where(*,#tw-sheet-amoled)]:[position:relative] [&:where(*,#tw-sheet-amoled)]:[overflow:hidden]"
-          data-route="practice"
-          onClick={() => model.back()}
-        >
-          <Icon name="left" size={17} /> Studio
+        <style>{`
+          .pod-root .pod-header, .pod-root .pod-titleblock h1 { color: #f5f5f5; }
+          .pod-root .pod-page { max-width: none; padding: 0; }
+          .pod-root .pod-window-dots, .pod-root .pod-kicker { display: none; }
+          .pod-root .pod-new, .pod-root .pod-lib-toggle { border-color: color-mix(in srgb, var(--pl-accent) 35%, #252525); color: var(--pl-accent); }
+          .pod-root .pod-new:hover, .pod-root .pod-lib-toggle:hover { background: color-mix(in srgb, var(--pl-accent) 12%, transparent); }
+          .pod-root .pod-view-btn.is-active { background: var(--pl-accent); color: #060606; }
+          .pod-root .pod-icon-action:hover { color: var(--pl-accent); border-color: color-mix(in srgb, var(--pl-accent) 35%, #252525); }
+        `}</style>
+        <button type="button" className="pl-back" data-route="practice" onClick={() => model.back()}>
+          <Icon name="left" size={14} /> Studio
         </button>
 
-        <header className="pod-header">
-          <div className="pod-titleblock">
-            <span className="pod-window-dots" aria-hidden="true"><i /><i /><i /></span>
-            <h1>Podcasts</h1>
-            <p>Turn a topic or lecture into a two-host conversation with live lyrics, notes and chapter quizzes.</p>
-          </div>
-          <div className="pod-header-actions">
-            {model.episode && (
-              <button
-                type="button"
-                className={'pod-lib-toggle' + (libraryOpen ? ' is-open' : '')}
-                aria-expanded={libraryOpen}
-                onClick={() => {
-                  if (showCreator) {
-                    setCreatorOpen(false);
-                    setLibraryOpen(true);
-                  } else {
-                    setLibraryOpen(value => !value);
-                  }
-                }}
-              >
-                <Icon name="panel" size={16} />
-                <span>Library</span>
-                <small>{model.saved.length}</small>
-              </button>
-            )}
-            {model.episode && (
-              <button
-                type="button"
-                className="pod-new"
-                onClick={() => {
-                  setCreatorOpen(value => !value);
-                  setLibraryOpen(false);
-                }}
-                aria-expanded={showCreator}
-              >
-                <Icon name={showCreator ? 'close' : 'plus'} size={16} />
-                <span>{showCreator ? 'Close creator' : 'New episode'}</span>
-              </button>
-            )}
-          </div>
-        </header>
+        <PageHeader
+          kicker="Creative · Audio"
+          title="Podcasts"
+          lede="Turn a topic or lecture into a two-host conversation with live lyrics, notes and chapter quizzes."
+          actions={
+            <>
+              {model.episode && (
+                <button
+                  type="button"
+                  className={'pod-lib-toggle' + (libraryOpen ? ' is-open' : '')}
+                  aria-expanded={libraryOpen}
+                  onClick={() => {
+                    if (showCreator) {
+                      setCreatorOpen(false);
+                      setLibraryOpen(true);
+                    } else {
+                      setLibraryOpen(value => !value);
+                    }
+                  }}
+                >
+                  <Icon name="panel" size={16} />
+                  <span>Library</span>
+                  <small>{model.saved.length}</small>
+                </button>
+              )}
+              {model.episode && (
+                <button
+                  type="button"
+                  className="pod-new"
+                  onClick={() => {
+                    setCreatorOpen(value => !value);
+                    setLibraryOpen(false);
+                  }}
+                  aria-expanded={showCreator}
+                >
+                  <Icon name={showCreator ? 'close' : 'plus'} size={16} />
+                  <span>{showCreator ? 'Close creator' : 'New episode'}</span>
+                </button>
+              )}
+            </>
+          }
+        />
 
         <div className={'pod-layout' + (!libraryOpen && model.episode ? ' is-focus' : '')}>
           <div className="pod-main">
@@ -1793,6 +1798,6 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
           </div>
         </div>
       </div>
-    </div>
+    </PageFrame>
   );
 }

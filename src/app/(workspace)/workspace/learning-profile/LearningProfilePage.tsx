@@ -9,6 +9,7 @@ import { SPRING_LAYOUT } from '../_studio/core';
 import type { get_profile, learning_activity, learning_preferences } from '../../../../modules/ai/learning';
 import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
+import { Field, Notice, Panel, Toolbar } from '@/components/pagelm/page-kit';
 import { jsonRequest, studioDate, toolRequest, type StudioWorkspace } from '../report/studio-artifacts';
 import { FocusTimer, FocusTimerProvider, useFocusTimer } from './FocusTimer';
 import LearningIntelligencePanels from './LearningIntelligencePanels';
@@ -201,62 +202,68 @@ function ProfileContent({ ready, navigate, toast }: StudioWorkspace) {
   const disabled = !ready || !!writing || loading;
   const retry = () => refresh(value => value + 1);
   return (
-    <div className="lp-amoled-root" style={{ minHeight: '100%', background: '#000000' }}>
-      <style>{`
-        .lp-amoled-root .learning-section,
-        .lp-amoled-root .learning-panel {
-          background: transparent !important;
-          border: 0 !important;
-          border-top: 1px solid #252525 !important;
-          border-radius: 0 !important;
-          padding: 16px 0 0 !important;
-        }
-        .lp-amoled-root .learning-section .pg-dc {
-          background: #050506;
-          border-color: #252525;
-        }
-        .lp-amoled-root .mastery-track > i {
-          background: #f5f5f5 !important;
-        }
-        .lp-amoled-root .action.primary {
-          background: #f5f5f5 !important;
-          color: #050506 !important;
-          border-color: #f5f5f5 !important;
-        }
-      `}</style>
-    <ToolPage back={() => navigate('practice')} title="Learning profile" description="Personalised study powered by LongMemory"
-      actions={profile && <div className="studio-actions react-study-actions"><button className="action secondary" type="button" disabled={disabled} onClick={retry}>{loading ? 'Refreshing…' : 'Refresh'}</button></div>}>
-      <div className="react-study-tool">
-        {!profile && loading && <p role="status">Loading your learning profile…</p>}
-        {error && <><p role="alert">{error}</p>{!profile && <button className="action secondary" type="button" onClick={retry}>Try again</button>}</>}
+    <ToolPage
+      accent="violet"
+      icon={<Icon name="chart" size={20} />}
+      back={() => navigate('practice')}
+      title="Learning profile"
+      description="Personalised study powered by LongMemory"
+      actions={profile && (
+        <div className="studio-actions react-study-actions">
+          <button className="pl-btn" type="button" disabled={disabled} onClick={retry}>{loading ? 'Refreshing…' : 'Refresh'}</button>
+        </div>
+      )}
+    >
+      <div className="react-study-tool lp-root">
+        {!profile && loading && <p className="pl-hint" role="status">Loading your learning profile…</p>}
+        {error && (
+          <Notice tone="error">
+            {error}
+            {!profile && <button className="pl-btn pl-btn--sm" type="button" onClick={retry}>Try again</button>}
+          </Notice>
+        )}
         {profile && values && (
           <div className="learning-grid">
             <ProfileInsights profile={profile} navigate={navigate} />
             <div className="learning-side">
               <FocusTimer ready={ready} />
-              <section className="learning-panel">
-                <h2>How you learn</h2>
-                <form id="studioLearningForm" className="live-card-form learning-form" onSubmit={event => { event.preventDefault(); void mutate(new FormData(event.currentTarget)); }}>
-                  <label>Learning goal<textarea className="editor" name="goal" maxLength={600} placeholder="What are you working towards?" disabled={disabled} value={values.goal} onChange={event => update('goal', event.target.value)} /></label>
-                  <div className="live-form-row">
-                    <label>Level<select name="level" disabled={disabled} value={values.level} onChange={event => update('level', event.target.value)}>
-                      {Object.entries(levels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                    </select></label>
-                    <label>Preferred format<select name="format" disabled={disabled} value={values.format} onChange={event => update('format', event.target.value)}>
-                      {Object.entries(formats).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                    </select></label>
+              <Panel title="How you learn">
+                <form id="studioLearningForm" className="lp-form" onSubmit={event => { event.preventDefault(); void mutate(new FormData(event.currentTarget)); }}>
+                  <Field label="Learning goal">
+                    <textarea className="editor" name="goal" maxLength={600} placeholder="What are you working towards?" disabled={disabled} value={values.goal} onChange={event => update('goal', event.target.value)} />
+                  </Field>
+                  <div className="lp-form-row">
+                    <Field label="Level">
+                      <select name="level" disabled={disabled} value={values.level} onChange={event => update('level', event.target.value)}>
+                        {Object.entries(levels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                      </select>
+                    </Field>
+                    <Field label="Preferred format">
+                      <select name="format" disabled={disabled} value={values.format} onChange={event => update('format', event.target.value)}>
+                        {Object.entries(formats).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                      </select>
+                    </Field>
                   </div>
-                  <div className="live-form-row">
-                    <label>Preferred style<input name="style" maxLength={300} placeholder="e.g. worked examples, short steps" disabled={disabled} value={values.style} onChange={event => update('style', event.target.value)} /></label>
-                    <label>Daily goal<input name="daily_goal" type="number" min={1} max={500} disabled={disabled} value={values.daily_goal} onChange={event => update('daily_goal', event.target.value)} /></label>
+                  <div className="lp-form-row">
+                    <Field label="Preferred style">
+                      <input name="style" maxLength={300} placeholder="e.g. worked examples, short steps" disabled={disabled} value={values.style} onChange={event => update('style', event.target.value)} />
+                    </Field>
+                    <Field label="Daily goal">
+                      <input name="daily_goal" type="number" min={1} max={500} disabled={disabled} value={values.daily_goal} onChange={event => update('daily_goal', event.target.value)} />
+                    </Field>
                   </div>
-                  <label className="check"><input name="personalize" type="checkbox" checked={values.personalize} disabled={disabled} onChange={event => update('personalize', event.target.checked)} /> Personalise answers with this profile</label>
-                  <button className="action primary" type="submit" disabled={disabled}>{writing === 'save' ? 'Saving…' : 'Save preferences'}</button>
-                  <small>Turning personalisation off keeps your profile but stops reports, videos and chat from reading it.</small>
+                  <label className="lp-check">
+                    <input name="personalize" type="checkbox" checked={values.personalize} disabled={disabled} onChange={event => update('personalize', event.target.checked)} />
+                    Personalise answers with this profile
+                  </label>
+                  <Toolbar>
+                    <button className="pl-btn pl-btn--solid" type="submit" disabled={disabled}>{writing === 'save' ? 'Saving…' : 'Save preferences'}</button>
+                    <small className="pl-hint">Turning personalisation off keeps your profile but stops reports, videos and chat from reading it.</small>
+                  </Toolbar>
                 </form>
-              </section>
+              </Panel>
               {(profile.events.length > 0 || values.goal || values.style || values.level || values.format) && (
-                <button className="action secondary danger learning-clear" type="button" disabled={disabled} onClick={() => void mutate('clear')}>{writing === 'clear' ? 'Clearing…' : 'Clear learning profile'}</button>
+                <button className="pl-btn pl-btn--danger learning-clear" type="button" disabled={disabled} onClick={() => void mutate('clear')}>{writing === 'clear' ? 'Clearing…' : 'Clear learning profile'}</button>
               )}
             </div>
           </div>
@@ -265,8 +272,19 @@ function ProfileContent({ ready, navigate, toast }: StudioWorkspace) {
           <LearningIntelligencePanels profile={profile} ready={ready} toast={toast} navigate={navigate} refresh={retry} />
         )}
       </div>
+      <style>{`
+        .lp-root { display: grid; gap: 18px; }
+        .lp-form { display: grid; gap: 12px; }
+        .lp-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .lp-check { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: #b5b5b5; cursor: pointer; }
+        .lp-check input { width: 14px; height: 14px; accent-color: var(--pl-accent); }
+        .lp-root .learning-section, .lp-root .learning-panel { background: transparent; border: 0; border-top: 1px solid #252525; border-radius: 0; padding: 16px 0 0; }
+        .lp-root .learning-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+        .lp-root .learning-side { display: grid; gap: 18px; }
+        @media (max-width: 900px) { .lp-root .learning-grid { grid-template-columns: minmax(0, 1fr); } }
+        @media (max-width: 560px) { .lp-form-row { grid-template-columns: minmax(0, 1fr); } }
+      `}</style>
     </ToolPage>
-    </div>
   );
 }
 

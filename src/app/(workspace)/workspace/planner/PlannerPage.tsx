@@ -13,6 +13,7 @@ import PlannerTabs from './PlannerTabs';
 import { usePlannerUpdates } from './PlannerReminders';
 import { clock, reminderFields, requestJson, slotPath, taskDay, taskDeletePrompt, taskFields, taskLength, taskPath, type Task, type TaskDraft } from './task-data';
 import { useTasks } from './useTasks';
+import { Field, Notice, PageFrame, PageHeader, Panel, Toolbar } from '@/components/pagelm/page-kit';
 
 export type PlannerPageProps = {
   ready: boolean;
@@ -124,95 +125,108 @@ export default function PlannerPage({ ready, layout, navigate, toast }: PlannerP
     }
   }
 
-  return <div className="page-scroll pln-amoled-root" data-react-planner="" style={{ background: '#000000' }}>
-    <style>{`
-      .pln-amoled-root .live-task-form,
-      .pln-amoled-root .task.live-task,
-      .pln-amoled-root .planner-empty {
-        background: transparent !important;
-        border: 0 !important;
-        border-top: 1px solid #252525 !important;
-        border-radius: 0 !important;
-      }
-      .pln-amoled-root .task.live-task { border-top: 1px solid #252525 !important; padding: 11px 0 !important; }
-      .pln-amoled-root .live-task-form input,
-      .pln-amoled-root .live-task-form select {
-        background: #050506 !important;
-        border: 1px solid #252525 !important;
-        color: #f5f5f5 !important;
-        border-radius: 9px !important;
-      }
-      .pln-amoled-root .action.primary {
-        background: #f5f5f5 !important;
-        border-color: #f5f5f5 !important;
-        color: #050506 !important;
-      }
-      .pln-amoled-root .action.secondary {
-        background: transparent !important;
-        border: 1px solid #252525 !important;
-        color: #f5f5f5 !important;
-      }
-    `}</style>
-    <div className="page">
-      <button className="backlink" type="button" onClick={() => navigate('practice')}><Icon name="left" size={17} /> {layout === 'workspace' ? 'Studio' : 'Practice'}</button>
-      <header className="page-head">
-        <div><h1>Homework planner</h1><p>{tasks.length ? `${complete} of ${tasks.length} completed` : 'Deadlines and study time in one place'}</p></div>
-        <button className="action secondary" type="button" disabled={busy || !tasks.length}
-          onClick={() => void mutate({ url: '/planner/weekly', method: 'POST', body: {} })}><Icon name="clock" size={18} /> Plan the week</button>
-      </header>
-      {error && <p role="alert">{error}</p>}
-      <form id="taskForm" className="live-task-form" onSubmit={event => void add(event)}>
-        <label>Assignment<input id="taskText" ref={title} name="title" maxLength={500} required placeholder="e.g. Biology lab write-up"
-          value={draft.title} onChange={event => change({ title: event.currentTarget.value })} /></label>
-        <label>Due date<input name="due" type="datetime-local" required value={draft.due}
-          onChange={event => change({ due: event.currentTarget.value })} /></label>
-        <label>Minutes needed<input name="minutes" type="number" min={1} max={100000} required value={draft.minutes}
-          onChange={event => change({ minutes: event.currentTarget.value })} /></label>
-        <button className="action primary" type="submit" disabled={busy}><Icon name="plus" size={18} /> Add</button>
-      </form>
-      <ReminderForm tasks={tasks} ready={ready} toast={toast} />
-      <PlannerSmartPanel ready={ready} toast={toast} onTasksChanged={reload} />
-      <PlannerTabs tasks={tasks}>
-        <div className="list">
-          {loading ? <div role="status" className="planner-skeleton"><div className="planner-loading"><Loader variant="dither" size={24} label="Loading tasks" /><span className="sr-only">Loading tasks…</span></div><Skeleton className="planner-skeleton-row" /><Skeleton className="planner-skeleton-row" /><Skeleton className="planner-skeleton-row" /></div>
-            : !tasks.length ? (error ? <button className="action secondary" type="button" onClick={() => void reload()}>Try again</button>
-              : <div className="planner-empty"><h2>Nothing due yet</h2><p>Add an assignment with its due date, then let PageLM plan study time around it.</p></div>)
-              : <AnimatePresence initial={false}>{tasks.map(task => {
-                const due = new Date(task.dueAt), done = task.status === 'done', late = !done && due.getTime() < Date.now();
-                const slots = task.plan?.slots ?? [];
-                return <motion.div key={task.id} layout transition={SPRING_LAYOUT} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }} className={`task live-task${done ? ' done' : ''}`}>
-                  <button type="button" className="check" role="checkbox" aria-checked={done} aria-label={task.title} disabled={busy}
-                    onClick={() => void mutate({ url: taskPath(task.id), method: 'PATCH', body: { status: done ? 'todo' : 'done' } })}><Icon name="check" size={15} /></button>
-                  <div className="task-text"><span className="live-task-title">{task.title}</span>
-                    <small className="live-task-meta">
-                      {Number.isFinite(due.getTime()) && <span className={`live-task-due${late ? ' is-late' : ''}`}>{late ? 'Overdue' : 'Due'} · {taskDay(due)}, {clock(due)}</span>}
-                      <span>{taskLength(task.estMins)}</span>
-                    </small>
-                    {slots.length > 0 && <div className="live-slots">{slots.map(slot => {
-                      const start = new Date(slot.start), end = new Date(slot.end), url = slotPath(task.id, slot.id);
-                      return <span className={`live-slot${slot.done ? ' is-done' : ''}`} key={slot.id}>
-                        <label><input type="checkbox" checked={Boolean(slot.done)} disabled={busy}
-                          onChange={event => void mutate({ url, method: 'PATCH', body: { done: event.currentTarget.checked } })} />
-                          <span><b>{taskDay(start)}</b> {clock(start)} – {clock(end)}</span>
-                        </label>
-                        <button className="live-slot-skip" type="button" disabled={busy || slot.done}
-                          onClick={() => { if (window.confirm('Skip this study slot and reschedule the remaining time?')) void mutate({ url, method: 'PATCH', body: { skip: true } }); }}>
-                          Skip and reschedule
-                        </button>
-                      </span>;
-                    })}</div>}
-                    {Boolean(task.plan?.unscheduledMins) && <small className="live-task-meta">{taskLength(task.plan!.unscheduledMins!)} still to schedule</small>}
-                  </div>
-                  <div className="live-task-tools">{taskTools.map(tool => <button type="button" className="icon-button" key={tool.key}
-                    title={tool.title} aria-label={`${tool.label} ${task.title}`} disabled={busy || (done && tool.key === 'plan')}
-                    onClick={event => taskTool(tool.key, task, event.currentTarget)}><Icon name={tool.icon} size={16} /></button>)}</div>
-                </motion.div>;
-              })}</AnimatePresence>}
-        </div>
-      </PlannerTabs>
-    </div>
+  return (
+    <PageFrame accent="blue" className="pln-root" data-react-planner="">
+      <style>{`
+        .pln-root .live-task-form, .pln-root .task.live-task, .pln-root .planner-empty { background: transparent; border: 0; border-top: 1px solid #252525; border-radius: 0; }
+        .pln-root .task.live-task { border-top: 1px solid #252525; padding: 11px 0; }
+        .pln-root .planner-empty h2 { font-size: 16px; }
+        .pln-root .live-task-tools { display: flex; gap: 4px; flex-wrap: wrap; }
+        .pln-root .icon-button { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #858585; cursor: pointer; }
+        .pln-root .icon-button:hover:not(:disabled) { color: var(--pl-accent); border-color: color-mix(in srgb, var(--pl-accent) 35%, #252525); }
+        .pln-root .check { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border: 1px solid #363636; border-radius: 7px; background: transparent; color: transparent; cursor: pointer; }
+        .pln-root .check[aria-checked='true'] { background: var(--pl-accent); border-color: transparent; color: #060606; }
+        .pln-root .live-task { display: flex; gap: 12px; align-items: flex-start; }
+        .pln-root .task-text { flex: 1; min-width: 0; display: grid; gap: 3px; }
+        .pln-root .live-task-title { font-size: 13.5px; color: #f5f5f5; }
+        .pln-root .task.done .live-task-title { color: #858585; text-decoration: line-through; }
+        .pln-root .live-task-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11.5px; color: #858585; }
+        .pln-root .live-task-due.is-late { color: #fb7185; }
+        .pln-root .live-slots { display: grid; gap: 6px; margin-top: 6px; }
+        .pln-root .live-slot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border: 1px solid #252525; border-radius: 8px; font-size: 12px; color: #b5b5b5; }
+        .pln-root .live-slot label { display: inline-flex; align-items: center; gap: 8px; }
+        .pln-root .live-slot.is-done { opacity: 0.55; }
+        .pln-root .live-slot-skip { border: 0; background: transparent; color: var(--pl-accent); font: inherit; font-size: 11.5px; cursor: pointer; }
+        .pln-root #taskForm { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+        .pln-root #taskForm label { flex: 1 1 180px; }
+        .pln-root .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; }
+        .pln-root .planner-skeleton { padding: 12px 0; }
+      `}</style>
+      <button className="pl-back" type="button" onClick={() => navigate('practice')}><Icon name="left" size={14} /> {layout === 'workspace' ? 'Studio' : 'Practice'}</button>
+      <PageHeader
+        kicker="Planning"
+        title="Homework planner"
+        lede={tasks.length ? `${complete} of ${tasks.length} completed` : 'Deadlines and study time in one place'}
+        actions={
+          <button className="pl-btn" type="button" disabled={busy || !tasks.length}
+            onClick={() => void mutate({ url: '/planner/weekly', method: 'POST', body: {} })}><Icon name="clock" size={15} /> Plan the week</button>
+        }
+      />
+      {error && <Notice tone="error">{error}</Notice>}
+      <Panel>
+        <form id="taskForm" className="live-task-form" onSubmit={event => void add(event)}>
+          <Field label="Assignment">
+            <input id="taskText" ref={title} name="title" maxLength={500} required placeholder="e.g. Biology lab write-up"
+              value={draft.title} onChange={event => change({ title: event.currentTarget.value })} />
+          </Field>
+          <Field label="Due date">
+            <input name="due" type="datetime-local" required value={draft.due}
+              onChange={event => change({ due: event.currentTarget.value })} />
+          </Field>
+          <Field label="Minutes needed">
+            <input name="minutes" type="number" min={1} max={100000} required value={draft.minutes}
+              onChange={event => change({ minutes: event.currentTarget.value })} />
+          </Field>
+          <button className="pl-btn pl-btn--solid" type="submit" disabled={busy}><Icon name="plus" size={15} /> Add</button>
+        </form>
+      </Panel>
+      <Panel>
+        <ReminderForm tasks={tasks} ready={ready} toast={toast} />
+        <PlannerSmartPanel ready={ready} toast={toast} onTasksChanged={reload} />
+      </Panel>
+      <Panel>
+        <PlannerTabs tasks={tasks}>
+          <div className="list">
+            {loading ? <div role="status" className="planner-skeleton"><div className="planner-loading"><Loader variant="dither" size={24} label="Loading tasks" /><span className="sr-only">Loading tasks…</span></div><Skeleton className="skeleton-line" /></div>
+              : !tasks.length ? (error ? <button className="pl-btn" type="button" onClick={() => void reload()}>Try again</button>
+                : <div className="planner-empty"><h2>Nothing due yet</h2><p className="pl-hint">Add an assignment with its due date, then let PageLM plan study time around it.</p></div>)
+                : <AnimatePresence initial={false}>{tasks.map(task => {
+                  const due = new Date(task.dueAt), done = task.status === 'done', late = !done && due.getTime() < Date.now();
+                  const slots = task.plan?.slots ?? [];
+                  return <motion.div key={task.id} layout transition={SPRING_LAYOUT} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }} className={`task live-task${done ? ' done' : ''}`}>
+                    <button type="button" className="check" role="checkbox" aria-checked={done} aria-label={task.title} disabled={busy}
+                      onClick={() => void mutate({ url: taskPath(task.id), method: 'PATCH', body: { status: done ? 'todo' : 'done' } })}><Icon name="check" size={15} /></button>
+                    <div className="task-text"><span className="live-task-title">{task.title}</span>
+                      <small className="live-task-meta">
+                        {Number.isFinite(due.getTime()) && <span className={`live-task-due${late ? ' is-late' : ''}`}>{late ? 'Overdue' : 'Due'} · {taskDay(due)}, {clock(due)}</span>}
+                        <span>{taskLength(task.estMins)}</span>
+                      </small>
+                      {slots.length > 0 && <div className="live-slots">{slots.map(slot => {
+                        const start = new Date(slot.start), end = new Date(slot.end), url = slotPath(task.id, slot.id);
+                        return <span className={`live-slot${slot.done ? ' is-done' : ''}`} key={slot.id}>
+                          <label><input type="checkbox" checked={Boolean(slot.done)} disabled={busy}
+                            onChange={event => void mutate({ url, method: 'PATCH', body: { done: event.currentTarget.checked } })} />
+                            <span><b>{taskDay(start)}</b> {clock(start)} – {clock(end)}</span>
+                          </label>
+                          <button className="live-slot-skip" type="button" disabled={busy || slot.done}
+                            onClick={() => { if (window.confirm('Skip this study slot and reschedule the remaining time?')) void mutate({ url, method: 'PATCH', body: { skip: true } }); }}>
+                            Skip and reschedule
+                          </button>
+                        </span>;
+                      })}</div>}
+                      {Boolean(task.plan?.unscheduledMins) && <small className="live-task-meta">{taskLength(task.plan!.unscheduledMins!)} still to schedule</small>}
+                    </div>
+                    <div className="live-task-tools">{taskTools.map(tool => <button type="button" className="icon-button" key={tool.key}
+                      title={tool.title} aria-label={`${tool.label} ${task.title}`} disabled={busy || (done && tool.key === 'plan')}
+                      onClick={event => taskTool(tool.key, task, event.currentTarget)}><Icon name={tool.icon} size={16} /></button>)}</div>
+                  </motion.div>;
+                })}</AnimatePresence>}
+          </div>
+        </PlannerTabs>
+      </Panel>
     {dialog && <PlannerDialogs key={`${dialog.kind}:${dialog.task.id}`} task={dialog.task} liveTask={tasks.find(task => task.id === dialog.task.id)}
       kind={dialog.kind} trigger={dialog.trigger} fallback={focusTitle} busy={busy} reload={reload} onClose={dialog.close}
       save={body => mutate({ url: taskPath(dialog.task.id), method: 'PATCH', body })} />}
-  </div>;
+    </PageFrame>
+  );
 }

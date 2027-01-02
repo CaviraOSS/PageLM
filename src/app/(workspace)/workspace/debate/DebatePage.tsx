@@ -6,6 +6,7 @@ import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
 import { createToolState, jsonRequest, toolRequest, ToolRequestError, useTopicPrefill, type ToolNavigation } from '../report/studio-artifacts';
 import { AiButton } from '@/components/pagelm/ai-button';
+import { Field, Notice, Panel, Toolbar } from '@/components/pagelm/page-kit';
 import { GenStatus } from '../_studio/gen-status';
 
 type Summary = Pick<debate, 'id' | 'topic' | 'position'>;
@@ -98,24 +99,39 @@ function Review({ review }: { review: debate_review }) {
     ['Opponent strengths', review.aiStrengths], ['Opponent weaknesses', review.aiWeaknesses], ['Key moments', review.keyMoments],
   ] as const;
   return (
-    <>
-      <h2>Review</h2><p>{review.reason}</p>
-      {groups.map(([heading, items]) => !!items?.length && <section key={heading}><h3>{heading}</h3><ul>{items.map((item, index) => <li key={index}>{item}</li>)}</ul></section>)}
+    <div className="dbt-review">
+      <h2>Review</h2>
+      <p>{review.reason}</p>
+      {groups.map(([heading, items]) => !!items?.length && (
+        <section key={heading}>
+          <h3>{heading}</h3>
+          <ul>{items.map((item, index) => <li key={index}>{item}</li>)}</ul>
+        </section>
+      ))}
       <p>{review.overallAssessment}</p>
-    </>
+    </div>
   );
 }
 
 function Discussion({ current }: { current: debate }) {
   const outcome = current.winner === 'draw' ? 'Draw' : current.winner === 'user' ? 'You won' : 'Opponent won';
   return (
-    <div className="lesson debate-discussion">
-      <h2>{current.topic}</h2><p>Your position: {current.position}</p>
-      {current.messages.length ? current.messages.map((message, index) => <article key={index}><h3>{message.role === 'user' ? 'You' : 'Opponent'}</h3><p>{message.content}</p></article>)
-        : <p>Make the opening argument.</p>}
-      {current.status && current.status !== 'active' && <p>Debate ended{current.winner && ` · ${outcome}`}.</p>}
+    <Panel title={current.topic} note={`Your position: ${current.position}`}>
+      {current.messages.length ? (
+        <div className="dbt-thread">
+          {current.messages.map((message, index) => (
+            <article key={index} className={`dbt-turn dbt-turn--${message.role}`}>
+              <small>{message.role === 'user' ? 'You' : 'Opponent'}</small>
+              <p>{message.content}</p>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <p className="pl-hint">Make the opening argument.</p>
+      )}
+      {current.status && current.status !== 'active' && <p className="pl-hint">Debate ended{current.winner && ` · ${outcome}`}.</p>}
       {current.analysis && <Review review={current.analysis} />}
-    </div>
+    </Panel>
   );
 }
 
@@ -187,184 +203,176 @@ export default function DebatePage({ ready, navigate }: ToolNavigation) {
   }
 
   return (
-    <div className="dbt-amoled-root">
-      <style>{`
-        .dbt-amoled-root{min-height:100%;background:#000000;color:#f5f5f5;}
-        .dbt-stack{display:flex;flex-direction:column;gap:16px;}
-        .dbt-card{background:#080809;border:1px solid #222225;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:14px;}
-        .dbt-form-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end;}
-        .dbt-field{display:flex;flex-direction:column;gap:6px;min-width:0;}
-        .dbt-label{font-size:12px;font-weight:500;color:#b0b0b8;}
-        .dbt-input,.dbt-textarea{width:100%;min-width:0;background:#050506;border:1px solid #242428;border-radius:10px;color:#f5f5f5;font:inherit;font-size:13.5px;line-height:1.5;padding:10px 12px;outline:none;transition:border-color 140ms ease;}
-        .dbt-textarea{min-height:112px;resize:vertical;}
-        .dbt-input:focus,.dbt-textarea:focus{border-color:#52525b;}
-        .dbt-stance{display:inline-flex;gap:3px;padding:3px;border-radius:10px;background:#050506;border:1px solid #242428;}
-        .dbt-stance-btn{appearance:none;border:0;background:transparent;color:#8a8a92;font:inherit;font-size:12.5px;font-weight:500;padding:7px 14px;border-radius:7px;cursor:pointer;transition:background 140ms ease,color 140ms ease;}
-        .dbt-stance-btn[aria-pressed="true"]{background:#f5f5f5;color:#050506;font-weight:600;}
-        .dbt-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
-        .dbt-empty{padding:22px 18px;border-radius:14px;border:1px dashed #242428;background:#050506;color:#9a9aa2;font-size:13px;line-height:1.55;}
-        .dbt-empty strong{display:block;color:#f5f5f5;font-size:14px;margin-bottom:4px;font-weight:600;}
-        .dbt-amoled-root .debate-panel{background:#080809;border:1px solid #222225;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px;}
-        .dbt-amoled-root .debate-panel header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid #1e1e22;}
-        .dbt-amoled-root .debate-panel header h2{margin:0;font-size:17px;font-weight:600;color:#f5f5f5;}
-        .dbt-amoled-root .debate-panel header span{font-size:12px;color:#8a8a92;}
-        .dbt-amoled-root .debate-thread{display:flex;flex-direction:column;gap:10px;}
-        .dbt-amoled-root .debate-turn{padding:12px 14px;border-radius:11px;border:1px solid #1e1e22;background:#050506;}
-        .dbt-amoled-root .debate-turn.user{border-left:2.5px solid #f5f5f5;}
-        .dbt-amoled-root .debate-turn.assistant{border-left:2.5px solid #52525b;}
-        .dbt-amoled-root .debate-turn small{display:block;font-size:11px;color:#8a8a92;margin-bottom:4px;font-weight:600;}
-        .dbt-amoled-root .debate-turn p{margin:0;font-size:13.5px;line-height:1.55;color:#e8e8ee;white-space:pre-wrap;}
-        .dbt-amoled-root .debate-review{padding:14px;border-radius:11px;border:1px solid #242428;background:#050506;display:flex;flex-direction:column;gap:8px;}
-        .dbt-amoled-root .debate-review h3{margin:0;font-size:14px;color:#f5f5f5;}
-        .dbt-amoled-root .debate-history{background:#080809;border:1px solid #222225;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;}
-        .dbt-amoled-root .debate-history .section-title{margin:0;font-size:13.5px;font-weight:600;color:#f5f5f5;}
-        .dbt-amoled-root .history-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid #1e1e22;background:#050506;}
-        .dbt-amoled-root .history-row .row{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;background:transparent;border:0;color:#f5f5f5;cursor:pointer;padding:2px 0;}
-        .dbt-amoled-root .history-row small{display:block;font-size:11.5px;color:#8a8a92;margin-top:2px;text-transform:capitalize;}
-        .dbt-amoled-root .action.secondary{background:#101012 !important;border:1px solid #252529 !important;color:#ececf0 !important;border-radius:9px !important;padding:8px 12px !important;font-size:12.5px !important;}
-        .dbt-amoled-root .action.secondary:hover:not(:disabled){background:#18181b !important;border-color:#3a3a42 !important;color:#ffffff !important;}
-        @media(max-width:640px){.dbt-form-grid{grid-template-columns:minmax(0,1fr);}}
-      `}</style>
-      <ToolPage back={() => navigate('practice')} title="Debate" description="Stress-test a position, exchange rebuttals, and review argument strength">
-        <div className="react-study-tool debate-tool dbt-stack">
-          <form id="liveDebateStart" className="dbt-card" onSubmit={event => { event.preventDefault(); start(); }}>
-            <div className="dbt-form-grid">
-              <label className="dbt-field">
-                <span className="dbt-label">Motion</span>
-                <input
-                  className="dbt-input"
-                  name="topic"
-                  maxLength={4000}
-                  placeholder="e.g. Nuclear power should anchor grid decarbonisation"
-                  required
-                  disabled={disabled}
-                  value={topic}
-                  onChange={event => state.update({ topic: event.target.value })}
-                />
-              </label>
-              <div className="dbt-field">
-                <span className="dbt-label">Your stance</span>
-                <div className="dbt-stance" role="group" aria-label="Your position">
-                  <button
-                    type="button"
-                    className="dbt-stance-btn"
-                    aria-pressed={position === 'for'}
-                    disabled={disabled}
-                    onClick={() => state.update({ position: 'for' })}
-                  >
-                    For
-                  </button>
-                  <button
-                    type="button"
-                    className="dbt-stance-btn"
-                    aria-pressed={position === 'against'}
-                    disabled={disabled}
-                    onClick={() => state.update({ position: 'against' })}
-                  >
-                    Against
-                  </button>
-                </div>
+    <ToolPage
+      accent="rose"
+      icon={<Icon name="debate" size={20} />}
+      back={() => navigate('practice')}
+      title="Debate"
+      description="Stress-test a position, exchange rebuttals, and review argument strength"
+    >
+      <Panel>
+        <form id="liveDebateStart" className="dbt-start" onSubmit={event => { event.preventDefault(); start(); }}>
+          <div className="dbt-form-grid">
+            <Field label="Motion">
+              <input
+                name="topic"
+                maxLength={4000}
+                placeholder="e.g. Nuclear power should anchor grid decarbonisation"
+                required
+                disabled={disabled}
+                value={topic}
+                onChange={event => state.update({ topic: event.target.value })}
+              />
+            </Field>
+            <div className="pl-field">
+              <span className="pl-field__label">Your stance</span>
+              <div className="dbt-stance" role="group" aria-label="Your position">
+                <button type="button" aria-pressed={position === 'for'} disabled={disabled} onClick={() => state.update({ position: 'for' })}>For</button>
+                <button type="button" aria-pressed={position === 'against'} disabled={disabled} onClick={() => state.update({ position: 'against' })}>Against</button>
               </div>
             </div>
-            <div className="dbt-actions">
-              <span style={{ fontSize: 12, color: '#85858c' }}>PageLM takes the opposing stance and probes weak premises.</span>
+          </div>
+          <Toolbar className="pl-row--between">
+            <span className="pl-hint">PageLM takes the opposing stance and probes weak premises.</span>
+            <AiButton
+              variant="solid"
+              loadingLabel={['Opening motion', 'Framing counter']}
+              doneLabel="Debate opened"
+              disabled={disabled || !topic.trim()}
+              onClick={() => start()}
+            >
+              Start debate
+            </AiButton>
+          </Toolbar>
+        </form>
+        {error && <Notice tone="error">{error}</Notice>}
+        {busy && <GenStatus label="Generating debate" />}
+        {!busy && loading && <p className="pl-hint" role="status">Loading debates…</p>}
+      </Panel>
+
+      {current ? (
+        <Discussion current={current} />
+      ) : (
+        <Panel>
+          <div className="dbt-empty">
+            <strong>No active debate</strong>
+            <span>Propose a motion above and choose For or Against, or reopen a recent debate below.</span>
+          </div>
+        </Panel>
+      )}
+
+      {active && current && (
+        <Panel title="Your argument">
+          <form id="liveDebateArgument" className="dbt-argue" onSubmit={event => { event.preventDefault(); round('argue'); }}>
+            <textarea
+              id="debateText"
+              className="editor"
+              name="argument"
+              aria-label="Your argument"
+              maxLength={10000}
+              placeholder="State your claim, evidence, and response to the counterargument…"
+              disabled={disabled}
+              value={argument}
+              onChange={event => state.update({ argument: event.target.value })}
+            />
+            <Toolbar className="pl-row--between">
+              <button className="pl-btn" type="button" disabled={disabled || !current.messages.length} onClick={() => round('analyze')}>
+                <Icon name="check" size={15} /> End and review
+              </button>
               <AiButton
                 variant="solid"
-                loadingLabel={['Opening motion', 'Framing counter']}
-                doneLabel="Debate opened"
-                disabled={disabled || !topic.trim()}
-                onClick={() => start()}
+                loadingLabel={['Evaluating claim', 'Writing rebuttal']}
+                doneLabel="Sent"
+                disabled={disabled || !argument.trim()}
+                onClick={() => round('argue')}
               >
-                Start debate
+                Submit argument
               </AiButton>
-            </div>
+            </Toolbar>
           </form>
+        </Panel>
+      )}
 
-          {error && <p role="alert" style={{ margin: 0, padding: '10px 12px', borderRadius: 10, border: '1px solid #52252d', background: '#100709', color: '#f5aeb6', fontSize: 13 }}>{error}</p>}
-          {busy ? <GenStatus label="Generating debate" /> : loading && <p role="status" style={{ color: '#8a8a92', fontSize: 13 }}>Loading debates…</p>}
+      {current && !active && !current.analysis && !!current.messages.length && (
+        <Toolbar>
+          <AiButton variant="solid" loadingLabel={['Reviewing transcript']} doneLabel="Reviewed" disabled={disabled} onClick={() => round('analyze')}>
+            Review debate
+          </AiButton>
+        </Toolbar>
+      )}
 
-          {current ? (
-            <Discussion current={current} />
-          ) : (
-            <div className="dbt-empty">
-              <strong>No active debate</strong>
-              Propose a motion above and choose For or Against, or reopen a recent debate below.
-            </div>
-          )}
+      {listError && (
+        <Toolbar>
+          <Notice tone="error">{listError}</Notice>
+          <button className="pl-btn" type="button" disabled={!ready || busy} onClick={() => state.update({ revision: revision + 1 })}>Try again</button>
+        </Toolbar>
+      )}
 
-          {active && current && (
-            <form id="liveDebateArgument" className="dbt-card" onSubmit={event => { event.preventDefault(); round('argue'); }}>
-              <label className="dbt-field">
-                <span className="dbt-label">Your argument</span>
-                <textarea
-                  id="debateText"
-                  className="dbt-textarea editor"
-                  name="argument"
-                  maxLength={10000}
-                  placeholder="State your claim, evidence, and response to the counterargument…"
+      {(history.length > 0 || next) && (
+        <Panel title="Recent debates">
+          <ul className="pl-list">
+            {history.map(item => (
+              <li key={item.id} className="dbt-history-row">
+                <button
+                  className="dbt-history-open"
+                  type="button"
                   disabled={disabled}
-                  value={argument}
-                  onChange={event => state.update({ argument: event.target.value })}
-                />
-              </label>
-              <div className="dbt-actions">
-                <button className="action secondary" type="button" disabled={disabled || !current.messages.length} onClick={() => round('analyze')}>
-                  <Icon name="check" size={16} /> End and review
-                </button>
-                <AiButton
-                  variant="solid"
-                  loadingLabel={['Evaluating claim', 'Writing rebuttal']}
-                  doneLabel="Sent"
-                  disabled={disabled || !argument.trim()}
-                  onClick={() => round('argue')}
+                  onClick={() => void run(async () => {
+                    state.update({ current: await loadDebate(item.id), argument: '' });
+                  }, 'Could not open debate.')}
                 >
-                  Submit argument
-                </AiButton>
-              </div>
-            </form>
+                  <span>
+                    <strong>{item.topic}</strong>
+                    <small>{item.position}</small>
+                  </span>
+                  <Icon name="chevron" size={15} />
+                </button>
+                <button
+                  className="pl-btn pl-btn--sm pl-btn--danger"
+                  type="button"
+                  title="Delete debate"
+                  aria-label={`Delete ${item.topic}`}
+                  disabled={disabled}
+                  onClick={() => remove(item)}
+                >
+                  <Icon name="trash" size={15} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {next && (
+            <button className="pl-btn" type="button" disabled={disabled} onClick={() => void run(async () => {
+              const data = await listDebates(next);
+              const seen = new Set(state.get().history.map(item => item.id));
+              state.update({ history: [...state.get().history, ...data.debates.filter(item => !seen.has(item.id))], next: data.next });
+            }, 'Could not load more debates.')}>Load more</button>
           )}
+        </Panel>
+      )}
 
-          {current && !active && !current.analysis && !!current.messages.length && (
-            <div>
-              <AiButton variant="solid" loadingLabel={['Reviewing transcript']} doneLabel="Reviewed" disabled={disabled} onClick={() => round('analyze')}>
-                Review debate
-              </AiButton>
-            </div>
-          )}
-
-          {listError && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <p role="alert" style={{ margin: 0, color: '#f5aeb6', fontSize: 13 }}>{listError}</p>
-              <button className="action secondary" type="button" disabled={!ready || busy} onClick={() => state.update({ revision: revision + 1 })}>Try again</button>
-            </div>
-          )}
-
-          {(history.length > 0 || next) && (
-            <section className="debate-history">
-              <h2 className="section-title">Recent debates</h2>
-              <div className="list" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {history.map(item => (
-                  <div className="library-row history-row" key={item.id}>
-                    <button className="row" type="button" disabled={disabled} onClick={() => void run(async () => {
-                      state.update({ current: await loadDebate(item.id), argument: '' });
-                    }, 'Could not open debate.')}>
-                      <span className="grow"><strong>{item.topic}</strong><small>{item.position}</small></span><Icon name="chevron" size={15} />
-                    </button>
-                    <button className="icon-button" type="button" title="Delete debate" aria-label={`Delete ${item.topic}`} disabled={disabled} onClick={() => remove(item)}>
-                      <Icon name="trash" size={16} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-              {next && <button className="action secondary" type="button" disabled={disabled} onClick={() => void run(async () => {
-                const data = await listDebates(next);
-                const seen = new Set(state.get().history.map(item => item.id));
-                state.update({ history: [...state.get().history, ...data.debates.filter(item => !seen.has(item.id))], next: data.next });
-              }, 'Could not load more debates.')}>Load more</button>}
-            </section>
-          )}
-        </div>
-      </ToolPage>
-    </div>
+      <style>{`
+        .dbt-start, .dbt-argue { display: grid; gap: 12px; }
+        .dbt-form-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+        .dbt-stance { display: inline-flex; gap: 3px; padding: 3px; border-radius: 10px; background: #050506; border: 1px solid #252525; }
+        .dbt-stance button { appearance: none; border: 0; background: transparent; color: #858585; font: inherit; font-size: 12.5px; font-weight: 500; padding: 6px 14px; border-radius: 7px; cursor: pointer; }
+        .dbt-stance button[aria-pressed='true'] { background: var(--pl-accent); color: #060606; font-weight: 650; }
+        .dbt-empty { display: grid; gap: 4px; font-size: 12.5px; color: #858585; line-height: 1.55; }
+        .dbt-empty strong { color: #f5f5f5; font-size: 14px; font-weight: 600; }
+        .dbt-thread { display: grid; gap: 10px; }
+        .dbt-turn { padding: 10px 0 10px 14px; border-left: 2px solid #252525; }
+        .dbt-turn--user { border-left-color: var(--pl-accent); }
+        .dbt-turn small { display: block; margin-bottom: 3px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #858585; }
+        .dbt-turn p { margin: 0; font-size: 13.5px; line-height: 1.6; color: #e4e4e8; white-space: pre-wrap; }
+        .dbt-review { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid #252525; }
+        .dbt-review h3 { margin-bottom: 4px; }
+        .dbt-review p { margin: 0; font-size: 13px; line-height: 1.55; color: #b5b5b5; }
+        .dbt-review ul { display: grid; gap: 4px; font-size: 12.5px; color: #d4d4d8; }
+        .dbt-history-row { display: flex; align-items: center; gap: 8px; }
+        .dbt-history-open { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0; border: 0; background: transparent; color: #f5f5f5; text-align: left; font: inherit; cursor: pointer; }
+        .dbt-history-open strong { display: block; font-size: 13px; font-weight: 550; overflow-wrap: anywhere; }
+        .dbt-history-open small { display: block; margin-top: 2px; font-size: 11.5px; color: #858585; text-transform: capitalize; }
+        @media (max-width: 640px) { .dbt-form-grid { grid-template-columns: minmax(0, 1fr); } }
+      `}</style>
+    </ToolPage>
   );
 }

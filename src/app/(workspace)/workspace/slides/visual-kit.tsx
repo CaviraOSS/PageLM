@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import SourcePicker from '../../_components/SourcePicker';
 import { parseLatexMath, type MathNode } from '../../../../modules/study/smartnotes-math.ts';
+import { PageFrame, PageHeader } from '@/components/pagelm/page-kit';
 
 export type VisualStudioTab = 'slides' | 'infographics' | 'whiteboard' | 'viva';
 
@@ -33,14 +34,14 @@ const STUDIO_LINKS: readonly { id: VisualStudioTab; href: string; label: string 
 ];
 
 const ACCENT_MAP: Record<VisualStudioTab, string> = {
-  slides: '#f5f5f5',
-  infographics: '#f5f5f5',
-  whiteboard: '#f5f5f5',
-  viva: '#f5f5f5',
+  slides: '#60a5fa',
+  infographics: '#f472b6',
+  whiteboard: '#34d399',
+  viva: '#a78bfa',
 };
 
 const KIT_CSS = `
-.vs-shell{min-height:100%;width:100%;max-width:1080px;margin:0 auto;padding:clamp(20px,2.6vw,34px) clamp(16px,2.6vw,32px) 96px;background:#000;color:#f5f5f5;font-family:var(--lm-font,var(--font,ui-sans-serif,system-ui,sans-serif));box-sizing:border-box;--vs-accent:#f5f5f5;--vs-accent-soft:rgba(255,255,255,.06);}
+.vs-shell{background:#000;color:#f5f5f5;font-family:var(--lm-font,var(--font,ui-sans-serif,system-ui,sans-serif));box-sizing:border-box;--vs-accent:var(--pl-accent,#a78bfa);--vs-accent-soft:color-mix(in srgb,var(--pl-accent,#a78bfa) 12%,transparent);}
 .vs-shell *,.vs-shell *::before,.vs-shell *::after{box-sizing:border-box;}
 .vs-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
 .vs-back{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:#858585;text-decoration:none;padding:4px 0;transition:color .15s;}
@@ -48,7 +49,7 @@ const KIT_CSS = `
 .vs-tabs{display:inline-flex;gap:2px;flex-wrap:wrap;padding:3px;background:#050506;border:1px solid #252525;border-radius:10px;}
 .vs-tab{font-size:12px;font-weight:500;color:#858585;text-decoration:none;padding:6px 11px;border-radius:7px;transition:background .15s,color .15s;}
 .vs-tab:hover{color:#f5f5f5;}
-.vs-tab[data-active="true"]{color:#050506;background:#f5f5f5;font-weight:600;}
+.vs-tab[data-active="true"]{color:#060606;background:var(--vs-accent);font-weight:650;}
 .vs-header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;padding-bottom:16px;margin-bottom:18px;border-bottom:1px solid #252525;}
 .vs-kicker{display:none;}
 .vs-title{margin:0;font-size:clamp(24px,2.6vw,30px);line-height:1.1;letter-spacing:-.03em;font-weight:600;color:#f5f5f5;}
@@ -64,25 +65,25 @@ const KIT_CSS = `
 .vs-label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#858585;}
 .vs-input,.vs-select,.vs-textarea{width:100%;min-width:0;background:#050506;border:1px solid #252525;border-radius:9px;color:#f5f5f5;font:inherit;font-size:13px;line-height:1.48;padding:8px 11px;outline:none;transition:border-color .15s;}
 .vs-textarea{min-height:80px;resize:vertical;}
-.vs-input:focus,.vs-select:focus,.vs-textarea:focus{border-color:#363636;}
+.vs-input:focus,.vs-select:focus,.vs-textarea:focus{border-color:color-mix(in srgb,var(--vs-accent) 58%,#2a2a2a);box-shadow:0 0 0 3px color-mix(in srgb,var(--vs-accent) 14%,transparent);}
 .vs-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:transparent;border:1px solid #252525;color:#f5f5f5;border-radius:9px;padding:7px 12px;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s;}
-.vs-btn:hover:not(:disabled){background:#080809;border-color:#363636;}
+.vs-btn:hover:not(:disabled){background:color-mix(in srgb,var(--vs-accent) 10%,#080809);border-color:color-mix(in srgb,var(--vs-accent) 42%,#3a3a3a);}
 .vs-btn:disabled{opacity:.45;cursor:not-allowed;}
-.vs-btn-primary{background:#f5f5f5;border-color:#f5f5f5;color:#050506;font-weight:600;}
-.vs-btn-primary:hover:not(:disabled){background:#ffffff;border-color:#ffffff;}
-.vs-btn-accent{background:#080809;border-color:#363636;color:#f5f5f5;}
+.vs-btn-primary{background:var(--vs-accent);border-color:transparent;color:#060606;font-weight:650;}
+.vs-btn-primary:hover:not(:disabled){background:color-mix(in srgb,var(--vs-accent) 86%,#ffffff);border-color:transparent;}
+.vs-btn-accent{background:color-mix(in srgb,var(--vs-accent) 10%,#080809);border-color:color-mix(in srgb,var(--vs-accent) 40%,#252525);color:var(--vs-accent);}
 .vs-btn-danger{color:#d99a8f;border-color:#3a2727;}
 .vs-btn-danger:hover:not(:disabled){background:#120a0a;border-color:#4f3333;}
 .vs-btn-sm{padding:5px 9px;font-size:11.5px;border-radius:8px;}
 .vs-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:transparent;border:1px solid #252525;color:#b5b5b5;}
-.vs-badge-accent{background:#080809;border-color:#363636;color:#f5f5f5;}
+.vs-badge-accent{background:color-mix(in srgb,var(--vs-accent) 14%,transparent);border-color:color-mix(in srgb,var(--vs-accent) 34%,#252525);color:var(--vs-accent);}
 .vs-badge-good{border-color:#2c3f33;color:#a9c9a4;}
 .vs-badge-warn{border-color:#4a3f2c;color:#e2c28f;}
 .vs-error{margin:0;padding:9px 11px;border-radius:9px;background:#0c0606;border:1px solid #4a2a2a;color:#d99a8f;font-size:12.5px;}
 .vs-notice{margin:0;padding:9px 11px;border-radius:9px;background:#050506;border:1px solid #252525;color:#b5b5b5;font-size:12.5px;}
 .vs-chip{appearance:none;background:transparent;border:1px solid #252525;color:#b5b5b5;border-radius:8px;padding:5px 9px;font:inherit;font-size:12px;cursor:pointer;text-align:left;transition:border-color .14s,background .14s,color .14s;}
 .vs-chip:hover{border-color:#363636;color:#f5f5f5;}
-.vs-chip[data-active="true"]{border-color:#f5f5f5;background:#f5f5f5;color:#050506;}
+.vs-chip[data-active="true"]{border-color:var(--vs-accent);background:var(--vs-accent);color:#060606;font-weight:600;}
 .vs-prov-strip{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 0;border-top:1px solid #252525;border-bottom:1px solid #252525;font-size:11.5px;color:#858585;}
 .vs-math{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:1px;font-family:"Cambria Math","STIX Two Math",Georgia,serif;line-height:1.35;}
 .vs-math-frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 .16em;font-size:.9em;}
@@ -112,17 +113,14 @@ export function VisualStudioShell({
   children: ReactNode;
 }) {
   const accent = ACCENT_MAP[tab];
-  const style = {
-    '--vs-accent': accent,
-    '--vs-accent-soft': accent + '22',
-  } as CSSProperties;
+  const style = { '--vs-accent': accent } as CSSProperties;
 
   return (
-    <section className="vs-shell" style={style}>
+    <PageFrame accent={accent} className="vs-shell" style={style}>
       <style>{KIT_CSS}</style>
       <div className="vs-topbar">
         <Link href="/workspace/studio" className="vs-back">
-          ← Studio Hub
+          Studio
         </Link>
         <nav className="vs-tabs" aria-label="Visual and Spoken Studios">
           {STUDIO_LINKS.map(item => (
@@ -132,16 +130,9 @@ export function VisualStudioShell({
           ))}
         </nav>
       </div>
-      <header className="vs-header">
-        <div>
-          <span className="vs-kicker">{kicker}</span>
-          <h1 className="vs-title">{title}</h1>
-          {subtitle ? <p className="vs-subtitle">{subtitle}</p> : null}
-        </div>
-        {actions ? <div className="vs-actions">{actions}</div> : null}
-      </header>
+      <PageHeader kicker={kicker} title={title} lede={subtitle} actions={actions} />
       {children}
-    </section>
+    </PageFrame>
   );
 }
 

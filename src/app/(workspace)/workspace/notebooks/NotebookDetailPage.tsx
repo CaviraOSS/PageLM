@@ -795,6 +795,7 @@ export default function NotebookDetailPage({ notebookId }: { notebookId: string 
 
   return (
     <ToolPage
+      accent="amber"
       back={() => navigate('notebooks')}
       backTo={{ label: 'Notebooks', route: 'notebooks' }}
       title={notebook ? notebook.title : 'Notebook'}

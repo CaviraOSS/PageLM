@@ -25,34 +25,26 @@ import OrbDither from '@/components/pagelm/orb-dither';
 import { GenStatus } from '../_studio/gen-status';
 
 const VIVA_CSS = `
-.vv-amoled-root{min-height:100%;background:#000000;color:#f5f5f5;}
-.vv-amoled-root .vs-shell{background:#000000 !important;--vs-accent:#f5f5f5 !important;--vs-accent-soft:rgba(255,255,255,.08) !important;}
-.vv-amoled-root .vs-kicker{display:none !important;}
-.vv-amoled-root .vs-panel{background:#080809 !important;border-color:#222225 !important;}
-.vv-amoled-root .vs-input,.vv-amoled-root .vs-select,.vv-amoled-root .vs-textarea{background:#050506 !important;border-color:#242428 !important;color:#f5f5f5 !important;}
-.vv-amoled-root .vs-btn{background:#101012 !important;border-color:#252529 !important;color:#ececf0 !important;}
-.vv-amoled-root .vs-btn:hover:not(:disabled){background:#18181b !important;border-color:#3a3a42 !important;color:#ffffff !important;}
-.vv-amoled-root .vs-btn-primary{background:#f5f5f5 !important;border-color:#f5f5f5 !important;color:#050506 !important;}
-.vv-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.85fr);gap:16px;align-items:start;}
-.vv-examiner-box{background:#050506;border:1px solid #242428;border-left:3px solid #f5f5f5;border-radius:12px;padding:16px;}
-.vv-followup-box{background:#0b0905;border:1px solid #4b3b1e;border-left:3px solid #edd08f;border-radius:12px;padding:15px;margin-top:12px;}
-.vv-voice-stage{display:flex;align-items:center;gap:14px;padding:10px 14px;border-radius:12px;background:#050506;border:1px solid #242428;}
+.vv-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.85fr);gap:18px;align-items:start;}
+.vv-examiner-box{border:1px solid #252525;border-left:2px solid var(--pl-accent);border-radius:11px;padding:14px 16px;}
+.vv-followup-box{border:1px solid #3a3220;border-left:2px solid #e2c28f;border-radius:11px;padding:14px;margin-top:12px;}
+.vv-voice-stage{display:flex;align-items:center;gap:14px;padding:10px 14px;border-radius:11px;border:1px solid #252525;}
 .vv-voice-meta{display:flex;flex-direction:column;gap:2px;min-width:0;}
 .vv-voice-meta strong{font-size:13px;color:#f5f5f5;font-weight:600;}
-.vv-voice-meta span{font-size:11.5px;color:#8a8a92;}
+.vv-voice-meta span{font-size:11.5px;color:#858585;}
 .vv-mic-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
-.vv-mic-pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f5aeb6;box-shadow:0 0 0 4px rgba(245,174,182,.22);}
+.vv-mic-pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:#fb7185;box-shadow:0 0 0 4px rgba(251,113,133,.22);}
 .vv-rubric-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-.vv-dim-card{background:#050506;border:1px solid #202024;border-radius:10px;padding:11px 13px;}
+.vv-dim-card{border:1px solid #252525;border-radius:10px;padding:11px 13px;}
 .vv-dim-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;color:#f5f5f5;margin-bottom:6px;}
-.vv-bar{height:5px;border-radius:999px;background:#18181b;overflow:hidden;margin-bottom:6px;}
-.vv-bar>span{display:block;height:100%;border-radius:999px;background:#f5f5f5;}
-.vv-turn-item{background:#050506;border:1px solid #202024;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;}
-.vv-bubble{padding:10px 13px;border-radius:10px;font-size:13px;line-height:1.5;}
-.vv-bubble-q{background:#0c0c0e;border-left:2.5px solid #d4d4d8;color:#f5f5f5;}
-.vv-bubble-a{background:#07110b;border-left:2.5px solid #9de0b8;color:#e3f9f0;}
-.vv-bubble-f{background:#110d06;border-left:2.5px solid #edd08f;color:#f5e6c4;}
-.vv-verdict{background:#07110b;border:1px solid #234733;border-radius:14px;padding:18px;}
+.vv-bar{height:4px;border-radius:999px;background:#18181b;overflow:hidden;margin-bottom:6px;}
+.vv-bar>span{display:block;height:100%;border-radius:999px;background:var(--pl-accent);}
+.vv-turn-item{border-top:1px solid #252525;padding:14px 0 0;display:flex;flex-direction:column;gap:10px;}
+.vv-bubble{padding:9px 12px;border-left:2px solid #252525;font-size:13px;line-height:1.55;}
+.vv-bubble-q{border-left-color:var(--pl-accent);color:#f5f5f5;}
+.vv-bubble-a{border-left-color:#34d399;color:#d9f2e6;}
+.vv-bubble-f{border-left-color:#e2c28f;color:#f5e6c4;}
+.vv-verdict{border:1px solid #252525;border-left:2px solid var(--pl-accent);border-radius:12px;padding:18px;}
 @media(max-width:980px){.vv-grid,.vv-rubric-grid{grid-template-columns:minmax(0,1fr);}}
 `;
 
@@ -399,7 +391,6 @@ export default function VivaPage() {
   const personaMeta = session ? VIVA_PERSONA_META.find(p => p.id === session.persona) : null;
 
   return (
-    <div className="vv-amoled-root">
     <VisualStudioShell
       tab="viva"
       kicker="Spoken Studio · Oral Examination"
@@ -408,7 +399,7 @@ export default function VivaPage() {
       actions={
         session ? (
           <>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#c4cadc', cursor: 'pointer' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#b5b5b5', cursor: 'pointer' }}>
               <input type="checkbox" checked={autoSpeak} onChange={e => setAutoSpeak(e.target.checked)} />
               Auto-Speak Examiner
             </label>
@@ -517,7 +508,7 @@ export default function VivaPage() {
                   onChange={e => setQuestionCount(e.target.value)}
                 />
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, color: '#a5acc2', paddingBottom: 10, cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, color: '#b5b5b5', paddingBottom: 10, cursor: 'pointer' }}>
                 <input type="checkbox" checked={useAi} disabled={busy} onChange={e => setUseAi(e.target.checked)} />
                 AI Examiner when configured
               </label>
@@ -548,10 +539,10 @@ export default function VivaPage() {
                 <div className="vs-row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <div>
                     <span className="vs-badge vs-badge-good">COMMITTEE VERDICT · MASTERY LOGGED</span>
-                    <h2 style={{ margin: '8px 0 4px', fontSize: 26, color: '#ecfdf5', letterSpacing: '-.03em' }}>
+                    <h2 style={{ margin: '8px 0 4px', fontSize: 26, color: '#f5f5f5', letterSpacing: '-.03em' }}>
                       {session.summary.verdict} — {session.summary.overallPercent}%
                     </h2>
-                    <p style={{ margin: 0, fontSize: 13.5, color: '#b7decfe6', maxWidth: 740, lineHeight: 1.55 }}>
+                    <p style={{ margin: 0, fontSize: 13.5, color: '#b5b5b5', maxWidth: 740, lineHeight: 1.55 }}>
                       {session.summary.committeeClosingStatement}
                     </p>
                   </div>
@@ -563,7 +554,7 @@ export default function VivaPage() {
                   </div>
                 </div>
                 {session.summary.priorityRevisionConcepts.length > 0 ? (
-                  <div style={{ marginTop: 12, fontSize: 12.5, color: '#fde68a' }}>
+                  <div style={{ marginTop: 12, fontSize: 12.5, color: '#e2c28f' }}>
                     <strong>Priority Revision Concepts:</strong> {session.summary.priorityRevisionConcepts.join(' · ')}
                   </div>
                 ) : null}
@@ -599,11 +590,11 @@ export default function VivaPage() {
                         <div style={{ fontSize: 11, fontWeight: 750, letterSpacing: '.12em', color: 'var(--vs-accent)', marginBottom: 6 }}>
                           PRIMARY ORAL QUESTION
                         </div>
-                        <div style={{ fontSize: 15.5, lineHeight: 1.55, color: '#f6f7fc', fontWeight: 560 }}>
+                        <div style={{ fontSize: 15.5, lineHeight: 1.55, color: '#f5f5f5', fontWeight: 560 }}>
                           {activeItem.question}
                         </div>
                         {activeItem.sourceRefs.length > 0 ? (
-                          <div style={{ marginTop: 10, fontSize: 11.5, color: '#8f96ad' }}>
+                          <div style={{ marginTop: 10, fontSize: 11.5, color: '#858585' }}>
                             Grounded in: {activeItem.sourceRefs.map(r => `${r.filename}${r.page ? ` p.${r.page}` : ''}`).join(' · ')}
                           </div>
                         ) : null}
@@ -617,10 +608,10 @@ export default function VivaPage() {
 
                       {session.awaitingFollowUp && activeItem.followUpQuestion ? (
                         <div className="vv-followup-box">
-                          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.12em', color: '#f5be6b', marginBottom: 6 }}>
+                          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.12em', color: '#e2c28f', marginBottom: 6 }}>
                             ⚡ PROBING DEFENCE FOLLOW-UP · {(activeItem.followUpReason || 'CLARIFICATION').toUpperCase()}
                           </div>
-                          <div style={{ fontSize: 14.5, lineHeight: 1.52, color: '#fef3c7' }}>{activeItem.followUpQuestion}</div>
+                          <div style={{ fontSize: 14.5, lineHeight: 1.52, color: '#f5e6c4' }}>{activeItem.followUpQuestion}</div>
                         </div>
                       ) : null}
 
@@ -732,7 +723,7 @@ export default function VivaPage() {
                 >
                   <div className="vs-col" style={{ gap: 12 }}>
                     {session.items.filter(it => it.rubric !== null).length === 0 ? (
-                      <p style={{ margin: 0, fontSize: 12.5, color: '#8f96ab' }}>
+                      <p style={{ margin: 0, fontSize: 12.5, color: '#858585' }}>
                         Complete your first oral response above to see the examiner’s 4-dimension competency rubric breakdown and reference answer.
                       </p>
                     ) : null}
@@ -741,7 +732,7 @@ export default function VivaPage() {
                       .map(item => (
                         <div key={item.id} className="vv-turn-item">
                           <div className="vs-row" style={{ justifyContent: 'space-between' }}>
-                            <strong style={{ fontSize: 14, color: '#f3f5fc' }}>
+                            <strong style={{ fontSize: 14, color: '#f5f5f5' }}>
                               Q{item.number}: {item.concept}
                             </strong>
                             <span className={`vs-badge ${item.rubric!.percent >= 70 ? 'vs-badge-good' : 'vs-badge-warn'}`}>
@@ -769,11 +760,11 @@ export default function VivaPage() {
                             </>
                           ) : null}
                           <RubricCards rubric={item.rubric!} />
-                          <div style={{ fontSize: 12.5, color: '#cfd4e6' }}>
+                          <div style={{ fontSize: 12.5, color: '#c4c4cc' }}>
                             <strong style={{ color: 'var(--vs-accent)' }}>Examiner Commentary:</strong> {item.rubric!.examinerFeedback}
                           </div>
-                          <details style={{ fontSize: 12.5, color: '#9ea6bc' }}>
-                            <summary style={{ cursor: 'pointer', fontWeight: 650, color: '#c8cee0' }}>View Reference Model Answer</summary>
+                          <details style={{ fontSize: 12.5, color: '#858585' }}>
+                            <summary style={{ cursor: 'pointer', fontWeight: 650, color: '#b5b5b5' }}>View Reference Model Answer</summary>
                             <p style={{ margin: '6px 0 0', lineHeight: 1.5 }}>{item.modelAnswer}</p>
                           </details>
                         </div>
@@ -794,8 +785,8 @@ export default function VivaPage() {
                           style={{
                             padding: '10px 12px',
                             borderRadius: 10,
-                            background: isCurrent ? 'var(--vs-accent-soft)' : '#07080d',
-                            border: `1px solid ${isCurrent ? 'var(--vs-accent)' : '#1c2030'}`,
+                            background: isCurrent ? 'color-mix(in srgb, var(--pl-accent) 12%, transparent)' : 'transparent',
+                            border: `1px solid ${isCurrent ? 'color-mix(in srgb, var(--pl-accent) 55%, #252525)' : '#252525'}`,
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
@@ -803,10 +794,10 @@ export default function VivaPage() {
                           }}
                         >
                           <div style={{ minWidth: 0 }}>
-                            <div style={{ fontSize: 11, color: '#8f96ad', fontWeight: 700 }}>
+                            <div style={{ fontSize: 11, color: '#858585', fontWeight: 700 }}>
                               QUESTION {it.number} {it.followUpQuestion ? '· DEFENCE PROBED' : ''}
                             </div>
-                            <div style={{ fontSize: 13, fontWeight: 650, color: '#eef0f8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <div style={{ fontSize: 13, fontWeight: 650, color: '#f5f5f5', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {it.concept}
                             </div>
                           </div>
@@ -826,18 +817,18 @@ export default function VivaPage() {
                 </Panel>
 
                 <Panel title="4-Dimension Oral Rubric" subtitle="How each competency is evaluated (20 pts max)">
-                  <div className="vs-col" style={{ gap: 8, fontSize: 12.5, color: '#9ea5bb', lineHeight: 1.5 }}>
+                  <div className="vs-col" style={{ gap: 8, fontSize: 12.5, color: '#858585', lineHeight: 1.5 }}>
                     <div>
-                      <strong style={{ color: '#f3f5fc' }}>1. Clarity (0–5):</strong> Direct, well-structured spoken progression without vague hedging.
+                      <strong style={{ color: '#f5f5f5' }}>1. Clarity (0–5):</strong> Direct, well-structured spoken progression without vague hedging.
                     </div>
                     <div>
-                      <strong style={{ color: '#f3f5fc' }}>2. Conceptual Accuracy (0–5):</strong> Precision of domain principles, laws, and definitions.
+                      <strong style={{ color: '#f5f5f5' }}>2. Conceptual Accuracy (0–5):</strong> Precision of domain principles, laws, and definitions.
                     </div>
                     <div>
-                      <strong style={{ color: '#f3f5fc' }}>3. Depth (0–5):</strong> Causal mechanisms, boundary conditions, and resilience under defence follow-up probes.
+                      <strong style={{ color: '#f5f5f5' }}>3. Depth (0–5):</strong> Causal mechanisms, boundary conditions, and resilience under defence follow-up probes.
                     </div>
                     <div>
-                      <strong style={{ color: '#f3f5fc' }}>4. Evidence Use (0–5):</strong> Concrete examples, quantitative relations, or grounded source facts.
+                      <strong style={{ color: '#f5f5f5' }}>4. Evidence Use (0–5):</strong> Concrete examples, quantitative relations, or grounded source facts.
                     </div>
                   </div>
                 </Panel>
@@ -847,6 +838,5 @@ export default function VivaPage() {
         ) : null}
       </div>
     </VisualStudioShell>
-    </div>
   );
 }

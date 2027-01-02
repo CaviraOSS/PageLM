@@ -14,6 +14,7 @@ import { StudyGlyph } from '../_studio/tool-glyphs';
 import { Loader } from '../_studio/loader';
 import { Progress } from '../_studio/shadcn/ui/progress';
 import { Skeleton } from '../_studio/shadcn/ui/skeleton';
+import { Field, Meter, Notice, PageFrame, PageHeader, Panel, StatChip, Toolbar } from '@/components/pagelm/page-kit';
 
 const emptyDraft: DraftCard = { question: '', answer: '', tag: '' };
 const emptyDeck: Card[] = [];
@@ -377,310 +378,387 @@ export default function FlashcardsPage() {
   const clozePreview = cardType === 'cloze' ? clozeAnswer(draft.question) : '';
 
   return (
-    <div className="study-scroll">
-      <style>{`
-        .flashcards-shell .card-type-switch { display: flex; flex-wrap: wrap; gap: 6px; }
-        .flashcards-shell .card-type-switch .action { min-height: 34px; padding: 6px 11px; font-size: .78rem; }
-        .flashcards-shell .recall-body { align-self: center; display: grid; justify-items: center; gap: 8px; font-size: clamp(1.05rem, 3.4cqi, 1.6rem); line-height: 1.35; white-space: pre-wrap; }
-        .flashcards-shell .cloze-blank { padding: 1px 8px; border: 1px dashed #5c6484; border-radius: 7px; background: #141826; color: #b9c4ec; font-weight: 600; }
-        .flashcards-shell .cloze-answer { padding: 1px 7px; border-bottom: 2px solid #7dddba; border-radius: 5px; background: #10231d; color: #d5f6ea; font-weight: 650; }
-        .flashcards-shell .occlusion-stage { position: relative; display: inline-block; max-width: 100%; overflow: hidden; border: 1px solid var(--study-border); border-radius: 10px; line-height: 0; }
-        .flashcards-shell .occlusion-stage img { display: block; max-width: 100%; max-height: 42vh; height: auto; width: auto; user-select: none; pointer-events: none; }
-        .flashcards-shell .occlusion-mask { position: absolute; background: #07090b; box-shadow: 0 0 0 2px #5e6b92 inset; pointer-events: none; }
-        .flashcards-shell .occlusion-prompt { color: var(--study-muted); font-size: .8rem; }
-        .flashcards-shell .occlusion-answer { margin: 0; color: #d5f6ea; font-weight: 600; }
-        .flashcards-shell .mask-editor { position: relative; display: inline-block; max-width: 100%; overflow: hidden; border: 1px solid var(--study-border); border-radius: 10px; line-height: 0; cursor: crosshair; touch-action: none; }
-        .flashcards-shell .mask-editor img { display: block; max-width: 100%; max-height: 320px; height: auto; width: auto; pointer-events: none; user-select: none; }
-        .flashcards-shell .mask-region { position: absolute; background: #050608e6; box-shadow: 0 0 0 2px #8194d1 inset; pointer-events: none; }
-        .flashcards-shell .mask-region.is-preview { background: #24305acc; box-shadow: 0 0 0 2px #a9baf2 inset; }
-        .flashcards-shell .mask-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-        .flashcards-shell .mask-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border: 1px solid var(--study-border); border-radius: 8px; color: var(--study-muted); font-size: .72rem; }
-        .flashcards-shell .mask-chip button { padding: 1px 5px; border: 0; background: transparent; color: #ffc7c2; font: inherit; }
-        .flashcards-shell .type-badge { padding: 2px 6px; border: 1px solid var(--study-border); border-radius: 6px; color: var(--study-muted); font-size: .65rem; text-transform: uppercase; letter-spacing: .05em; }
-        .flashcards-shell .cloze-preview { padding: 8px 10px; border: 1px solid var(--study-border); border-radius: 8px; background: #0b0c11; color: #d5d9e8; font-size: .8rem; }
-        .flashcards-shell .export-row { display: flex; flex-wrap: wrap; gap: 8px; }
-        .flashcards-shell .anki-file-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-      `}</style>
-      <section className="study-page flashcards-shell" aria-labelledby="flashcardsTitle">
-        <button type="button" className="study-back" onClick={() => navigate('learn')}><Icon name="left" size={16} /> Back to chat</button>
-        <header className="study-head"><div><span className="study-kicker">Study tools</span><h1 id="flashcardsTitle">Flashcards</h1><p>Active recall · FSRS spaced repetition · cloze and occlusion cards</p></div></header>
-        <SourcePicker compact {...picker} disabled={!ready || generation.busy} />
-        <form className="study-row card-generator" onSubmit={event => { event.preventDefault(); if (ready) void generateFlashcards(generation.topic, scope); }}>
+    <PageFrame accent="violet" className="fc-page">
+      <button type="button" className="pl-back" onClick={() => navigate('learn')}><Icon name="left" size={14} /> Back to chat</button>
+      <PageHeader
+        kicker="Study tools"
+        title="Flashcards"
+        lede="Active recall · FSRS spaced repetition · cloze and occlusion cards"
+      />
+      <SourcePicker compact {...picker} disabled={!ready || generation.busy} />
+      <Panel>
+        <form className="fc-form" onSubmit={event => { event.preventDefault(); if (ready) void generateFlashcards(generation.topic, scope); }}>
           <input name="topic" aria-label="Flashcard topic" placeholder="Topic or question to turn into flashcards" maxLength={4000} value={generation.topic} required disabled={!ready || generation.busy} onChange={event => setFlashcardTopic(event.target.value)} />
-          <button className="action primary" type="submit" disabled={!ready || generation.busy}>{generation.busy ? 'Generating…' : 'Generate 10+ cards'}</button>
+          <button className="pl-btn pl-btn--solid" type="submit" disabled={!ready || generation.busy}>{generation.busy ? 'Generating…' : 'Generate 10+ cards'}</button>
         </form>
-        {generation.error ? <p role="alert" className="study-error">{generation.error}</p> : generation.notice && <p role="status" className="sn-hint">{generation.notice}</p>}
-        {error && <div className="study-row"><p role="alert" className="study-error">{error}</p><button className="action secondary" type="button" disabled={!ready || loading} onClick={() => void load()}>Try again</button></div>}
-        <section className="study-review" aria-label="Flashcard review">
-          {cards.length > 0 && (
-            <div className="fc-toolbar-split">
-              <div className="study-row study-modes" role="group" aria-label="Review mode">
-                {modes.map(([id, label]) => <button type="button" className="action secondary" aria-pressed={mode === id} disabled={working} key={id} onClick={() => changeMode(id)}>{label} ({id === 'all' ? cards.length : id === 'due' ? due : newCount})</button>)}
-              </div>
-              <div className="fc-view-toggle" role="group" aria-label="Deck presentation">
-                <button type="button" className="fc-view-btn" aria-pressed={viewMode === 'browse'} onClick={() => changeViewMode('browse')}>Browse stack</button>
-                <button type="button" className="fc-view-btn" aria-pressed={viewMode === 'focus'} onClick={() => changeViewMode('focus')}>Focus card</button>
-              </div>
+        {generation.error ? <Notice tone="error">{generation.error}</Notice> : generation.notice && <Notice tone="info">{generation.notice}</Notice>}
+        {error && (
+          <Toolbar>
+            <Notice tone="error">{error}</Notice>
+            <button className="pl-btn" type="button" disabled={!ready || loading} onClick={() => void load()}>Try again</button>
+          </Toolbar>
+        )}
+      </Panel>
+
+      <Panel aria-label="Flashcard review">
+        {cards.length > 0 && (
+          <Toolbar className="pl-row--between">
+            <div className="fc-modes" role="group" aria-label="Review mode">
+              {modes.map(([id, label]) => (
+                <button type="button" className="fc-mode" aria-pressed={mode === id} disabled={working} key={id} onClick={() => changeMode(id)}>
+                  {label} ({id === 'all' ? cards.length : id === 'due' ? due : newCount})
+                </button>
+              ))}
             </div>
-          )}
-          {loading ? <div className="fc-loading" role="status">
-              <p className="sn-hint fc-loading-line"><Loader variant="dither" size={22} label="Loading flashcards" /> Loading flashcards…</p>
-              <div className="fc-loading-skeleton" aria-hidden="true"><Skeleton className="fc-skeleton-card" /><Skeleton className="fc-skeleton-row" /><Skeleton className="fc-skeleton-row is-short" /></div>
-            </div> : !error || cards.length > 0 ? (
-            <>
-              {deck.length > 0 && <div className="card-progress"><span>{reviewedCount} of {deck.length} reviewed</span><span>{due} due today</span><Progress aria-label="Cards reviewed" value={deck.length ? (reviewedCount / deck.length) * 100 : 0} /></div>}
-              {done ? (
-                <section className="sn-panel deck-done">
-                  <div><h2>Deck reviewed</h2><p>{due ? `${due} card${due === 1 ? ' is' : 's are'} still due today.` : 'Nothing else is due today.'}</p></div>
-                  <dl className="deck-tally">{ratings.map(rating => <div key={rating}><dt>{rating}</dt><dd>{deck.filter(item => reviewed[item.id] === rating).length}</dd></div>)}</dl>
-                  <button className="action primary" type="button" onClick={restart}><Icon name="card" size={17} /> Go through again</button>
-                </section>
-              ) : card ? (
-                <>
-                  {viewMode === 'browse' ? (
-                    <div className="fc-stage-shell" key={`browse:${mode}`}>
-                      <CardSwap
-                        items={remaining}
-                        variant="study"
-                        auto={false}
-                        reducedMotion={reducedMotion}
-                        ariaLabel="Flashcards browse stack"
-                        onActiveChange={handleSwapActive}
-                        renderCard={(item, meta) => {
-                          const show = meta.isFront && revealed;
-                          const parts = item.type === 'cloze' ? parse_cloze(item.question) : [];
-                          return (
-                            <div className={`fc-swap-card${show ? ' is-revealed' : ''}`}>
-                              {meta.isFront && (
-                                <PagePeelCorner
-                                  peeled={show}
-                                  reducedMotion={reducedMotion}
-                                  label={show ? 'Hide peeled answer' : 'Peel corner to reveal answer'}
-                                  onToggle={reveal}
-                                />
-                              )}
-                              <div className="fc-swap-top">
-                                <span className={`fc-swap-badge${show ? ' is-answer' : ''}`}>
-                                  {show ? 'Answer' : item.type === 'occlusion' ? 'Occlusion' : item.type === 'cloze' ? 'Cloze' : 'Question'}
-                                </span>
-                                <span className="fc-swap-tag">{item.tag}</span>
-                              </div>
-                              <div className="fc-swap-body" id={meta.isFront ? 'activeCardText' : undefined} aria-live={meta.isFront ? 'polite' : undefined}>
-                                {item.type === 'occlusion' && item.occlusion ? (
-                                  <>
-                                    <p className="fc-swap-question">{item.question}</p>
-                                    <div className="fc-swap-occ-img">
-                                      <img src={item.occlusion.image} alt="Occlusion diagram" draggable={false} />
-                                      {!show && item.occlusion.regions.map((region, position) => (
-                                        <span
-                                          key={position}
-                                          className="occlusion-mask"
-                                          style={{ left: `${region.x * 100}%`, top: `${region.y * 100}%`, width: `${region.w * 100}%`, height: `${region.h * 100}%` }}
-                                        />
-                                      ))}
-                                    </div>
-                                    {show && (
-                                      <div className="fc-swap-answer-box">
-                                        <span className="fc-swap-answer-label">Revealed answer</span>
-                                        {item.answer}
-                                      </div>
-                                    )}
-                                  </>
-                                ) : item.type === 'cloze' ? (
-                                  <p className="fc-swap-question">
-                                    {parts.map((part, position) => part.kind === 'text'
-                                      ? <span key={position}>{part.text}</span>
-                                      : <span key={position} className={show ? 'cloze-answer' : 'cloze-blank'}>{show ? part.text : part.hint ? `[${part.hint}]` : '[…]'}</span>)}
-                                  </p>
-                                ) : (
-                                  <>
-                                    <p className="fc-swap-question">{item.question}</p>
-                                    {show && (
-                                      <div className="fc-swap-answer-box">
-                                        <span className="fc-swap-answer-label">Answer</span>
-                                        {item.answer}
-                                      </div>
-                                    )}
-                                  </>
-                                )}
-                              </div>
-                              <div className="fc-swap-foot">
-                                <span>{meta.isFront ? (show ? 'Grade with FSRS below' : 'Peel corner or press Show answer') : `Card ${meta.indexInDeck + 1} of ${meta.total}`}</span>
-                                <span>{meta.isFront ? 'Click or fling to browse' : ''}</span>
-                              </div>
+            <div className="fc-modes" role="group" aria-label="Deck presentation">
+              <button type="button" className="fc-mode" aria-pressed={viewMode === 'browse'} onClick={() => changeViewMode('browse')}>Browse stack</button>
+              <button type="button" className="fc-mode" aria-pressed={viewMode === 'focus'} onClick={() => changeViewMode('focus')}>Focus card</button>
+            </div>
+          </Toolbar>
+        )}
+
+        {loading ? (
+          <div className="fc-loading" role="status">
+            <p className="pl-hint fc-loading-line"><Loader variant="dither" size={22} label="Loading flashcards" /> Loading flashcards…</p>
+            <div className="fc-loading-skeleton" aria-hidden="true"><Skeleton className="fc-skeleton-card" /><Skeleton className="fc-skeleton-row" /><Skeleton className="fc-skeleton-row is-short" /></div>
+          </div>
+        ) : !error || cards.length > 0 ? (
+          <>
+            {deck.length > 0 && (
+              <div className="fc-progress">
+                <Toolbar className="pl-row--between">
+                  <span className="pl-hint">{reviewedCount} of {deck.length} reviewed</span>
+                  <StatChip label="due today" value={due} accent="violet" />
+                </Toolbar>
+                <Meter value={reviewedCount} max={deck.length} accent="violet" label="Cards reviewed" />
+              </div>
+            )}
+
+            {done ? (
+              <div className="fc-done">
+                <div>
+                  <h2>Deck reviewed</h2>
+                  <p className="pl-hint">{due ? `${due} card${due === 1 ? ' is' : 's are'} still due today.` : 'Nothing else is due today.'}</p>
+                </div>
+                <dl className="fc-tally">
+                  {ratings.map(rating => (
+                    <div key={rating}><dt>{rating}</dt><dd className="am-tabular">{deck.filter(item => reviewed[item.id] === rating).length}</dd></div>
+                  ))}
+                </dl>
+                <button className="pl-btn pl-btn--solid" type="button" onClick={restart}><Icon name="card" size={16} /> Go through again</button>
+              </div>
+            ) : card ? (
+              <>
+                {viewMode === 'browse' ? (
+                  <div className="fc-stage-shell" key={`browse:${mode}`}>
+                    <CardSwap
+                      items={remaining}
+                      variant="study"
+                      auto={false}
+                      reducedMotion={reducedMotion}
+                      ariaLabel="Flashcards browse stack"
+                      onActiveChange={handleSwapActive}
+                      renderCard={(item, meta) => {
+                        const show = meta.isFront && revealed;
+                        const parts = item.type === 'cloze' ? parse_cloze(item.question) : [];
+                        return (
+                          <div className={`fc-swap-card${show ? ' is-revealed' : ''}`}>
+                            {meta.isFront && (
+                              <PagePeelCorner
+                                peeled={show}
+                                reducedMotion={reducedMotion}
+                                label={show ? 'Hide peeled answer' : 'Peel corner to reveal answer'}
+                                onToggle={reveal}
+                              />
+                            )}
+                            <div className="fc-swap-top">
+                              <span className={`fc-swap-badge${show ? ' is-answer' : ''}`}>
+                                {show ? 'Answer' : item.type === 'occlusion' ? 'Occlusion' : item.type === 'cloze' ? 'Cloze' : 'Question'}
+                              </span>
+                              <span className="fc-swap-tag">{item.tag}</span>
                             </div>
-                          );
-                        }}
-                      />
-                    </div>
-                  ) : (
-                    <div className="fc-deck" key={`focus:${mode}:${card.id}`}>
-                      <button
-                        ref={cardRef}
-                        className={`study-recall${revealed ? ' is-revealed' : ''}`}
-                        type="button"
-                        aria-label={revealed ? 'Show question' : 'Reveal answer'}
-                        aria-describedby="activeCardText"
-                        aria-pressed={revealed}
-                        onClick={reveal}
-                      >
-                        <span className="recall-top"><span>{revealed ? 'Answer' : 'Question'} · <span className="type-badge">{card.type === 'occlusion' ? 'Occlusion' : card.type === 'cloze' ? 'Cloze' : 'Basic'}</span></span><span>{card.tag} · {safeFocusIndex + 1} of {remaining.length}</span></span>
-                        {card.type === 'occlusion' && card.occlusion ? (
-                          <div id="activeCardText" className="recall-body" aria-live="polite">
-                            <span className="occlusion-prompt">{card.question}</span>
-                            <span className="occlusion-stage">
-                              <img src={card.occlusion.image} alt="Occlusion diagram" />
-                              {!revealed && card.occlusion.regions.map((region, position) => <span key={position} className="occlusion-mask" style={{ left: `${region.x * 100}%`, top: `${region.y * 100}%`, width: `${region.w * 100}%`, height: `${region.h * 100}%` }} />)}
-                            </span>
-                            {revealed && <span className="occlusion-answer">{card.answer}</span>}
+                            <div className="fc-swap-body" id={meta.isFront ? 'activeCardText' : undefined} aria-live={meta.isFront ? 'polite' : undefined}>
+                              {item.type === 'occlusion' && item.occlusion ? (
+                                <>
+                                  <p className="fc-swap-question">{item.question}</p>
+                                  <div className="fc-swap-occ-img">
+                                    <img src={item.occlusion.image} alt="Occlusion diagram" draggable={false} />
+                                    {!show && item.occlusion.regions.map((region, position) => (
+                                      <span
+                                        key={position}
+                                        className="occlusion-mask"
+                                        style={{ left: `${region.x * 100}%`, top: `${region.y * 100}%`, width: `${region.w * 100}%`, height: `${region.h * 100}%` }}
+                                      />
+                                    ))}
+                                  </div>
+                                  {show && (
+                                    <div className="fc-swap-answer-box">
+                                      <span className="fc-swap-answer-label">Revealed answer</span>
+                                      {item.answer}
+                                    </div>
+                                  )}
+                                </>
+                              ) : item.type === 'cloze' ? (
+                                <p className="fc-swap-question">
+                                  {parts.map((part, position) => part.kind === 'text'
+                                    ? <span key={position}>{part.text}</span>
+                                    : <span key={position} className={show ? 'cloze-answer' : 'cloze-blank'}>{show ? part.text : part.hint ? `[${part.hint}]` : '[…]'}</span>)}
+                                </p>
+                              ) : (
+                                <>
+                                  <p className="fc-swap-question">{item.question}</p>
+                                  {show && (
+                                    <div className="fc-swap-answer-box">
+                                      <span className="fc-swap-answer-label">Answer</span>
+                                      {item.answer}
+                                    </div>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                            <div className="fc-swap-foot">
+                              <span>{meta.isFront ? (show ? 'Grade with FSRS below' : 'Peel corner or press Show answer') : `Card ${meta.indexInDeck + 1} of ${meta.total}`}</span>
+                              <span>{meta.isFront ? 'Click or fling to browse' : ''}</span>
+                            </div>
                           </div>
-                        ) : card.type === 'cloze' ? (
-                          <strong id="activeCardText" key={String(revealed)} aria-live="polite">
-                            {parse_cloze(card.question).map((part, position) => part.kind === 'text'
-                              ? <span key={position}>{part.text}</span>
-                              : <span key={position} className={revealed ? 'cloze-answer' : 'cloze-blank'}>{revealed ? part.text : part.hint ? `[${part.hint}]` : '[…]'}</span>)}
-                          </strong>
-                        ) : (
-                          <strong id="activeCardText" key={String(revealed)} aria-live="polite">{revealed ? card.answer : card.question}</strong>
-                        )}
-                        <small>{revealed ? 'How well did you know it?' : card.type === 'occlusion' ? 'Picture what sits under each mask, then turn the card' : 'Think of the answer, then turn the card'}</small>
-                      </button>
+                        );
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div className="fc-deck" key={`focus:${mode}:${card.id}`}>
+                    <button
+                      ref={cardRef}
+                      className={`study-recall fc-recall${revealed ? ' is-revealed' : ''}`}
+                      type="button"
+                      aria-label={revealed ? 'Show question' : 'Reveal answer'}
+                      aria-describedby="activeCardText"
+                      aria-pressed={revealed}
+                      onClick={reveal}
+                    >
+                      <span className="recall-top">
+                        <span>{revealed ? 'Answer' : 'Question'} · <span className="fc-type-badge">{card.type === 'occlusion' ? 'Occlusion' : card.type === 'cloze' ? 'Cloze' : 'Basic'}</span></span>
+                        <span>{card.tag} · {safeFocusIndex + 1} of {remaining.length}</span>
+                      </span>
+                      {card.type === 'occlusion' && card.occlusion ? (
+                        <div id="activeCardText" className="recall-body" aria-live="polite">
+                          <span className="fc-occlusion-prompt">{card.question}</span>
+                          <span className="fc-occlusion-stage">
+                            <img src={card.occlusion.image} alt="Occlusion diagram" />
+                            {!revealed && card.occlusion.regions.map((region, position) => <span key={position} className="occlusion-mask" style={{ left: `${region.x * 100}%`, top: `${region.y * 100}%`, width: `${region.w * 100}%`, height: `${region.h * 100}%` }} />)}
+                          </span>
+                          {revealed && <span className="fc-occlusion-answer">{card.answer}</span>}
+                        </div>
+                      ) : card.type === 'cloze' ? (
+                        <strong id="activeCardText" key={String(revealed)} aria-live="polite">
+                          {parse_cloze(card.question).map((part, position) => part.kind === 'text'
+                            ? <span key={position}>{part.text}</span>
+                            : <span key={position} className={revealed ? 'cloze-answer' : 'cloze-blank'}>{revealed ? part.text : part.hint ? `[${part.hint}]` : '[…]'}</span>)}
+                        </strong>
+                      ) : (
+                        <strong id="activeCardText" key={String(revealed)} aria-live="polite">{revealed ? card.answer : card.question}</strong>
+                      )}
+                      <small>{revealed ? 'How well did you know it?' : card.type === 'occlusion' ? 'Picture what sits under each mask, then turn the card' : 'Think of the answer, then turn the card'}</small>
+                    </button>
+                  </div>
+                )}
+
+                <div className="fc-controls">
+                  <Toolbar>
+                    <button
+                      ref={viewMode === 'browse' ? cardRef : undefined}
+                      className="pl-btn pl-btn--solid"
+                      type="button"
+                      disabled={disabled}
+                      aria-pressed={revealed}
+                      onClick={reveal}
+                    >
+                      {revealed ? 'Hide answer' : 'Show answer'} <kbd aria-hidden="true">Space</kbd>
+                    </button>
+                    {viewMode === 'focus' && remaining.length > 1 && (
+                      <>
+                        <button className="pl-btn" type="button" disabled={disabled} onClick={prevFocusCard}><Icon name="left" size={15} /> Previous</button>
+                        <button className="pl-btn" type="button" disabled={disabled} onClick={nextFocusCard}>Next <Icon name="right" size={15} /></button>
+                      </>
+                    )}
+                    <button className="pl-btn pl-btn--danger" type="button" disabled={disabled} onClick={deleteCard}><Icon name="trash" size={15} /> Delete card</button>
+                  </Toolbar>
+
+                  {revealed && (
+                    <div className="fc-fsrs" role="group" aria-label="Rate your recall with FSRS">
+                      <p className="pl-hint">Rate recall to schedule your next FSRS review (browsing cards never grades automatically):</p>
+                      <div className="fc-fsrs__buttons">
+                        {ratings.map((rating, position) => (
+                          <button
+                            type="button"
+                            key={rating}
+                            data-rating={rating}
+                            className="fc-fsrs__btn"
+                            disabled={disabled}
+                            onClick={() => rate(rating)}
+                          >
+                            {rating}
+                            <kbd aria-hidden="true">{position + 1}</kbd>
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
 
-                  <div className="fc-explicit-controls">
-                    <div className="fc-reveal-bar">
-                      <button
-                        ref={viewMode === 'browse' ? cardRef : undefined}
-                        className="action primary"
-                        type="button"
-                        disabled={disabled}
-                        aria-pressed={revealed}
-                        onClick={reveal}
-                      >
-                        {revealed ? 'Hide answer' : 'Show answer'} <kbd aria-hidden="true">Space</kbd>
-                      </button>
-                      {viewMode === 'focus' && remaining.length > 1 && (
-                        <>
-                          <button className="action secondary" type="button" disabled={disabled} onClick={prevFocusCard}><Icon name="left" size={16} /> Previous</button>
-                          <button className="action secondary" type="button" disabled={disabled} onClick={nextFocusCard}>Next <Icon name="right" size={16} /></button>
-                        </>
-                      )}
-                      <button className="action secondary" type="button" disabled={disabled} onClick={deleteCard}><Icon name="trash" size={16} /> Delete card</button>
-                    </div>
-
-                    {revealed && (
-                      <div className="fc-fsrs-panel" role="group" aria-label="Rate your recall with FSRS">
-                        <p className="fc-fsrs-caption">Rate recall to schedule your next FSRS review (browsing cards never grades automatically):</p>
-                        <div className="fc-fsrs-buttons">
-                          {ratings.map((rating, position) => (
-                            <button
-                              type="button"
-                              key={rating}
-                              data-rating={rating}
-                              className="fc-fsrs-btn"
-                              disabled={disabled}
-                              onClick={() => rate(rating)}
-                            >
-                              {rating}
-                              <kbd aria-hidden="true">{position + 1}</kbd>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="study-row sn-hint">
-                      <span>{dueLabel(card, now)}</span>
-                      {retentionLabel(card) && <span>{retentionLabel(card)}</span>}
-                      {card.reps > 0 && <span>Reviewed {card.reps} time{card.reps === 1 ? '' : 's'}</span>}
-                    </div>
-                    <p className="fc-browse-note">
-                      Swiping or clicking the stack cycles cards without grading · Use Show answer (or peel the top-right corner) then pick Again / Hard / Good / Easy.
-                    </p>
+                  <div className="fc-meta">
+                    <span>{dueLabel(card, now)}</span>
+                    {retentionLabel(card) && <span>{retentionLabel(card)}</span>}
+                    {card.reps > 0 && <span>Reviewed {card.reps} time{card.reps === 1 ? '' : 's'}</span>}
                   </div>
-                </>
-              ) : (
-                <section className="sn-panel">
-                  <div className="report-empty">
-                    <StudyGlyph route="cards" accent="#c2b0ea" />
-                    <div>
-                      <h2>{mode === 'new' ? 'No new flashcards' : mode === 'due' ? 'Nothing is due today' : 'No flashcards yet'}</h2>
-                      <p className="sn-hint">{mode === 'all' ? 'Generate a deck from a topic above, or write your first card below.' : 'Choose All cards to review the rest of your deck.'}</p>
-                    </div>
-                  </div>
-                </section>
-              )}
-            </>
-          ) : null}
-        </section>
-        <section className="sn-panel" aria-labelledby="addCardTitle">
-          <h2 id="addCardTitle">Add a card</h2>
-          <div className="study-row study-modes card-type-switch" role="group" aria-label="Card type">
-            {cardTypes.map(([id, label]) => <button type="button" key={id} className="action secondary" aria-pressed={cardType === id} disabled={disabled} onClick={() => changeCardType(id)}>{label}</button>)}
-          </div>
-          <form className="sn-form" onSubmit={addCard}>
-            {cardType === 'basic' && <>
-              <label className="sn-field">Question<textarea name="question" maxLength={10000} required value={draft.question} onChange={event => changeDraft('question', event.target.value)} /></label>
-              <label className="sn-field">Answer<textarea name="answer" maxLength={10000} required value={draft.answer} onChange={event => changeDraft('answer', event.target.value)} /></label>
-            </>}
-            {cardType === 'cloze' && <>
-              <label className="sn-field">Cloze text<textarea name="question" maxLength={10000} required placeholder="The capital of {{c1::France::country}} is Paris." value={draft.question} onChange={event => changeDraft('question', event.target.value)} /></label>
-              <small className="sn-hint">Wrap each answer with {'{{c1::answer::hint}}'}. Number multiple deletions c1, c2 and so on; the hint is optional.</small>
-              {clozePreview && <div className="cloze-preview" aria-label="Detected cloze answers"><strong>Answers:</strong> {clozePreview}</div>}
-              <label className="sn-field">Optional note / extra answer context<textarea name="answer" maxLength={10000} value={draft.answer} onChange={event => changeDraft('answer', event.target.value)} /></label>
-            </>}
-            {cardType === 'occlusion' && <>
-              <label className="sn-field">Prompt<textarea name="question" maxLength={10000} placeholder="Name each masked structure." value={draft.question} onChange={event => changeDraft('question', event.target.value)} /></label>
-              <label className="sn-field">Answer labels<textarea name="answer" maxLength={10000} required placeholder="Left ventricle, right atrium, aorta" value={draft.answer} onChange={event => changeDraft('answer', event.target.value)} /></label>
-              <div className="sn-field">
-                <span>Diagram image</span>
-                <div className="anki-file-row">
-                  <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={disabled} aria-label="Upload diagram image" onChange={event => { pickImage(event.target.files?.[0]); event.currentTarget.value = ''; }} />
-                  {occlusionImage && <button type="button" className="action secondary" disabled={disabled} onClick={() => { setOcclusionImage(''); setOcclusionRegions([]); setPreviewRegion(null); }}>Remove image</button>}
+                  <p className="pl-hint">
+                    Swiping or clicking the stack cycles cards without grading · Use Show answer (or peel the top-right corner) then pick Again / Hard / Good / Easy.
+                  </p>
                 </div>
-                {occlusionImage ? <>
-                  <div ref={ocrStageRef} className="mask-editor" role="application" aria-label="Drag on the diagram to draw a rectangular mask" onPointerDown={startMask} onPointerMove={moveMask} onPointerUp={endMask} onPointerCancel={endMask}>
-                    <img src={occlusionImage} alt="Occlusion diagram preview" draggable={false} />
-                    {occlusionRegions.map((region, position) => <span key={position} className="mask-region" style={{ left: `${region.x * 100}%`, top: `${region.y * 100}%`, width: `${region.w * 100}%`, height: `${region.h * 100}%` }} />)}
-                    {previewRegion && <span className="mask-region is-preview" style={{ left: `${previewRegion.x * 100}%`, top: `${previewRegion.y * 100}%`, width: `${previewRegion.w * 100}%`, height: `${previewRegion.h * 100}%` }} />}
+              </>
+            ) : (
+              <>
+                <div className="report-empty">
+                  <StudyGlyph route="cards" accent="var(--pl-accent)" />
+                  <div>
+                    <h2>{mode === 'new' ? 'No new flashcards' : mode === 'due' ? 'Nothing is due today' : 'No flashcards yet'}</h2>
+                    <p className="pl-hint">{mode === 'all' ? 'Generate a deck from a topic above, or write your first card below.' : 'Choose All cards to review the rest of your deck.'}</p>
                   </div>
-                  <small className="sn-hint">Drag rectangles over the parts you want to hide. {occlusionRegions.length} of 24 masks placed.</small>
-                  {occlusionRegions.length > 0 && <ul className="mask-list">{occlusionRegions.map((region, position) => <li key={position} className="mask-chip">Mask {position + 1} <button type="button" aria-label={`Remove mask ${position + 1}`} onClick={() => removeRegion(position)}>×</button></li>)}</ul>}
-                </> : <small className="sn-hint">Upload a PNG, JPEG, WebP or GIF up to 2 MB, then drag to place masks.</small>}
+                </div>
+              </>
+            )}
+          </>
+        ) : null}
+      </Panel>
+
+      <Panel title="Add a card">
+        <div className="fc-modes" role="group" aria-label="Card type">
+          {cardTypes.map(([id, label]) => (
+            <button type="button" key={id} className="fc-mode" aria-pressed={cardType === id} disabled={disabled} onClick={() => changeCardType(id)}>{label}</button>
+          ))}
+        </div>
+        <form className="fc-card-form" onSubmit={addCard}>
+          {cardType === 'basic' && <>
+            <Field label="Question"><textarea name="question" maxLength={10000} required value={draft.question} onChange={event => changeDraft('question', event.target.value)} /></Field>
+            <Field label="Answer"><textarea name="answer" maxLength={10000} required value={draft.answer} onChange={event => changeDraft('answer', event.target.value)} /></Field>
+          </>}
+          {cardType === 'cloze' && <>
+            <Field label="Cloze text"><textarea name="question" maxLength={10000} required placeholder="The capital of {{c1::France::country}} is Paris." value={draft.question} onChange={event => changeDraft('question', event.target.value)} /></Field>
+            <small className="pl-hint">Wrap each answer with {'{{c1::answer::hint}}'}. Number multiple deletions c1, c2 and so on; the hint is optional.</small>
+            {clozePreview && <div className="fc-cloze-preview" aria-label="Detected cloze answers"><strong>Answers:</strong> {clozePreview}</div>}
+            <Field label="Optional note / extra answer context"><textarea name="answer" maxLength={10000} value={draft.answer} onChange={event => changeDraft('answer', event.target.value)} /></Field>
+          </>}
+          {cardType === 'occlusion' && <>
+            <Field label="Prompt"><textarea name="question" maxLength={10000} placeholder="Name each masked structure." value={draft.question} onChange={event => changeDraft('question', event.target.value)} /></Field>
+            <Field label="Answer labels"><textarea name="answer" maxLength={10000} required placeholder="Left ventricle, right atrium, aorta" value={draft.answer} onChange={event => changeDraft('answer', event.target.value)} /></Field>
+            <div className="pl-field">
+              <span className="pl-field__label">Diagram image</span>
+              <div className="fc-file-row">
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={disabled} aria-label="Upload diagram image" onChange={event => { pickImage(event.target.files?.[0]); event.currentTarget.value = ''; }} />
+                {occlusionImage && <button type="button" className="pl-btn pl-btn--sm" disabled={disabled} onClick={() => { setOcclusionImage(''); setOcclusionRegions([]); setPreviewRegion(null); }}>Remove image</button>}
               </div>
-            </>}
-            <label className="sn-field">Tag<input name="tag" maxLength={200} required value={draft.tag} onChange={event => changeDraft('tag', event.target.value)} /></label>
-            <button className="action primary" type="submit" disabled={disabled}>Save card</button>
-          </form>
-        </section>
-        <details className="sn-panel card-tools">
-          <summary>Import or export deck</summary>
-          <form className="sn-form" onSubmit={importDeck}>
-            <label className="sn-field">Paste cards (CSV, TSV, Anki text or JSON)<textarea name="cards" maxLength={200000} placeholder={'#separator:tab\n#columns:front\tback\ttags\nWhy is the sky blue?\tRayleigh scattering\tPhysics'} value={importText} onChange={event => { importDraft = event.target.value; setImportText(importDraft); }} /></label>
-            <div className="study-row">
-              <button className="action secondary" type="submit" disabled={disabled}>Import cards</button>
-              <button className="action secondary" type="button" disabled={!cards.length} onClick={exportDeck}>Export CSV</button>
-              <a ref={exportRef} download="pagelm-flashcards.csv" hidden />
+              {occlusionImage ? <>
+                <div ref={ocrStageRef} className="fc-mask-editor" role="application" aria-label="Drag on the diagram to draw a rectangular mask" onPointerDown={startMask} onPointerMove={moveMask} onPointerUp={endMask} onPointerCancel={endMask}>
+                  <img src={occlusionImage} alt="Occlusion diagram preview" draggable={false} />
+                  {occlusionRegions.map((region, position) => <span key={position} className="fc-mask-region" style={{ left: `${region.x * 100}%`, top: `${region.y * 100}%`, width: `${region.w * 100}%`, height: `${region.h * 100}%` }} />)}
+                  {previewRegion && <span className="fc-mask-region is-preview" style={{ left: `${previewRegion.x * 100}%`, top: `${previewRegion.y * 100}%`, width: `${previewRegion.w * 100}%`, height: `${previewRegion.h * 100}%` }} />}
+                </div>
+                <small className="pl-hint">Drag rectangles over the parts you want to hide. {occlusionRegions.length} of 24 masks placed.</small>
+                {occlusionRegions.length > 0 && <ul className="fc-mask-list">{occlusionRegions.map((region, position) => <li key={position} className="fc-mask-chip">Mask {position + 1} <button type="button" aria-label={`Remove mask ${position + 1}`} onClick={() => removeRegion(position)}>×</button></li>)}</ul>}
+              </> : <small className="pl-hint">Upload a PNG, JPEG, WebP or GIF up to 2 MB, then drag to place masks.</small>}
             </div>
-            <small className="sn-hint">Each row needs a front/question and back/answer; tag defaults to Imported. Cloze rows with {'{{c1::...}}'} become cloze cards. Up to 500 cards per paste.</small>
+          </>}
+          <Field label="Tag"><input name="tag" maxLength={200} required value={draft.tag} onChange={event => changeDraft('tag', event.target.value)} /></Field>
+          <Toolbar>
+            <button className="pl-btn pl-btn--solid" type="submit" disabled={disabled}>Save card</button>
+          </Toolbar>
+        </form>
+      </Panel>
+
+      <Panel>
+        <details className="fc-import">
+          <summary>Import or export deck</summary>
+          <form className="fc-card-form" onSubmit={importDeck}>
+            <Field label="Paste cards (CSV, TSV, Anki text or JSON)">
+              <textarea name="cards" maxLength={200000} placeholder={'#separator:tab\n#columns:front\tback\ttags\nWhy is the sky blue?\tRayleigh scattering\tPhysics'} value={importText} onChange={event => { importDraft = event.target.value; setImportText(importDraft); }} />
+            </Field>
+            <Toolbar>
+              <button className="pl-btn" type="submit" disabled={disabled}>Import cards</button>
+              <button className="pl-btn" type="button" disabled={!cards.length} onClick={exportDeck}>Export CSV</button>
+              <a ref={exportRef} download="pagelm-flashcards.csv" hidden />
+            </Toolbar>
+            <small className="pl-hint">Each row needs a front/question and back/answer; tag defaults to Imported. Cloze rows with {'{{c1::...}}'} become cloze cards. Up to 500 cards per paste.</small>
           </form>
-          <div className="sn-form">
-            <div className="sn-field">
-              <span>Anki deck file or package</span>
-              <div className="anki-file-row">
+          <div className="fc-card-form">
+            <div className="pl-field">
+              <span className="pl-field__label">Anki deck file or package</span>
+              <div className="fc-file-row">
                 <input type="file" accept=".apkg,.txt,.tsv,.json,.csv" disabled={disabled} aria-label="Import Anki deck file" onChange={event => { importAnkiFile(event.target.files?.[0]); event.currentTarget.value = ''; }} />
               </div>
-              <small className="sn-hint">Import a tab-separated Anki text export, a JSON deck, or a packaged .apkg collection (up to 1,000 cards). Cloze markup and tags are preserved.</small>
+              <small className="pl-hint">Import a tab-separated Anki text export, a JSON deck, or a packaged .apkg collection (up to 1,000 cards). Cloze markup and tags are preserved.</small>
             </div>
-            <div className="export-row">
-              <button className="action secondary" type="button" disabled={!cards.length || !!exporting} onClick={() => void downloadExport('anki')}>{exporting === 'anki' ? 'Exporting…' : 'Export Anki text'}</button>
-              <button className="action secondary" type="button" disabled={!cards.length || !!exporting} onClick={() => void downloadExport('apkg')}>{exporting === 'apkg' ? 'Exporting…' : 'Export .apkg'}</button>
-              <button className="action secondary" type="button" disabled={!cards.length || !!exporting} onClick={() => void downloadExport('json')}>{exporting === 'json' ? 'Exporting…' : 'Export JSON'}</button>
-            </div>
+            <Toolbar>
+              <button className="pl-btn" type="button" disabled={!cards.length || !!exporting} onClick={() => void downloadExport('anki')}>{exporting === 'anki' ? 'Exporting…' : 'Export Anki text'}</button>
+              <button className="pl-btn" type="button" disabled={!cards.length || !!exporting} onClick={() => void downloadExport('apkg')}>{exporting === 'apkg' ? 'Exporting…' : 'Export .apkg'}</button>
+              <button className="pl-btn" type="button" disabled={!cards.length || !!exporting} onClick={() => void downloadExport('json')}>{exporting === 'json' ? 'Exporting…' : 'Export JSON'}</button>
+            </Toolbar>
           </div>
         </details>
-      </section>
-    </div>
+      </Panel>
+
+      <style>{`
+        .fc-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .fc-form input { flex: 1 1 260px; }
+        .fc-modes { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; border: 1px solid #252525; border-radius: 10px; background: #050506; }
+        .fc-mode { appearance: none; border: 0; background: transparent; color: #858585; font: inherit; font-size: 12px; font-weight: 500; padding: 6px 11px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+        .fc-mode:hover:not(:disabled) { color: #f5f5f5; }
+        .fc-mode[aria-pressed='true'] { background: var(--pl-accent); color: #060606; font-weight: 650; }
+        .fc-progress { display: grid; gap: 8px; }
+        .fc-done { display: grid; gap: 14px; }
+        .fc-done h2 { font-size: 18px; }
+        .fc-tally { margin: 0; display: flex; flex-wrap: wrap; gap: 14px; }
+        .fc-tally dt { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #858585; }
+        .fc-tally dd { margin: 2px 0 0; font-size: 18px; font-weight: 620; color: var(--pl-accent); }
+        .fc-controls { display: grid; gap: 12px; }
+        .fc-fsrs { display: grid; gap: 8px; padding: 12px 0 0; border-top: 1px solid #252525; }
+        .fc-fsrs__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+        .fc-fsrs__btn { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--pl-accent) 35%, #252525); border-radius: 9px; background: color-mix(in srgb, var(--pl-accent) 8%, transparent); color: #f5f5f5; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+        .fc-fsrs__btn:hover:not(:disabled) { background: color-mix(in srgb, var(--pl-accent) 16%, transparent); border-color: color-mix(in srgb, var(--pl-accent) 60%, #252525); }
+        .fc-fsrs__btn kbd { font-size: 10px; color: #858585; border: 1px solid #252525; border-radius: 5px; padding: 1px 5px; }
+        .fc-meta { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11.5px; color: #858585; }
+        .fc-type-badge { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pl-accent); }
+        .fc-recall { width: 100%; display: grid; gap: 12px; padding: 22px; border: 1px solid #252525; border-left: 2px solid var(--pl-accent); border-radius: 12px; background: #050506; color: #f5f5f5; text-align: left; font: inherit; cursor: pointer; }
+        .fc-recall :is(strong, .recall-body) { justify-self: center; text-align: center; font-size: clamp(1.1rem, 2.6vw, 1.5rem); line-height: 1.4; }
+        .fc-recall small { justify-self: center; color: #858585; font-size: 12px; }
+        .recall-top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 11px; color: #858585; }
+        .fc-occlusion-stage { position: relative; display: inline-block; max-width: 100%; overflow: hidden; border: 1px solid #252525; border-radius: 10px; line-height: 0; }
+        .fc-occlusion-stage img { display: block; max-width: 100%; max-height: 42vh; height: auto; width: auto; pointer-events: none; user-select: none; }
+        .occlusion-mask { position: absolute; background: #050608; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pl-accent) 60%, #1c1c1c); pointer-events: none; }
+        .fc-occlusion-prompt { color: #858585; font-size: 12px; }
+        .fc-occlusion-answer { color: #f5f5f5; font-weight: 600; }
+        .cloze-blank { padding: 1px 8px; border: 1px dashed color-mix(in srgb, var(--pl-accent) 50%, #252525); border-radius: 7px; background: color-mix(in srgb, var(--pl-accent) 10%, transparent); color: var(--pl-accent); font-weight: 600; }
+        .cloze-answer { padding: 1px 7px; border-bottom: 2px solid var(--pl-accent); border-radius: 5px; background: color-mix(in srgb, var(--pl-accent) 16%, transparent); color: #f5f5f5; font-weight: 650; }
+        .fc-mask-editor { position: relative; display: inline-block; max-width: 100%; overflow: hidden; border: 1px solid #252525; border-radius: 10px; line-height: 0; cursor: crosshair; touch-action: none; }
+        .fc-mask-editor img { display: block; max-width: 100%; max-height: 320px; height: auto; width: auto; pointer-events: none; user-select: none; }
+        .fc-mask-region { position: absolute; background: rgba(6,8,12,.9); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pl-accent) 70%, #252525); pointer-events: none; }
+        .fc-mask-region.is-preview { background: color-mix(in srgb, var(--pl-accent) 30%, transparent); }
+        .fc-mask-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+        .fc-mask-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 1px solid #252525; border-radius: 8px; color: #858585; font-size: 11px; }
+        .fc-mask-chip button { padding: 1px 5px; border: 0; background: transparent; color: #e5b3ac; font: inherit; cursor: pointer; }
+        .fc-cloze-preview { padding: 8px 10px; border: 1px solid #252525; border-radius: 8px; background: #050506; color: #d4d4d8; font-size: 12.5px; }
+        .fc-card-form { display: grid; gap: 12px; }
+        .fc-file-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .fc-import { display: grid; gap: 12px; }
+        .fc-import > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: #f5f5f5; }
+        .fc-import[open] > summary { margin-bottom: 12px; }
+        .fc-import > div, .fc-import > form { margin-top: 14px; }
+        .fc-loading-line { display: inline-flex; align-items: center; gap: 8px; }
+        .fc-loading-skeleton { display: grid; gap: 10px; max-width: 420px; }
+        .fc-skeleton-card { height: 160px; border-radius: 12px; }
+        .fc-skeleton-row { height: 14px; }
+        .fc-skeleton-row.is-short { width: 60%; }
+        .report-empty { display: flex; gap: 14px; align-items: flex-start; }
+        @media (max-width: 640px) { .fc-toolbar-split { grid-template-columns: minmax(0, 1fr); } }
+      `}</style>
+    </PageFrame>
   );
 }

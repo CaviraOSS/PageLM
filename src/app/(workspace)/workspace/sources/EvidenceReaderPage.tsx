@@ -478,6 +478,7 @@ export default function EvidenceReaderPage({ sourceId }: { sourceId: string }) {
 
   return (
     <ToolPage
+      accent="teal"
       back={() => navigate('library')}
       backTo={{ label: 'Sources', route: 'library' }}
       title={evidence ? evidence.source.filename : unavailable ? 'Source unavailable' : 'Evidence reader'}

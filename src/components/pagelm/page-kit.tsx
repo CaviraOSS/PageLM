@@ -38,12 +38,16 @@ export function accentStyle(accent?: AccentInput, fallback: AccentName = 'violet
 
 export function PageFrame({
   accent,
+  width = 'default',
   className,
   children,
   ...rest
-}: HTMLAttributes<HTMLDivElement> & { accent?: AccentInput }) {
+}: HTMLAttributes<HTMLDivElement> & { accent?: AccentInput; width?: 'default' | 'wide' | 'full' }) {
   return (
-    <div className={`pl-page${className ? ` ${className}` : ''}`} style={{ ...accentStyle(accent), ...rest.style }}>
+    <div
+      className={`pl-page pl-page--${width}${className ? ` ${className}` : ''}`}
+      style={{ ...accentStyle(accent), ...rest.style }}
+    >
       <div className="pl-page__inner">{children}</div>
     </div>
   );
@@ -192,4 +196,91 @@ export function SectionHeading({
       {actions ? <div className="pl-shead__actions">{actions}</div> : null}
     </div>
   );
+}
+
+/** Flat hairline section — replaces every boxed card in the old tool layouts. */
+export function Panel({
+  accent,
+  title,
+  note,
+  actions,
+  className,
+  children,
+  ...rest
+}: HTMLAttributes<HTMLElement> & {
+  accent?: AccentInput;
+  title?: ReactNode;
+  note?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <section
+      className={`pl-panel${className ? ` ${className}` : ''}`}
+      style={accent ? accentStyle(accent) : rest.style}
+      {...rest}
+    >
+      {title ? <SectionHeading title={title} note={note} actions={actions} /> : null}
+      {children}
+    </section>
+  );
+}
+
+export function Toolbar({
+  className,
+  children,
+  ...rest
+}: HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={`pl-row${className ? ` ${className}` : ''}`} {...rest}>
+      {children}
+    </div>
+  );
+}
+
+export function Field({
+  label,
+  hint,
+  children,
+  className,
+}: {
+  label?: ReactNode;
+  hint?: ReactNode;
+  children?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <label className={`pl-field${className ? ` ${className}` : ''}`}>
+      {label ? <span className="pl-field__label">{label}</span> : null}
+      {children}
+      {hint ? <small className="pl-field__hint">{hint}</small> : null}
+    </label>
+  );
+}
+
+export function Notice({
+  tone = 'info',
+  children,
+  className,
+}: {
+  tone?: 'info' | 'error' | 'success' | 'warn';
+  children?: ReactNode;
+  className?: string;
+}) {
+  const role = tone === 'error' || tone === 'warn' ? 'alert' : 'status';
+  return (
+    <p role={role} className={`pl-notice pl-notice--${tone}${className ? ` ${className}` : ''}`}>
+      {children}
+    </p>
+  );
+}
+
+/** Two-column workspace split used by tool pages (primary + rail). */
+export function Split({
+  className,
+  children,
+}: {
+  className?: string;
+  children?: ReactNode;
+}) {
+  return <div className={`pl-split${className ? ` ${className}` : ''}`}>{children}</div>;
 }

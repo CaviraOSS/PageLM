@@ -74,6 +74,7 @@ import GeographyStage from './renderers/GeographyStage';
 import CsStage from './renderers/CsStage';
 import AstronomyEconomicsStage from './renderers/AstronomyEconomicsStage';
 import { SIM_STYLES as S } from './styles';
+import { PageFrame, PageHeader } from '@/components/pagelm/page-kit';
 
 const SWEEP_PARAM_BY_MODULE: Partial<Record<SimulationModuleId, string>> = {
   'physics-optics': 'objectDistCm',
@@ -490,24 +491,21 @@ export default function SimulationsPage({
           : 'Interactive Exact Solver';
 
   return (
-    <div
-      className={S.scroll}
+    <PageFrame
+      accent={domainMeta.accent}
+      className="sim-root"
       style={{ '--sim-accent': domainMeta.accent } as CSSProperties}
+      data-simulations-studio=""
     >
-      <div className={S.shell} data-simulations-studio="">
-        <header className={S.topBar}>
-          <div>
-            <button type="button" className={S.backBtn} onClick={onBack}>
-              <Icon name="left" size={15} />
-              <span>Studio</span>
-            </button>
-            <p className={S.eyebrow}>Virtual Lab &amp; Graph Studio · Deterministic Solvers</p>
-            <h1 className={S.title}>Simulations Lab</h1>
-            <p className={S.subtitle}>
-              Interactive numerical &amp; analytical visualizations across 8 disciplines. All outputs are computed by exact mathematical solvers.
-            </p>
-          </div>
-
+      <button type="button" className="pl-back" onClick={onBack}>
+        <Icon name="left" size={14} />
+        <span>Studio</span>
+      </button>
+      <PageHeader
+        kicker="Virtual Lab & Graph Studio · Deterministic Solvers"
+        title="Simulations Lab"
+        lede="Interactive numerical & analytical visualizations across 8 disciplines. All outputs are computed by exact mathematical solvers."
+        actions={
           <form className={S.topicForm} onSubmit={handleTopicSubmit} aria-label="Configure simulation from topic">
             <label className={S.topicInputWrap}>
               <Icon name="search" size={16} />
@@ -527,7 +525,8 @@ export default function SimulationsPage({
               {guideBusy === 'configure' ? 'Configuring…' : 'Configure'}
             </button>
           </form>
-        </header>
+        }
+      />
 
         <div
           className={S.domainRail}
@@ -929,7 +928,6 @@ export default function SimulationsPage({
             </section>
           </aside>
         </div>
-      </div>
-    </div>
+    </PageFrame>
   );
 }

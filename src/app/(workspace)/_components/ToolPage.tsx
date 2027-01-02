@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react';
+import { PageFrame, PageHeader, type AccentInput } from '@/components/pagelm/page-kit';
 
 // Shared chrome for the smaller study tools. The back button is hand-coded
 // instead of using history.back() so opening a tool from a deep link still
@@ -11,6 +12,8 @@ export default function ToolPage({
   backTo = { label: 'Studio', route: 'practice' },
   title,
   description,
+  accent = 'violet',
+  icon,
   actions,
   children,
 }: {
@@ -18,26 +21,18 @@ export default function ToolPage({
   backTo?: { label: string; route: string };
   title: string;
   description: string;
+  accent?: AccentInput;
+  icon?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className="page-scroll">
-      <div className="page">
-        <button type="button" className="wp-back" data-route={backTo.route} onClick={back}>
-          <ChevronLeft size={14} strokeWidth={1.7} aria-hidden="true" /> {backTo.label}
-        </button>
-
-        <header className="page-head">
-          <div>
-            <h1>{title}</h1>
-            <p>{description}</p>
-          </div>
-          {actions ? <div className="wp-actions">{actions}</div> : null}
-        </header>
-
-        {children}
-      </div>
-    </div>
+    <PageFrame accent={accent} className="pl-toolpage">
+      <button type="button" className="pl-back" data-route={backTo.route} onClick={back}>
+        <ChevronLeft size={14} strokeWidth={1.7} aria-hidden="true" /> {backTo.label}
+      </button>
+      <PageHeader kicker={backTo.label} title={title} lede={description} icon={icon} actions={actions} />
+      {children}
+    </PageFrame>
   );
 }
