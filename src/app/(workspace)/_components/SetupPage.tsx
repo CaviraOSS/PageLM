@@ -14,6 +14,7 @@ import DitherLayer from './DitherLayer';
 import { Button, MagneticButton, StatefulButton, type ButtonState } from './ui-kit/components/motion/button';
 import { Input } from './ui-kit/components/motion/input';
 import { Switch } from './ui-kit/components/motion/switch';
+import { RangeSlider } from './ui-kit/components/motion/range-slider';
 import { Loader } from './ui-kit/components/motion/loader';
 import { BouncyAccordion } from './ui-kit/components/motion/bouncy-accordion';
 import { RadioGroup, RadioGroupItem } from './ui-kit/components/motion/radio';
@@ -829,63 +830,72 @@ function StyleStep({ prefs, setPreferences, reduce }: {
           </RadioGroup>
         </section>
 
-        <section className="pui-pref-group" aria-label="Lamplight intensity">
-          <label className="flex min-w-full flex-col gap-2">
-            <span className="flex items-center justify-between gap-3 text-[13px] font-medium text-white">
-              <span>Lamplight intensity</span><output className="font-mono text-xs text-white/60">{prefs.intensity}%</output>
-            </span>
-            <input
-              type="range"
-              min={10}
-              max={100}
-              step={1}
-              value={prefs.intensity}
-              aria-label="Lamplight intensity"
-              onChange={event => setPreferences({ intensity: Number(event.target.value) })}
-              className="h-2 w-full cursor-pointer accent-[rgb(var(--optical-rgb))]"
-            />
-          </label>
+        <section className="pui-pref-group !grid" aria-label="Lamplight intensity">
+          <span className="flex items-center justify-between gap-3 text-[13px] font-medium text-[var(--lm-ink)]">
+            <span>Lamplight intensity</span><output className="tabular-nums text-xs text-[var(--lm-ink-faint)]">{prefs.intensity}%</output>
+          </span>
+          <RangeSlider
+            value={prefs.intensity}
+            min={10}
+            max={100}
+            step={1}
+            showTicks={false}
+            aria-label="Lamplight intensity"
+            formatValueText={value => `${value}%`}
+            onValueChange={intensity => setPreferences({ intensity })}
+            className="!h-7 !rounded-md !bg-white/5"
+          />
         </section>
 
-        <section className="pui-pref-group !grid" aria-label="Workspace layout">
-          <div className="pui-pref-head">
-            <strong>Workspace layout</strong>
-            <small>Choose the navigation shape you want to start with.</small>
-          </div>
-          <RadioGroup
-            value={prefs.layout}
-            onValueChange={value => setPreferences({ layout: value as Preferences['layout'] })}
-            orientation="horizontal"
-            aria-label="Workspace layout"
-            className="grid grid-cols-2 gap-2"
-          >
-            {layouts.map(([id, label, description]) => (
-              <Card key={id} interactive selected={prefs.layout === id} className="!gap-1 !rounded-xl !border-white/10 !bg-black/70 !p-2">
-                <RadioGroupItem value={id} label={label} description={description} />
-              </Card>
-            ))}
-          </RadioGroup>
-        </section>
+        <details className="pui-pref-group !block">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-[var(--lm-ink)]">
+            <span>More options</span>
+            <span className="text-xs font-normal text-[var(--lm-ink-faint)]">Layout and rendering</span>
+          </summary>
+          <div className="mt-4 grid gap-4">
+            <section className="grid gap-2" aria-label="Workspace layout">
+              <div className="pui-pref-head">
+                <strong>Workspace layout</strong>
+                <small>Choose the navigation shape you want to start with.</small>
+              </div>
+              <RadioGroup
+                value={prefs.layout}
+                onValueChange={value => setPreferences({ layout: value as Preferences['layout'] })}
+                orientation="horizontal"
+                aria-label="Workspace layout"
+                className="grid grid-cols-2 gap-x-3 gap-y-2"
+              >
+                {layouts.map(([id, label, description]) => (
+                  <RadioGroupItem key={id} value={id} label={label} description={description} className="rounded-md px-2 py-2 hover:bg-white/5" />
+                ))}
+              </RadioGroup>
+            </section>
 
-        <section className="pui-pref-group !grid" aria-label="Rendering preference">
-          <div className="pui-pref-head">
-            <strong>Rendering</strong>
-            <small>Auto is recommended; change it later in Settings.</small>
+            <section className="grid gap-2" aria-label="Rendering preference">
+              <div className="pui-pref-head">
+                <strong>Rendering</strong>
+                <small>Automatic adapts to this device; Full and Lite remain available.</small>
+              </div>
+              <RadioGroup
+                value={prefs.performance}
+                onValueChange={value => setPreferences({ performance: value as Preferences['performance'] })}
+                orientation="horizontal"
+                aria-label="Rendering preference"
+                className="grid grid-cols-1 gap-1 sm:grid-cols-3"
+              >
+                {(['auto', 'full', 'lite'] as const).map(value => (
+                  <RadioGroupItem
+                    key={value}
+                    value={value}
+                    label={value === 'auto' ? 'Automatic' : value === 'full' ? 'Full detail' : 'Lite'}
+                    description={value === 'auto' ? 'Device-aware' : value === 'full' ? 'Fine grain' : 'Lower GPU use'}
+                    className="rounded-md px-2 py-2 hover:bg-white/5"
+                  />
+                ))}
+              </RadioGroup>
+            </section>
           </div>
-          <RadioGroup
-            value={prefs.performance}
-            onValueChange={value => setPreferences({ performance: value as Preferences['performance'] })}
-            orientation="horizontal"
-            aria-label="Rendering preference"
-            className="grid grid-cols-3 gap-2"
-          >
-            {(['auto', 'full', 'lite'] as const).map(value => (
-              <Card key={value} interactive selected={prefs.performance === value} className="!gap-1 !rounded-xl !border-white/10 !bg-black/70 !p-2">
-                <RadioGroupItem value={value} label={value === 'auto' ? 'Automatic' : value === 'full' ? 'Full detail' : 'Lite'} description={value === 'auto' ? 'Device-aware' : value === 'full' ? 'Fine grain' : 'Lower GPU use'} />
-              </Card>
-            ))}
-          </RadioGroup>
-        </section>
+        </details>
       </div>
 
       <div className="pui-mini" data-backdrop={prefs.material} data-motion={prefs.motion ? 'on' : 'off'}>
@@ -923,11 +933,10 @@ function StyleStep({ prefs, setPreferences, reduce }: {
               <span className="pui-mini-chip">SmartNotes</span>
               <i className="pui-mini-live" aria-hidden="true" />
             </div>
-            <div className="pui-mini-rows" aria-hidden="true">
-              <span className="pui-mini-row"><i style={{ width: '72%' }} /></span>
-              <span className="pui-mini-row"><i style={{ width: '48%' }} /></span>
-              <span className="pui-mini-row"><i style={{ width: '60%' }} /></span>
-            </div>
+            <article className="pui-mini-rows" aria-label="Sample source-grounded answer">
+              <p className="m-0 text-xs leading-relaxed text-[var(--lm-ink-soft)]">The light reactions produce ATP and NADPH. The Calvin cycle spends both to build sugars in the stroma.</p>
+              <p className="m-0 text-[11px] text-[var(--lm-ink-faint)]">Biology notes · page 4</p>
+            </article>
             <div className="pui-mini-composer">
               <Icon name="plus" size={13} />
               <span>Ask your notes…</span>
