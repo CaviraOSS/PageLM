@@ -169,7 +169,6 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
             into conversations.
           </p>
         </div>
-        <PodcastSculpture />
       </div>
 
       <div className="pod-source-toggle" role="group" aria-label="Episode source">

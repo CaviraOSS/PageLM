@@ -70,6 +70,8 @@ manifest table.
 | `/workspace/chat` | Progress tracker chat artifact | **Donut Chart** + **Switch** + **Number Ticker** + **Card** | beUI | https://beui.dev/components/charts/donut-chart · https://beui.dev/components/motion/number-ticker | https://beui.dev/r/charts/donut-chart.json, https://beui.dev/r/number-ticker.json | `src/app/(workspace)/workspace/chat/WidgetView.tsx`, `src/components/pagelm/chat-widgets/ProgressWidget.tsx` | MIT, © Saurabh Chauhan | Ring sweep-in, hover focus, rolling centre readout, digit tickers, spring switch | Neutral white/charcoal donut segments on `#050506` with OPsans stat rows | Playwright percent/count switch at 1440×900 and 390×844 |
 | `/workspace/chat` | Lazy-loaded 3D study widgets (molecule, math surface, physics lab, astronomy, cross-section) | **Three.js WebGL scenes** (PageLM compositions; OrbitControls) | three.js (MIT) + PageLM | https://threejs.org/ | https://github.com/mrdoob/three.js (npm `three`) | `src/components/pagelm/chat-widgets/ThreeWidget.tsx`, `src/components/pagelm/chat-widgets/three/MoleculeScene.tsx`, `src/components/pagelm/chat-widgets/three/MathSurfaceScene.tsx`, `src/components/pagelm/chat-widgets/three/PhysicsLabScene.tsx`, `src/components/pagelm/chat-widgets/three/AstronomyScene.tsx`, `src/components/pagelm/chat-widgets/three/CrossSectionScene.tsx` | MIT, three.js contributors; PageLM scene code | OrbitControls damping with auto-rotate option, live parameter-driven geometry updates, raycast selection, explode and time sliders | Pure `#050506` viewport, `#252525` controls and hairlines, neutral/amber scene accents, DPR capped at 1.5, reduced-motion pauses, Low-Resource static fallback, full geometry/material/renderer cleanup | Playwright synthetic renders at 1440×900 and 390×844; lazy chunk load verified |
 
+| `/workspace/sessions` | Bare text-only “No sessions yet” empty state | **Empty State** (`EmptyState`, clean-room recreation) | Wensity (clean-room) | https://ui.wensity.com/primitives/empty-state | Public preview only — clean-room original, no upstream source copied | `src/components/pagelm/empty-state.tsx`, `src/components/pagelm/empty-state.css` | Project code | Static entry, reduced-motion safe | AMOLED `#050506` panel, `#252525` hairline, 42 px icon medallion, `#F5F5F5` title, `#858585` description, OPsans stack, white pill action | Playwright 1440×900 and 390×844: empty and no-match states, no overflow |
+
 ## Component playground (development only)
 
 The user-requested catalogue of the adapted AMOLED components lives at
@@ -201,3 +203,43 @@ page errors; `document.documentElement.scrollWidth === clientWidth`; body backgr
 | `/` Home hero | beUI WebGL VoiceOrb on the empty home hero | **Agent State Orb** (`AgentStateOrb`, action `thinking`) | OrbUI | https://orbui.dev/components/agent-state-orb | `components/orbui/agent-state-orb.tsx` (`designeraashish/orbui` @ main) | `workspace/chat/_orbui/components/agent-state-orb.tsx`; used in `workspace/chat/ChatPage.tsx` | MIT, © 2026 OrbUI | 196 dots on a Fibonacci sphere; `thinking` formation with a band of light sweeping pole to pole; rAF loop pauses off-screen | Dots draw through the original `readInk` from `--text-primary #F5F5F5`; canvas sits on `#000000`; `.orb-canvas` replaces Tailwind `block shrink-0` | `home-1440/768/390.png`; `.chat-hero-agent-orb canvas` present; zero errors |
 | `/`, `/workspace/chat/[id]` | Plain `TextShimmer` loader text and plain “Loading session…” | **Status Pill** (`StatusPill`) + **Thinking Sphere** (`ThinkingSphere`) | OrbUI | https://orbui.dev/components/status-pill · https://orbui.dev/components/thinking-sphere | `components/orbui/status-pill.tsx`, `thinking-sphere.tsx`, `text-shimmer.tsx` | `_orbui/components/status-pill.tsx`, `thinking-sphere.tsx`; used in `ChatPage.tsx` (`chat-loader`, session load) | MIT, © 2026 OrbUI | Pill `layout` spring, label `popLayout` blur swap, shimmer sweep, four breathing dots; dot sphere with rolling pole-to-pole light wave | Pill surface `#080808`, label `--text-tertiary #858585`, shimmer base `#858585` → highlight `#F5F5F5`; `sm` pill keeps the original 36 px / 24 px icon geometry in `.orb-status` | `chat-1440.png`; `chat-loader` markup preserved for `tests/lesson-kit.test.mjs` |
 | `/workspace/chat/[id]` streaming | Static plain paragraph for streamed non-lesson text and blocked “Composing lesson…” state | **Streaming Text** (`StreamingText`) | OrbUI | https://orbui.dev/components/streaming-text | `components/orbui/streaming-text.tsx` | `_orbui/components/streaming-text.tsx`; used in `workspace/chat/LessonView.tsx`, `VoiceTutorPanel.tsx` | MIT, © 2026 OrbUI | Per-word blur + fade tween (`slow`), blinking caret loop while streaming; reduced motion shows final text | Words inherit the lesson ink `#F5F5F5`; caret `currentColor`; `.orb-streaming` preserves `white-space: pre-wrap` | `chat-1440.png`; interim voice transcript uses the same component |
+
+
+## Wave 3 — workspace AMOLED CSS audit (all workspace routes)
+
+The audit screenshotted every `/workspace/*` route with Playwright at 1440×900 and 390×844
+(Home, Sessions, Notebooks, Sources, Studio hub, all 25 Studio tools, Collab, AI Models).
+
+Root causes fixed:
+
+- **OPsans + shared utility CSS missing on Lantern-owned routes.** Home, Sessions, Notebooks,
+  Sources and Studio skipped the legacy sheets, so `@font-face` (OPsans) never loaded (body fell
+  back to Times) and the sheet-marked Tailwind utilities used by `ToolPage` (`.page` padding,
+  `.page-head`, responsive rules) were absent. `scripts/build-studio-ui.mjs` now splits the
+  compiled `#tw-sheet-style` utilities into `public/assets/workspace/utilities.css`, and `Shell`
+  links `fonts.css` + `utilities.css` on every workspace route; the duplicated `fonts.css` entry
+  left `LEGACY_STYLES`.
+- **AI Models page provider chooser.** `ProviderSettings` reuses `.setup-provider-*` classes that
+  were scoped to the setup window and Wensity primitives that need the `.pagelm-ui` token scope.
+  The Models panel now mounts inside `.pagelm-ui`, provider cards get shared AMOLED rules that
+  live in the always-loaded `_design/pages.css`, and the blue accents in the settings helpers were
+  replaced with neutral `#252525`/`#363636`/`#F5F5F5`.
+- **Notebooks list view.** List-item chrome (`.nb-cover-footer`, `.nb-badges`, `.nb-badge`,
+  `.artifact-row-date`, `.nb-card-actions`) lived in the legacy `react.css` sheet. They now ship in
+  `notebooks.css` with neutral book-cover swatches and nowrap toolbar pills that scroll at 390 px.
+- **Sources library workspace.** Panel headings rendered inline (`<strong>` followed by `<small>`),
+  and the embedded library CSS used blue tints (`#171d2c`, `#3b4662`, `#c1d0ff`); both are now
+  neutral blocks/copy.
+- **Studio tool forms (Report, Video, Transcribe).** `.live-card-form.studio-form` had no padding
+  so fields touched their panel edge; the Transcribe file input showed the native browser control.
+  Shared rules in `pages.css` add the panel padding, full-width help copy, a pill
+  `::file-selector-button`, and an AMOLED `.tr-form` panel.
+- **Shared Visual Studio kit (Slides, Infographics, Whiteboard, Viva).** The `visual-kit` palette
+  was blue-tinted with colour ink for active tabs and primary buttons; it now uses neutral surfaces,
+  `#252525` hairlines and `#F5F5F5` ink (active pill inverted white on black).
+- **Podcast hero.** The high-focus Podcast route carried a blue WebGL-like SVG sculpture; removed so
+  the route stays pure `#000000` with zero artwork.
+
+Verification: `npx tsc -p tsconfig.next.json --noEmit`, `npm run build`, `git diff --check`, and
+Playwright screenshots before/after at 1440×900 and 390×844 in
+`~/.capy/artifacts/captain-captain/renders/PAGE-99/`.

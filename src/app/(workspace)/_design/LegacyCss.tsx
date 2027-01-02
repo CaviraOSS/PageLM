@@ -9,7 +9,7 @@ import { workspace_asset_version } from '../_runtime/assets.generated';
  * that needs them is actually on screen.
  */
 export const LEGACY_STYLES = [
-  '/assets/workspace/fonts.css', '/assets/workspace/style.css', '/assets/workspace/amoled.css',
+  '/assets/workspace/style.css', '/assets/workspace/amoled.css',
   '/assets/workspace/vendor/studio-ui.css', '/assets/workspace/refine.css',
   '/assets/workspace/areas/studio.css', '/assets/workspace/areas/notes-planner.css',
   '/assets/workspace/areas/smartnotes.css', '/assets/workspace/areas/practice.css',

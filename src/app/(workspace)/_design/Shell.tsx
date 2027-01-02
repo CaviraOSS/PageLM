@@ -38,6 +38,7 @@ import SettingsSheet from './SettingsSheet';
 import './tokens.css';
 import './chrome.css';
 import './legacy-skin.css';
+import './pages.css';
 
 const studyDestinations = [
   { route: 'planner', label: 'Planner', icon: 'clock' },
@@ -513,6 +514,8 @@ function ShellRoot({ children }: { children: ReactNode }) {
           data-motion={prefs.motion ? undefined : 'off'}
         >
           <link rel="stylesheet" href={`/assets/workspace/areas/shadcn.css?v=${workspace_asset_version}`} />
+          <link rel="stylesheet" href={`/assets/workspace/fonts.css?v=${workspace_asset_version}`} />
+          <link rel="stylesheet" href={`/assets/workspace/utilities.css?v=${workspace_asset_version}`} />
           {needsLegacyCss && <LegacyStyles />}
           <LowResourceController />
           <PwaRuntimeController />

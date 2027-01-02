@@ -502,3 +502,48 @@
   font-weight: 600;
 }
 .nb-toolbar-actions .sp-btn-primary:hover { background: #e8e8ee; }
+
+/* List view surfaces (Lantern-owned Notebooks loads without the legacy sheet). */
+.nb-shell .nb-cover-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.nb-shell .nb-cover-meta { display: grid; gap: 6px; min-width: 0; }
+.nb-shell .nb-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nb-shell .nb-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.nb-shell .nb-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid #252525;
+  border-radius: 999px;
+  background: #0b0b0b;
+  color: #b5b5b5;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.nb-shell .nb-badge-accent { border-color: #363636; color: #f5f5f5; }
+.nb-shell .nb-badge-good { border-color: #363636; background: #141414; color: #f5f5f5; }
+.nb-shell .nb-badge-warn { border-color: #2f2c26; color: #c9c2b6; }
+.nb-shell .artifact-row-date { color: #8f8f96; font-size: 12px; }
+
+@media (max-width: 760px) {
+  .nb-toolbar-actions { width: 100%; gap: 8px; }
+  .nb-search-field { flex: 1 1 100%; }
+  .nb-search-field input { width: 100%; }
+  .nb-jelly-tabs { flex: 1 1 auto; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .nb-jelly-tab { white-space: nowrap; flex: none; }
+  .nb-jelly-tab > span { white-space: nowrap; }
+  .nb-archive-toggle { white-space: nowrap; }
+  .nb-toolbar-actions .sp-btn { white-space: nowrap; }
+}

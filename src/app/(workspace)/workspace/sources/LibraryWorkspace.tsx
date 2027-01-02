@@ -200,17 +200,17 @@ function HighlightedSnippet({ snippet, highlights }: { snippet: string; highligh
 
 const LIBRARY_CSS = `
 .libws { display: grid; gap: 14px; min-width: 0; }
-.libws-mode { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid #232329; border-radius: 10px; background: #08080b; width: fit-content; max-width: 100%; }
+.libws-mode { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid #252525; border-radius: 10px; background: #050506; width: fit-content; max-width: 100%; }
 .libws-mode button { border: 1px solid transparent; border-radius: 7px; background: transparent; color: #b8b8c3; padding: 7px 12px; font-size: 13px; }
-.libws-mode button[aria-selected="true"] { background: #171d2c; border-color: #3b4662; color: #c1d0ff; }
+.libws-mode button[aria-selected="true"] { background: #171717; border-color: #363636; color: #f5f5f5; }
 .libws-panel { border: 1px solid rgba(255,255,255,0.09); background: #050506; border-radius: 14px; padding: clamp(12px, 2vw, 18px); display: grid; gap: 12px; min-width: 0; }
 .libws-folder-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 24px; padding: 16px 18px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.09); background: #050506; }
 .libws-folder-copy { flex: 1 1 240px; display: grid; gap: 5px; }
 .libws-folder-copy strong { font-size: 14.5px; color: #f4f4f6; }
 .libws-folder-copy p { margin: 0; font-size: 12.5px; line-height: 1.5; color: #90909c; max-width: 50ch; }
 .libws-panel-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
-.libws-panel-head strong { font-size: 14px; color: #ececf1; }
-.libws-panel-head small, .libws-muted { color: #a5a5ae; font-size: 12px; line-height: 1.45; }
+.libws-panel-head strong { display: block; font-size: 14px; color: #f5f5f5; }
+.libws-panel-head small, .libws-muted { display: block; margin-top: 3px; color: #858585; font-size: 12px; line-height: 1.45; }
 .libws-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .libws-tab { border: 1px solid #29292f; background: #0b0b0e; color: #d8d8df; border-radius: 999px; padding: 6px 11px; font-size: 12px; }
 .libws-tab[aria-selected="true"] { background: #f4f4f6; border-color: #f4f4f6; color: #000000; font-weight: 600; }
@@ -235,7 +235,7 @@ const LIBRARY_CSS = `
 .libws-toolbar { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) repeat(auto-fit, minmax(140px, 170px)); align-items: end; }
 .libws-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .libws-chip { border: 1px solid #29292f; background: #0c0c10; color: #c9c9d2; border-radius: 999px; padding: 4px 9px; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }
-.libws-chip[aria-pressed="true"] { background: #171d2c; border-color: #3b4662; color: #c1d0ff; }
+.libws-chip[aria-pressed="true"] { background: #171717; border-color: #363636; color: #f5f5f5; }
 .libws-chip button { border: 0; background: none; color: #9a9aa5; padding: 0 1px; font-size: 12px; line-height: 1; }
 .libws-chip button:hover { color: #f9aaae; }
 .libws-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
@@ -244,10 +244,10 @@ const LIBRARY_CSS = `
 .libws-card-top { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
 .libws-card-main { flex: 1 1 210px; min-width: 0; display: grid; gap: 4px; }
 .libws-card-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
-.libws-card-title a { color: #dce5ff; text-decoration: none; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.libws-card-title a { color: #f5f5f5; text-decoration: none; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
 .libws-card-title a:hover { text-decoration: underline; }
 .libws-badge { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #30303a; border-radius: 999px; padding: 2px 7px; font-size: 11px; color: #b8b8c3; white-space: nowrap; }
-.libws-badge.accent { border-color: #3b4662; background: #141b2a; color: #c1d0ff; }
+.libws-badge.accent { border-color: #363636; background: #141b2a; color: #f5f5f5; }
 .libws-badge.good { border-color: #2f4a3d; background: #0e1814; color: #a5d5bb; }
 .libws-badge.warn { border-color: #54452f; background: #1a150e; color: #f0c593; }
 .libws-badge.danger { border-color: #5a2c2f; background: #180d0f; color: #f9aaae; }
@@ -260,27 +260,27 @@ const LIBRARY_CSS = `
 .libws-tag button { border: 0; background: none; color: #8f8f9a; padding: 0; line-height: 1; font-size: 12px; }
 .libws-tag button:hover { color: #f9aaae; }
 .libws-details { border-top: 1px solid #202027; padding-top: 8px; }
-.libws-details summary { cursor: pointer; color: #c1d0ff; font-size: 12px; min-height: 30px; display: flex; align-items: center; }
+.libws-details summary { cursor: pointer; color: #f5f5f5; font-size: 12px; min-height: 30px; display: flex; align-items: center; }
 .libws-signal { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid #1c1c22; font-size: 12px; }
 .libws-signal:last-child { border-bottom: 0; }
 .libws-signal strong { font-weight: 600; color: #e2e2e8; }
 .libws-signal p { margin: 2px 0 0; color: #a5a5ae; line-height: 1.45; }
 .libws-signal-state { font-size: 11px; color: #a5a5ae; white-space: nowrap; }
 .libws-signal-state.supporting { color: #a5d5bb; }
-.libws-signal-state.neutral { color: #c1d0ff; }
+.libws-signal-state.neutral { color: #f5f5f5; }
 .libws-signal-state.missing { color: #a5a5ae; }
 .libws-result { border: 1px solid #26262d; background: #0a0a0d; border-radius: 10px; padding: 11px; display: grid; gap: 6px; }
 .libws-result p { margin: 0; font-size: 13px; line-height: 1.55; color: #d8d8df; overflow-wrap: anywhere; }
-.libws-mark { background: #24304c; color: #dce5ff; border-radius: 2px; padding: 0 1px; }
+.libws-mark { background: #24304c; color: #f5f5f5; border-radius: 2px; padding: 0 1px; }
 .libws-compare-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
 .libws-compare-box { border: 1px solid #26262d; background: #0c0c10; border-radius: 10px; padding: 11px; display: grid; gap: 7px; min-width: 0; }
 .libws-compare-box h4 { margin: 0; font-size: 13px; color: #ececf1; }
 .libws-quote { margin: 0; padding: 7px 9px; border-left: 2px solid #4a587e; background: #0a0d15; border-radius: 0 7px 7px 0; font-size: 12px; line-height: 1.5; color: #d0d0d9; }
-.libws-quote a { color: #c1d0ff; }
+.libws-quote a { color: #f5f5f5; }
 .libws-quote small { display: block; margin-top: 4px; color: #9494a0; }
 .libws-clip-preview { display: grid; gap: 8px; }
 .libws-clip-links { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; }
-.libws-clip-links a { color: #c1d0ff; }
+.libws-clip-links a { color: #f5f5f5; }
 @media (max-width: 720px) {
   .libws-toolbar { grid-template-columns: minmax(0, 1fr); }
   .libws-form { grid-template-columns: minmax(0, 1fr); }
@@ -1146,7 +1146,7 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
                       <summary>Insight details: credibility heuristics{duplicate ? ', duplicate signals' : ''}{insight?.tags.length ? ', tags' : ''}</summary>
                       {duplicate && (
                         <div className="libws-notice warn">
-                          Possible duplicate of <a href={`/workspace/sources/${encodeURIComponent(duplicate.sourceId)}`} style={{ color: '#c1d0ff' }}>{duplicate.filename}</a> ({duplicate.kind === 'exact' ? 'identical content hash' : `${Math.round(duplicate.similarity * 100)}% near-duplicate similarity`}).
+                          Possible duplicate of <a href={`/workspace/sources/${encodeURIComponent(duplicate.sourceId)}`} style={{ color: '#f5f5f5' }}>{duplicate.filename}</a> ({duplicate.kind === 'exact' ? 'identical content hash' : `${Math.round(duplicate.similarity * 100)}% near-duplicate similarity`}).
                         </div>
                       )}
                       {credibility && (

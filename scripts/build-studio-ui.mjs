@@ -206,6 +206,20 @@ await Promise.all([
     if (!sheet.bundle_only) {
       await mkdir(dirname(sheet.output), { recursive: true });
       await writeFile(sheet.output, sheet.id === 'react' ? `${css}\n${await compile_composer()}` : sheet.id === 'amoled' ? `${css}\n${ui_kit_css}` : css);
+      if (sheet.id === 'style') {
+        // The Lantern surfaces (Home, Sessions, Studio, Notebooks, Sources) skip the
+        // legacy sheets, so their compiled arbitrary utilities ship separately.
+        const utilities = postcss.root();
+        const layer = postcss.atRule({ name: 'layer', params: 'utilities' });
+        utilities.append(layer);
+        postcss.parse(css).walkRules(rule => {
+          const parent = rule.parent;
+          if (!parent || parent.type !== 'atrule' || parent.name !== 'layer' || parent.params !== 'utilities') return;
+          if (!rule.selector.includes('tw-sheet-style')) return;
+          layer.append(rule.clone());
+        });
+        await writeFile(join(output, 'utilities.css'), utilities.toString());
+      }
     }
   }),
   writeFile(join(output, 'areas/shadcn.css'), shadcn_css),
@@ -248,7 +262,7 @@ await Promise.all([
 await mkdir(join(output, 'vendor'), { recursive: true });
 await copyFile(resolve('node_modules/pdfjs-dist/build/pdf.worker.min.mjs'), join(output, 'vendor/pdf.worker.min.mjs'));
 
-const assets = [join(output,'fonts.css'), join(output, 'areas/shadcn.css'), ...sheets.filter(sheet=>sheet.output.startsWith(output+'/')).map(sheet=>sheet.output)].sort();
+const assets = [join(output,'fonts.css'), join(output, 'utilities.css'), join(output, 'areas/shadcn.css'), ...sheets.filter(sheet=>sheet.output.startsWith(output+'/')).map(sheet=>sheet.output)].sort();
 const revision = createHash('sha256');
 for (const entry of assets) revision.update(entry).update(await readFile(entry));
 const generatedAssetsPath = 'src/app/(workspace)/_runtime/assets.generated.ts';

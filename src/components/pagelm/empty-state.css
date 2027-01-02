@@ -1,0 +1,77 @@
+/* Clean-room AMOLED Empty State — neutral ink, #252525 hairlines, OPsans. */
+.pl-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid #252525;
+  border-radius: 18px;
+  background: #050506;
+  color: #f5f5f5;
+  box-sizing: border-box;
+}
+.pl-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #252525;
+  border-radius: 13px;
+  background: #080808;
+  color: #b5b5b5;
+}
+.pl-empty__copy { display: grid; gap: 5px; min-width: 0; max-width: 52ch; }
+.pl-empty__title {
+  margin: 0;
+  color: #f5f5f5;
+  font-family: var(--lm-font);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.pl-empty__description {
+  margin: 0;
+  color: #858585;
+  font-family: var(--lm-font);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.pl-empty__action { display: flex; flex-wrap: wrap; gap: 8px; }
+.pl-empty__footer {
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid #1a1a1a;
+  color: #858585;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.pl-empty__action button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #f5f5f5;
+  border-radius: 999px;
+  background: #f5f5f5;
+  color: #050506;
+  font-family: var(--lm-font);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+.pl-empty__action button:hover { background: #e4e4e4; border-color: #e4e4e4; }
+.pl-empty__action button.quiet {
+  border-color: #252525;
+  background: #080808;
+  color: #f5f5f5;
+}
+.pl-empty__action button.quiet:hover { background: #141414; border-color: #363636; }
+@media (prefers-reduced-motion: reduce) {
+  .pl-empty__action button { transition: none; }
+}

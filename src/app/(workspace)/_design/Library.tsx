@@ -11,6 +11,7 @@ import { apiRequest, formatBytes, formatShortDate, type LibrarySource } from '..
 import { coverFor } from './art';
 import Plate from './Plate';
 import './library.css';
+import { EmptyState } from '@/components/pagelm/empty-state';
 
 function PageHead({ title, note, children }: { title: string; note?: string; children?: React.ReactNode }) {
   return (
@@ -353,10 +354,13 @@ export function SessionsView() {
         </PageHead>
 
         {visible.length === 0 && (
-          <div className="lm-lib__empty">
-            <Clock3 size={22} strokeWidth={1.4} aria-hidden="true" />
-            <p>{query ? `No session matches “${query}”.` : 'No sessions yet. Ask your first question from Home and it will appear here.'}</p>
-          </div>
+          <EmptyState
+            icon={<Clock3 size={18} strokeWidth={1.5} aria-hidden="true" />}
+            title={query ? `No session matches “${query}”` : 'No sessions yet'}
+            description={query
+              ? 'Try a different title, or clear the search to see every conversation.'
+              : 'Ask your first question from Home and it will appear here.'}
+          />
         )}
 
         {groups.map(group => (

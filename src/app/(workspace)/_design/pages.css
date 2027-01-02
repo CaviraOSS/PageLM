@@ -1,0 +1,158 @@
+/* Page-level AMOLED repairs shared across the workspace routes.
+   Pure dark neutral surfaces, #252525 hairlines, OPsans, neutral ink. */
+
+/* ── Provider chooser (AI Models page + settings overlays) ─────────────── */
+.setup-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+.setup-provider-card {
+  min-width: 0;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid #252525;
+  background: #080808;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+.setup-provider-card:hover { border-color: #363636; background: #0c0c0c; }
+.setup-provider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  cursor: pointer;
+}
+.setup-provider > span:not(.setup-provider-mark):not(.setup-provider-check) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.setup-provider strong {
+  display: block;
+  color: #f5f5f5;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+}
+.setup-provider br { display: none; }
+.setup-provider-mark { border: 1px solid #252525; }
+.setup-provider-fallback { font-size: 11px; font-weight: 700; letter-spacing: 0.02em; color: inherit; }
+.setup-provider-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  background: #f5f5f5;
+  color: #050506;
+}
+.setup-provider-search { width: 100%; }
+.setup-provider-filter { color: #f5f5f5; }
+
+/* Pagelm UI input primitives keep their AMOLED field face inside pages. */
+.pagelm-ui .setup-section { min-width: 0; }
+.pagelm-ui input.wensity-input-control::placeholder { color: #858585; }
+.pagelm-ui select {
+  color: #f5f5f5;
+}
+
+/* Shared neutral form controls on the AMOLED surfaces. */
+.pagelm-ui select,
+.pagelm-ui input[type='text'],
+.pagelm-ui input[type='search'],
+.pagelm-ui input[type='number'],
+.pagelm-ui input[type='date'],
+.pagelm-ui input[type='password'],
+.pagelm-ui textarea {
+  color-scheme: dark;
+}
+
+/* ── Tool page header + shared form layout ─────────────────────────────── */
+@media (max-width: 760px) {
+  .page-head {
+    flex-direction: column;
+    align-items: flex-start;
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+  .page-head > * { width: 100%; min-width: 0; }
+  .page-head > div > h1 { word-break: normal; }
+}
+
+.react-study-tool .live-card-form.studio-form,
+.lm-view .live-card-form.studio-form {
+  padding: 14px;
+  gap: 12px;
+  border: 1px solid #252525;
+  border-radius: 16px;
+  background: #050506;
+}
+.studio-form small { grid-column: 1 / -1; color: #858585; font-size: 11.5px; line-height: 1.5; }
+@media (max-width: 600px) {
+  .react-study-tool .live-card-form.studio-form,
+  .lm-view .live-card-form.studio-form { grid-template-columns: minmax(0, 1fr); }
+  .studio-form label, .studio-form select, .studio-form input { width: 100%; min-width: 0; }
+}
+
+.live-card-form input[type="file"] {
+  width: 100%;
+  min-width: 0;
+  padding: 8px !important;
+  border: 1px solid #252525 !important;
+  border-radius: 12px !important;
+  background: #050506 !important;
+  color: #b5b5b5 !important;
+  font-size: 13px !important;
+  cursor: pointer;
+}
+.live-card-form input[type="file"]::file-selector-button {
+  margin-right: 12px;
+  padding: 8px 14px;
+  border: 1px solid #363636;
+  border-radius: 999px;
+  background: #141414;
+  color: #f5f5f5;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+.live-card-form input[type="file"]::file-selector-button:hover {
+  background: #1f1f1f;
+  border-color: #4a4a4a;
+}
+.tr-form {
+  padding: 16px !important;
+  border: 1px solid #252525;
+  border-radius: 16px;
+  background: #080808;
+}
+.tr-form small { color: #858585; font-size: 12px; line-height: 1.5; }
+.tr-form .action { justify-self: start; }
+
+/* Sources library panel headings sit on their own line */
+.libws-panel-head strong { display: block; }
+.libws-panel-head small { display: block; margin-top: 3px; }
+.libws-panel-head > div { min-width: 0; }
+
+@media (max-width: 760px) {
+  .libws-panel { padding: 14px; }
+  .libws-form, .libws-form.wrap { grid-template-columns: minmax(0, 1fr); }
+  .libws-field input, .libws-field select, .libws-field textarea { min-height: 40px; }
+}
+
+/* Neutral checkbox inside the library + models controls */
+.libws input[type="checkbox"], .sources-amoled input[type="checkbox"] {
+  accent-color: #f5f5f5;
+}
+
+/* Podcast hero stays pure AMOLED black with zero artwork (high-focus route). */
+#main .podcast-redesign .pod-hero { min-height: 0; margin-bottom: 14px; }
