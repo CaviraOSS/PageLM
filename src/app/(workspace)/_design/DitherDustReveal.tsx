@@ -9,14 +9,18 @@ const BAYER = [
   [15, 7, 13, 5],
 ];
 
-const FILL_MS = 2200;
-const HOLD_MS = 260;
-const FADE_MS = 380;
-const CELL = 6;
-const CAPTURE_DELAYS = [90, 980, 1600];
+const CELL = 5;
+const SWEEP_MS = 4200;
+const SETTLE_MS = 140;
+const DISSOLVE_MS = 560;
+const SPRAY = 0.09;
+const FRAME_MS = 32;
+const CAPTURE_DELAYS = [60, 240, 560, 1000, 1600, 2400, 3300];
 
 type Snapshot = {
-  palette: string[];
+  red: Uint8Array;
+  green: Uint8Array;
+  blue: Uint8Array;
   present: Uint8Array;
 };
 
@@ -31,9 +35,9 @@ const parseColor = (value: string): [number, number, number, number] | null => {
 /**
  * Approximate the incoming workspace as a low-resolution colour map by
  * sampling its live DOM geometry (panels, borders, images, canvases and text
- * runs) straight after it mounts. The reveal wave then assembles those cells
- * as dithered dust, tinted by the real destination content, before fading
- * away to hand over to the workspace underneath.
+ * runs) straight after it mounts. The dust wave then paints those cells as
+ * dithered specks in the real destination colours, top-left first, before
+ * dissolving to hand over to the live UI.
  */
 function captureSnapshot(cols: number, rows: number, width: number, height: number): Snapshot | null {
   const root = document.querySelector<HTMLElement>('.lm-app') ?? document.body;
@@ -139,11 +143,11 @@ function captureSnapshot(cols: number, rows: number, width: number, height: numb
       if (background && background[3] > 0.03 && !fullFrame) {
         paintRect(rect, `rgba(${background[0]}, ${background[1]}, ${background[2]}, ${background[3]})`);
       }
-      const borders: [string, string, string, string, string, string][] = [
-        [style.borderTopWidth, style.borderTopStyle, style.borderTopColor, 'h', style.borderTopLeftRadius, style.borderTopRightRadius],
-        [style.borderBottomWidth, style.borderBottomStyle, style.borderBottomColor, 'h', style.borderBottomLeftRadius, style.borderBottomRightRadius],
-        [style.borderLeftWidth, style.borderLeftStyle, style.borderLeftColor, 'v', style.borderTopLeftRadius, style.borderBottomLeftRadius],
-        [style.borderRightWidth, style.borderRightStyle, style.borderRightColor, 'v', style.borderTopRightRadius, style.borderBottomRightRadius],
+      const borders: [string, string, string, string][] = [
+        [style.borderTopWidth, style.borderTopStyle, style.borderTopColor, 'h'],
+        [style.borderBottomWidth, style.borderBottomStyle, style.borderBottomColor, 'h'],
+        [style.borderLeftWidth, style.borderLeftStyle, style.borderLeftColor, 'v'],
+        [style.borderRightWidth, style.borderRightStyle, style.borderRightColor, 'v'],
       ];
       for (const [rawWidth, borderStyle, rawColor, axis] of borders) {
         const borderWidth = parseFloat(rawWidth);
@@ -176,21 +180,24 @@ function captureSnapshot(cols: number, rows: number, width: number, height: numb
   try {
     const { data } = draw.getImageData(0, 0, cols, rows);
     const cells = cols * rows;
-    const palette = new Array<string>(cells).fill('');
+    const red = new Uint8Array(cells);
+    const green = new Uint8Array(cells);
+    const blue = new Uint8Array(cells);
     const present = new Uint8Array(cells);
     for (let index = 0; index < cells; index++) {
       const pixel = index * 4;
       const alpha = data[pixel + 3];
       if (alpha <= 26) continue;
-      const red = data[pixel];
-      const green = data[pixel + 1];
-      const blue = data[pixel + 2];
-      if (red + green + blue + alpha <= 78) continue;
+      const r = data[pixel];
+      const g = data[pixel + 1];
+      const b = data[pixel + 2];
+      if (r + g + b + alpha <= 78) continue;
       present[index] = 1;
-      const lift = (channel: number) => Math.min(255, Math.round(channel * 1.26 + 20));
-      palette[index] = `rgb(${lift(red)}, ${lift(green)}, ${lift(blue)})`;
+      red[index] = Math.min(255, Math.round(r * 1.24 + 18));
+      green[index] = Math.min(255, Math.round(g * 1.24 + 18));
+      blue[index] = Math.min(255, Math.round(b * 1.24 + 18));
     }
-    return { palette, present };
+    return { red, green, blue, present };
   } catch {
     return null;
   }
@@ -216,28 +223,51 @@ export default function DitherDustReveal({ reduce, onDone }: { reduce: boolean; 
 
     let done = false;
     let frame = 0;
-    let lastDraw = -1;
+    let lastPaint = -1;
     let snapshot: Snapshot | null = null;
     const timers: number[] = [];
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    const width = Math.max(1, Math.floor(window.innerWidth));
+    const height = Math.max(1, Math.floor(window.innerHeight));
     const cols = Math.max(1, Math.ceil(width / CELL));
     const rows = Math.max(1, Math.ceil(height / CELL));
-    node.width = Math.round(width * dpr);
-    node.height = Math.round(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const scale = Math.min(1, Math.sqrt(2_000_000 / (width * height)));
+    const rw = Math.max(1, Math.round(width * scale));
+    const rh = Math.max(1, Math.round(height * scale));
+    node.width = rw;
+    node.height = rh;
+    const image = ctx.createImageData(rw, rh);
+    const pixels = image.data;
 
-    const grains = new Float32Array(cols * rows);
-    const seeds = new Float32Array(cols * rows);
-    for (let gy = 0; gy < rows; gy++) {
-      for (let gx = 0; gx < cols; gx++) {
-        const index = gy * cols + gx;
-        grains[index] = ((BAYER[gy & 3][gx & 3] + 0.5) / 16) * 0.75
-          + (Math.abs(Math.sin(gx * 12.9898 + gy * 78.233) * 43758.5453) % 1) * 0.25;
-        seeds[index] = Math.abs(Math.sin(gx * 39.3467 + gy * 11.135 + 2.7) * 24634.6345) % 1;
+    const pixelCount = rw * rh;
+    const thresholds = new Float32Array(pixelCount);
+    const seeds = new Float32Array(pixelCount);
+    const columnDistance = new Float32Array(rw);
+    const rowDistance = new Float32Array(rh);
+    const columnCell = new Uint16Array(rw);
+    const rowCell = new Uint16Array(rh);
+    for (let x = 0; x < rw; x++) {
+      columnDistance[x] = ((x + 0.5) / rw) * 0.72;
+      columnCell[x] = Math.min(cols - 1, Math.floor(((x + 0.5) / rw) * cols));
+    }
+    for (let y = 0; y < rh; y++) {
+      rowDistance[y] = ((y + 0.5) / rh) * 0.48;
+      rowCell[y] = Math.min(rows - 1, Math.floor(((y + 0.5) / rh) * rows));
+    }
+    for (let y = 0; y < rh; y++) {
+      const base = y * rw;
+      for (let x = 0; x < rw; x++) {
+        const index = base + x;
+        const bayer = (BAYER[y & 3][x & 3] + 0.5) / 16;
+        const noise = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
+        thresholds[index] = bayer * 0.78 + noise * 0.22;
+        seeds[index] = Math.abs(Math.sin(x * 39.3467 + y * 11.135 + 2.7) * 24634.6345) % 1;
       }
     }
+    // Opaque black first frame so the workspace never flashes before the sweep.
+    for (let index = 0; index < pixelCount; index++) {
+      pixels[index * 4 + 3] = 255;
+    }
+    ctx.putImageData(image, 0, 0);
 
     const started = performance.now();
 
@@ -272,90 +302,97 @@ export default function DitherDustReveal({ reduce, onDone }: { reduce: boolean; 
       finish();
     };
 
-    const paint = (fill: number, now: number) => {
-      const eased = fill * fill * (3 - 2 * fill);
-      const wave = eased * 1.74 - 0.2;
-
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, width, height);
-
-      const palette = snapshot?.palette;
+    const paint = (wave: number, dissolve: number, now: number) => {
+      const red = snapshot?.red;
+      const green = snapshot?.green;
+      const blue = snapshot?.blue;
       const present = snapshot?.present;
+      const shimmer = now * 0.0055;
 
-      for (let gy = 0; gy < rows; gy++) {
-        const y = gy * CELL;
-        const ny = (y + CELL / 2) / height;
-        for (let gx = 0; gx < cols; gx++) {
-          const x = gx * CELL;
-          const nx = (x + CELL / 2) / width;
-          const index = gy * cols + gx;
-          const grain = grains[index];
+      for (let y = 0; y < rh; y++) {
+        const base = y * rw;
+        const rowBase = rowCell[y] * cols;
+        const dy = rowDistance[y];
+        for (let x = 0; x < rw; x++) {
+          const index = base + x;
+          const offset = index * 4;
+          const threshold = thresholds[index];
           const seed = seeds[index];
-          const colour = palette ? palette[index] : '';
-          const hasColour = Boolean(colour) && Boolean(present?.[index]);
-          const distance = nx * 0.7 + ny * 0.3 + (grain - 0.5) * 0.24;
-          const reveal = wave - distance;
-          if (reveal <= -0.17) continue;
+          const cell = rowBase + columnCell[x];
+          const reveal = wave - (columnDistance[x] + dy + (threshold - 0.5) * 0.18);
+
+          pixels[offset] = 0;
+          pixels[offset + 1] = 0;
+          pixels[offset + 2] = 0;
+          pixels[offset + 3] = 255;
+
+          if (reveal <= -SPRAY) continue;
+
+          const hasColour = present ? present[cell] === 1 : false;
+          const r = red ? red[cell] : 0;
+          const g = green ? green[cell] : 0;
+          const b = blue ? blue[cell] : 0;
 
           if (reveal <= 0) {
-            // Dust ahead of the front, tinted by the destination cell it will settle into.
-            if (seed < 0.58) continue;
-            const lead = Math.min(1, -reveal / 0.17);
-            const flutter = Math.sin(now * 0.011 + seed * 42) * 1.5;
-            const drift = lead * (8 + seed * 18);
-            ctx.globalAlpha = (0.14 + seed * 0.34) * (1 - lead * 0.65);
-            ctx.fillStyle = hasColour ? colour : '#c8d0e8';
-            const size = seed > 0.86 ? 2 : 1;
-            ctx.fillRect(x + (seed > 0.7 ? 2 : 1) + flutter * 0.4, y - drift + flutter, size, size);
+            // Leading spray of dust flung ahead of the advancing front.
+            const lead = 1 + reveal / SPRAY;
+            if (seed > 0.045 + lead * 0.12) continue;
+            if (hasColour) {
+              const flare = 0.45 + lead * 0.35;
+              pixels[offset] = Math.round(r * flare + 30 * lead);
+              pixels[offset + 1] = Math.round(g * flare + 30 * lead);
+              pixels[offset + 2] = Math.round(b * flare + 30 * lead);
+            } else {
+              const value = Math.round(26 + lead * 34);
+              pixels[offset] = value;
+              pixels[offset + 1] = value + 4;
+              pixels[offset + 2] = Math.min(255, value + 16);
+            }
             continue;
           }
 
-          if (!hasColour) {
-            if (grain > 0.42) continue;
-            const settle = Math.min(1, reveal / 0.4);
-            ctx.globalAlpha = (0.05 + seed * 0.1) * settle;
-            ctx.fillStyle = '#c8d0e8';
-            const size = reveal < 0.25 ? 2 : CELL;
-            ctx.fillRect(x + ((CELL - size) >> 1), y + ((CELL - size) >> 1), size, size);
+          const density = Math.min(1, reveal / 0.24);
+          if (dissolve > 0 && threshold < dissolve) {
+            pixels[offset + 3] = 0;
             continue;
           }
-
-          const settle = Math.min(1, reveal / 0.4);
-          if (settle < 0.6 && grain > 0.24 + settle) continue;
-          ctx.fillStyle = colour;
-          if (reveal < 0.2) {
-            const size = 2 + Math.round(seed * 2);
-            ctx.globalAlpha = Math.min(1, 0.45 + reveal * 2);
-            ctx.fillRect(x + ((CELL - size) >> 1), y + ((CELL - size) >> 1), size, size);
+          if (hasColour) {
+            const cutoff = density * (0.68 + Math.sin(shimmer + seed * 46) * 0.05);
+            if (threshold > cutoff) continue;
+            const flare = 1 + Math.max(0, 1 - reveal / 0.2) * 0.55;
+            pixels[offset] = Math.min(255, Math.round(r * flare));
+            pixels[offset + 1] = Math.min(255, Math.round(g * flare));
+            pixels[offset + 2] = Math.min(255, Math.round(b * flare));
           } else {
-            ctx.globalAlpha = 0.84 + settle * 0.16;
-            ctx.fillRect(x, y, CELL, CELL);
+            const cutoff = density * 0.14;
+            if (threshold > cutoff) continue;
+            const value = Math.round(44 + seed * 54);
+            pixels[offset] = value;
+            pixels[offset + 1] = value + 4;
+            pixels[offset + 2] = Math.min(255, value + 18);
           }
         }
       }
-      ctx.globalAlpha = 1;
+      ctx.putImageData(image, 0, 0);
     };
 
     const draw = (now: number) => {
       if (done) return;
       const elapsed = now - started;
 
-      if (elapsed < FILL_MS + 40) {
-        const fill = Math.min(1, elapsed / FILL_MS);
-        const step = Math.round(fill * 110);
-        if (step !== lastDraw) {
-          lastDraw = step;
-          paint(fill, now);
-        }
+      if (lastPaint < 0 || now - lastPaint >= FRAME_MS) {
+        lastPaint = now;
+        const fill = Math.min(1, Math.max(0, elapsed / SWEEP_MS));
+        const eased = fill * fill * (3 - 2 * fill) * 0.35 + fill * 0.65;
+        const wave = -SPRAY + eased * (1.2 + SPRAY * 2);
+        const dissolveStart = SWEEP_MS + SETTLE_MS;
+        const dissolve = elapsed > dissolveStart
+          ? Math.min(1, (elapsed - dissolveStart) / DISSOLVE_MS)
+          : 0;
+        paint(wave, dissolve, now);
       }
 
-      if (elapsed >= FILL_MS + HOLD_MS) {
-        const fade = Math.min(1, (elapsed - FILL_MS - HOLD_MS) / FADE_MS);
-        node.style.opacity = String(1 - fade);
-      }
-
-      if (elapsed >= FILL_MS + HOLD_MS + FADE_MS) {
+      if (elapsed >= SWEEP_MS + SETTLE_MS + DISSOLVE_MS) {
         complete();
         return;
       }
