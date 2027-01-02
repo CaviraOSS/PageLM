@@ -109,6 +109,8 @@
 .lm-layout-choice__preview i { border-radius: 2px; background: var(--lm-ember-line); }
 .lm-layout-choice__preview i:first-child { width: 9px; }
 .lm-layout-choice__preview i:not(:first-child) { display: none; }
+.lm-layout-choice__preview[data-layout-preview='workspace'] { align-items: flex-start; }
+.lm-layout-choice__preview[data-layout-preview='workspace'] i:first-child { width: 7px; height: 5px; }
 .lm-layout-choice__preview[data-layout-preview='library'] { padding: 0; }
 .lm-layout-choice__preview[data-layout-preview='library'] i:first-child { width: 15px; border-radius: 3px 0 0 3px; }
 .lm-layout-choice__preview[data-layout-preview='dock'] { justify-content: center; align-items: flex-end; }

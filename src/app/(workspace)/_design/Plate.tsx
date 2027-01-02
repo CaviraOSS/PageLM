@@ -170,7 +170,7 @@ function renderArt(
   // The plate is one self-contained layer: lamplight halo, halftone dots and
   // edge fade are all written into these pixels, so nothing else is stacked on top.
   const halo: RGB = [ember[0] * 0.68 + 4, ember[1] * 0.68 + 3, ember[2] * 0.68 + 2];
-  const haloGain = 0.28 * strength * 255;
+  const haloGain = 0.13 * strength * 255;
 
   let pixel = 0;
   for (let y = 0; y < rows; y++) {
@@ -184,7 +184,7 @@ function renderArt(
       const lumValue = data[sourceRow + srcX[x]];
       // Lamplight mask: gathered around the subject, gone at the edges.
       const ellipse = 1 - Math.sqrt(ex2[x] + ey);
-      const focus = smooth(-0.32, 0.58, ellipse);
+      const focus = smooth(-0.62, 0.44, ellipse);
       const edge = colEdge[x];
       const glow = smooth(-0.24, 0.46, ellipse) * edge * haloRow;
       if (glow > 0.5) {
@@ -203,8 +203,8 @@ function renderArt(
         tone = tone < 0 ? 0 : tone > 1 ? 1 : tone;
         tone = tone * tone * (3 - 2 * tone);
         const sourcePixel = (sourceRow + srcX[x]) * 3;
-        const colorLift = 0.42 + tone * 0.72;
-        const tint = 0.035 + glow * 0.0007;
+        const colorLift = 0.64 + tone * 0.62;
+        const tint = 0.012 + glow * 0.0004;
         for (let channel = 0; channel < 3; channel++) {
           const natural = colors[sourcePixel + channel] * colorLift;
           pixels[pixel + channel] = Math.min(255, shadowInk[channel] + (natural - shadowInk[channel]) * 0.88 + (ember[channel] - natural) * tint);

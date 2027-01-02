@@ -189,7 +189,7 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
                 ))}
               </div>
             </fieldset>
-            {(prefs.layout === 'workspace' || prefs.layout === 'library') && (
+            {prefs.layout === 'library' && (
               <div className="lm-toggle-row">
                 <div>
                   <strong>Compact sidebar</strong>

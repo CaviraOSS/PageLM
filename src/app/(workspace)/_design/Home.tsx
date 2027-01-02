@@ -1,9 +1,9 @@
 'use client';
 
 import { useMemo, useSyncExternalStore } from 'react';
-import { ArrowUpRight, BookOpen, Clock3, Plus, Sparkles } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Clock3, Columns2, FileText, Paperclip } from 'lucide-react';
 import { emberColors, useWorkspace } from '../_components/WorkspaceProvider';
-import { Button } from '../workspace/_studio/shadcn/ui/button';
+import { Button } from '../_components/ui-kit/components/motion/button/base';
 import { coverFor } from './art';
 import Plate from './Plate';
 import Composer from './Composer';
@@ -13,11 +13,13 @@ const starterPrompts = [
   {
     id: 'explain',
     label: 'Explain a reading',
+    icon: FileText,
     draft: 'Explain this passage in plain language, then tell me the three things I should remember:\n\n',
   },
   {
     id: 'compare',
     label: 'Compare sources',
+    icon: Columns2,
     draft: 'Compare my sources on this question — where do they agree, and where do they contradict each other?\n\n',
   },
 ] as const;
@@ -29,7 +31,7 @@ export default function Home() {
   const summaries = useSyncExternalStore(chat.subscribe, chat.getSummaries, chat.getServerSummaries);
 
   const recents = useMemo(() => summaries.slice(0, 4), [summaries]);
-  const shelf = useMemo(() => notebooks.filter(item => !item.archivedAt).slice(0, 3), [notebooks]);
+  const shelf = useMemo(() => notebooks.filter(item => !item.archivedAt && (!item.isDefault || item.sources > 0 || item.chats > 0)).slice(0, 3), [notebooks]);
   const ember = emberColors[prefs.color];
   const hasDraft = session.draft.trim().length > 0;
 
@@ -75,25 +77,25 @@ export default function Home() {
         <section className="lm-home__actions" aria-label="Start a study session">
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
-              className="lm-home__action"
+              className="h-9 rounded-lg bg-[var(--lm-panel)] text-sm"
               onClick={() => document.getElementById('lm-attach')?.click()}
             >
-              <Plus data-icon="inline-start" aria-hidden="true" />
+              <Paperclip size={15} strokeWidth={1.7} aria-hidden="true" />
               Add source
             </Button>
-            {!hasDraft && starterPrompts.map(item => (
+            {!hasDraft && starterPrompts.map(({ id, label, icon: StarterIcon, draft }) => (
               <Button
-                key={item.id}
+                key={id}
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="lm-home__action"
-                onClick={() => insertStarter(item.draft)}
+                className="h-9 rounded-lg bg-[var(--lm-panel)]/75 text-sm text-[var(--lm-ink-soft)]"
+                onClick={() => insertStarter(draft)}
               >
-                <Sparkles data-icon="inline-start" aria-hidden="true" />
-                {item.label}
+                <StarterIcon size={15} strokeWidth={1.7} aria-hidden="true" />
+                {label}
               </Button>
             ))}
         </section>

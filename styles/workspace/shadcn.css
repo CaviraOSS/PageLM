@@ -1,3 +1,4 @@
+@layer theme, base, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 
@@ -24,6 +25,14 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
+  --text-orb-md: 0.875rem;
+  --color-orb-fg-muted: var(--muted-foreground);
+  --color-orb-fg-tertiary: var(--muted-foreground);
+}
+.lm-shell {
+  --orb-surface-panel: var(--lm-panel-raised);
+  --orb-shimmer-base: var(--lm-ink-soft);
+  --orb-shimmer-highlight: var(--lm-ink);
 }
 :root {
   --background: #000000;

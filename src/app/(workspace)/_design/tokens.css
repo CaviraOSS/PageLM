@@ -68,13 +68,16 @@
 .lm-app .lm-composer { border-radius: 18px !important; }
 .lm-app .lm-composer--session { border-radius: 16px !important; }
 
-:where(.lm-app) :where(button) {
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
+@layer theme, base, utilities;
+@layer base {
+  :where(.lm-app) :where(button) {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
 }
 
 :where(.lm-app) :where(input, textarea) {

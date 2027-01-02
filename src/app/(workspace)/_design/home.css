@@ -36,17 +36,6 @@
 .lm-home__intro { margin-bottom: 24px; text-align: center; }
 .lm-home__composer { width: 100%; }
 .lm-home__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
-.lm-home__actions .lm-home__action {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--lm-line-strong);
-  border-radius: 9px;
-  background: var(--lm-panel);
-  color: var(--lm-ink-soft);
-  font-size: 13px;
-}
-.lm-home__actions .lm-home__action svg { color: var(--lm-ember); }
-.lm-home__actions .lm-home__action:hover { background: var(--lm-panel-raised); border-color: var(--lm-ember-line); color: var(--lm-ink); }
 
 .lm-home__title {
   margin: 0;

@@ -1315,7 +1315,7 @@ export function SetupPage({ onComplete, onNativeComplete }: {
         <SetupWizard reduce={reduce} onComplete={result => { setStatus(result); onNativeComplete?.(); }} />
       ) : (
         <div className="page-scroll setup-page-scroll">
-          <article className="setup-page">
+          <article className="setup-page pagelm-ui">
             <header className="setup-header">
               <p className="setup-kicker">First-run setup</p>
               <h1>Connect your AI provider</h1>

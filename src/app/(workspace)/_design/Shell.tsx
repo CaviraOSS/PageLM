@@ -4,7 +4,13 @@ import {
   useCallback, useEffect, useRef, useState, useSyncExternalStore,
   type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode,
 } from 'react';
-import { Check, ChevronDown, Menu, X } from 'lucide-react';
+import { Check, ChevronDown, X } from 'lucide-react';
+import { MotionConfig } from 'motion/react';
+import { Button } from '../_components/ui-kit/components/motion/button/base';
+import { Drawer } from '../_components/ui-kit/components/motion/drawer';
+import { Dock, DockItem, DockSeparator } from '../_components/ui-kit/components/motion/dock';
+import { HamburgerMenu } from '../_components/ui-kit/components/wensity/animated-hamburger-menu';
+import { StatusPill } from '../_components/ui-kit/components/orbui/status-pill';
 import { Icon as WorkspaceIcon } from '../_components/Icon';
 import { WorkspaceProvider, emberColors, useWorkspace } from '../_components/WorkspaceProvider';
 import { workspace_asset_version } from '../_runtime/assets.generated';
@@ -80,20 +86,14 @@ function ShellRoot({ children }: { children: ReactNode }) {
   const [nativeSetup, setNativeSetup] = useState<'required' | 'complete' | 'storage-error' | null>(null);
   const notebookMenuRef = useRef<HTMLDivElement>(null);
   const dragging = useRef<{ startX: number; startWidth: number } | null>(null);
-  const floatingNav = layout === 'dock' || layout === 'islands';
-  const usesDrawer = narrow || floatingNav;
+  const usesDrawer = narrow || layout !== 'library';
   const compactRail = compact && !usesDrawer;
-  const drawerTrigger = useRef<HTMLButtonElement>(null);
-  const drawerClose = useRef<HTMLButtonElement>(null);
+  const drawerTrigger = useRef<HTMLDivElement>(null);
 
   const closeDrawer = useCallback(() => {
     setDrawerOpen(false);
-    requestAnimationFrame(() => drawerTrigger.current?.focus());
+    requestAnimationFrame(() => drawerTrigger.current?.querySelector('button')?.focus({ preventScroll: true }));
   }, []);
-
-  useEffect(() => {
-    if (usesDrawer && drawerOpen) drawerClose.current?.focus();
-  }, [drawerOpen, usesDrawer]);
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -197,7 +197,8 @@ function ShellRoot({ children }: { children: ReactNode }) {
 
   if (gated) {
     return (
-      <div className="lm-app lm-gate">
+      <div className="lm-app lm-gate workspace-surface first-run" style={{ '--lm-ember': emberColors[prefs.color] } as CSSProperties}>
+        <LegacyStyles />
         <SetupPage onComplete={setupComplete} onNativeComplete={() => setNativeSetup('complete')} />
       </div>
     );
@@ -239,9 +240,9 @@ function ShellRoot({ children }: { children: ReactNode }) {
           <Wordmark />
         </button>
         {usesDrawer ? (
-          <button ref={drawerClose} type="button" className="lm-iconbtn" aria-label="Close navigation" onClick={closeDrawer}>
+          <Button type="button" variant="ghost" size="icon" className="size-9 rounded-lg" aria-label="Close navigation" onClick={closeDrawer}>
             <X size={17} strokeWidth={1.6} />
-          </button>
+          </Button>
         ) : (
           <button
             type="button"
@@ -260,10 +261,10 @@ function ShellRoot({ children }: { children: ReactNode }) {
       </div>
 
       <div className="lm-rail__body">
-      <button type="button" className="lm-rail__new" aria-label="New session" onClick={startSession}>
-        <WorkspaceIcon name="plus" size={17} />
+      <Button type="button" size="sm" className="mx-2 mb-3 h-9 w-[calc(100%-1rem)] rounded-lg text-sm" aria-label="New session" onClick={startSession}>
+        <WorkspaceIcon name="plus" size={16} />
         <span className="lm-navrow__label">New session</span>
-      </button>
+      </Button>
       <nav className="lm-rail__nav" aria-label="Workspace">
         <ul>
           {destinations.map(item => {
@@ -285,8 +286,8 @@ function ShellRoot({ children }: { children: ReactNode }) {
             );
           })}
         </ul>
-        <div role="group" aria-label="Study tools" className="mt-2 border-t border-[var(--lm-line)] pt-2">
-          {!compact && <div className="px-2.5 pb-2 pt-3 text-xs font-medium leading-none text-[var(--lm-ink-soft)]">Study tools</div>}
+        <div role="group" aria-label="Study tools" className="mt-3 border-0 border-t border-solid border-[var(--lm-line)] pt-2">
+          {!compactRail && <div className="px-2.5 py-1.5 text-sm font-medium text-[var(--lm-ink-soft)]">Study tools</div>}
           <ul>
             {studyDestinations.map(item => {
               const active = routeKey === item.route;
@@ -310,7 +311,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
         </div>
       </nav>
 
-      {!compactRail && (layout === 'library' || usesDrawer || summaries.length > 0) && (
+      {!compactRail && summaries.length > 0 && (
         <section className="lm-rail__sessions" aria-label="Recent sessions">
           <div className="flex items-center justify-between gap-2 px-2.5 pb-2 text-xs font-medium text-[var(--lm-ink-soft)]">
             <span>Recent sessions</span>
@@ -318,7 +319,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 className="inline-flex size-6 items-center justify-center rounded-md text-[var(--lm-ink-faint)] transition-colors hover:bg-[var(--lm-hover)] hover:text-[var(--lm-ink)]"
-                onClick={() => openDialog('search')}
+                onClick={() => { setDrawerOpen(false); openDialog('search'); }}
                 aria-label="Search sessions"
                 title="Search sessions"
               >
@@ -335,37 +336,24 @@ function ShellRoot({ children }: { children: ReactNode }) {
               </button>
             </div>
           </div>
-          {summaries.length === 0 ? (
-            <div className="px-1 py-1">
-              <button
-                type="button"
-                className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs text-[var(--lm-ink-soft)] transition-colors hover:bg-[var(--lm-hover)] hover:text-[var(--lm-ink)]"
-                onClick={startSession}
-              >
-                <WorkspaceIcon name="plus" size={14} />
-                <span>Start a session</span>
-              </button>
-              <p className="m-0 px-2 py-1 text-[11px] leading-relaxed text-[var(--lm-ink-faint)]">Your recent questions will appear here.</p>
-            </div>
-          ) : (
-            <ul>
-              {summaries.slice(0, 8).map(session => (
-                <li key={session.id}>
-                  <button
-                    type="button"
-                    className={`lm-sessionrow${session.id === activeSession ? ' is-active' : ''}`}
-                    onClick={() => go(`learn/${encodeURIComponent(session.id)}`)}
-                    title={session.title}
-                  >
-                    <span className="lm-sessionrow__title">{session.title || 'Untitled session'}</span>
-                    <span className="lm-sessionrow__when">
-                      {new Date(session.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <ul>
+            {summaries.slice(0, 8).map(session => (
+              <li key={session.id}>
+                <button
+                  type="button"
+                  className={`lm-sessionrow${session.id === activeSession ? ' is-active' : ''}`}
+                  aria-current={session.id === activeSession ? 'page' : undefined}
+                  onClick={() => go(`learn/${encodeURIComponent(session.id)}`)}
+                  title={session.title}
+                >
+                  <span className="lm-sessionrow__title">{session.title || 'Untitled session'}</span>
+                  <span className="lm-sessionrow__when">
+                    {new Date(session.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -462,35 +450,39 @@ function ShellRoot({ children }: { children: ReactNode }) {
 
           <a href="#main" className="lm-skip">Skip to content</a>
 
-          {usesDrawer && (
-            <div className={`lm-drawer-scrim${drawerOpen ? ' is-open' : ''}`} aria-hidden="true" onClick={closeDrawer} />
+          {usesDrawer ? (
+            <MotionConfig reducedMotion={lite || !prefs.motion ? 'always' : 'user'}>
+              <Drawer open={drawerOpen} onOpenChange={open => { if (!open) closeDrawer(); }} side="left"
+                ariaLabel="Workspace navigation" labels={{ close: 'Dismiss navigation' }}
+                className="w-72 rounded-none border-0 bg-[var(--lm-canvas)] shadow-none"
+                backdropClassName="bg-[var(--lm-void)]/65 backdrop-blur-none">
+                <div id="rail" className="h-full min-h-0">{rail}</div>
+              </Drawer>
+            </MotionConfig>
+          ) : (
+            <aside className="lm-side" id="rail" aria-label="Navigation">{rail}</aside>
           )}
-          <aside
-            className={usesDrawer ? `lm-drawer${drawerOpen ? ' is-open' : ''}` : 'lm-side'}
-            id="rail"
-            aria-label="Navigation"
-            inert={usesDrawer && !drawerOpen}
-          >
-            {rail}
-          </aside>
 
           <div className="lm-workspace" inert={usesDrawer && drawerOpen}>
             <header className="lm-topbar">
               <div className="lm-topbar__left">
                 {usesDrawer && (
-                  <button
-                    ref={drawerTrigger}
-                    type="button"
-                    className="lm-iconbtn lm-topbar__menu"
-                    aria-label="Open navigation"
-                    aria-controls="rail"
-                    aria-expanded={drawerOpen}
-                    onClick={() => setDrawerOpen(true)}
-                  >
-                    <Menu size={18} strokeWidth={1.6} />
-                  </button>
+                  <div ref={drawerTrigger} className="flex shrink-0">
+                    <HamburgerMenu
+                      variant="duo"
+                      open={drawerOpen}
+                      onOpenChange={open => { if (open && ready) setDrawerOpen(true); }}
+                      size={20}
+                      rounded
+                      className="lm-iconbtn"
+                      disabled={!ready}
+                      aria-label="Open navigation"
+                      aria-haspopup="dialog"
+                      aria-controls={drawerOpen ? 'rail' : undefined}
+                    />
+                  </div>
                 )}
-                {home && narrow && <Wordmark />}
+                {home && usesDrawer && <Wordmark />}
                 {!home && (
                   <div className="lm-crumbs">
                     <span className="lm-crumbs__root">{destinations.find(item => (item.match as readonly string[]).includes(routeKey))?.label ?? 'Studio'}</span>
@@ -504,17 +496,19 @@ function ShellRoot({ children }: { children: ReactNode }) {
                 )}
               </div>
               <div className="lm-topbar__right">
-                <button type="button" className="lm-searchbtn" onClick={() => openDialog('search')} aria-label="Search">
-                  <WorkspaceIcon name="search" size={14} />
-                  <span>Search</span>
-                  <kbd>⌘K</kbd>
-                </button>
-                <button type="button" className="lm-iconbtn lm-topbar__menu" aria-label="Navigation layout" title="Navigation layout" onClick={() => openDialog('layout')}>
-                  <WorkspaceIcon name="panel" size={16} />
-                </button>
-                <button type="button" className="lm-iconbtn lm-topbar__menu" aria-label="New chat" title="New chat" onClick={startSession}>
+                <Button type="button" variant="ghost" size="icon" className="size-9 rounded-lg" disabled={!ready}
+                  onClick={() => openDialog('search')} aria-label="Search" title="Search (Ctrl/⌘ K)" aria-keyshortcuts="Control+k Meta+k">
+                  <WorkspaceIcon name="search" size={17} />
+                </Button>
+                <Button type="button" variant="ghost" size="icon" className="size-9 rounded-lg" disabled={!ready}
+                  aria-label="Navigation layout" title="Navigation layout" onClick={() => openDialog('layout')}>
+                  <WorkspaceIcon name="panel" size={17} />
+                </Button>
+                {!home && <Button type="button" variant="outline" size="sm" className="h-9 rounded-lg text-sm" disabled={!ready}
+                  aria-label="New chat" title="New chat" onClick={startSession}>
                   <WorkspaceIcon name="plus" size={16} />
-                </button>
+                  <span className="max-[530px]:hidden">New chat</span>
+                </Button>}
               </div>
             </header>
 
@@ -548,14 +542,31 @@ function ShellRoot({ children }: { children: ReactNode }) {
                       </>
                     ) : (
                       <>
-                        <span className="lm-boot__mark !size-6 !rounded-none !border-0 !shadow-none !animate-none"><Mark size={20} /></span>
-                        <p>Opening your workspace…</p>
+                        <StatusPill size="md" label="Opening your workspace" active={prefs.motion && !lite} icon={<Mark size={17} />} />
                       </>
                     )}
                   </div>}
             </main>
-            {floatingNav && (
-              <nav className={`lm-floatnav lm-floatnav--${layout}`} aria-label="Quick navigation">
+            {layout === 'dock' && (
+              <nav className="lm-floatnav" aria-label="Quick navigation">
+                <MotionConfig reducedMotion={lite || !prefs.motion ? 'always' : 'user'}>
+                  <Dock size={36} className="isolate border-solid bg-[var(--lm-panel)] shadow-none backdrop-blur-none">
+                    {destinations.map(item => (
+                      <DockItem key={item.route} active={isCurrent(item)} aria-label={item.label}
+                        className="hover:bg-accent aria-pressed:text-[var(--lm-ember)]" onClick={() => go(item.route)}>
+                        <WorkspaceIcon name={item.icon} size={17} />
+                      </DockItem>
+                    ))}
+                    <DockSeparator />
+                    <DockItem aria-label="Settings" className="hover:bg-accent" onClick={() => openDialog('appearance')}>
+                      <WorkspaceIcon name="settings" size={17} />
+                    </DockItem>
+                  </Dock>
+                </MotionConfig>
+              </nav>
+            )}
+            {layout === 'islands' && (
+              <nav className="lm-floatnav lm-floatnav--islands" aria-label="Quick navigation">
                 {[destinations.slice(0, 4), destinations.slice(4)].map((group, index) => (
                   <div className="lm-floatnav__group" key={group[0].route}>
                     {group.map(item => (

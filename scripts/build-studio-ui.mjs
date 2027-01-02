@@ -167,6 +167,12 @@ const compile_shadcn = async () => {
     resolve('src/app/(workspace)/_design/Composer.tsx'),
     resolve('src/app/(workspace)/_design/Home.tsx'),
     resolve('src/app/(workspace)/_design/Shell.tsx'),
+    resolve('src/app/(workspace)/_components/ui-kit/components/motion/button/base.tsx'),
+    resolve('src/app/(workspace)/_components/ui-kit/components/motion/drawer.tsx'),
+    resolve('src/app/(workspace)/_components/ui-kit/components/motion/dock.tsx'),
+    resolve('src/app/(workspace)/_components/ui-kit/components/orbui/status-pill.tsx'),
+    resolve('src/app/(workspace)/_components/ui-kit/components/orbui/text-shimmer.tsx'),
+    resolve('src/app/(workspace)/_components/ui-kit/components/wensity/animated-hamburger-menu.tsx'),
   ]);
   const paths = source_files.filter(path => path.startsWith(ui_dir) || screens.has(path));
   const scanner = new Scanner({ sources: [] });
