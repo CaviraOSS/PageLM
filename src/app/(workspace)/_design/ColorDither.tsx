@@ -42,9 +42,12 @@ const mix = (base: RGB, source: RGB, amount: number): RGB => [
 export function sceneMask(scene: ColorScene, nx: number, ny: number) {
   const { leftSafe, leftFeather, composer } = scene.mask;
   const left = smooth(leftSafe, leftSafe + leftFeather, nx);
-  const right = smooth(1, 0.94, nx);
-  const top = smooth(0, 0.07, ny);
-  const bottom = smooth(1, 0.88, ny);
+  // Wide edge feathers on every side so the dithered scene reaches pure black
+  // well inside the stage bounds, even if the canvas drifts or is cropped a
+  // few pixels by parallax.
+  const right = smooth(1, 0.84, nx);
+  const top = smooth(0, 0.14, ny);
+  const bottom = smooth(1, 0.82, ny);
   const edge = left * right * top * bottom;
   const { x, y, rx, ry } = scene.focus;
   const ex = (nx - x) / rx;

@@ -334,7 +334,7 @@ export default function Plate({
   return (
     <div
       ref={host}
-      className={`lm-plate${thumb ? ' lm-plate--thumb' : ''}${quiet ? ' lm-plate--quiet' : ''}${motion && !thumb && !lite ? ' lm-plate--alive' : ''} ${className}`.trim()}
+      className={`lm-plate${thumb ? ' lm-plate--thumb' : ''}${exact ? ' lm-plate--exact' : ''}${quiet ? ' lm-plate--quiet' : ''}${motion && !thumb && !lite ? ' lm-plate--alive' : ''} ${className}`.trim()}
       data-finish={finish}
       data-plate={plate}
       aria-hidden="true"
