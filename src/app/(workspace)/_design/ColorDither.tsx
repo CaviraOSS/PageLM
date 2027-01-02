@@ -7,16 +7,19 @@ import { shortSourceKey } from './custom-background';
 import './color-dither.css';
 
 /**
- * Color Dither — the optional painted-scene finish.
+ * Color Dither / Full Color — the painted-scene finishes.
  *
- * An 8×8 ordered dither of a scene onto a three-tone palette over pure black:
- * the scene's luminance is masked by a focus ellipse and a text-safe shape
- * (left copy column + composer well), then quantised with the Bayer matrix.
- * Bright detail stays on the right half of the stage and away from the
- * composer; everything else feathers into #000. The result is cached per
- * scene / strength / size bucket and blitted to one canvas. Movement is a
- * slow drift plus ≤4px pointer parallax, paused while hidden or reduced.
- * Inside the Compare preview the mask is bypassed so the whole frame dithers.
+ * An 8×8 ordered dither of a scene over pure black: the scene's luminance is
+ * masked by a focus ellipse and a text-safe shape (left copy column + composer
+ * well), then quantised with the Bayer matrix. Color Dither maps that into a
+ * restrained three-tone scene palette; `vivid` (the Full Color finish) keeps
+ * the artwork's true full-spectrum colours and dithers each channel against
+ * the Bayer offset instead. Bright detail stays on the right half of the
+ * stage and away from the composer; everything else feathers into #000. The
+ * result is cached per scene / strength / mode / size bucket and blitted to
+ * one canvas. Movement is a slow drift plus ≤4px pointer parallax, paused
+ * while hidden or reduced. Inside the Compare preview the mask is bypassed
+ * so the whole frame dithers.
  */
 
 type RGB = [number, number, number];
@@ -62,6 +65,7 @@ function renderScene(
   scene: ColorScene,
   strength: number,
   masked: boolean,
+  vivid: boolean,
 ): HTMLCanvasElement | null {
   const art = document.createElement('canvas');
   art.width = cols;
@@ -106,6 +110,38 @@ function renderScene(
       const sourceIndex = rowOffset + srcX[x];
       const lumValue = data[sourceIndex];
       const mask = masked ? sceneMask(scene, nxArr[x], ny) * strength : Math.max(strength, 0.6);
+      const sourcePixel = sourceIndex * 3;
+      const red = colors[sourcePixel];
+      const green = colors[sourcePixel + 1];
+      const blue = colors[sourcePixel + 2];
+
+      if (vivid) {
+        // Full Color: full-spectrum ordered dither. Every dot keeps the
+        // artwork's true hue and saturation (no scene palette restriction)
+        // and each channel is quantised against the Bayer offset so the
+        // colours themselves dither into pure black.
+        const boost = 0.94 + strength * 0.4;
+        const density = clamp01(lumValue * boost * mask);
+        if (density <= 0.012) { pixel += 4; continue; }
+        const threshold = BAYER[bayerRow + (x & 7)];
+        const jitter = JITTER[jitterRow + (x & 63)] * 0.3;
+        const lit = density + (threshold - 0.5) * 0.56 + jitter;
+        if (lit <= 0.12) { pixel += 4; continue; }
+        const presence = clamp01((lit - 0.1) / 0.5);
+        const lift = 1.16 + presence * 0.34;
+        const levels = 6;
+        const step = 255 / (levels - 1);
+        const spread = (threshold - 0.5) * step * 0.9;
+        const quantise = (channel: number) =>
+          Math.min(255, Math.max(0, Math.round((channel * lift + spread) / step) * step));
+        pixels[pixel] = quantise(red);
+        pixels[pixel + 1] = quantise(green);
+        pixels[pixel + 2] = quantise(blue);
+        pixels[pixel + 3] = Math.round(255 * (0.6 + presence * 0.4));
+        pixel += 4;
+        continue;
+      }
+
       const density = clamp01(lumValue * gain * mask);
       if (density <= 0.012) { pixel += 4; continue; }
 
@@ -113,10 +149,6 @@ function renderScene(
       const jitter = JITTER[jitterRow + (x & 63)] * 0.55;
       const value = density + (threshold - 0.5) * 0.46 + jitter;
 
-      const sourcePixel = sourceIndex * 3;
-      const red = colors[sourcePixel];
-      const green = colors[sourcePixel + 1];
-      const blue = colors[sourcePixel + 2];
       const source: RGB = [red, green, blue];
       const warm = red - blue > 26 && red > 112;
 
@@ -162,6 +194,8 @@ export type ColorDitherProps = {
   quiet?: boolean;
   /** Optional user-uploaded background image data URL. */
   customSrc?: string | null;
+  /** Full-spectrum colour dither (Full Color finish), no scene palette restriction. */
+  vivid?: boolean;
   className?: string;
 };
 
@@ -175,6 +209,7 @@ export default function ColorDither({
   full = false,
   quiet = false,
   customSrc = null,
+  vivid = false,
   className = '',
 }: ColorDitherProps) {
   const meta = colorSceneById[scene];
@@ -202,7 +237,7 @@ export default function ColorDither({
       const scale = Math.max(cell, bandWidth / cap);
       const cols = Math.max(8, Math.round(bandWidth / scale));
       const rows = Math.max(8, Math.round(bandHeight / scale));
-      const key = `${meta.id}|${shortSourceKey(source)}|${full ? 'full' : 'mask'}|${Math.round(amount * 100)}|${cols}x${rows}`;
+      const key = `${meta.id}|${shortSourceKey(source)}|${vivid ? 'vivid' : 'tone'}|${full ? 'full' : 'mask'}|${Math.round(amount * 100)}|${cols}x${rows}`;
       const show = (art: HTMLCanvasElement) => {
         if (cancelled) return;
         if (element.width !== art.width || element.height !== art.height) {
@@ -220,7 +255,7 @@ export default function ColorDither({
       if (cached) { show(cached); return; }
       void loadLuminance(source).then(lum => {
         if (cancelled) return;
-        const art = renderScene(lum, cols, rows, meta, amount, !full);
+        const art = renderScene(lum, cols, rows, meta, amount, !full, vivid);
         if (!art) return;
         if (sceneCache.size >= SCENE_CACHE_LIMIT) {
           const oldest = sceneCache.keys().next().value;
@@ -251,7 +286,7 @@ export default function ColorDither({
       if (idle && 'cancelIdleCallback' in window) window.cancelIdleCallback(idle);
       observer.disconnect();
     };
-  }, [meta, scene, source, strength, lite, thumb, full, quiet]);
+  }, [meta, scene, source, strength, lite, thumb, full, quiet, vivid]);
 
   // Micro-parallax (≤4px) with pointer movement; paused when hidden or reduced.
   useEffect(() => {
@@ -301,6 +336,7 @@ export default function ColorDither({
       ref={host}
       className={`lm-cd${thumb ? ' lm-cd--thumb' : ''}${quiet ? ' lm-cd--quiet' : ''}${full ? ' lm-cd--full' : ''}${drift && motion && !lite && !thumb && !full ? ' lm-cd--alive' : ''} ${className}`.trim()}
       data-scene={scene}
+      data-vivid={vivid || undefined}
       data-full={full || undefined}
       aria-hidden="true"
     >

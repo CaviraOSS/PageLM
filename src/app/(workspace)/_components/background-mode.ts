@@ -5,8 +5,8 @@ export const backgroundModes = [
 
 export const backgroundFinishes = [
   ...backgroundModes,
-  ['color-dither', 'Color Dither', 'Painted scenes ordered-dithered into AMOLED black'],
-  ['full-color', 'Full Color', 'Clean full-color scenic artwork with no dither overlay'],
+  ['color-dither', 'Color Dither', 'Painted scenes ordered-dithered into a scene palette'],
+  ['full-color', 'Full Color', 'Full-spectrum colour dither of the painted scene'],
 ] as const;
 
 export type BackgroundFinish = typeof backgroundFinishes[number][0];

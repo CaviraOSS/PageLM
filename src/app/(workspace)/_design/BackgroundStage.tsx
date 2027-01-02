@@ -48,6 +48,7 @@ export default function BackgroundStage({
       <FullColorScene
         scene={colorScene}
         customSrc={customSrc}
+        strength={ditherStrength}
         drift={drift}
         motion={motion}
         lite={lite}

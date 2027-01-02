@@ -1,5 +1,5 @@
-/* Full Color background — crisp scenic artwork with ZERO dither or ink dots.
-   A restrained readability vignette feathers cleanly into pure AMOLED black. */
+/* Full Color finish wrapper — hosts the full-spectrum colour dither canvas
+   (see ColorDither's vivid mode and color-dither.css for the canvas styles). */
 
 .lm-fc {
   position: absolute;
@@ -8,69 +8,4 @@
   pointer-events: none;
   background: #000;
   isolation: isolate;
-}
-
-.lm-fc__img {
-  position: absolute;
-  inset: -2%;
-  width: 104%;
-  height: 104%;
-  object-fit: cover;
-  display: block;
-  opacity: 0.92;
-  transform: translate3d(0, 0, 0);
-  transition: opacity 260ms var(--lm-ease, ease);
-}
-
-.lm-fc--alive .lm-fc__img {
-  animation: lm-fc-drift 110s ease-in-out infinite alternate;
-}
-
-@keyframes lm-fc-drift {
-  from { transform: translate3d(-0.7%, -0.45%, 0) scale(1.01); }
-  to { transform: translate3d(0.7%, 0.45%, 0) scale(1.03); }
-}
-
-.lm-fc__vignette {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.94) 0%, rgba(0, 0, 0, 0.62) 34%, rgba(0, 0, 0, 0.22) 64%, rgba(0, 0, 0, 0.36) 100%),
-    linear-gradient(180deg, rgba(0, 0, 0, 0.38) 0%, rgba(0, 0, 0, 0.14) 38%, rgba(0, 0, 0, 0.78) 78%, #000 98%),
-    radial-gradient(ellipse 68% 70% at 44% 66%, rgba(0, 0, 0, 0.44), transparent 72%);
-}
-
-.lm-fc--quiet .lm-fc__img { opacity: 0.62; }
-.lm-fc--quiet .lm-fc__vignette {
-  background:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.56) 46%, rgba(0, 0, 0, 0.92) 86%, #000 100%),
-    linear-gradient(90deg, rgba(0, 0, 0, 0.84) 0%, rgba(0, 0, 0, 0.46) 52%, rgba(0, 0, 0, 0.54) 100%);
-}
-
-.lm-fc--thumb .lm-fc__img,
-.lm-fc--full .lm-fc__img {
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 1;
-}
-
-.lm-fc--thumb .lm-fc__vignette {
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.04) 0%, rgba(0, 0, 0, 0.32) 100%);
-}
-
-.lm-fc--full .lm-fc__vignette {
-  background:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.16) 0%, rgba(0, 0, 0, 0.08) 45%, rgba(0, 0, 0, 0.64) 100%);
-}
-
-@media (max-width: 640px) {
-  .lm-fc:not(.lm-fc--thumb):not(.lm-fc--full) .lm-fc__img {
-    opacity: 0.64;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lm-fc--alive .lm-fc__img { animation: none; }
 }

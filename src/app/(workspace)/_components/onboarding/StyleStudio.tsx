@@ -47,7 +47,7 @@ const backdropPresets: readonly {
   { id: 'dither', name: 'Dither', description: 'Warm ink finish (default)' },
   { id: 'dither-amoled', name: 'Dither AMOLED', description: 'Pure black, fine pattern' },
   { id: 'color-dither', name: 'Color Dither', description: 'Painted scenes into black' },
-  { id: 'full-color', name: 'Full Color', description: 'Clean scenic art, no dither' },
+  { id: 'full-color', name: 'Full Color', description: 'All-colour dithered scene' },
 ];
 
 const miniNav = [
@@ -225,7 +225,7 @@ export default function StyleStudio({
           <section className="ob-pref" aria-label="Backdrop">
             <div className="ob-pref-head">
               <strong>Backdrop</strong>
-              <small>Choose Dither (default), pure-black Dither AMOLED, Color Dither, or Full Color with zero dither overlay.</small>
+              <small>Choose Dither (default), pure-black Dither AMOLED, Color Dither, or Full Color — a full-spectrum dither of the scene.</small>
             </div>
             <RadioGroup
               value={activePreset}
@@ -248,7 +248,7 @@ export default function StyleStudio({
                     aria-hidden="true"
                   >
                     {entry.id === 'full-color' ? (
-                      <FullColorScene scene={prefs.art} customSrc={customBg?.src ?? null} thumb motion={false} />
+                      <FullColorScene scene={prefs.art} customSrc={customBg?.src ?? null} strength={prefs.ditherStrength} thumb motion={false} />
                     ) : entry.id === 'color-dither' ? (
                       <ColorDither scene={prefs.art} customSrc={customBg?.src ?? null} strength={prefs.ditherStrength} thumb lite motion={false} />
                     ) : (
@@ -403,7 +403,7 @@ export default function StyleStudio({
                 >
                   <span className="relative block h-12 overflow-hidden rounded-lg border border-white/10" aria-hidden="true">
                     {fullColorMode ? (
-                      <FullColorScene scene={scene.id} thumb motion={false} />
+                      <FullColorScene scene={scene.id} strength={prefs.ditherStrength} thumb motion={false} />
                     ) : colorDitherMode ? (
                       <ColorDither scene={scene.id} strength={prefs.ditherStrength} thumb motion={false} lite />
                     ) : (
@@ -430,7 +430,7 @@ export default function StyleStudio({
               <small>Intensity, pen, layout and rendering</small>
             </summary>
             <div className="ob-more-body">
-              {colorDitherMode ? (
+              {colorDitherMode || fullColorMode ? (
                 <section aria-label="Dither strength">
                   <span className="ob-pref-row">
                     <strong>Dither strength</strong>

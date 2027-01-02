@@ -325,7 +325,7 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
                                 onClick={() => setPreferences({ art: item.id })}
                               >
                                 <span className="lm-platepick__frame">
-                                  <FullColorScene scene={item.id} thumb motion={false} />
+                                  <FullColorScene scene={item.id} strength={prefs.ditherStrength} thumb motion={false} />
                                   {!customBg && prefs.art === item.id && <span className="lm-platepick__check"><Check size={11} strokeWidth={2.2} /></span>}
                                 </span>
                                 <span className="lm-platepick__name">{item.name}</span>
@@ -335,6 +335,21 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
                           ))}
                         </div>
                       </FollowCursorLabel>
+
+                      <label className="lm-range">
+                        <span className="lm-settings__label-row">
+                          <span>Dither strength</span>
+                          <span className="lm-settings__value">{prefs.ditherStrength}%</span>
+                        </span>
+                        <input
+                          type="range"
+                          min={10}
+                          max={100}
+                          step={1}
+                          value={prefs.ditherStrength}
+                          onChange={event => setPreferences({ ditherStrength: Number(event.target.value) })}
+                        />
+                      </label>
 
                       <div className="lm-toggle-row">
                         <div>

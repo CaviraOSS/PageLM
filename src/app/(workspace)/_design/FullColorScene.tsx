@@ -1,11 +1,14 @@
 'use client';
 
-import { colorSceneById, type ColorSceneId } from './art';
+import ColorDither from './ColorDither';
+import type { ColorSceneId } from './art';
 import './full-color.css';
 
 export type FullColorSceneProps = {
   scene: ColorSceneId;
   customSrc?: string | null;
+  /** Dither strength 0–100. */
+  strength?: number;
   drift?: boolean;
   motion?: boolean;
   lite?: boolean;
@@ -16,13 +19,15 @@ export type FullColorSceneProps = {
 };
 
 /**
- * Full Color background — renders crisp full-color scenic artwork (or a user's
- * custom uploaded image) with ZERO ink/dither dot overlay, feathered cleanly
- * into AMOLED black with a restrained readability gradient/vignette.
+ * Full Color background — a full-spectrum colour dither of the painted scene
+ * (or a user's custom image) onto AMOLED black. Every colour from the artwork
+ * survives as an ordered dither dot; unlike Color Dither there is no scene
+ * palette or ink restriction, and unlike a plain photo it is entirely dithered.
  */
 export default function FullColorScene({
   scene,
   customSrc = null,
+  strength = 82,
   drift = true,
   motion = true,
   lite = false,
@@ -31,26 +36,25 @@ export default function FullColorScene({
   quiet = false,
   className = '',
 }: FullColorSceneProps) {
-  const meta = colorSceneById[scene] ?? colorSceneById['amber-hollow'];
-  const src = customSrc || meta.src;
-  const objectPosition = customSrc ? '50% 45%' : meta.objectPosition;
-
   return (
     <div
-      className={`lm-fc${thumb ? ' lm-fc--thumb' : ''}${quiet ? ' lm-fc--quiet' : ''}${full ? ' lm-fc--full' : ''}${drift && motion && !lite && !thumb && !full ? ' lm-fc--alive' : ''} ${className}`.trim()}
+      className={`lm-fc${thumb ? ' lm-fc--thumb' : ''}${quiet ? ' lm-fc--quiet' : ''}${full ? ' lm-fc--full' : ''} ${className}`.trim()}
       data-finish="full-color"
       data-scene={customSrc ? 'custom' : scene}
       aria-hidden="true"
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src}
-        alt=""
-        draggable={false}
-        className="lm-fc__img"
-        style={{ objectPosition }}
+      <ColorDither
+        scene={scene}
+        customSrc={customSrc}
+        strength={strength}
+        drift={drift}
+        motion={motion}
+        lite={lite}
+        thumb={thumb}
+        full={full}
+        quiet={quiet}
+        vivid
       />
-      <div className="lm-fc__vignette" />
     </div>
   );
 }
