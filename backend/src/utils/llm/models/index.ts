@@ -28,6 +28,7 @@ import * as aigrow from './aigrow'
 import * as infistar from './infistar'
 import * as trustedrouter from './trustedrouter'
 import * as aiapiNetwork from './aiapi-network'
+import * as nodecode from './nodecode'
 import * as rapidmlx from './rapidmlx'
 import { config } from '../../../config/env'
 import type { EmbeddingsLike, LLM } from './types'
@@ -65,6 +66,7 @@ function pick(p: string) {
     case 'infistar': return infistar
     case 'trustedrouter': return trustedrouter
     case 'aiapi-network': return aiapiNetwork
+    case 'nodecode': return nodecode
     case 'rapidmlx':
     case 'rapid-mlx':
       return rapidmlx
