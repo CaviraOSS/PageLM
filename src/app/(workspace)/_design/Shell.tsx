@@ -266,10 +266,11 @@ function ShellRoot({ children }: { children: ReactNode }) {
     pathname && (pathname.startsWith('/workspace/chat') || pathname.startsWith('/workspace/sessions/')),
   );
   const home = routeKey === 'learn' && !sessionChat && !encoded;
-  // The dither/artwork stage belongs to the Home landing only.
-  // Every page inside Studio (hub and tools) renders on pure #000000 with no artwork.
-  const isHighFocus = !home;
-  const showStage = status !== 'error' && home;
+  // The dither/artwork stage belongs to the Home landing and the Studio hub only.
+  // Every tool page inside Studio renders on pure #000000 with no background artwork.
+  const isStudioHub = routeKey === 'practice';
+  const isHighFocus = sessionChat || isSessionPath || !(isStudioHub || home);
+  const showStage = status !== 'error' && !isHighFocus;
   const title = home ? 'Home'
     : sessionChat ? (activeSummary?.title || 'Session')
     : (routeLabels[routeKey as keyof typeof routeLabels] ?? 'PageLM');
