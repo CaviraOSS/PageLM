@@ -131,11 +131,12 @@ function ProviderChoices({ providers, selected, select, catalogId }: {
 }) {
   const name = useId();
   const [search, setSearch] = useState('');
-  const visible = providers.filter(provider => `${provider.label} ${provider.id} ${provider.description}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const unique = [...new Map(providers.map(provider => [provider.id, provider])).values()];
+  const visible = unique.filter(provider => `${provider.label} ${provider.id} ${provider.description}`.toLowerCase().includes(search.trim().toLowerCase()));
   return <section id={catalogId} className={`setup-section ${settingsPanel}`} aria-label="Choose a provider">
     <div className={settingsRow}>
       <h3 className={settingsHeading}>Choose a provider</h3>
-      <span className={`setup-panel-chip ${settingsNote}`}>{visible.length} of {providers.length}</span>
+      <span className={`setup-panel-chip ${settingsNote}`}>{visible.length} of {unique.length}</span>
     </div>
     <SearchField label="Search providers" value={search} change={setSearch} />
     <div className={`setup-provider-grid ${settingsGrid} ${scrollList}`} role="radiogroup" aria-label="Providers">
@@ -391,9 +392,9 @@ function TaskModels() {
           <SearchField label={`Search ${task.label} models`} value={filter} change={setFilter} />
           <Button type="button" variant={!task.preference ? 'default' : 'outline'} size="sm" disabled={busy || resource.loading} aria-pressed={!task.preference} onClick={() => void choose(task)}>Auto (recommended)</Button>
           <div className={`${settingsStack} ${scrollList}`}>
-            {task.choices.flatMap(group => group.models.filter(item => `${group.label} ${item.model} ${item.reason}`.toLowerCase().includes(query)).map(item => {
+            {task.choices.flatMap((group, groupIndex) => group.models.filter(item => `${group.label} ${item.model} ${item.reason}`.toLowerCase().includes(query)).map((item, itemIndex) => {
               const picked = task.preference?.provider === item.provider && task.preference?.model === item.model;
-              return <Button key={`${group.provider}/${item.model}`} variant={picked ? 'default' : 'outline'} size="sm" type="button" disabled={busy || resource.loading} aria-pressed={picked} onClick={() => void choose(task, { provider: item.provider, model: item.model })}>
+              return <Button key={`${group.provider}/${item.model}/${groupIndex}/${itemIndex}`} variant={picked ? 'default' : 'outline'} size="sm" type="button" disabled={busy || resource.loading} aria-pressed={picked} onClick={() => void choose(task, { provider: item.provider, model: item.model })}>
                 {group.label} · {item.model}{item.recommended ? ' · Recommended' : ''}
               </Button>;
             }))}
@@ -564,7 +565,7 @@ function ConnectionForm({ provider, activeModel, setup, onSaved, onComplete }: {
         <Button type="button" variant="outline" size="sm" disabled={!!busy} className="[&:where(*,#tw-sheet-style)]:[align-self:end] [&:where(*,#tw-sheet-style)]:[justify-self:start]" onClick={() => void submit(true)}>Fetch models</Button>
       </div>
       {catalog?.models.length ? <div className={`setup-model-list ${settingsStack} ${scrollList}`} aria-label="Discovered models">
-        {catalog.models.map(item => <Button type="button" key={item.id} variant={item.id === selectedModel ? 'default' : 'outline'} size="sm" aria-pressed={item.id === selectedModel} disabled={!!busy}
+        {catalog.models.map((item, index) => <Button type="button" key={`${item.id}/${index}`} variant={item.id === selectedModel ? 'default' : 'outline'} size="sm" aria-pressed={item.id === selectedModel} disabled={!!busy}
           className="setup-discovered-model [&:where(*,#tw-sheet-style)]:[justify-content:space-between] [&:where(*,#tw-sheet-style)]:[overflow-wrap:anywhere]" onClick={() => setModel(item.id)}>
           <span>{item.name || item.id}</span>
           <Badge variant={item.id === selectedModel ? 'success' : 'neutral'} size="sm" radius="pill">{item.name && item.name !== item.id ? `${item.id} · ` : ''}{item.source}</Badge>

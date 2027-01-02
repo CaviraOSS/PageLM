@@ -1,0 +1,99 @@
+/* Per-area colour accents (Wensity / beUI palette) on the AMOLED canvas.
+   Scoped to every workspace route except Home/chat (`data-route="learn"`),
+   where the artwork stage and neutral ink stay untouched. */
+
+main.lm-stage:not([data-route='learn']) {
+  --area-accent: var(--lm-ember);
+  --area-tint: color-mix(in srgb, var(--area-accent) 12%, transparent);
+  --area-line: color-mix(in srgb, var(--area-accent) 40%, #252525);
+}
+
+/* Header wash + accent kicker for legacy study shells. */
+main.lm-stage:not([data-route='learn']) .study-head {
+  padding-bottom: 16px;
+  border-bottom-color: var(--area-line);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--area-accent) 10%, transparent) 0%, transparent 48%);
+  border-radius: 2px;
+}
+main.lm-stage:not([data-route='learn']) .study-head h1 { color: #fafafa; }
+main.lm-stage:not([data-route='learn']) .study-kicker,
+main.lm-stage:not([data-route='learn']) .study-back { color: var(--area-accent); }
+main.lm-stage:not([data-route='learn']) .study-back:hover { color: color-mix(in srgb, var(--area-accent) 70%, #ffffff); }
+
+/* Primary actions and pills pick up the area accent. */
+main.lm-stage:not([data-route='learn']) .action.primary,
+main.lm-stage:not([data-route='learn']) .wp-btn--primary {
+  background: var(--area-accent);
+  border-color: transparent;
+  color: #070707;
+  font-weight: 620;
+  box-shadow: 0 8px 24px -16px color-mix(in srgb, var(--area-accent) 80%, transparent);
+}
+main.lm-stage:not([data-route='learn']) .action.primary:hover:not(:disabled),
+main.lm-stage:not([data-route='learn']) .wp-btn--primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--area-accent) 84%, #ffffff);
+  border-color: transparent;
+  color: #070707;
+}
+main.lm-stage:not([data-route='learn']) .action.secondary {
+  border-color: color-mix(in srgb, var(--area-accent) 22%, #252525);
+}
+main.lm-stage:not([data-route='learn']) .action.secondary:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--area-accent) 52%, #2a2a2a);
+  background: color-mix(in srgb, var(--area-accent) 8%, #08080a);
+}
+main.lm-stage:not([data-route='learn']) .action[aria-pressed='true'],
+main.lm-stage:not([data-route='learn']) .action.secondary[aria-pressed='true'] {
+  background: var(--area-accent);
+  border-color: transparent;
+  color: #070707;
+  font-weight: 620;
+}
+
+/* Focus rings and selected chips. */
+main.lm-stage:not([data-route='learn']) .wp-input:focus,
+main.lm-stage:not([data-route='learn']) .wp-field input:focus,
+main.lm-stage:not([data-route='learn']) .wp-field select:focus,
+main.lm-stage:not([data-route='learn']) .wp-field textarea:focus {
+  border-color: color-mix(in srgb, var(--area-accent) 58%, #2a2a2a);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--area-accent) 14%, transparent);
+}
+main.lm-stage:not([data-route='learn']) .wp-chip {
+  border-color: color-mix(in srgb, var(--area-accent) 30%, #252525);
+  color: color-mix(in srgb, var(--area-accent) 78%, #ffffff);
+  background: color-mix(in srgb, var(--area-accent) 10%, transparent);
+}
+main.lm-stage:not([data-route='learn']) .wp-chip--solid {
+  background: var(--area-accent);
+  color: #070707;
+  border-color: transparent;
+}
+main.lm-stage:not([data-route='learn']) .wp-segmented button[aria-pressed='true'] {
+  background: var(--area-accent);
+  color: #070707;
+}
+main.lm-stage:not([data-route='learn']) .wp-segmented {
+  border-color: color-mix(in srgb, var(--area-accent) 24%, #252525);
+}
+main.lm-stage:not([data-route='learn']) .wp-card,
+main.lm-stage:not([data-route='learn']) .sn-panel,
+main.lm-stage:not([data-route='learn']) .live-card,
+main.lm-stage:not([data-route='learn']) .practice-tile {
+  border-color: color-mix(in srgb, var(--area-accent) 18%, #1c1c1c);
+}
+main.lm-stage:not([data-route='learn']) .sn-panel {
+  background:
+    radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--area-accent) 7%, transparent) 0%, transparent 55%),
+    #070708;
+}
+main.lm-stage:not([data-route='learn']) .wp-empty,
+main.lm-stage:not([data-route='learn']) .pl-empty {
+  border-color: color-mix(in srgb, var(--area-accent) 22%, #1c1c1c);
+  background: #070708;
+}
+
+/* Progress + meters inside tool pages. */
+main.lm-stage:not([data-route='learn']) .card-progress progress,
+main.lm-stage:not([data-route='learn']) [role='progressbar'] {
+  accent-color: var(--area-accent);
+}

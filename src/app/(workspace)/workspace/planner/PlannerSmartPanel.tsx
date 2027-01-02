@@ -41,6 +41,8 @@ export default function PlannerSmartPanel({ ready, toast, onTasksChanged }: { re
   const [routineDraft, setRoutineDraft] = useState({ title: '', course: '', days: [1, 3, 5] as number[], startTime: '18:00', endTime: '19:00', kind: 'routine' as 'routine' | 'class' });
   const [examDraft, setExamDraft] = useState({ title: '', due: '', minutes: '60' });
   const [permission, setPermission] = useState<string>('default');
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
   const [optedIn, setOptedIn] = useState(false);
   const [autoSync, setAutoSync] = useState(false);
   const request = useRef<AbortController | null>(null);
@@ -265,7 +267,7 @@ export default function PlannerSmartPanel({ ready, toast, onTasksChanged }: { re
           <button className="action primary smart-mini" type="button" disabled={!ready || !!busy} onClick={() => void syncRevisions()}><Icon name="card" size={15} /> {busy === 'revisions' ? 'Syncing…' : 'Sync FSRS revisions'}</button>
           <button className="action secondary smart-mini" type="button" disabled={!ready || !!busy} onClick={() => void rescheduleMissed()}><Icon name="clock" size={15} /> {busy === 'reschedule' ? 'Rescheduling…' : 'Reschedule missed work'}</button>
           <button className="action secondary smart-mini" type="button" disabled={!ready || !!busy} onClick={() => void exportIcs()}>Export .ics</button>
-          <button className="action secondary smart-mini" type="button" disabled={!notificationsSupported()} onClick={() => void toggleNotifications()} title={notificationsOn ? 'Disable browser notifications' : 'Enable browser notifications (asks for permission)'}>
+          <button className="action secondary smart-mini" type="button" disabled={mounted && !notificationsSupported()} onClick={() => void toggleNotifications()} title={notificationsOn ? 'Disable browser notifications' : 'Enable browser notifications (asks for permission)'}>
             {notificationsOn ? 'Notifications on' : 'Enable browser notifications'}
           </button>
           <label className="smart-auto" title="Automatically sync due FSRS and weak-topic revision blocks once a day when the planner opens">

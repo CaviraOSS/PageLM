@@ -105,7 +105,7 @@ export function RoutingTab() {
     }
   }
 
-  const configuredProviders = providers.filter(provider => provider.configured);
+  const configuredProviders = providers.filter((provider, index, all) => provider.configured && all.findIndex(item => item.id === provider.id) === index);
   const updateHybrid = (patch: Partial<Hybrid>) => setDraft(current => current ? { ...current, hybrid: { ...current.hybrid, ...patch } } : current);
   const updateBudgets = (patch: Partial<Budgets>) => setDraft(current => current ? { ...current, budgets: { ...current.budgets, ...patch } } : current);
 
