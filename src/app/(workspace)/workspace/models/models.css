@@ -1,0 +1,26 @@
+/* AI Models — one quiet tabbed console rather than a page-kit header. */
+
+.mx {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: clamp(20px, 2.4vw, 32px) clamp(16px, 2.6vw, 28px) 80px;
+  color: #f5f5f5;
+}
+.mx__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  min-width: 0;
+}
+.mx__bar { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.mx__title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.mx__note { margin: 0; font-size: 12.5px; line-height: 1.5; color: #8a8a90; }
+.mx__tabs { width: 100%; min-width: 0; }
+.mx__list { display: flex; flex-wrap: wrap; gap: 2px 6px; border-bottom: 1px solid #1d1d20; }
+.mx__trigger { font-size: 12.5px; color: #8a8a90; padding: 9px 10px; }
+.mx__trigger[aria-selected='true'] { color: #f5f5f5; }
+.mx__panel { min-width: 0; }

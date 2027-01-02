@@ -1,0 +1,113 @@
+/* Quiet tool chrome shared by the smaller study tools. */
+
+.tp {
+  --pl-accent: var(--lm-ember, #e5e5e8);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(16px, 2vw, 22px);
+  width: 100%;
+  min-height: 100%;
+  padding: clamp(20px, 2.4vw, 32px) clamp(16px, 2.6vw, 28px) 80px;
+  box-sizing: border-box;
+  color: #f5f5f5;
+}
+.tp__bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+}
+.tp__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 32px;
+  padding: 0 10px 0 6px;
+  border-radius: 8px;
+  color: #8a8a90;
+  font-family: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease;
+}
+.tp__back:hover { color: #f5f5f5; background: #101012; }
+.tp__back:focus-visible { outline: 2px solid #f5f5f5; outline-offset: 2px; }
+.tp__copy { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.tp__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #f5f5f5;
+}
+.tp__desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #8a8a90;
+}
+.tp__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tp__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 880px;
+  min-width: 0;
+  margin: 0 auto;
+}
+.tp__body > .pl-panel {
+  border: 1px solid #1d1d20;
+  background: transparent;
+}
+
+@media (max-width: 680px) {
+  .tp__bar { grid-template-columns: minmax(0, 1fr); }
+  .tp__actions { justify-content: flex-start; }
+}
+
+/* Form controls inherit the quiet field look the tool pages expect. */
+.tp :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']), textarea, select) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 11px;
+  border: 1px solid #242428;
+  border-radius: 9px;
+  background: #08080a;
+  color: #f5f5f5;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  outline: none;
+  transition: border-color 160ms ease;
+}
+.tp :is(input, textarea, select)::placeholder { color: #5f5f5f; }
+.tp :is(input, textarea, select):focus { border-color: #3d3d42; }
+.tp :is(input, textarea, select):disabled { opacity: 0.5; cursor: not-allowed; }
+.tp textarea { resize: vertical; min-height: 84px; }
+.tp select { appearance: none; cursor: pointer; }
+.tp :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 1.5px solid #f5f5f5;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.tp :is(h2) { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.015em; color: #f5f5f5; }
+.tp :is(h3) { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; color: #f5f5f5; }
+.tp :is(p, small, li, dd, dt) { overflow-wrap: anywhere; }
+.tp :is(ul, ol) { margin: 0; padding-left: 18px; }
+.tp code, .tp pre { font-family: var(--lm-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 12px; }
+.tp pre {
+  margin: 0;
+  max-width: 100%;
+  overflow: auto;
+  padding: 11px 12px;
+  border: 1px solid #242428;
+  border-radius: 9px;
+  background: #08080a;
+  color: #e4e4e8;
+  line-height: 1.6;
+}

@@ -541,7 +541,7 @@ function ShellRoot({ children }: { children: ReactNode }) {
           data-motion={prefs.motion ? undefined : 'off'}
         >
           <link rel="stylesheet" href={`/assets/workspace/areas/shadcn.css?v=${workspace_asset_version}`} />
-          <link rel="stylesheet" href={`/assets/workspace/ui-kit.css?v=${workspace_asset_version}`} />
+          {!gated && <link rel="stylesheet" href={`/assets/workspace/ui-kit.css?v=${workspace_asset_version}`} />}
           <link rel="stylesheet" href={`/assets/workspace/fonts.css?v=${workspace_asset_version}`} />
           <link rel="stylesheet" href={`/assets/workspace/utilities.css?v=${workspace_asset_version}`} />
           {needsLegacyCss && <LegacyStyles />}

@@ -2,7 +2,8 @@
 
 import type { ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react';
-import { PageFrame, PageHeader, type AccentInput } from '@/components/pagelm/page-kit';
+import type { AccentInput } from '@/components/pagelm/page-kit';
+import './toolpage.css';
 
 // Shared chrome for the smaller study tools. The back button is hand-coded
 // instead of using history.back() so opening a tool from a deep link still
@@ -12,7 +13,7 @@ export default function ToolPage({
   backTo = { label: 'Studio', route: 'practice' },
   title,
   description,
-  accent = 'violet',
+  accent,
   icon,
   actions,
   children,
@@ -26,13 +27,22 @@ export default function ToolPage({
   actions?: ReactNode;
   children: ReactNode;
 }) {
+  void accent;
+  void icon;
   return (
-    <PageFrame accent={accent} className="pl-toolpage">
-      <button type="button" className="pl-back" data-route={backTo.route} onClick={back}>
-        <ChevronLeft size={14} strokeWidth={1.7} aria-hidden="true" /> {backTo.label}
-      </button>
-      <PageHeader kicker={backTo.label} title={title} lede={description} icon={icon} actions={actions} />
-      {children}
-    </PageFrame>
+    <div className="tp" data-tool-page="">
+      <header className="tp__bar">
+        <button type="button" className="tp__back" data-route={backTo.route} onClick={back}>
+          <ChevronLeft size={15} strokeWidth={1.7} aria-hidden="true" />
+          <span>{backTo.label}</span>
+        </button>
+        <div className="tp__copy">
+          <h1 className="tp__title">{title}</h1>
+          <p className="tp__desc">{description}</p>
+        </div>
+        {actions ? <div className="tp__actions">{actions}</div> : null}
+      </header>
+      <div className="tp__body">{children}</div>
+    </div>
   );
 }

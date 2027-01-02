@@ -13,6 +13,7 @@ import Plate from './Plate';
 import './library.css';
 import { EmptyState } from '@/components/pagelm/empty-state';
 import { PageFrame, PageHeader, StatChip, Badge } from '@/components/pagelm/page-kit';
+import { SharedLayoutBg } from '../_components/ui-kit/components/motion/shared-layout-bg';
 
 function PageHead({ title, note, children }: { title: string; note?: string; children?: React.ReactNode }) {
   return (
@@ -348,68 +349,59 @@ export function SessionsView() {
   }, [visible]);
 
   return (
-    <PageFrame accent="sky" className="lm-sess-page">
-      <PageHeader
-        kicker="Workspace · Sessions"
-        title="Sessions"
-        lede="Every conversation you've started, newest first. Pick one up where you left off."
-        actions={<SearchField value={query} onChange={setQuery} placeholder="Search sessions" />}
-      >
-        <div className="lm-sess-stats">
-          <StatChip label="conversations" value={summaries.length} accent="sky" />
-          <StatChip label="shown" value={visible.length} accent="violet" />
-        </div>
-      </PageHeader>
+    <section className="sx pagelm-ui" aria-label="Sessions">
+      <div className="sx__inner">
+        <header className="sx__bar">
+          <h1 className="sx__title">Sessions</h1>
+          <span className="sx__count">{summaries.length}</span>
+          <span className="sx__spacer" aria-hidden="true" />
+          <SearchField value={query} onChange={setQuery} placeholder="Search sessions" />
+        </header>
 
-      {visible.length === 0 && (
-        <EmptyState
-          icon={<Clock3 size={18} strokeWidth={1.5} aria-hidden="true" />}
-          title={query ? `No session matches “${query}”` : 'No sessions yet'}
-          description={query
-            ? 'Try a different title, or clear the search to see every conversation.'
-            : 'Ask your first question from Home and it will appear here.'}
-        />
-      )}
+        {visible.length === 0 && (
+          <EmptyState
+            icon={<Clock3 size={18} strokeWidth={1.5} aria-hidden="true" />}
+            title={query ? `No session matches “${query}”` : 'No sessions yet'}
+            description={query
+              ? 'Try a different title, or clear the search to see every conversation.'
+              : 'Ask your first question from Home and it will appear here.'}
+            className="sx__empty"
+          />
+        )}
 
-      {groups.map(group => (
-        <section className="lm-sessgroup" key={group.label} aria-label={group.label}>
-          <div className="lm-sessgroup__head">
-            <span className="lm-sessgroup__rule" aria-hidden="true" />
-            <h2>{group.label}</h2>
-            <Badge accent="sky">{group.items.length}</Badge>
-          </div>
-          <ul>
-            {group.items.map(item => {
-              const notebook = item.notebookId ? notebooks.find(entry => entry.id === item.notebookId) : undefined;
-              return (
-                <li key={item.id} className="lm-sessrow-wrap">
-                  <button type="button" className="lm-sessrow" onClick={() => navigate(`learn/${encodeURIComponent(item.id)}`)}>
-                    <span className="lm-sessrow__mark" aria-hidden="true"><Clock3 size={15} strokeWidth={1.6} /></span>
-                    <span className="lm-sessrow__copy">
-                      <span className="lm-sessrow__title">{item.title || 'Untitled session'}</span>
-                      {notebook && <span className="lm-sessrow__nb">{notebook.title}</span>}
-                    </span>
-                    <span className="lm-sessrow__when">
-                      {new Date(item.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                    </span>
-                    <ArrowUpRight size={15} strokeWidth={1.6} aria-hidden="true" className="lm-sessrow__go" />
-                  </button>
-                  <button
-                    type="button"
-                    className="lm-sessrow__del"
-                    aria-label={`Delete ${item.title || 'session'}`}
-                    title="Delete session"
-                    disabled={deleting.includes(item.id)}
-                    onClick={() => void removeSession(item.id, item.title || 'Untitled session')}
-                  >
-                    <X size={14} strokeWidth={1.6} />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
-    </PageFrame>
+        {groups.map(group => (
+          <section className="sx__group" key={group.label} aria-label={group.label}>
+            <h2 className="sx__group-title">{group.label}</h2>
+            <SharedLayoutBg as="ul" className="sx__list" inset={0} pillClassName="sx__pill" pillContainerClassName="inset-y-0">
+              {group.items.map(item => {
+                const notebook = item.notebookId ? notebooks.find(entry => entry.id === item.notebookId) : undefined;
+                return (
+                  <li key={item.id} className="sx__item">
+                    <button type="button" className="sx__row" onClick={() => navigate(`learn/${encodeURIComponent(item.id)}`)}>
+                      <span className="sx__row-title">{item.title || 'Untitled session'}</span>
+                      {notebook && <span className="sx__row-nb">{notebook.title}</span>}
+                      <span className="sx__row-when">
+                        {new Date(item.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                      </span>
+                      <ArrowUpRight size={15} strokeWidth={1.6} aria-hidden="true" className="sx__row-go" />
+                    </button>
+                    <button
+                      type="button"
+                      className="sx__del"
+                      aria-label={`Delete ${item.title || 'session'}`}
+                      title="Delete session"
+                      disabled={deleting.includes(item.id)}
+                      onClick={() => void removeSession(item.id, item.title || 'Untitled session')}
+                    >
+                      <X size={14} strokeWidth={1.6} />
+                    </button>
+                  </li>
+                );
+              })}
+            </SharedLayoutBg>
+          </section>
+        ))}
+      </div>
+    </section>
   );
 }
