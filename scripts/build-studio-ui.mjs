@@ -227,6 +227,7 @@ await Promise.all([
     }
   }),
   writeFile(join(output, 'areas/shadcn.css'), shadcn_css),
+  writeFile(join(output, 'ui-kit.css'), ui_kit_css),
   build({
     stdin: {
       contents: [
@@ -266,7 +267,7 @@ await Promise.all([
 await mkdir(join(output, 'vendor'), { recursive: true });
 await copyFile(resolve('node_modules/pdfjs-dist/build/pdf.worker.min.mjs'), join(output, 'vendor/pdf.worker.min.mjs'));
 
-const assets = [join(output,'fonts.css'), join(output, 'utilities.css'), join(output, 'areas/shadcn.css'), ...sheets.filter(sheet=>sheet.output.startsWith(output+'/')).map(sheet=>sheet.output)].sort();
+const assets = [join(output,'fonts.css'), join(output, 'utilities.css'), join(output, 'ui-kit.css'), join(output, 'areas/shadcn.css'), ...sheets.filter(sheet=>sheet.output.startsWith(output+'/')).map(sheet=>sheet.output)].sort();
 const revision = createHash('sha256');
 for (const entry of assets) revision.update(entry).update(await readFile(entry));
 const generatedAssetsPath = 'src/app/(workspace)/_runtime/assets.generated.ts';
