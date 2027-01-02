@@ -321,7 +321,7 @@ export default function QuizPanel({ user }: { user: CollabUser }) {
           </>}
         >
           <div className="clb-row" style={{ justifyContent: 'space-between' }}>
-            <span className="clb-muted">Room code <b className="clb-mono" style={{ color: '#dff8ff', letterSpacing: '.12em' }}>{state.room.code}</b> · {state.room.questionCount} questions · {Math.round(state.room.questionDurationMs / 1000)}s per question</span>
+            <span className="clb-muted">Room code <b className="clb-mono" style={{ color: 'var(--clb-accent)', letterSpacing: '.12em' }}>{state.room.code}</b> · {state.room.questionCount} questions · {Math.round(state.room.questionDurationMs / 1000)}s per question</span>
             <CopyId value={state.room.code} />
           </div>
         </Card>
@@ -362,7 +362,7 @@ export default function QuizPanel({ user }: { user: CollabUser }) {
                 actions={<Badge tone="cyan">{Math.ceil(timer_remaining / 1000)}s</Badge>}
               >
                 <Progress value={timer_pct} tone={timer_pct < 25 ? 'warn' : 'good'} />
-                <h3 style={{ margin: '16px 0 12px', fontSize: 18, lineHeight: 1.35, color: '#f6f7fc', letterSpacing: '-.015em' }}>{state.currentQuestion.prompt}</h3>
+                <h3 style={{ margin: '16px 0 12px', fontSize: 18, lineHeight: 1.35, color: 'var(--lm-ink, #f5f5f5)', letterSpacing: '-.015em' }}>{state.currentQuestion.prompt}</h3>
                 <div className="clb-col">
                   {options.map((option, index) => {
                     const picked = state.myAnswerCurrent?.choice === index;
@@ -403,7 +403,7 @@ export default function QuizPanel({ user }: { user: CollabUser }) {
                             <span className="clb-item-title">{player.displayName}</span>
                             {player.userId === myId && <Badge tone="cyan">you</Badge>}
                           </div>
-                          <span className="clb-mono" style={{ fontSize: 13, color: '#e7ecfb' }}>{player.score} pts</span>
+                          <span className="clb-mono" style={{ fontSize: 13, color: 'var(--lm-ink, #f5f5f5)' }}>{player.score} pts</span>
                         </div>
                       </li>
                     ))}
@@ -465,7 +465,7 @@ export default function QuizPanel({ user }: { user: CollabUser }) {
                         {player.userId === myId && <Badge tone="cyan">you</Badge>}
                         {state.room.state === 'active' && player.answeredCurrent && <Badge tone="good">answered</Badge>}
                       </div>
-                      <span className="clb-mono" style={{ fontSize: 12.5, color: '#e7ecfb' }}>{player.score}</span>
+                      <span className="clb-mono" style={{ fontSize: 12.5, color: 'var(--lm-ink, #f5f5f5)' }}>{player.score}</span>
                     </div>
                   </li>
                 ))}
@@ -576,7 +576,7 @@ export default function QuizPanel({ user }: { user: CollabUser }) {
                               disabled={busy}
                               onChange={() => update_question(qIndex, { correctIndex: optionIndex })}
                             />
-                            <span className="clb-mono" style={{ fontSize: 10.5, color: '#9db4ff' }}>{String.fromCharCode(65 + optionIndex)}</span>
+                            <span className="clb-mono" style={{ fontSize: 10.5, color: 'var(--clb-accent)' }}>{String.fromCharCode(65 + optionIndex)}</span>
                           </label>
                           <input className="clb-input" value={option} maxLength={200} placeholder={optionIndex < 2 ? 'Required option' : 'Option (leave blank to omit)'} disabled={busy} onChange={event => update_option(qIndex, optionIndex, event.target.value)} />
                         </div>
@@ -623,13 +623,13 @@ function QuestionRevealCard({ question }: { question: QuestionReview }) {
         Q{question.ordinal + 1} · {question.concept}
         <Badge tone="neutral">{question.answered} answered · {question.accuracy}% correct</Badge>
       </div>
-      <p style={{ margin: '6px 0', fontSize: 12.5, color: '#d9dbe8', lineHeight: 1.5 }}>{question.prompt}</p>
+      <p style={{ margin: '6px 0', fontSize: 12.5, color: 'var(--lm-ink-soft, #b5b5b5)', lineHeight: 1.5 }}>{question.prompt}</p>
       <div className="clb-col" style={{ gap: 4 }}>
         {question.options.map((option, index) => {
           const correct = index === question.correctIndex;
           const mine = question.myAnswer?.choice === index;
           return (
-            <div key={index} className="clb-row" style={{ gap: 6, fontSize: 12, color: correct ? '#9fe8c0' : mine ? '#ffb0b8' : '#9a9aa7' }}>
+            <div key={index} className="clb-row" style={{ gap: 6, fontSize: 12, color: correct ? '#a9c9a4' : mine ? '#d99a8f' : '#858585' }}>
               <span className="clb-mono" style={{ fontSize: 10.5 }}>{String.fromCharCode(65 + index)}</span>
               <span>{option}</span>
               {correct && <Badge tone="good">correct</Badge>}

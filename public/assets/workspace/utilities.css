@@ -365,9 +365,6 @@
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[background\:\#0d0d0d\]:where(*, #tw-sheet-style) {
     background: #0d0d0d;
   }
-  .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[background\:\#000000\]:where(*, #tw-sheet-style) {
-    background: #000000;
-  }
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[background\:\#08080a\]:where(*, #tw-sheet-style) {
     background: #08080a;
   }

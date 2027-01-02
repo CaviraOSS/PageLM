@@ -1,0 +1,20 @@
+/* Whiteboard canvas chrome — pure black stage, #252525 hairlines, per-studio accent. */
+.wb-ink-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 12px;background:#050506;border:1px solid #252525;border-radius:12px;}
+.wb-tool-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.wb-color-dot{appearance:none;width:20px;height:20px;border-radius:50%;border:2px solid #252525;cursor:pointer;padding:0;transition:transform .12s ease,border-color .12s ease;}
+.wb-color-dot[data-active="true"]{border-color:var(--vs-accent,#34d399);transform:scale(1.14);}
+.wb-stage{position:relative;width:100%;height:clamp(540px,72vh,780px);background:#000000;border:1px solid #252525;border-radius:16px;overflow:hidden;touch-action:none;user-select:none;}
+.wb-stage[data-grid="dots"]{background-image:radial-gradient(#252525 1.1px,transparent 1.1px);background-size:24px 24px;}
+.wb-stage[data-grid="grid"]{background-image:linear-gradient(to right,#1a1a1a 1px,transparent 1px),linear-gradient(to bottom,#1a1a1a 1px,transparent 1px);background-size:28px 28px;}
+.wb-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}
+.wb-world{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;}
+.wb-card{position:absolute;pointer-events:auto;border-radius:13px;box-shadow:0 16px 38px rgba(0,0,0,.62);display:flex;flex-direction:column;overflow:hidden;}
+.wb-card[data-selected="true"]{outline:2px solid var(--vs-accent,#34d399);outline-offset:2px;}
+.wb-card-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;cursor:grab;font-size:11px;font-weight:700;letter-spacing:.04em;background:rgba(0,0,0,.3);}
+.wb-card-bar:active{cursor:grabbing;}
+.wb-card-body{padding:10px 12px;flex:1;display:flex;flex-direction:column;gap:7px;overflow:auto;}
+.wb-mini-btn{appearance:none;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#f5f5f5;border-radius:6px;padding:2px 7px;font:inherit;font-size:10.5px;font-weight:600;cursor:pointer;}
+.wb-mini-btn:hover{background:rgba(255,255,255,.18);}
+.wb-hud{position:absolute;right:14px;top:14px;z-index:12;display:flex;align-items:center;gap:6px;background:rgba(8,8,9,.92);backdrop-filter:blur(10px);border:1px solid #252525;padding:5px 9px;border-radius:999px;font-size:11.5px;color:#d4d4d8;font-variant-numeric:tabular-nums;}
+.wb-tutor-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+@media(prefers-reduced-motion:reduce){.wb-color-dot{transition:none;}}

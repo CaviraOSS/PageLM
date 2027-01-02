@@ -372,8 +372,8 @@ export default function DecksPanel({ user }: { user: CollabUser }) {
                             {sched && <span className="clb-muted">reps {sched.repsTotal} · stability {sched.stability.toFixed(1)} · {sched.lastRating ?? 'new'}</span>}
                           </div>
                           {isOpen && (
-                            <div className="clb-item" style={{ marginTop: 8, background: '#030305' }}>
-                              <p style={{ margin: 0, fontSize: 13, color: '#e9e9f2', lineHeight: 1.55 }}>{card.answer}</p>
+                            <div className="clb-item" style={{ marginTop: 8, background: '#050506' }}>
+                              <p style={{ margin: 0, fontSize: 13, color: 'var(--lm-ink, #f5f5f5)', lineHeight: 1.55 }}>{card.answer}</p>
                             </div>
                           )}
                           {schedule?.subscribed && (

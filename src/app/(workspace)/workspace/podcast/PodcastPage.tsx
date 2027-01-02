@@ -22,8 +22,7 @@ import {
 } from './PodcastPlayer';
 import { CoverFlow, type CoverFlowItem } from '../../../../components/pagelm/cover-flow';
 import { EpisodeArtwork } from './EpisodeArtwork';
-import { podcastDesign } from './podcast-design';
-import { podcastRedesignCss } from './podcast-redesign-css';
+import './podcast.css';
 
 const PodcastPlayer = dynamic(() => import('./PodcastPlayer'), { ssr: false });
 const AmllLyrics = dynamic(() => import('./AmllLyrics'), { ssr: false });
@@ -79,12 +78,12 @@ function downloadMarkdown(filename: string, content: string) {
 
 
 const styleTints: Record<string, string> = {
-  explainer: '#7ca0ff',
-  'deep-dive': '#9fb1e8',
-  'quick-review': '#aab8d9',
-  'exam-prep': '#b9a8dd',
-  story: '#c2a3c7',
-  debate: '#8fb2c4',
+  explainer: '#fb923c',
+  'deep-dive': '#f472b6',
+  'quick-review': '#fbbf24',
+  'exam-prep': '#a78bfa',
+  story: '#2dd4bf',
+  debate: '#34d399',
 };
 
 const sculpturePaths = Array.from({ length: 70 }, (_, i) => {
@@ -249,7 +248,7 @@ function CreateEpisode({ model }: { model: PodcastModel }) {
             >
               <span
                 className="pod-style-tile"
-                style={{ '--tile-tint': styleTints[id] || '#7ca0ff' } as CSSProperties}
+                style={{ '--tile-tint': styleTints[id] || '#fb923c' } as CSSProperties}
               >
                 <FormatGlyph size={26} stroke={1.7} aria-hidden />
               </span>
@@ -1624,8 +1623,7 @@ export default function PodcastPage({ model }: { model: PodcastModel }) {
 
   return (
     <PageFrame accent="orange" className="pod-root">
-      <div className={'pod-page podcast-redesign ' + podcastDesign} data-react-podcast="">
-        <style>{podcastRedesignCss}</style>
+      <div className="pod-page podcast-redesign" data-react-podcast="">
         <style>{`
           .pod-root .pod-header, .pod-root .pod-titleblock h1 { color: #f5f5f5; }
           .pod-root .pod-page { max-width: none; padding: 0; }

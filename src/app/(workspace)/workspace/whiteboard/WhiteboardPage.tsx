@@ -1,5 +1,7 @@
 'use client';
 
+import './whiteboard.css';
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
@@ -43,44 +45,17 @@ type ToolKind = 'select' | 'pan' | 'pen' | 'highlighter' | 'eraser' | 'rect' | '
 
 type BoardSnapshot = Pick<WhiteboardRecord, 'strokes' | 'shapes' | 'stickies' | 'equations' | 'images' | 'solutions'>;
 
-const WB_CSS = `
-.wb-amoled-root{min-height:100%;background:#000000;color:#f5f5f5;}
-.wb-amoled-root .vs-shell{background:#000000 !important;--vs-accent:#f5f5f5 !important;--vs-accent-soft:rgba(255,255,255,.08) !important;}
-.wb-amoled-root .vs-kicker{display:none !important;}
-.wb-amoled-root .vs-panel{background:#080809 !important;border-color:#222225 !important;}
-.wb-amoled-root .vs-input,.wb-amoled-root .vs-select{background:#050506 !important;border-color:#242428 !important;color:#f5f5f5 !important;}
-.wb-amoled-root .vs-btn{background:#101012 !important;border-color:#252529 !important;color:#ececf0 !important;}
-.wb-amoled-root .vs-btn:hover:not(:disabled){background:#18181b !important;border-color:#3a3a42 !important;color:#ffffff !important;}
-.wb-amoled-root .vs-btn-primary{background:#f5f5f5 !important;border-color:#f5f5f5 !important;color:#050506 !important;}
-.wb-ink-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 12px;background:#080809;border:1px solid #222225;border-radius:12px;}
-.wb-tool-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
-.wb-color-dot{appearance:none;width:20px;height:20px;border-radius:50%;border:2px solid #28282d;cursor:pointer;padding:0;transition:transform .12s ease,border-color .12s ease;}
-.wb-color-dot[data-active="true"]{border-color:#ffffff;transform:scale(1.14);}
-.wb-stage{position:relative;width:100%;height:clamp(540px,72vh,780px);background:#000000;border:1px solid #222225;border-radius:16px;overflow:hidden;touch-action:none;user-select:none;}
-.wb-stage[data-grid="dots"]{background-image:radial-gradient(#242428 1.1px,transparent 1.1px);background-size:24px 24px;}
-.wb-stage[data-grid="grid"]{background-image:linear-gradient(to right,#141417 1px,transparent 1px),linear-gradient(to bottom,#141417 1px,transparent 1px);background-size:28px 28px;}
-.wb-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}
-.wb-world{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;}
-.wb-card{position:absolute;pointer-events:auto;border-radius:13px;box-shadow:0 16px 38px rgba(0,0,0,.62);display:flex;flex-direction:column;overflow:hidden;}
-.wb-card[data-selected="true"]{outline:2px solid #ffffff;outline-offset:2px;}
-.wb-card-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;cursor:grab;font-size:11px;font-weight:700;letter-spacing:.04em;background:rgba(0,0,0,.3);}
-.wb-card-bar:active{cursor:grabbing;}
-.wb-card-body{padding:10px 12px;flex:1;display:flex;flex-direction:column;gap:7px;overflow:auto;}
-.wb-mini-btn{appearance:none;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#f5f5f5;border-radius:6px;padding:2px 7px;font:inherit;font-size:10.5px;font-weight:600;cursor:pointer;}
-.wb-mini-btn:hover{background:rgba(255,255,255,.18);}
-.wb-hud{position:absolute;right:14px;top:14px;z-index:12;display:flex;align-items:center;gap:6px;background:rgba(8,8,9,.92);backdrop-filter:blur(10px);border:1px solid #242428;padding:5px 9px;border-radius:999px;font-size:11.5px;color:#d4d4d8;font-variant-numeric:tabular-nums;}
-.wb-tutor-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
-`;
 
-const STROKE_COLORS = ['#9db4ff', '#6ee7b7', '#f5be6b', '#fb7185', '#7dd3fc', '#f8fafc'];
+
+const STROKE_COLORS = ['#34d399', '#6ee7b7', '#fbbf24', '#fb7185', '#22d3ee', '#f5f5f5'];
 
 const STICKY_PALETTE: Record<StickyColor, { bg: string; border: string; accent: string }> = {
   amber: { bg: '#1e180c', border: '#6b5122', accent: '#f5be6b' },
-  cyan: { bg: '#0b1b22', border: '#1d566b', accent: '#7dd3fc' },
+  cyan: { bg: '#0b1a20', border: '#1d4e5c', accent: '#22d3ee' },
   emerald: { bg: '#0b1e17', border: '#1d5943', accent: '#6ee7b7' },
   violet: { bg: '#171226', border: '#493678', accent: '#c4b5fd' },
   rose: { bg: '#221017', border: '#6e2841', accent: '#fda4af' },
-  slate: { bg: '#10131d', border: '#2e3754', accent: '#9db4ff' },
+  slate: { bg: '#101113', border: '#363636', accent: '#d4d4d8' },
 };
 
 const QUICK_MATH_SNIPPETS: readonly { label: string; latex: string }[] = [
@@ -122,7 +97,7 @@ export default function WhiteboardPage() {
   // Tool & pointer state
   const [tool, setTool] = useState<ToolKind>('pen');
   const [spaceHeld, setSpaceHeld] = useState(false);
-  const [color, setColor] = useState('#9db4ff');
+  const [color, setColor] = useState('#34d399');
   const [penWidth, setPenWidth] = useState(3);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [marquee, setMarquee] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
@@ -286,7 +261,7 @@ export default function WhiteboardPage() {
 
     if (marquee) {
       ctx.save();
-      ctx.strokeStyle = '#7dd3fc';
+      ctx.strokeStyle = '#34d399';
       ctx.fillStyle = 'rgba(125,211,252,0.10)';
       ctx.lineWidth = 1.4 / board.viewport.zoom;
       ctx.setLineDash([6 / board.viewport.zoom, 4 / board.viewport.zoom]);
@@ -865,7 +840,6 @@ export default function WhiteboardPage() {
         ) : null
       }
     >
-      <style>{WB_CSS}</style>
       <input
         ref={fileInputRef}
         type="file"
@@ -952,7 +926,7 @@ export default function WhiteboardPage() {
                     }
                   }}
                 />
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#a5acc2', cursor: 'pointer' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--lm-ink-soft, #b5b5b5)', cursor: 'pointer' }}>
                   <input type="checkbox" checked={useAi} onChange={e => setUseAi(e.target.checked)} />
                   AI Tutor + Math Solver
                 </label>
@@ -977,7 +951,7 @@ export default function WhiteboardPage() {
         {board ? (
           <div className="wb-ink-strip" aria-label="Stroke color and width">
             <div className="wb-tool-group">
-              <span style={{ fontSize: 11.5, color: '#8a8a92', marginRight: 4 }}>Ink</span>
+              <span style={{ fontSize: 11.5, color: 'var(--lm-ink-faint, #858585)', marginRight: 4 }}>Ink</span>
               {STROKE_COLORS.map(hex => (
                 <button
                   key={hex}
@@ -989,7 +963,7 @@ export default function WhiteboardPage() {
                   onClick={() => setColor(hex)}
                 />
               ))}
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 8, fontSize: 11.5, color: '#8a8a92' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 8, fontSize: 11.5, color: 'var(--lm-ink-faint, #858585)' }}>
                 <span>{penWidth}px</span>
                 <input
                   type="range"
@@ -1002,7 +976,7 @@ export default function WhiteboardPage() {
                 />
               </label>
             </div>
-            <span style={{ fontSize: 11.5, color: '#85858b' }}>
+            <span style={{ fontSize: 11.5, color: 'var(--lm-ink-faint, #858585)' }}>
               V Select · H Pan · P Pen · M Highlight · E Erase · R/O/A Shapes · ⌘Z Undo
             </span>
           </div>
@@ -1033,7 +1007,7 @@ export default function WhiteboardPage() {
             >
               <defs>
                 <marker id="wb-live-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#7dd3fc" />
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
                 </marker>
               </defs>
               <g transform={`translate(${board.viewport.panX} ${board.viewport.panY}) scale(${board.viewport.zoom})`}>
@@ -1055,7 +1029,7 @@ export default function WhiteboardPage() {
                           markerEnd={sh.kind === 'arrow' ? 'url(#wb-live-arrow)' : undefined}
                         />
                         {sh.label ? (
-                          <text x={(sh.x + x2) / 2} y={(sh.y + y2) / 2 - 8} textAnchor="middle" fill="#e2e8f0" fontSize={12}>
+                          <text x={(sh.x + x2) / 2} y={(sh.y + y2) / 2 - 8} textAnchor="middle" fill="#f5f5f5" fontSize={12}>
                             {sh.label}
                           </text>
                         ) : null}
@@ -1072,7 +1046,7 @@ export default function WhiteboardPage() {
                         cy={sh.y + sh.h / 2}
                         rx={rx}
                         ry={ry}
-                        fill="rgba(125,211,252,0.05)"
+                        fill="rgba(52,211,153,0.06)"
                         stroke={strokeCol}
                         strokeWidth={sh.strokeWidth}
                       />
@@ -1088,7 +1062,7 @@ export default function WhiteboardPage() {
                       width={Math.abs(sh.w)}
                       height={Math.abs(sh.h)}
                       rx={10}
-                      fill="rgba(157,180,255,0.05)"
+                      fill="rgba(255,255,255,0.04)"
                       stroke={strokeCol}
                       strokeWidth={sh.strokeWidth}
                     />
@@ -1215,13 +1189,13 @@ export default function WhiteboardPage() {
                     width: eq.w,
                     minHeight: eq.h,
                     background: '#0c0f19',
-                    border: '1.5px solid #354570',
+                    border: '1.5px solid #252525',
                   }}
                   onPointerDown={() => setSelectedIds(new Set([eq.id]))}
                 >
                   <div
                     className="wb-card-bar"
-                    style={{ color: '#9db4ff' }}
+                    style={{ color: '#34d399' }}
                     onPointerDown={e => startCardDrag(e, 'eq', eq.id, eq.x, eq.y)}
                   >
                     <span>∑ {eq.label}</span>
@@ -1307,13 +1281,13 @@ export default function WhiteboardPage() {
                     top: img.y,
                     width: img.w,
                     background: '#0b0d14',
-                    border: '1.4px solid #283048',
+                    border: '1.4px solid #252525',
                   }}
                   onPointerDown={() => setSelectedIds(new Set([img.id]))}
                 >
                   <div
                     className="wb-card-bar"
-                    style={{ color: '#7dd3fc' }}
+                    style={{ color: '#34d399' }}
                     onPointerDown={e => startCardDrag(e, 'img', img.id, img.x, img.y)}
                   >
                     <span>{img.caption}</span>
@@ -1376,8 +1350,8 @@ export default function WhiteboardPage() {
                     >
                       {sol.finalAnswer}
                     </div>
-                    <div style={{ fontSize: 12, color: '#9cc2b5' }}>{sol.summary}</div>
-                    <ol style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: '#e2f5ee' }}>
+                    <div style={{ fontSize: 12, color: 'var(--lm-ink-soft, #b5b5b5)' }}>{sol.summary}</div>
+                    <ol style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: 'var(--lm-ink, #f5f5f5)' }}>
                       {sol.steps.map((step, idx) => (
                         <li key={idx}>
                           <strong style={{ color: '#6ee7b7' }}>{step.title}:</strong> {step.detail}
@@ -1385,7 +1359,7 @@ export default function WhiteboardPage() {
                       ))}
                     </ol>
                     {sol.verification ? (
-                      <div style={{ fontSize: 11, color: '#7fa89a', borderTop: '1px solid #183a2e', paddingTop: 6 }}>
+                      <div style={{ fontSize: 11, color: 'var(--lm-ink-faint, #858585)', borderTop: '1px solid #252525', paddingTop: 6 }}>
                         {sol.verification}
                       </div>
                     ) : null}

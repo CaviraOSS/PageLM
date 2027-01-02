@@ -1,5 +1,7 @@
 'use client';
 
+import './infographics.css';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   INFOGRAPHIC_KIND_META,
@@ -25,19 +27,9 @@ import {
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import { AiImageGenerator, type AiImageStatus } from '@/components/pagelm/ai-image-generator';
 
-const INF_CSS = `
-.ig-workspace{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:16px;align-items:start;}
-.ig-canvas-wrap{background:#05060a;border:1px solid #1b1f2e;border-radius:16px;padding:16px;overflow:auto;display:flex;justify-content:center;}
-.ig-canvas-wrap svg{width:100%;max-width:980px;height:auto;display:block;border-radius:12px;box-shadow:0 22px 58px rgba(0,0,0,.5);}
-.ig-clickable{cursor:pointer;transition:filter .14s;}
-.ig-clickable:hover{filter:brightness(1.08);}
-.ig-swatches{display:flex;gap:7px;flex-wrap:wrap;align-items:center;}
-.ig-swatch{appearance:none;width:24px;height:24px;border-radius:50%;border:2px solid #23283a;cursor:pointer;padding:0;}
-.ig-swatch[data-active="true"]{border-color:#fff;transform:scale(1.12);}
-@media(max-width:1080px){.ig-workspace{grid-template-columns:minmax(0,1fr);}}
-`;
 
-const ACCENT_SWATCHES = ['#8ab4ff', '#6ee7b7', '#f5be6b', '#fb7185', '#38bdf8', '#c4b5fd', '#f97316'];
+
+const ACCENT_SWATCHES = ['#f472b6', '#34d399', '#fbbf24', '#fb7185', '#22d3ee', '#a78bfa', '#2dd4bf'];
 
 function wrapLines(raw: string, maxChars: number, maxLines: number): string[] {
   const words = String(raw ?? '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
@@ -241,7 +233,7 @@ function InteractiveInfographicSvg({
                     strokeWidth={active ? 2.5 : 1.3}
                   />
                   <rect x={cx + 16} y={cy + 14} width={76} height={22} rx={11} fill={nodeAcc} />
-                  <text x={cx + 54} y={cy + 29} textAnchor="middle" fill={palette.dark ? '#05060a' : '#fff'} fontSize={11} fontWeight={800}>
+                  <text x={cx + 54} y={cy + 29} textAnchor="middle" fill={palette.dark ? '#050506' : '#ffffff'} fontSize={11} fontWeight={800}>
                     {node.badge.slice(0, 10)}
                   </text>
                   <text x={cx + 102} y={cy + 30} fill={palette.muted} fontSize={11.5} fontWeight={600}>
@@ -756,7 +748,6 @@ export default function InfographicsPage() {
         ) : null
       }
     >
-      <style>{INF_CSS}</style>
 
       <div className="vs-col" style={{ gap: 16 }}>
         <Panel
@@ -827,7 +818,7 @@ export default function InfographicsPage() {
                   ))}
                 </select>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, color: '#a5acc2', paddingBottom: 10, cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, color: 'var(--lm-ink-soft, #b5b5b5)', paddingBottom: 10, cursor: 'pointer' }}>
                 <input type="checkbox" checked={useAi} disabled={busy} onChange={e => setUseAi(e.target.checked)} />
                 AI synthesis when configured
               </label>
@@ -1001,7 +992,7 @@ export default function InfographicsPage() {
                           }
                         />
                       </label>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#a5acc2', cursor: 'pointer', paddingTop: 14 }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--lm-ink-soft, #b5b5b5)', cursor: 'pointer', paddingTop: 14 }}>
                         <input
                           type="checkbox"
                           checked={active.geometry.showGrid}
@@ -1330,7 +1321,7 @@ export default function InfographicsPage() {
                       ))}
                     </div>
                   ) : (
-                    <p style={{ margin: 0, fontSize: 12.5, color: '#8f96ab' }}>
+                    <p style={{ margin: 0, fontSize: 12.5, color: 'var(--lm-ink-faint, #858585)' }}>
                       Click any block, milestone, stat card, matrix row, or callout banner on the vector canvas to edit its text and color accent.
                     </p>
                   )}

@@ -116,7 +116,7 @@ function ReviewItem({ item, index }: { item: GradedItem; index: number }) {
                 <span className={`${C.letter} ${isCorrect ? C.letterSelected : ''}`}>
                   {isCorrect || wrongPick ? <Icon name={isCorrect ? 'check' : 'close'} size={15} /> : String.fromCharCode(65 + optionIndex)}
                 </span>
-                <span className="[&:where(*,#tw-sheet-practice)]:[flex:1] [&:where(*,#tw-sheet-practice)]:[min-width:0px] [&:where(*,#tw-sheet-practice)]:[overflow-wrap:anywhere]">{option}</span>
+                <span className="exam-flex-1 exam-min-width-0px exam-overflow-wrap-anywhere">{option}</span>
                 {isPicked && <span className={C.srOnly}>{isCorrect ? 'Your answer, correct' : 'Your answer, incorrect'}</span>}
               </div>
             );
@@ -136,7 +136,7 @@ function ReviewItem({ item, index }: { item: GradedItem; index: number }) {
             <div className={C.answerBlock}>
               <span className={C.answerLabel}>Grader feedback{gradedLabel ? ` · ${gradedLabel}` : ''}</span>
               {item.feedback && (
-                <p className="[&:where(*,#tw-sheet-practice)]:[margin:0_0_8px] [&:where(*,#tw-sheet-practice)]:[color:#c3c3c9]">{item.feedback}</p>
+                <p className="exam-margin-0-0-8px exam-color-c3c3c9">{item.feedback}</p>
               )}
               {(item.matched.length > 0 || item.missing.length > 0) && (
                 <div className={C.rubricWrap}>
@@ -214,13 +214,13 @@ export default function ExamResults({
             <span className={`${C.pill} ${pillTone}`}>{verdict}</span>
             <div className={C.scoreBig}>
               {pct}
-              <span className="[&:where(*,#tw-sheet-practice)]:[font-size:20px] [&:where(*,#tw-sheet-practice)]:[font-weight:600] [&:where(*,#tw-sheet-practice)]:[letter-spacing:0] [&:where(*,#tw-sheet-practice)]:[color:#8f8f98]">%</span>
+              <span className="exam-font-size-20px exam-font-weight-600 exam-letter-spacing-0 exam-color-8f8f98">%</span>
             </div>
             <span className={C.muted}>{attempt.earned} / {attempt.total} points</span>
           </div>
         </div>
 
-        <div className={`${C.progress} [&:where(*,#tw-sheet-practice)]:[margin:16px_0_14px]`}>
+        <div className={`${C.progress} exam-margin-16px-0-14px`}>
           <span className={C.progressFill} style={{ width: `${pct}%` }} />
         </div>
 
@@ -235,13 +235,13 @@ export default function ExamResults({
         </div>
 
         {gradingNote && (
-          <p className={`${C.notice} [&:where(*,#tw-sheet-practice)]:[margin:14px_0_0]`}>
+          <p className={`${C.notice} exam-margin-14px-0-0`}>
             <Icon name="info" size={15} />
             <span>{gradingNote}</span>
           </p>
         )}
 
-        <div className={C.divider + ' [&:where(*,#tw-sheet-practice)]:[margin:18px_0_14px]'} />
+        <div className={C.divider + ' exam-margin-18px-0-14px'} />
 
         <div>
           <p className={C.label}>Focus areas</p>
@@ -262,13 +262,13 @@ export default function ExamResults({
         </div>
 
         {error && (
-          <div className={`${C.errorBanner} [&:where(*,#tw-sheet-practice)]:[margin-top:14px]`} role="alert">
+          <div className={`${C.errorBanner} exam-margin-top-14px`} role="alert">
             <Icon name="info" size={16} />
             <span>{error}</span>
           </div>
         )}
 
-        <div className={`${C.actionsRow} [&:where(*,#tw-sheet-practice)]:[margin-top:18px]`}>
+        <div className={`${C.actionsRow} exam-margin-top-18px`}>
           <div className={C.actionsGroup}>
             <button
               type="button"
@@ -346,7 +346,7 @@ export default function ExamResults({
               {analytics.avgSecPerQuestion !== null ? `${formatSeconds(analytics.avgSecPerQuestion)} per question` : 'Timing unavailable'}
             </span>
           </div>
-          <div className={`[&:where(*,#tw-sheet-practice)]:[display:flex] [&:where(*,#tw-sheet-practice)]:[flex-direction:column] [&:where(*,#tw-sheet-practice)]:[gap:14px] [&:where(*,#tw-sheet-practice)]:[margin-top:16px]`}>
+          <div className={`exam-display-flex exam-flex-direction-column exam-gap-14px exam-margin-top-16px`}>
             <PerformancePanels analytics={analytics} />
           </div>
         </div>
@@ -360,7 +360,7 @@ export default function ExamResults({
           </div>
           <span className={C.pill}>{attempt.items.filter(item => item.verdict === 'correct').length} / {attempt.items.length} correct</span>
         </div>
-        <div className={`${C.listStack} [&:where(*,#tw-sheet-practice)]:[margin-top:16px]`}>
+        <div className={`${C.listStack} exam-margin-top-16px`}>
           {attempt.items.map((item, index) => (
             <ReviewItem key={item.id} item={item} index={index} />
           ))}

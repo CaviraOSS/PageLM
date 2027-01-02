@@ -15,6 +15,7 @@ import { AiButton } from '@/components/pagelm/ai-button';
 import { DitherChart } from '@/components/pagelm/dither-chart';
 import { PerformancePanels, formatSeconds } from './AnalyticsPanels';
 import { STYLES as C } from './styles';
+import './exam.css';
 import type {
   AnswerValue,
   Attempt,
@@ -729,7 +730,7 @@ export default function ExamPage({ model }: { model: ExamModel }) {
               difficulty and timer, then sit the exam.
             </p>
 
-            <div className={`${C.column} [&:where(*,#tw-sheet-practice)]:[margin-top:18px]`}>
+            <div className={`${C.column} exam-margin-top-18px`}>
               <div className={C.field}>
                 <label className={C.label} htmlFor="exam-topic">Topic or exam title</label>
                 <input
@@ -882,12 +883,12 @@ export default function ExamPage({ model }: { model: ExamModel }) {
               {setupError && (
                 <div className={C.errorBanner} role="alert">
                   <Icon name="info" size={17} />
-                  <div className="[&:where(*,#tw-sheet-practice)]:[display:flex] [&:where(*,#tw-sheet-practice)]:[flex:1] [&:where(*,#tw-sheet-practice)]:[flex-direction:column] [&:where(*,#tw-sheet-practice)]:[gap:8px] [&:where(*,#tw-sheet-practice)]:[min-width:0px]">
+                  <div className="exam-display-flex exam-flex-1 exam-flex-direction-column exam-gap-8px exam-min-width-0px">
                     <span>{setupError}</span>
                     {providerProblem && (
                       <button
                         type="button"
-                        className={`${C.btn} ${C.btnSmall} [&:where(*,#tw-sheet-practice)]:[align-self:flex-start]`}
+                        className={`${C.btn} ${C.btnSmall} exam-align-self-flex-start`}
                         onClick={event => {
                           stop(event);
                           model.openModels();
@@ -911,7 +912,7 @@ export default function ExamPage({ model }: { model: ExamModel }) {
                   Generate exam
                 </AiButton>
               </div>
-              <p className={`${C.muted} [&:where(*,#tw-sheet-practice)]:[text-align:center]`}>
+              <p className={`${C.muted} exam-text-align-center`}>
                 {generating ? `Drafting ${questionCount} question${questionCount === 1 ? '' : 's'} with your AI model. This can take a few seconds.` : 'Your exam stays available after a reload, and finished attempts are saved to history.'}
               </p>
             </div>
@@ -932,7 +933,7 @@ export default function ExamPage({ model }: { model: ExamModel }) {
                   <span className={C.pill}>{formatSeconds(historyAnalytics.avgSecPerQuestion)} / question</span>
                 )}
               </div>
-              <div className={`[&:where(*,#tw-sheet-practice)]:[display:flex] [&:where(*,#tw-sheet-practice)]:[flex-direction:column] [&:where(*,#tw-sheet-practice)]:[gap:14px] [&:where(*,#tw-sheet-practice)]:[margin-top:16px]`}>
+              <div className={`exam-display-flex exam-flex-direction-column exam-gap-14px exam-margin-top-16px`}>
                 <PerformancePanels analytics={historyAnalytics} compact />
               </div>
             </section>
@@ -983,7 +984,7 @@ export default function ExamPage({ model }: { model: ExamModel }) {
               </div>
             )}
 
-            <div className={`${C.listStack} [&:where(*,#tw-sheet-practice)]:[margin-top:14px]`}>
+            <div className={`${C.listStack} exam-margin-top-14px`}>
               {historyLoading ? (
                 <p className={C.muted} role="status">Loading your attempts…</p>
               ) : historyError ? (
@@ -1020,7 +1021,7 @@ export default function ExamPage({ model }: { model: ExamModel }) {
                     </span>
                     <button
                       type="button"
-                      className={`${C.btn} ${C.btnGhost} ${C.btnDanger} ${C.btnSmall} [&:where(*,#tw-sheet-practice)]:[padding:6px_7px]!`}
+                      className={`${C.btn} ${C.btnGhost} ${C.btnDanger} ${C.btnSmall} exam-padding-6px-7px!`}
                       aria-label={`Delete attempt ${item.title}`}
                       title="Delete attempt"
                       disabled={deletingId === item.id}

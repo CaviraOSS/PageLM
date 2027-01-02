@@ -333,7 +333,7 @@ export default function ExamTaking({
                   }}
                 >
                   <span className={`${C.letter} ${selected ? C.letterSelected : ''}`}>{String.fromCharCode(65 + optionIndex)}</span>
-                  <span className="[&:where(*,#tw-sheet-practice)]:[flex:1] [&:where(*,#tw-sheet-practice)]:[min-width:0px] [&:where(*,#tw-sheet-practice)]:[overflow-wrap:anywhere]">{option}</span>
+                  <span className="exam-flex-1 exam-min-width-0px exam-overflow-wrap-anywhere">{option}</span>
                   {selected && <Icon name="check" size={16} />}
                 </button>
               );
@@ -456,7 +456,7 @@ export default function ExamTaking({
             {revealed < hints.length ? (
               <button
                 type="button"
-                className={`${C.btn} ${C.btnSmall} [&:where(*,#tw-sheet-practice)]:[align-self:flex-start]`}
+                className={`${C.btn} ${C.btnSmall} exam-align-self-flex-start`}
                 onClick={event => {
                   stop(event);
                   onRevealHint(question.id);
@@ -557,7 +557,7 @@ export default function ExamTaking({
             <p className={C.sub}>
               Your score and answer review are saved to ExamLab history.
             </p>
-            <div className={`${C.actionsRow} [&:where(*,#tw-sheet-practice)]:[margin-top:16px]`}>
+            <div className={`${C.actionsRow} exam-margin-top-16px`}>
               <button
                 type="button"
                 className={C.btn}

@@ -139,7 +139,7 @@ export default function CollabPage() {
             </>
           ) : (
             <span className="clb-userpill">
-              <span className="clb-dot" style={{ background: me?.workspaceSession ? '#3de08a' : '#555' }} />
+              <span className="clb-dot" style={{ background: me?.workspaceSession ? '#a9c9a4' : '#858585' }} />
               {me?.workspaceSession ? 'Local workspace session active' : 'Local mode'}
             </span>
           )

@@ -369,7 +369,7 @@ export default function GraphsPanel({ user }: { user: CollabUser }) {
                   <svg className="clb-svg" viewBox={`0 0 ${SVG_W} ${SVG_H}`} role="img" aria-label={`Concept graph ${detail.title}`}>
                     <defs>
                       <marker id="clb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                        <path d="M 0 0 L 10 5 L 0 10 z" fill="#3c4a68" />
+                        <path d="M 0 0 L 10 5 L 0 10 z" fill="#363636" />
                       </marker>
                     </defs>
                     {detail.edges.map(edge => {
@@ -388,9 +388,9 @@ export default function GraphsPanel({ user }: { user: CollabUser }) {
                       const midY = (y1 + y2) / 2;
                       return (
                         <g key={edge.id}>
-                          <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#2b364e" strokeWidth="1.6" markerEnd="url(#clb-arrow)" />
+                          <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#252525" strokeWidth="1.6" markerEnd="url(#clb-arrow)" />
                           {edge.label && (
-                            <text x={midX} y={midY - 5} textAnchor="middle" fill="#8f9ab5" fontSize="10">{edge.label.slice(0, 26)}</text>
+                            <text x={midX} y={midY - 5} textAnchor="middle" fill="#858585" fontSize="10">{edge.label.slice(0, 26)}</text>
                           )}
                         </g>
                       );
@@ -402,9 +402,9 @@ export default function GraphsPanel({ user }: { user: CollabUser }) {
                       return (
                         <g key={node.id} onClick={() => setSelectedNode(node.id)} style={{ cursor: 'pointer' }}>
                           <title>{`${node.label}${node.description ? ` — ${node.description}` : ''} (by ${node.updatedByName || 'Member'})`}</title>
-                          <circle cx={pos.x} cy={pos.y} r={30} fill={active ? '#141f35' : '#0b0e17'} stroke={active ? '#86dcf0' : '#364564'} strokeWidth={active ? 2.2 : 1.4} />
-                          <circle cx={pos.x} cy={pos.y} r={22} fill="none" stroke={active ? '#86dcf0' : '#24304a'} strokeWidth="1" opacity={0.8} />
-                          <text x={pos.x} y={pos.y + 4} textAnchor="middle" fill="#f0f3fb" fontSize="10.5" fontWeight="600">{label}</text>
+                          <circle cx={pos.x} cy={pos.y} r={30} fill={active ? '#080809' : '#000000'} stroke={active ? '#34d399' : '#252525'} strokeWidth={active ? 2.2 : 1.4} />
+                          <circle cx={pos.x} cy={pos.y} r={22} fill="none" stroke={active ? '#34d399' : '#252525'} strokeWidth="1" opacity={0.8} />
+                          <text x={pos.x} y={pos.y + 4} textAnchor="middle" fill="#f5f5f5" fontSize="10.5" fontWeight="600">{label}</text>
                         </g>
                       );
                     })}

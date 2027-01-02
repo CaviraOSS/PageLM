@@ -1,5 +1,7 @@
 'use client';
 
+import './slides.css';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   SLIDE_LAYOUT_META,
@@ -25,36 +27,7 @@ import {
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import { AiImageGenerator, type AiImageStatus } from '@/components/pagelm/ai-image-generator';
 
-const SLIDES_CSS = `
-.sl-workspace{display:grid;grid-template-columns:230px minmax(0,1fr) 330px;gap:14px;align-items:start;}
-.sl-rail{display:flex;flex-direction:column;gap:8px;max-height:740px;overflow-y:auto;padding-right:3px;}
-.sl-thumb{appearance:none;width:100%;text-align:left;background:#07080d;border:1px solid #1e2231;border-radius:11px;padding:10px;color:#dfe3f2;cursor:pointer;transition:border-color .14s,background .14s;}
-.sl-thumb:hover{border-color:#343b54;background:#0d0f18;}
-.sl-thumb[data-active="true"]{border-color:var(--vs-accent);background:#101526;box-shadow:0 0 0 1px var(--vs-accent);}
-.sl-thumb-top{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#8e95ab;margin-bottom:5px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;}
-.sl-thumb-title{font-size:12.5px;font-weight:660;line-height:1.32;color:#f3f5fc;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
-.sl-stage-frame{width:100%;aspect-ratio:16/9;border-radius:16px;border:1px solid var(--sl-border,#252838);background:var(--sl-bg,#060609);color:var(--sl-ink,#f5f6fa);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 22px 60px rgba(0,0,0,.48);position:relative;}
-.sl-stage-bar{height:5px;width:100%;background:var(--sl-accent,#9db4ff);flex:none;}
-.sl-stage-inner{flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(16px,2.4vw,34px);min-height:0;overflow:auto;}
-.sl-inline-kicker{background:transparent;border:1px dashed transparent;color:var(--sl-accent);font-size:11px;font-weight:750;letter-spacing:.14em;text-transform:uppercase;padding:2px 5px;border-radius:5px;width:100%;}
-.sl-inline-title{background:transparent;border:1px dashed transparent;color:var(--sl-ink);font-size:clamp(20px,2.3vw,30px);font-weight:760;letter-spacing:-.03em;line-height:1.14;padding:2px 5px;border-radius:6px;width:100%;}
-.sl-inline-sub{background:transparent;border:1px dashed transparent;color:var(--sl-muted);font-size:13.5px;padding:2px 5px;border-radius:5px;width:100%;}
-.sl-inline-kicker:focus,.sl-inline-title:focus,.sl-inline-sub:focus,.sl-inline-bullet:focus{outline:none;border-color:var(--sl-accent);background:rgba(128,140,180,.08);}
-.sl-inline-bullet{background:transparent;border:1px dashed transparent;color:var(--sl-ink);font:inherit;font-size:13.5px;line-height:1.45;padding:3px 6px;border-radius:5px;width:100%;}
-.sl-box{background:var(--sl-surface,#0f1017);border:1px solid var(--sl-border,#252838);border-radius:12px;padding:14px;min-width:0;}
-.sl-box-alt{background:var(--sl-surface-alt,#151722);}
-.sl-box-spot{background:var(--sl-accent-soft,#192038);border:1px solid var(--sl-accent,#9db4ff);border-radius:12px;padding:16px;}
-.sl-cols-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;min-height:0;}
-.sl-vis-grid{display:grid;grid-template-columns:.78fr 1.22fr;gap:12px;flex:1;min-height:0;}
-.sl-ms-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;}
-.sl-stage-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--sl-border);padding-top:8px;margin-top:10px;font-size:11px;color:var(--sl-muted);}
-.sl-presenter{position:fixed;inset:0;z-index:260;background:#030306;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;gap:12px;}
-.sl-presenter .sl-stage-frame{width:min(100%,calc((100vh - 120px)*16/9));max-width:1520px;}
-.sl-presenter-hud{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#0d0f17;border:1px solid #252a3d;padding:8px 16px;border-radius:999px;font-size:12.5px;color:#e4e7f2;}
-.sl-presenter-notes{width:min(100%,1020px);background:#0c0e16;border:1px solid #23283b;border-radius:12px;padding:12px 16px;color:#cfd4e6;font-size:13.5px;line-height:1.52;max-height:150px;overflow:auto;}
-@media(max-width:1180px){.sl-workspace{grid-template-columns:200px minmax(0,1fr);}.sl-inspector{grid-column:1 / -1;}}
-@media(max-width:780px){.sl-workspace{grid-template-columns:minmax(0,1fr);}.sl-rail{flex-direction:row;overflow-x:auto;max-height:none;}.sl-thumb{min-width:170px;}.sl-cols-2,.sl-vis-grid{grid-template-columns:1fr;}.sl-stage-frame{aspect-ratio:auto;min-height:420px;}}
-`;
+
 
 const newClientId = (prefix: string) => prefix + '_' + Math.random().toString(36).slice(2, 10);
 
@@ -891,7 +864,6 @@ export default function SlidesPage() {
         ) : null
       }
     >
-      <style>{SLIDES_CSS}</style>
 
       <div className="vs-col" style={{ gap: 16 }}>
         <Panel
@@ -973,7 +945,7 @@ export default function SlidesPage() {
                   ))}
                 </select>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, color: '#a5acc2', paddingBottom: 10, cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, color: 'var(--lm-ink-soft, #b5b5b5)', paddingBottom: 10, cursor: 'pointer' }}>
                 <input type="checkbox" checked={useAi} disabled={busy} onChange={e => setUseAi(e.target.checked)} />
                 AI structuring when configured
               </label>
@@ -1268,7 +1240,7 @@ export default function SlidesPage() {
                                 updateSlide({ milestones: copy });
                               }}
                             />
-                            <span style={{ flex: 1, fontSize: 12, color: '#c4c9dc', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <span style={{ flex: 1, fontSize: 12, color: 'var(--lm-ink-soft, #b5b5b5)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {ms.title}
                             </span>
                             <button
@@ -1319,7 +1291,7 @@ export default function SlidesPage() {
                           </button>
                         </div>
                         {currentSlide.nodes.map((nd, idx) => (
-                          <div key={nd.id} className="vs-col" style={{ padding: 8, background: '#06070c', borderRadius: 8, border: '1px solid #1c2030' }}>
+                          <div key={nd.id} className="vs-col" style={{ padding: 8, background: '#050506', borderRadius: 8, border: '1px solid #252525' }}>
                             <div className="vs-row">
                               <input
                                 className="vs-input"

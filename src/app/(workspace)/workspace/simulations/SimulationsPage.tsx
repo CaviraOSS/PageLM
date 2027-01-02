@@ -74,6 +74,7 @@ import GeographyStage from './renderers/GeographyStage';
 import CsStage from './renderers/CsStage';
 import AstronomyEconomicsStage from './renderers/AstronomyEconomicsStage';
 import { SIM_STYLES as S } from './styles';
+import './simulations.css';
 import { PageFrame, PageHeader } from '@/components/pagelm/page-kit';
 
 const SWEEP_PARAM_BY_MODULE: Partial<Record<SimulationModuleId, string>> = {

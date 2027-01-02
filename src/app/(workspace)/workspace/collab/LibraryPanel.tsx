@@ -218,7 +218,7 @@ export default function LibraryPanel({ user }: { user: CollabUser }) {
                         <div className="clb-item-meta">
                           by {item.authorName} · {item.cloneCount} clone{item.cloneCount === 1 ? '' : 's'} · {fmt_datetime(item.createdAt)}
                         </div>
-                        {item.description && <p style={{ margin: '6px 0 0', fontSize: 12, color: '#c7c8d5', lineHeight: 1.5 }}>{item.description}</p>}
+                        {item.description && <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--lm-ink-soft, #b5b5b5)', lineHeight: 1.5 }}>{item.description}</p>}
                         {item.tags.length > 0 && (
                           <div className="clb-row" style={{ marginTop: 7 }}>
                             {item.tags.map(tag => <span key={tag} className="clb-chip">#{tag}</span>)}
@@ -280,7 +280,7 @@ export default function LibraryPanel({ user }: { user: CollabUser }) {
             >
               <div className="clb-col">
                 <p className="clb-muted">Item ID <CopyId value={selected.id} /> · {selected.cloneCount} clone{selected.cloneCount === 1 ? '' : 's'} · updated {fmt_datetime(selected.updatedAt)}</p>
-                {selected.description && <p style={{ margin: 0, fontSize: 12.8, lineHeight: 1.55, color: '#dcdeea' }}>{selected.description}</p>}
+                {selected.description && <p style={{ margin: 0, fontSize: 12.8, lineHeight: 1.55, color: 'var(--lm-ink-soft, #b5b5b5)' }}>{selected.description}</p>}
                 {selected.tags.length > 0 && (
                   <div className="clb-row">{selected.tags.map(tag => <span key={tag} className="clb-chip">#{tag}</span>)}</div>
                 )}

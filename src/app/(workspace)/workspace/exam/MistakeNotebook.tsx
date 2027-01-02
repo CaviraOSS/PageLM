@@ -109,7 +109,7 @@ function MistakeCard({ mistake }: { mistake: MistakeEntry }) {
                 <span className={`${C.letter} ${isCorrect ? C.letterSelected : ''}`}>
                   {isCorrect || wrongPick ? <Icon name={isCorrect ? 'check' : 'close'} size={15} /> : String.fromCharCode(65 + optionIndex)}
                 </span>
-                <span className="[&:where(*,#tw-sheet-practice)]:[flex:1] [&:where(*,#tw-sheet-practice)]:[min-width:0px] [&:where(*,#tw-sheet-practice)]:[overflow-wrap:anywhere]">{option}</span>
+                <span className="exam-flex-1 exam-min-width-0px exam-overflow-wrap-anywhere">{option}</span>
                 {isPicked && <span className={C.srOnly}>{isCorrect ? 'Your last answer, correct' : 'Your last answer, incorrect'}</span>}
               </div>
             );
@@ -256,15 +256,15 @@ export default function MistakeNotebook({
         </div>
 
         {loading ? (
-          <p className={`${C.muted} [&:where(*,#tw-sheet-practice)]:[margin-top:14px]`} role="status">Loading saved mistakes…</p>
+          <p className={`${C.muted} exam-margin-top-14px`} role="status">Loading saved mistakes…</p>
         ) : error ? (
-          <div className={`${C.errorBanner} [&:where(*,#tw-sheet-practice)]:[margin-top:14px]`} role="alert">
+          <div className={`${C.errorBanner} exam-margin-top-14px`} role="alert">
             <Icon name="info" size={16} />
             <div className={C.stack8}>
               <span>{error}</span>
               <button
                 type="button"
-                className={`${C.btn} ${C.btnSmall} [&:where(*,#tw-sheet-practice)]:[align-self:flex-start]`}
+                className={`${C.btn} ${C.btnSmall} exam-align-self-flex-start`}
                 onClick={event => {
                   stop(event);
                   void load();
@@ -275,7 +275,7 @@ export default function MistakeNotebook({
             </div>
           </div>
         ) : data && !hasMistakes ? (
-          <div className={`${C.empty} [&:where(*,#tw-sheet-practice)]:[margin-top:14px]`} data-mistakes-empty="">
+          <div className={`${C.empty} exam-margin-top-14px`} data-mistakes-empty="">
             <Icon name="history" size={18} />
             <span>
               {data.summary.attempts === 0
@@ -285,7 +285,7 @@ export default function MistakeNotebook({
           </div>
         ) : data ? (
           <>
-            <div className={`${C.statsGrid} [&:where(*,#tw-sheet-practice)]:[margin-top:14px]`}>
+            <div className={`${C.statsGrid} exam-margin-top-14px`}>
               <div className={C.statBox}>
                 <span className={C.statLabel}>Missed questions</span>
                 <span className={C.statValue}>{data.summary.mistakes}</span>
@@ -303,11 +303,11 @@ export default function MistakeNotebook({
               </div>
             </div>
             {data.summary.truncated && (
-              <p className={`${C.muted} [&:where(*,#tw-sheet-practice)]:[margin-top:10px]`}>
+              <p className={`${C.muted} exam-margin-top-10px`}>
                 Showing the 500 most recently missed questions.
               </p>
             )}
-            <div className={`${C.field} [&:where(*,#tw-sheet-practice)]:[margin-top:14px]`}>
+            <div className={`${C.field} exam-margin-top-14px`}>
               <span className={C.label}>Focus on</span>
               <div className={C.row} role="group" aria-label="Filter mistakes by concept">
                 <button
@@ -424,7 +424,7 @@ export default function MistakeNotebook({
                     </span>
                     <button
                       type="button"
-                      className={`${C.btn} ${C.btnSmall} [&:where(*,#tw-sheet-practice)]:[align-self:flex-start]`}
+                      className={`${C.btn} ${C.btnSmall} exam-align-self-flex-start`}
                       onClick={event => {
                         stop(event);
                         onOpenModels();
@@ -438,7 +438,7 @@ export default function MistakeNotebook({
             </div>
 
             {data.revision.aiAvailable && (
-              <div className={`${C.stack8} [&:where(*,#tw-sheet-practice)]:[margin-top:12px]`}>
+              <div className={`${C.stack8} exam-margin-top-12px`}>
                 <SourcePicker
                   compact
                   {...picker}
@@ -449,14 +449,14 @@ export default function MistakeNotebook({
             )}
 
             {startError && (
-              <div className={`${C.errorBanner} [&:where(*,#tw-sheet-practice)]:[margin-top:14px]`} role="alert" data-revision-error="">
+              <div className={`${C.errorBanner} exam-margin-top-14px`} role="alert" data-revision-error="">
                 <Icon name="info" size={16} />
                 <div className={C.stack8}>
                   <span>{startError}</span>
                   {(isProviderError || startErrorCode === 'no_provider') && (
                     <button
                       type="button"
-                      className={`${C.btn} ${C.btnSmall} [&:where(*,#tw-sheet-practice)]:[align-self:flex-start]`}
+                      className={`${C.btn} ${C.btnSmall} exam-align-self-flex-start`}
                       onClick={event => {
                         stop(event);
                         onOpenModels();
@@ -481,7 +481,7 @@ export default function MistakeNotebook({
               </div>
               <span className={C.pill}>{shown.length} shown</span>
             </div>
-            <div className={`${C.listStack} [&:where(*,#tw-sheet-practice)]:[margin-top:16px]`}>
+            <div className={`${C.listStack} exam-margin-top-16px`}>
               {shown.map(mistake => <MistakeCard key={mistake.key} mistake={mistake} />)}
             </div>
           </div>

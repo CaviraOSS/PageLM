@@ -1,0 +1,11 @@
+/* Infographic Studio chrome — AMOLED canvas, #252525 hairlines, per-studio accent. */
+.ig-workspace{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:16px;align-items:start;}
+.ig-canvas-wrap{background:#000;border:1px solid #252525;border-radius:16px;padding:16px;overflow:auto;display:flex;justify-content:center;}
+.ig-canvas-wrap svg{width:100%;max-width:980px;height:auto;display:block;border-radius:12px;box-shadow:0 22px 58px rgba(0,0,0,.5);}
+.ig-clickable{cursor:pointer;transition:filter .14s;}
+.ig-clickable:hover{filter:brightness(1.08);}
+.ig-swatches{display:flex;gap:7px;flex-wrap:wrap;align-items:center;}
+.ig-swatch{appearance:none;width:24px;height:24px;border-radius:50%;border:2px solid #252525;cursor:pointer;padding:0;}
+.ig-swatch[data-active="true"]{border-color:var(--vs-accent,#f472b6);transform:scale(1.12);}
+@media(max-width:1080px){.ig-workspace{grid-template-columns:minmax(0,1fr);}}
+@media(prefers-reduced-motion:reduce){.ig-clickable,.ig-swatch{transition:none;}}

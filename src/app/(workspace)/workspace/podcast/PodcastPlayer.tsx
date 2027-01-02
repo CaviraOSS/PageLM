@@ -255,15 +255,15 @@ function AudioControls({
             getComputedStyle(document.documentElement)
               .getPropertyValue('--lm-ember')
               .trim() ||
-            '#eba048';
+            '#fb923c';
           const wave = WaveSurfer.create({
             container,
             media: audio,
             url: src,
             height: 45,
-            waveColor: '#2a2a2a',
+            waveColor: '#252525',
             progressColor: accent,
-            cursorColor: '#f2ede2',
+            cursorColor: '#f5f5f5',
             cursorWidth: 2,
             barWidth: 2,
             barGap: 3,
@@ -772,7 +772,7 @@ function AudioControls({
           </button>
 
           <label className="pod-speed">
-            <span className="sr-only [&:where(*,#tw-sheet-amoled)]:[position:absolute] [&:where(*,#tw-sheet-amoled)]:[margin:-1px] [&:where(*,#tw-sheet-amoled)]:[height:1px] [&:where(*,#tw-sheet-amoled)]:[width:1px] [&:where(*,#tw-sheet-amoled)]:[overflow:hidden] [&:where(*,#tw-sheet-amoled)]:[padding:0px] [&:where(*,#tw-sheet-amoled)]:[clip:rect(0_0_0_0)] [&:where(*,#tw-sheet-amoled)]:[white-space:nowrap] [&:where(*,#tw-sheet-amoled)]:[border:0]">Playback speed</span>
+            <span className="sr-only">Playback speed</span>
             <select
               aria-label="Playback speed"
               value={rate}

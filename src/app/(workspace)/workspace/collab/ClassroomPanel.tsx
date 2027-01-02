@@ -744,7 +744,7 @@ function AssignmentsSection({ classroom, user, onRefreshClassroom }: { classroom
                 </>}
               >
                 <div className="clb-col">
-                  {selected.instructions && <p style={{ margin: 0, fontSize: 12.8, lineHeight: 1.55, color: '#d9dbe8', whiteSpace: 'pre-wrap' }}>{selected.instructions}</p>}
+                  {selected.instructions && <p style={{ margin: 0, fontSize: 12.8, lineHeight: 1.55, color: 'var(--lm-ink-soft, #b5b5b5)', whiteSpace: 'pre-wrap' }}>{selected.instructions}</p>}
                   {selected.rubric.length > 0 && (
                     <div className="clb-col" style={{ gap: 6 }}>
                       <span className="clb-label">Rubric</span>
@@ -790,9 +790,9 @@ function AssignmentsSection({ classroom, user, onRefreshClassroom }: { classroom
                               {submission.teacherOverride !== null && <Badge tone="accent">override {submission.teacherOverride}</Badge>}
                               {submission.moderationState !== 'approved' && <Badge tone="warn">{submission.moderationState}</Badge>}
                             </div>
-                            <p style={{ margin: '7px 0 4px', fontSize: 12.5, lineHeight: 1.55, color: '#e4e5ee', whiteSpace: 'pre-wrap' }}>{submission.content || '(no text)'}</p>
+                            <p style={{ margin: '7px 0 4px', fontSize: 12.5, lineHeight: 1.55, color: 'var(--lm-ink-soft, #b5b5b5)', whiteSpace: 'pre-wrap' }}>{submission.content || '(no text)'}</p>
                             {submission.attachmentUrl && (
-                              <p style={{ margin: '0 0 4px' }}><a href={submission.attachmentUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#9db4ff', fontSize: 11.5 }}>Open attachment</a></p>
+                              <p style={{ margin: '0 0 4px' }}><a href={submission.attachmentUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--clb-accent)', fontSize: 11.5 }}>Open attachment</a></p>
                             )}
                             <div className="clb-item-meta">
                               submitted {fmt_datetime(submission.submittedAt)} · peer avg {submission.peerReviewAverage !== null ? `${submission.peerReviewAverage}% (${submission.peerReviewCount})` : '—'} · effective {submission.effectiveScore !== null ? `${submission.effectiveScore}%` : 'ungraded'}
@@ -905,7 +905,7 @@ function AssignmentsSection({ classroom, user, onRefreshClassroom }: { classroom
                                       {review.scores.map(score => `${score.label}: ${score.score}/${score.maxPoints}`).join(' · ')}
                                     </div>
                                   )}
-                                  {review.comments && <p style={{ margin: '6px 0 0', fontSize: 12, color: '#d8d9e6', lineHeight: 1.5 }}>{review.comments}</p>}
+                                  {review.comments && <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--lm-ink-soft, #b5b5b5)', lineHeight: 1.5 }}>{review.comments}</p>}
                                 </li>
                               ))}
                             </ul>
@@ -995,10 +995,10 @@ function PeerReviewSection() {
                   {review.dueAt && <Badge tone="warn">due {fmt_datetime(review.dueAt)}</Badge>}
                 </div>
                 <div className="clb-item-meta">Submission by {review.submission.author ? review.submission.author.displayName : 'Anonymous classmate'} · submitted to review</div>
-                <div className="clb-item" style={{ marginTop: 8, background: '#030305' }}>
-                  <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.55, color: '#e4e5ee', whiteSpace: 'pre-wrap' }}>{review.submission.content || '(no written content)'}</p>
+                <div className="clb-item" style={{ marginTop: 8, background: '#050506' }}>
+                  <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.55, color: 'var(--lm-ink-soft, #b5b5b5)', whiteSpace: 'pre-wrap' }}>{review.submission.content || '(no written content)'}</p>
                   {review.submission.attachmentUrl && (
-                    <p style={{ margin: '6px 0 0' }}><a href={review.submission.attachmentUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#9db4ff', fontSize: 11.5 }}>Open attachment</a></p>
+                    <p style={{ margin: '6px 0 0' }}><a href={review.submission.attachmentUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--clb-accent)', fontSize: 11.5 }}>Open attachment</a></p>
                   )}
                 </div>
                 <div className="clb-col" style={{ marginTop: 9 }}>
@@ -1046,7 +1046,7 @@ function PeerReviewSection() {
                   {review.computedScore !== null && <Badge tone="accent">{review.computedScore}%</Badge>}
                 </div>
                 <div className="clb-item-meta">{review.scores.map(score => `${score.label}: ${score.score}/${score.maxPoints}`).join(' · ')}</div>
-                {review.comments && <p style={{ margin: '5px 0 0', fontSize: 12, color: '#d8d9e6' }}>{review.comments}</p>}
+                {review.comments && <p style={{ margin: '5px 0 0', fontSize: 12, color: 'var(--lm-ink-soft, #b5b5b5)' }}>{review.comments}</p>}
               </li>
             ))}
           </ul>
@@ -1136,7 +1136,7 @@ function AnalyticsSection({ classroomId }: { classroomId: string }) {
                     <Badge tone={alert.type === 'cohort_struggling' ? 'warn' : 'accent'}>{alert.type === 'cohort_struggling' ? 'cohort' : 'student'}</Badge>
                     <span className="clb-item-title">{alert.concept}</span>
                   </div>
-                  <span className="clb-mono" style={{ fontSize: 12, color: '#ffd0d5' }}>{alert.mastery}%</span>
+                  <span className="clb-mono" style={{ fontSize: 12, color: '#d99a8f' }}>{alert.mastery}%</span>
                 </div>
                 <div className="clb-item-meta">{alert.message}</div>
               </li>
@@ -1171,7 +1171,7 @@ function AnalyticsSection({ classroomId }: { classroomId: string }) {
                     <span className="clb-muted">@{student.username}</span>
                     {student.strugglingConcepts.length > 0 && <Badge tone="warn">{student.strugglingConcepts.length} struggling</Badge>}
                   </div>
-                  <span className="clb-mono" style={{ fontSize: 12, color: '#e7ecfb' }}>{student.averageScore !== null ? `${student.averageScore}%` : 'ungraded'}</span>
+                  <span className="clb-mono" style={{ fontSize: 12, color: 'var(--lm-ink, #f5f5f5)' }}>{student.averageScore !== null ? `${student.averageScore}%` : 'ungraded'}</span>
                 </div>
                 <div className="clb-row" style={{ marginTop: 6 }}>
                   <span className="clb-muted">Completion {student.completionRate}% ({student.submittedCount}/{analytics.cohort.assignmentsCount})</span>

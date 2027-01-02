@@ -1,0 +1,71 @@
+/* Simulations inner panes — AMOLED tokens, #252525 hairlines, per-domain accent. */
+.page-scroll { background:#000000; height:100%; overflow:auto; overscroll-behavior:contain; }
+.simlab-shell { max-width:1280px; margin:0 auto; padding:clamp(18px,2.8vw,32px) clamp(14px,2.8vw,30px) 72px; display:flex; flex-direction:column; gap:18px; }
+.simlab-shell * { box-sizing:border-box; }
+.simlab-topbar { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:16px; padding-bottom:16px; border-bottom:1px solid #252525; }
+.simlab-back { display:inline-flex; align-items:center; gap:6px; padding:6px 11px; border:1px solid #252525; border-radius:9px; background:#050506; color:#b5b5b5; font-size:12px; font-weight:500; cursor:pointer; }
+.simlab-back:hover { background:#080809; border-color:#3a3a42; color:#f5f5f5; }
+.simlab-back:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+.simlab-eyebrow { display:none; }
+.simlab-title { margin:0; font-size:clamp(24px,2.7vw,34px); font-weight:700; letter-spacing:-.04em; line-height:1.12; color:#f5f5f5; }
+.simlab-sub { margin:5px 0 0; font-size:13px; line-height:1.45; color:#858585; }
+.simlab-topic-form { display:flex; align-items:center; gap:8px; flex:1 1 340px; max-width:480px; }
+@media (max-width:760px) { .simlab-topic-form { max-width:100%; } }
+.simlab-topic-input { display:flex; align-items:center; gap:8px; flex:1; min-width:0; min-height:40px; padding:0 12px; border:1px solid #252525; border-radius:11px; background:#000000; color:#858585; }
+.simlab-topic-input:focus-within { border-color:var(--focus-ring); }
+.simlab-topic-input input { flex:1; min-width:0; border:0; outline:none; background:transparent; color:#eff1f6; font-size:13px; padding:8px 0; }
+.simlab-btn-primary { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:40px; padding:0 14px; border:1px solid color-mix(in srgb,var(--sim-accent,#f5f5f5) 42%,#252525); border-radius:11px; background:color-mix(in srgb,var(--sim-accent,#f5f5f5) 16%,#050506); color:#f5f5f5; font-size:12.5px; font-weight:600; white-space:nowrap; cursor:pointer; }
+.simlab-btn-primary:hover { background:color-mix(in srgb,var(--sim-accent,#f5f5f5) 25%,#0c0c0e); }
+.simlab-btn-primary:disabled { opacity:.55; cursor:not-allowed; }
+.simlab-btn-primary:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+.simlab-btn-ghost { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:34px; padding:0 11px; border:1px solid #252525; border-radius:9px; background:#050506; color:#b5b5b5; font-size:12px; font-weight:500; cursor:pointer; }
+.simlab-btn-ghost:hover { background:#080809; border-color:#3a3a42; color:#f5f5f5; }
+.simlab-btn-ghost[aria-pressed=true] { background:color-mix(in srgb,var(--sim-accent,#f5f5f5) 18%,#080809); border-color:color-mix(in srgb,var(--sim-accent,#f5f5f5) 48%,#252525); color:#f5f5f5; }
+.simlab-btn-ghost:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+.simlab-domains { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:7px; }
+@media (max-width:1060px) { .simlab-domains { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media (max-width:560px) { .simlab-domains { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.simlab-domain-tab { display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:10px 12px; border:1px solid #252525; border-radius:12px; background:#050506; color:#b5b5b5; text-align:left; cursor:pointer; transition:background .14s ease,border-color .14s ease,color .14s ease; }
+.simlab-domain-tab:hover { background:#0a0a0c; border-color:#34343a; }
+.simlab-domain-tab[aria-selected=true] { background:color-mix(in srgb,var(--tab-accent) 13%,#050506); border-color:color-mix(in srgb,var(--tab-accent) 48%,#252525); color:#f5f5f5; }
+.simlab-domain-tab:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+.simlab-domain-dot { width:7px; height:7px; border-radius:99px; background:var(--tab-accent); }
+.simlab-modules { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; }
+.simlab-pills { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
+.simlab-mod-tab { padding:7px 13px; border:1px solid #252525; border-radius:10px; background:#050506; color:#b5b5b5; font-size:12.5px; font-weight:550; cursor:pointer; }
+.simlab-mod-tab:hover { background:#0c0c0e; color:#e8ecf7; }
+.simlab-mod-tab[aria-selected=true] { background:color-mix(in srgb,var(--sim-accent) 16%,#080809); border-color:color-mix(in srgb,var(--sim-accent) 48%,#252525); color:#f5f5f5; }
+.simlab-mod-tab:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+.simlab-workbench { display:grid; grid-template-columns:minmax(0,1.58fr) minmax(310px,1fr); gap:16px; align-items:start; }
+@media (max-width:1020px) { .simlab-workbench { grid-template-columns:1fr; } }
+.simlab-card { display:flex; flex-direction:column; gap:14px; min-width:0; padding:18px; border:1px solid #252525; border-radius:16px; background:#050506; box-shadow:inset 0 1px 0 rgba(255,255,255,0.03); }
+@media (max-width:600px) { .simlab-card { padding:14px; } }
+.simlab-stage { position:relative; width:100%; border:1px solid #252525; border-radius:13px; background:#000000; overflow:hidden; }
+.simlab-stage:focus-visible { outline:2px solid var(--focus-ring); }
+.simlab-stage svg { display:block; width:100%; height:auto; }
+.simlab-transport { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border:1px solid #252525; border-radius:12px; background:#050506; }
+.simlab-clock { font-family:var(--mono); font-size:12px; font-variant-numeric:tabular-nums; color:#d4d4d8; padding:4px 9px; border-radius:7px; background:#101012; border:1px solid #252525; }
+.simlab-readouts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+@media (max-width:740px) { .simlab-readouts { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.simlab-readout { display:flex; flex-direction:column; gap:3px; min-width:0; padding:11px 12px; border:1px solid #252525; border-radius:12px; background:#080809; }
+.simlab-readout-lbl { font-size:11px; font-weight:500; color:#858585; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.simlab-readout-val { font-family:var(--mono); font-size:16px; font-weight:650; font-variant-numeric:tabular-nums; letter-spacing:-.02em; color:#f5f5f5; }
+.simlab-readout-dtl { font-size:11px; color:#858585; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.simlab-sec-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.simlab-sec-title { margin:0; font-size:13.5px; font-weight:650; letter-spacing:-.01em; color:#f5f5f5; }
+.simlab-controls { display:flex; flex-direction:column; gap:12px; }
+.simlab-ctrl { display:flex; flex-direction:column; gap:5px; }
+.simlab-ctrl-hdr { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12.5px; color:#b5b5b5; }
+.simlab-ctrl-val { font-family:var(--mono); font-size:12px; font-variant-numeric:tabular-nums; color:var(--sim-accent,#f5f5f5); }
+.simlab-range { width:100%; accent-color:var(--sim-accent,#f5f5f5); cursor:pointer; }
+.simlab-select { width:100%; min-height:36px; padding:6px 10px; border:1px solid #252525; border-radius:9px; background:#080809; color:#f5f5f5; font-size:12.5px; }
+.simlab-select:focus-visible { outline:2px solid var(--focus-ring); }
+.simlab-expr { width:100%; min-height:36px; padding:6px 10px; border:1px solid #252525; border-radius:9px; background:#080809; color:#f5f5f5; font-family:var(--mono); font-size:12.5px; }
+.simlab-expr:focus-visible { outline:2px solid var(--focus-ring); }
+.simlab-preset { padding:5px 10px; border:1px solid #252525; border-radius:99px; background:#080809; color:#b5b5b5; font-size:11.5px; cursor:pointer; }
+.simlab-preset:hover { background:#18181b; border-color:#3a3a42; color:#f5f5f5; }
+.simlab-eqs { display:flex; flex-direction:column; gap:5px; padding:10px 12px; border:1px solid #252525; border-radius:11px; background:#080809; font-family:var(--mono); font-size:11.5px; color:#b5b5b5; }
+.simlab-guide { display:flex; flex-direction:column; gap:9px; padding:13px; border:1px solid #252525; border-radius:12px; background:#080809; font-size:12.5px; line-height:1.55; color:#b5b5b5; }
+.simlab-warn { padding:9px 12px; border:1px solid #4b391d; border-radius:10px; background:#130e07; color:#ecc48f; font-size:12px; }
+.simlab-scroll { background:#000000; height:100%; overflow:auto; overscroll-behavior:contain; }
+@media (prefers-reduced-motion: reduce) { .simlab-domain-tab, .simlab-btn-primary, .simlab-btn-ghost, .simlab-mod-tab { transition: none !important; } }

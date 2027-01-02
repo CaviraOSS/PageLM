@@ -78,7 +78,7 @@ export default function AdaptivePanel({
         Start offline with the local question bank, or use your AI provider for freshly written questions.
       </p>
 
-      <div className={`${C.column} [&:where(*,#tw-sheet-practice)]:[margin-top:18px]`}>
+      <div className={`${C.column} exam-margin-top-18px`}>
         <div className={C.adaptiveSummary}>
           <div className={C.row}>
             <span className={`${C.pill} ${C.pillType}`}>
@@ -254,12 +254,12 @@ export default function AdaptivePanel({
         {error && (
           <div className={C.errorBanner} role="alert">
             <Icon name="info" size={17} />
-            <div className="[&:where(*,#tw-sheet-practice)]:[display:flex] [&:where(*,#tw-sheet-practice)]:[flex:1] [&:where(*,#tw-sheet-practice)]:[flex-direction:column] [&:where(*,#tw-sheet-practice)]:[gap:8px] [&:where(*,#tw-sheet-practice)]:[min-width:0px]">
+            <div className="exam-display-flex exam-flex-1 exam-flex-direction-column exam-gap-8px exam-min-width-0px">
               <span>{error}</span>
               {providerProblem && (
                 <button
                   type="button"
-                  className={`${C.btn} ${C.btnSmall} [&:where(*,#tw-sheet-practice)]:[align-self:flex-start]`}
+                  className={`${C.btn} ${C.btnSmall} exam-align-self-flex-start`}
                   onClick={event => {
                     stop(event);
                     onOpenModels();
@@ -274,14 +274,14 @@ export default function AdaptivePanel({
 
         <button
           type="submit"
-          className={`${C.btn} ${C.btnPrimary} ${C.btnWide} ${busy ? C.btnDisabled : ''} [&:where(*,#tw-sheet-practice)]:[min-height:46px] [&:where(*,#tw-sheet-practice)]:[font-size:14px]`}
+          className={`${C.btn} ${C.btnPrimary} ${C.btnWide} ${busy ? C.btnDisabled : ''} exam-min-height-46px exam-font-size-14px`}
           disabled={busy}
           data-start-adaptive=""
         >
           <Icon name={busy ? 'clock' : 'quiz'} size={17} />
           {busy ? 'Preparing adaptive exam…' : 'Start adaptive exam'}
         </button>
-        <p className={`${C.muted} [&:where(*,#tw-sheet-practice)]:[text-align:center]`}>
+        <p className={`${C.muted} exam-text-align-center`}>
           {source === 'bank'
             ? 'Starts instantly offline. One progressive hint per bank question; confidence tracking and per-question timing are available in the exam.'
             : 'New questions include progressive hints. Answer keys always stay hidden until you submit.'}

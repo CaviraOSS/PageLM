@@ -195,7 +195,7 @@ export default function ModerationPanel({ user }: { user: CollabUser }) {
                       <Badge tone={report.status === 'open' ? 'warn' : report.status === 'resolved' ? 'good' : 'neutral'}>{report.status}</Badge>
                     </div>
                     <div className="clb-item-meta">Reason: {report.reason} · {fmt_datetime(report.createdAt)}{report.resolution ? ` · resolution: ${report.resolution}` : ''}</div>
-                    {report.details && <p style={{ margin: '5px 0 0', fontSize: 12, color: '#c9cad7' }}>{report.details}</p>}
+                    {report.details && <p style={{ margin: '5px 0 0', fontSize: 12, color: 'var(--lm-ink-soft, #b5b5b5)' }}>{report.details}</p>}
                   </li>
                 ))}
               </ul>
@@ -225,7 +225,7 @@ export default function ModerationPanel({ user }: { user: CollabUser }) {
                               <Badge tone="warn">open</Badge>
                             </div>
                             <div className="clb-item-meta">by {report.reporterName} · {report.reason} · {fmt_datetime(report.createdAt)}</div>
-                            {report.details && <p style={{ margin: '5px 0 0', fontSize: 12, color: '#c9cad7' }}>{report.details}</p>}
+                            {report.details && <p style={{ margin: '5px 0 0', fontSize: 12, color: 'var(--lm-ink-soft, #b5b5b5)' }}>{report.details}</p>}
                           </div>
                           <div className="clb-row" style={{ gap: 5 }}>
                             <Btn size="sm" disabled={busy} onClick={() => void moderation_action({ action: 'dismiss_report', reportId: report.id, notes: 'Dismissed from queue' }, 'Report dismissed.')}>Dismiss</Btn>
@@ -248,7 +248,7 @@ export default function ModerationPanel({ user }: { user: CollabUser }) {
                           <div>
                             <div className="clb-item-title">{item.title} <Badge tone="cyan">{item.kind}</Badge> <Badge tone="warn">{item.status}</Badge></div>
                             <div className="clb-item-meta">by {item.authorName} · {item.subject} · {fmt_datetime(item.createdAt)}</div>
-                            {item.description && <p style={{ margin: '4px 0 0', fontSize: 12, color: '#c9cad7' }}>{item.description}</p>}
+                            {item.description && <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--lm-ink-soft, #b5b5b5)' }}>{item.description}</p>}
                           </div>
                           <div className="clb-row" style={{ gap: 5 }}>
                             <Btn size="sm" variant="good" disabled={busy} onClick={() => void moderation_action({ action: 'approve', targetKind: 'library_item', targetId: item.id, notes: 'Approved after review' }, 'Library item approved and published.')}>Approve</Btn>
