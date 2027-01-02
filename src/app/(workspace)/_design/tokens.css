@@ -1,23 +1,24 @@
-/* PageLM — Lantern design tokens.
-   One warm accent drawn from the plates, warm paper ink, AMOLED black. */
+/* PageLM — AMOLED workspace tokens.
+   Pure black canvas, hairline #252525, functional 12–14px OPsans type.
+   The chosen ink colour applies ONLY to the background artwork layer. */
 
 .lm-app {
   --lm-void: #000;
   --lm-canvas: #000;
-  --lm-panel: #040405;
-  --lm-panel-raised: #08080a;
-  --lm-ink: #f3f2ef;
-  --lm-ink-soft: #a8a6a1;
-  --lm-ink-faint: #84827d;
-  --lm-line: rgba(255, 255, 255, 0.08);
-  --lm-line-strong: #1e1e22;
-  --lm-hover: rgba(255, 255, 255, 0.045);
-  --lm-active: rgba(255, 255, 255, 0.085);
+  --lm-panel: #050506;
+  --lm-panel-raised: #080809;
+  --lm-ink: #f5f5f5;
+  --lm-ink-soft: #b5b5b5;
+  --lm-ink-faint: #858585;
+  --lm-line: #252525;
+  --lm-line-strong: #363636;
+  --lm-hover: rgba(255, 255, 255, 0.055);
+  --lm-active: rgba(255, 255, 255, 0.095);
   /* Foreground UI stays pure AMOLED dark; chosen ink color applies ONLY to the background layer (--lm-bg-ink). */
   --lm-ember-soft: rgba(255, 255, 255, 0.06);
-  --lm-ember-line: rgba(255, 255, 255, 0.18);
+  --lm-ember-line: #363636;
   --lm-ember-glow: rgba(255, 255, 255, 0.08);
-  --lm-ember-ink: #060607;
+  --lm-ember-ink: #050506;
   --lm-good: #a9c9a4;
   --lm-bad: #d99a8f;
   --lm-radius: 16px;

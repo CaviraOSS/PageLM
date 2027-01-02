@@ -268,81 +268,64 @@ function ConnectedLearningNextStepPanel({
     .slice(0, 5);
 
   return (
-    <section
-      className="nb-connected-loop-card"
-      data-connected-loop-card=""
-      aria-label="Connected Learning Next Step"
-    >
-      <div className="nb-loop-header">
-        <div className="nb-loop-title-row">
-          <span className="nb-loop-icon" aria-hidden="true">
-            <Icon name="spark" size={16} />
-          </span>
+    <section className="nb-loop-card" data-connected-loop-card="" aria-label="Connected Learning Next Step">
+      <header className="nb-loop-head">
+        <div className="nb-loop-head__copy">
+          <span className="nb-loop-icon" aria-hidden="true"><Icon name="spark" size={15} /></span>
           <div>
-            <h3>Connected Learning Next Step</h3>
-            <p className="artifact-muted">
-              Concept mastery, FSRS retention &amp; highest-leverage activity grounded in this notebook.
-            </p>
+            <h2>Next step</h2>
+            <p>Mastery, retention and the highest-leverage activity for this notebook.</p>
           </div>
         </div>
-        <div className="nb-loop-header-actions">
+        <div className="wp-actions">
           <button
             type="button"
-            className="sp-btn"
+            className="wp-btn wp-btn--sm"
             onClick={() => {
               onActivateNotebook();
-              onNavigate(
-                'concept-atlas',
-                new URLSearchParams({ notebook: notebookId }),
-              );
+              onNavigate('concept-atlas', new URLSearchParams({ notebook: notebookId }));
             }}
           >
-            <Icon name="atlas" size={14} /> Concept Atlas
+            <Icon name="atlas" size={13} /> Concept Atlas
           </button>
           {!isArchived && (
             <button
               type="button"
-              className="sp-btn"
+              className="wp-btn wp-btn--sm"
               disabled={refreshing || loading}
               onClick={() => void runDiagnosis(false)}
             >
-              {refreshing ? 'Analyzing…' : run ? 'Refresh next step' : 'Analyze notebook'}
+              {refreshing ? 'Analyzing…' : run ? 'Refresh' : 'Analyze notebook'}
             </button>
           )}
         </div>
-      </div>
+      </header>
 
-      {loopError && (
-        <p className="source-picker-error" role="alert">
-          {loopError}
-        </p>
-      )}
+      {loopError && <p className="source-picker-error" role="alert">{loopError}</p>}
 
       {loading && !run ? (
-        <p className="artifact-muted" role="status">
-          Synthesizing mastery and retention signals…
-        </p>
+        <p className="wp-sub" role="status">Synthesizing mastery and retention signals…</p>
       ) : run ? (
         <div className="nb-loop-body">
-          <div className="nb-loop-metrics" role="group" aria-label="Concept mastery summary">
-            <div className="nb-loop-metric">
+          <div className="wp-stats" role="group" aria-label="Concept mastery summary">
+            <div className="wp-stat">
               <span>Mastered</span>
-              <strong className="is-mastered">{masteredCount}</strong>
+              <strong>{masteredCount}</strong>
             </div>
-            <div className="nb-loop-metric">
+            <div className="wp-stat">
               <span>In progress</span>
-              <strong className="is-learning">{learningCount}</strong>
+              <strong>{learningCount}</strong>
             </div>
-            <div className="nb-loop-metric">
+            <div className="wp-stat">
               <span>Needs focus</span>
-              <strong className={weakCount > 0 ? 'is-weak' : ''}>{weakCount}</strong>
+              <strong>{weakCount}</strong>
             </div>
-            <div className="nb-loop-metric">
+            <div className="wp-stat">
               <span>Due cards</span>
               <strong>{run.forgetting.dueCards}</strong>
             </div>
             {run.forgetting.averageRetention !== null && (
-              <div className="nb-loop-metric">
+              <div className="wp-stat">
                 <span>Retention</span>
                 <strong>{Math.round(run.forgetting.averageRetention * 100)}%</strong>
               </div>
@@ -352,10 +335,7 @@ function ConnectedLearningNextStepPanel({
           {focusConcepts.length > 0 && (
             <div className="nb-loop-concepts" aria-label="Priority concepts">
               {focusConcepts.map(item => (
-                <span
-                  key={item.concept}
-                  className={'nb-loop-concept-pill status-' + item.status}
-                >
+                <span key={item.concept} className="wp-chip">
                   {item.concept}
                   {item.accuracy !== null ? ' · ' + Math.round(item.accuracy * 100) + '%' : ''}
                 </span>
@@ -364,41 +344,33 @@ function ConnectedLearningNextStepPanel({
           )}
 
           {run.recommendation?.title && (
-            <div className="nb-loop-recommendation" data-loop-recommendation="">
-              <div className="nb-loop-rec-main">
-                <div className="nb-loop-rec-badges">
-                  <span className="nb-loop-badge">Recommended next</span>
-                  {run.recommendation.estimatedMinutes > 0 && (
-                    <span className="nb-loop-meta">
-                      ~{run.recommendation.estimatedMinutes} min
-                    </span>
-                  )}
-                  {run.recommendation.concept && (
-                    <span className="nb-loop-meta">
-                      Concept: {run.recommendation.concept}
-                    </span>
-                  )}
-                </div>
+            <div className="nb-loop-rec" data-loop-recommendation="">
+              <div className="nb-loop-rec__copy">
+                <span className="wp-label">
+                  Recommended next
+                  {run.recommendation.estimatedMinutes > 0 ? ` · ~${run.recommendation.estimatedMinutes} min` : ''}
+                  {run.recommendation.concept ? ` · ${run.recommendation.concept}` : ''}
+                </span>
                 <strong>{run.recommendation.title}</strong>
                 <p>{run.recommendation.reason}</p>
               </div>
-              <div className="nb-loop-rec-actions">
+              <div className="wp-actions">
                 <button
                   type="button"
-                  className="sp-btn sp-btn-primary"
+                  className="wp-btn wp-btn--primary wp-btn--sm"
                   data-launch-next-activity=""
                   onClick={() => launchRoute(run.recommendation.route)}
                 >
-                  Launch activity <Icon name="right" size={14} />
+                  Launch activity <Icon name="right" size={13} />
                 </button>
                 {run.alternates.length > 0 && (
                   <button
                     type="button"
-                    className="sp-btn"
+                    className="wp-btn wp-btn--sm"
                     aria-expanded={showAlternates}
                     onClick={() => setShowAlternates(v => !v)}
                   >
-                    {showAlternates ? 'Hide alternates' : '+' + run.alternates.length + ' more'}
+                    {showAlternates ? 'Hide alternates' : `+${run.alternates.length} more`}
                   </button>
                 )}
               </div>
@@ -408,18 +380,12 @@ function ConnectedLearningNextStepPanel({
           {showAlternates && run.alternates.length > 0 && (
             <ul className="nb-loop-alternates">
               {run.alternates.slice(0, 3).map((alt, idx) => (
-                <li key={alt.route + '-' + idx} className="nb-loop-alt-row">
+                <li key={alt.route + '-' + idx}>
                   <div>
                     <strong>{alt.title}</strong>
-                    <span className="artifact-muted">
-                      ~{alt.estimatedMinutes} min · {alt.reason}
-                    </span>
+                    <span>{`~${alt.estimatedMinutes} min · ${alt.reason}`}</span>
                   </div>
-                  <button
-                    type="button"
-                    className="sp-btn"
-                    onClick={() => launchRoute(alt.route)}
-                  >
+                  <button type="button" className="wp-btn wp-btn--sm" onClick={() => launchRoute(alt.route)}>
                     Open
                   </button>
                 </li>
@@ -428,11 +394,8 @@ function ConnectedLearningNextStepPanel({
           )}
 
           {proposal && proposal.tasks.length > 0 && (
-            <div
-              className={'nb-loop-proposal status-' + proposal.status}
-              data-planner-proposal={proposal.status}
-            >
-              <div className="nb-loop-proposal-head">
+            <div className={`nb-loop-proposal status-${proposal.status}`} data-planner-proposal={proposal.status}>
+              <div className="nb-loop-proposal__head">
                 <div>
                   <strong>
                     Planner Revision Proposal
@@ -442,23 +405,22 @@ function ConnectedLearningNextStepPanel({
                         ? ' · Dismissed'
                         : ' · Reviewable'}
                   </strong>
-                  <p className="artifact-muted">{proposal.summary}</p>
+                  <p>{proposal.summary}</p>
                 </div>
                 {proposal.status === 'pending' && !isArchived ? (
-                  <div className="nb-loop-proposal-btns">
+                  <div className="wp-actions">
                     <button
                       type="button"
-                      className="sp-btn sp-btn-primary"
+                      className="wp-btn wp-btn--primary wp-btn--sm"
                       data-accept-proposal=""
                       disabled={proposalBusy !== null}
                       onClick={() => void handleAcceptProposal()}
                     >
-                      <Icon name="check" size={14} />{' '}
-                      {proposalBusy === 'accept' ? 'Adding…' : 'Accept into Planner'}
+                      <Icon name="check" size={13} /> {proposalBusy === 'accept' ? 'Adding…' : 'Accept into Planner'}
                     </button>
                     <button
                       type="button"
-                      className="sp-btn"
+                      className="wp-btn wp-btn--sm"
                       data-reject-proposal=""
                       disabled={proposalBusy !== null}
                       onClick={() => void handleRejectProposal()}
@@ -467,25 +429,18 @@ function ConnectedLearningNextStepPanel({
                     </button>
                   </div>
                 ) : proposal.status === 'accepted' ? (
-                  <button
-                    type="button"
-                    className="sp-btn"
-                    onClick={() => onNavigate('planner')}
-                  >
+                  <button type="button" className="wp-btn wp-btn--sm" onClick={() => onNavigate('planner')}>
                     Open Planner <Icon name="right" size={13} />
                   </button>
                 ) : null}
               </div>
 
               {proposal.status !== 'rejected' && (
-                <ul className="nb-loop-proposal-tasks">
+                <ul className="nb-loop-proposal__tasks">
                   {proposal.tasks.map((task, idx) => (
                     <li key={task.title + '-' + idx}>
                       <strong>{task.title}</strong>
-                      <span>
-                        {task.estMins} min · due in {task.dueInDays} day
-                        {task.dueInDays === 1 ? '' : 's'} — {task.reason}
-                      </span>
+                      <span>{`${task.estMins} min · due in ${task.dueInDays} day${task.dueInDays === 1 ? '' : 's'} — ${task.reason}`}</span>
                     </li>
                   ))}
                 </ul>
@@ -494,9 +449,7 @@ function ConnectedLearningNextStepPanel({
           )}
         </div>
       ) : (
-        <p className="artifact-muted">
-          Add sources or complete a practice activity, then click Analyze notebook to generate a Connected Learning recommendation.
-        </p>
+        <p className="wp-sub">Add sources or complete a practice activity, then analyze the notebook for a recommendation.</p>
       )}
     </section>
   );
@@ -925,14 +878,14 @@ export default function NotebookDetailPage({ notebookId }: { notebookId: string 
               onToast={toast}
             />
 
-            <div className="nb-tabs" role="tablist" aria-label="Notebook sections">
+            <div className="wp-tabs" role="tablist" aria-label="Notebook sections">
               {TABS.map((entry, idx) => (
                 <button
                   key={entry.id}
                   type="button"
                   role="tab"
                   aria-selected={tab === entry.id}
-                  className={"nb-tab" + (tab === entry.id ? " active" : "")}
+                  className={"wp-tab" + (tab === entry.id ? " is-active" : "")}
                   data-nb-tab={entry.id}
                   onClick={() => selectTab(entry.id)}
                   onKeyDown={event => onTabKeyDown(event, idx)}

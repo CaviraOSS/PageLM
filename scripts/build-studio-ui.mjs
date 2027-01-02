@@ -51,31 +51,10 @@ const sheets = [
 // walking bracket pairs avoids tripping over quotes in CSS values.
 const scan_marked_candidates = text => {
   const found = new Set();
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] !== '[') continue;
-    let j = i;
-    let token = '';
-    while (j < text.length && text[j] === '[') {
-      let depth = 0;
-      let k = j;
-      for (; k < text.length; k++) {
-        if (text[k] === '[') depth++;
-        else if (text[k] === ']') {
-          depth--;
-          if (depth === 0) { k++; break; }
-        }
-      }
-      if (depth !== 0) break;
-      token += text.slice(j, k);
-      j = k;
-      if (text[j] === '!') { token += '!'; j++; }
-      if (text[j] === ':' && text[j + 1] === '[') { token += ':'; j++; continue; }
-      break;
-    }
-    if (token.includes('#tw-sheet-')) {
-      found.add(token.replaceAll("\\'", "'"));
-      i = j - 1;
-    }
+  for (const raw of text.split(/\s+/)) {
+    if (!raw.includes('#tw-sheet-')) continue;
+    const token = raw.replace(/^[\'"`(]+/, '').replace(/[\'"`),;]+$/, '').replaceAll("\\'", "'");
+    if (token && token.includes('#tw-sheet-') && token.includes('[')) found.add(token);
   }
   return found;
 };
@@ -102,6 +81,30 @@ for (const file of source_files) {
 const compile_sheet = async (id, source_id = id) => {
   const compiler = await compile(await tailwind_input(source_id), { loadStylesheet });
   return compiler.build([...candidates_by_sheet.get(id)]);
+};
+
+// The generated Tailwind utilities used to sit inside @layer utilities, which
+// every unlayered legacy rule (button resets, card overrides) beat regardless of
+// specificity. Hoist them out of the layer so the markup's utilities win in
+// cascade order, like the hand-written rules beside them.
+const unwrap_utilities_layer = css => {
+  const marker = '@layer utilities {';
+  const start = css.indexOf(marker);
+  if (start === -1) return css.replace(/@layer vendor, theme, utilities;\s*/, '');
+  let depth = 0;
+  let end = -1;
+  for (let i = css.indexOf('{', start); i < css.length; i++) {
+    if (css[i] === '{') depth++;
+    else if (css[i] === '}') {
+      depth--;
+      if (depth === 0) { end = i; break; }
+    }
+  }
+  if (end === -1) return css;
+  const before = css.slice(0, start);
+  const inner = css.slice(css.indexOf('{', start) + 1, end);
+  const after = css.slice(end + 1);
+  return `${before}${inner}${after}`.replace(/@layer vendor, theme, utilities;\s*/, '');
 };
 
 const compile_composer = async () => {
@@ -202,7 +205,8 @@ await Promise.all([
     await writeFile(join(output, 'fonts.css'), compiled.build([]));
   })(),
   ...sheets.map(async sheet => {
-    const css = sheet.bundle_only ? widget_css : await compile_sheet(sheet.id, sheet.source);
+    const rawCss = sheet.bundle_only ? widget_css : await compile_sheet(sheet.id, sheet.source);
+    const css = sheet.bundle_only ? rawCss : unwrap_utilities_layer(rawCss);
     if (!sheet.bundle_only) {
       await mkdir(dirname(sheet.output), { recursive: true });
       await writeFile(sheet.output, sheet.id === 'react' ? `${css}\n${await compile_composer()}` : sheet.id === 'amoled' ? `${css}\n${ui_kit_css}` : css);
@@ -212,7 +216,7 @@ await Promise.all([
         const utilities = postcss.root();
         const layer = postcss.atRule({ name: 'layer', params: 'utilities' });
         utilities.append(layer);
-        postcss.parse(css).walkRules(rule => {
+        postcss.parse(rawCss).walkRules(rule => {
           const parent = rule.parent;
           if (!parent || parent.type !== 'atrule' || parent.name !== 'layer' || parent.params !== 'utilities') return;
           if (!rule.selector.includes('tw-sheet-style')) return;

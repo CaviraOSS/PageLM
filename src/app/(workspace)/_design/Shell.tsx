@@ -39,6 +39,7 @@ import './tokens.css';
 import './chrome.css';
 import './legacy-skin.css';
 import './pages.css';
+import './v2.css';
 
 const studyDestinations = [
   { route: 'planner', label: 'Planner', icon: 'clock' },

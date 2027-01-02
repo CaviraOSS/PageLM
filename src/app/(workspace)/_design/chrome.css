@@ -458,23 +458,29 @@
   position: relative;
 }
 
+/* The top navigation floats directly over the dither artwork: no bar fill, no
+   hairline, no separate strip. Controls keep their own hover chips. */
 .lm-topbar {
-  flex: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   height: var(--lm-topbar-h);
   padding: 0 12px 0 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  position: relative;
-  z-index: 5;
-  border-bottom: 1px solid rgba(242, 237, 226, 0.05);
-  background: linear-gradient(180deg, rgba(4, 4, 4, 0.6), rgba(4, 4, 4, 0));
-}
-.lm-shell:has(.lm-home) .lm-topbar {
-  border-bottom-color: transparent;
+  z-index: 8;
   background: none;
+  border: 0;
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
+.lm-topbar > * { pointer-events: auto; }
+.lm-topbar .lm-iconbtn,
+.lm-topbar .lm-crumbs,
+.lm-topbar .lm-wordmark { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9); }
 .lm-topbar__left { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .lm-topbar__right { display: flex; align-items: center; gap: 6px; flex: none; }
 .lm-topbar__menu { border: 1px solid var(--lm-line); background: var(--lm-panel); }
@@ -521,14 +527,15 @@
   flex-direction: column;
   overflow: hidden;
   background: var(--lm-canvas);
+  padding-top: var(--lm-topbar-h);
 }
 .lm-stage__art { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .lm-stage__scrim {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(4, 4, 4, 0.74) 0%, rgba(4, 4, 4, 0.6) 46%, rgba(4, 4, 4, 0.82) 100%),
-    linear-gradient(90deg, rgba(4, 4, 4, 0.76) 0%, rgba(4, 4, 4, 0.46) 50%, rgba(4, 4, 4, 0.3) 100%);
+    linear-gradient(180deg, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.44) 46%, rgba(0, 0, 0, 0.72) 100%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0.34) 50%, rgba(0, 0, 0, 0.22) 100%);
 }
 
 .lm-view {
@@ -544,7 +551,7 @@
 
 .lm-view--legacy {
   overflow-y: auto;
-  background: rgba(4, 4, 4, 0.9);
+  background: transparent;
 }
 .lm-view--legacy > * { flex: none; }
 
