@@ -13,10 +13,11 @@ import { sampleFlashcards, sampleMindMap, samplePodcast, sampleQuiz, sampleSlide
 const WAVE = [8, 16, 26, 14, 30, 38, 20, 32, 14, 24, 34, 18, 26, 12, 20, 28];
 
 /**
- * Opening greeting: a single handwritten "Welcome to PageLM" (~2.6s stroke
+ * Opening greeting: a single handwritten "Welcome to PageLM" (~3.1s stroke
  * reveal) over the tilted horizontal PerspectiveMarquee populated with PageLM's
- * original dither scenes and real local study artifacts. Skippable, never
- * replays after dismissal, and respects reduced-motion and Low-Resource modes.
+ * original dither scenes and real local study artifacts. It never times out:
+ * the user presses Enter or clicks the button to continue. Never replays after
+ * dismissal, and respects reduced-motion and Low-Resource modes.
  */
 export default function Opening({
   finish,
@@ -32,8 +33,7 @@ export default function Opening({
   onDone: () => void;
 }) {
   const finished = useRef(false);
-  const settleTimer = useRef<number | null>(null);
-  const fallbackTimer = useRef<number | null>(null);
+  const enterRef = useRef<HTMLButtonElement>(null);
 
   const done = () => {
     if (finished.current) return;
@@ -42,31 +42,16 @@ export default function Opening({
   };
 
   useEffect(() => {
-    if (reduce) {
-      settleTimer.current = window.setTimeout(done, 900);
-    } else {
-      fallbackTimer.current = window.setTimeout(done, 4100);
-    }
+    enterRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (['Enter', ' ', 'Escape', 'ArrowRight', 'Tab'].includes(event.key)) {
-        event.preventDefault();
-        done();
-      }
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      done();
     };
     window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      if (settleTimer.current) window.clearTimeout(settleTimer.current);
-      if (fallbackTimer.current) window.clearTimeout(fallbackTimer.current);
-    };
+    return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reduce]);
-
-  const onStrokeComplete = () => {
-    if (finished.current || reduce) return;
-    if (fallbackTimer.current) window.clearTimeout(fallbackTimer.current);
-    settleTimer.current = window.setTimeout(done, 720);
-  };
+  }, []);
 
   const marqueeItems = useMemo<PerspectiveMarqueeImage[]>(
     () => [
@@ -215,7 +200,6 @@ export default function Opening({
       role="dialog"
       aria-modal="true"
       aria-label="Welcome to PageLM"
-      onClick={done}
       initial={{ opacity: 1 }}
       exit={{ opacity: 0, filter: 'blur(10px)', scale: 1.02 }}
       transition={{ duration: reduce ? 0.14 : 0.5, ease: EASE_OUT }}
@@ -223,7 +207,7 @@ export default function Opening({
       <PerspectiveMarquee
         images={marqueeItems}
         rows={4}
-        speed={42}
+        speed={50}
         rotateX={18}
         rotateZ={-22}
         gap={20}
@@ -238,11 +222,10 @@ export default function Opening({
           as="h1"
           text="Welcome to PageLM"
           trigger="mount"
-          duration={2.6}
+          duration={3.1}
           strokeWidth={2.4}
           slant={10}
           reducedMotion={reduce}
-          onComplete={onStrokeComplete}
           className="ob-opening-title"
         />
         <motion.p
@@ -255,14 +238,13 @@ export default function Opening({
         </motion.p>
       </div>
       <button
+        ref={enterRef}
         type="button"
-        className="ob-opening-skip"
-        onClick={event => {
-          event.stopPropagation();
-          done();
-        }}
+        className="ob-opening-enter"
+        onClick={done}
       >
-        Click anywhere or press Enter to continue
+        Enter PageLM
+        <kbd aria-hidden="true">Enter</kbd>
       </button>
     </motion.div>
   );

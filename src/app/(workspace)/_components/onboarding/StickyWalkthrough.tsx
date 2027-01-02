@@ -54,7 +54,6 @@ function ImportVisual() {
           <span>Page citations ready</span>
           <span>Local copy in files/</span>
         </div>
-        <span className="ob-doc-scan" aria-hidden="true" />
       </div>
       <footer className="ob-visual-foot">
         <span className="ob-visual-chip"><Icon name="plus" size={13} />PDF, Markdown or web clip</span>
