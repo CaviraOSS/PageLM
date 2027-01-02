@@ -8,6 +8,7 @@ import { resolveAccentHex, resolveAccentRgb, useWorkspace } from '../WorkspacePr
 import { Button, MagneticButton, type ButtonState } from '../ui-kit/components/motion/button';
 import { EASE_OUT } from '../ui-kit/lib/ease';
 import Opening from './Opening';
+import ConnectAI from './ConnectAI';
 import StickyWalkthrough from './StickyWalkthrough';
 import OutputTabs from './OutputTabs';
 import LocalShelf from './LocalShelf';
@@ -16,10 +17,11 @@ import Completion from './Completion';
 import './onboarding.css';
 
 type NativeStatus = NativeSetupState | null | undefined;
-type StepId = 'walkthrough' | 'outputs' | 'local' | 'style' | 'ready';
+type StepId = 'walkthrough' | 'connect' | 'outputs' | 'local' | 'style' | 'ready';
 
 const steps: readonly { id: StepId; label: string }[] = [
   { id: 'walkthrough', label: 'Walkthrough' },
+  { id: 'connect', label: 'Connect AI' },
   { id: 'outputs', label: 'Outputs' },
   { id: 'local', label: 'Local' },
   { id: 'style', label: 'Style' },
@@ -159,6 +161,7 @@ export default function OnboardingFlow({
               {current.id === 'walkthrough' && (
                 <StickyWalkthrough reduce={reduce} onSkip={() => go(step + 1)} onContinue={() => go(step + 1)} />
               )}
+              {current.id === 'connect' && <ConnectAI onSkip={() => go(step + 1)} />}
               {current.id === 'outputs' && <OutputTabs />}
               {current.id === 'local' && <LocalShelf reduce={reduce} />}
               {current.id === 'style' && <StyleStudio prefs={prefs} setPreferences={setPreferences} reduce={reduce} />}
@@ -187,7 +190,7 @@ export default function OnboardingFlow({
               ) : null}
             </div>
             <p className="ob-foot-hint" aria-hidden="true">
-              {current.id === 'outputs' ? 'Local sample outputs' : current.id === 'local' ? 'Stored on this device' : current.id === 'style' ? 'Live preview' : ''}
+              {current.id === 'connect' ? 'Optional · add keys later in Settings' : current.id === 'outputs' ? 'Local sample outputs' : current.id === 'local' ? 'Stored on this device' : current.id === 'style' ? 'Live preview' : ''}
             </p>
             <div className="ob-foot-side ob-foot-side--end">
               {step < steps.length - 1 && (

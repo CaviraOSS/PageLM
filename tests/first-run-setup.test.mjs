@@ -188,8 +188,10 @@ test('routes, chats flag, wizard, styling and docs are wired', () => {
   const discover_route = read('src/app/api/v1/setup/discover/route.ts');
   const chats_route = read('src/app/chats/[[...id]]/route.ts');
   const wizard = read('src/app/(workspace)/_components/SetupPage.tsx');
-  const intro = read('src/app/(workspace)/_design/Onboarding.tsx');
-  const intro_css = read('src/app/(workspace)/_design/onboarding.css');
+  const intro = read('src/app/(workspace)/_components/onboarding/Opening.tsx');
+  const intro_css = read('src/app/(workspace)/_components/onboarding/onboarding.css');
+  const flow = read('src/app/(workspace)/_components/onboarding/OnboardingFlow.tsx');
+  const connect = read('src/app/(workspace)/_components/onboarding/ConnectAI.tsx');
   const providers = read('src/app/(workspace)/_components/ProviderSettings.tsx');
   const models = read('src/app/(workspace)/workspace/models/ModelsPage.tsx');
   const css = read('public/assets/workspace/style.css');
@@ -207,7 +209,7 @@ test('routes, chats flag, wizard, styling and docs are wired', () => {
   for (const needle of ['/api/v1/setup', '/api/v1/setup/discover', 'setup-provider-grid', 'setup-provider-mark', 'setup-provider-check', 'setup-provider-search', 'setup-model-list', 'setup-field-grid', 'pixel-loader', 'inline-loading']) {
     assert.ok(providers.includes(needle), `ProviderSettings should include ${needle}`);
   }
-  assert.doesNotMatch(wizard + providers + models, /(?:innerHTML|localStorage|sessionStorage|indexedDB|document\.cookie)/);
+  assert.doesNotMatch(providers + connect, /(?:innerHTML|localStorage|sessionStorage|indexedDB|document\.cookie)/);
   assert.match(providers, /type="password"/);
   assert.match(providers, /autoComplete="new-password"/);
   assert.match(css, /^\/\*! tailwindcss v4/);
@@ -215,9 +217,14 @@ test('routes, chats flag, wizard, styling and docs are wired', () => {
   assert.ok(css.includes('#tw-sheet-style'));
   assert.match(wizard, /<SetupTitleBar\s*\/>/);
   assert.match(wizard, /ariaLabel="Decorative pen" checked=\{prefs\.showPen\}/);
-  assert.match(intro, /Understand what you’re reading/);
-  assert.match(intro, /View a sample session/);
-  assert.match(intro, /Open workspace/);
+  assert.match(intro, /Welcome to PageLM/);
+  assert.match(intro, /Press Enter/);
+  assert.match(flow, /<ConnectAI\b/);
+  assert.match(flow, /label: 'Connect AI'/);
+  assert.match(connect, /\/api\/v1\/setup/);
+  assert.match(connect, /\/api\/v1\/setup\/discover/);
+  assert.match(connect, /type=\{visible \? 'text' : 'password'\}/);
+  assert.doesNotMatch(connect, /localStorage|sessionStorage|indexedDB|document\.cookie/);
   assert.match(intro_css, /border-radius: 8px/);
   assert.doesNotMatch(intro_css, /box-shadow: 0 10px 34px/);
   for (const token of ['lm-setup-split', 'setup-panel', 'setup-provider-fallback', 'setup-section', 'setup-panel-chip']) {

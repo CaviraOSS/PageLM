@@ -33,7 +33,6 @@ export default function Opening({
   onDone: () => void;
 }) {
   const finished = useRef(false);
-  const enterRef = useRef<HTMLButtonElement>(null);
 
   const done = () => {
     if (finished.current) return;
@@ -42,7 +41,6 @@ export default function Opening({
   };
 
   useEffect(() => {
-    enterRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Enter') return;
       event.preventDefault();
@@ -237,14 +235,9 @@ export default function Opening({
           Your sources, grounded answers and study tools in one local workspace.
         </motion.p>
       </div>
-      <button
-        ref={enterRef}
-        type="button"
-        className="ob-opening-enter"
-        onClick={done}
-      >
-        Enter PageLM
-        <kbd aria-hidden="true">Enter</kbd>
+      <button type="button" className="ob-opening-enter" onClick={done}>
+        <span className="ob-opening-enter-key">Press Enter to continue</span>
+        <span className="ob-opening-enter-tap">Tap to continue</span>
       </button>
     </motion.div>
   );
