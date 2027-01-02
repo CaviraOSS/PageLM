@@ -73,17 +73,17 @@ export default function SplitPane({
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     const amount = event.shiftKey ? 6 : 2;
-    commit(size + (event.key === 'ArrowRight' ? amount : -amount));
+    commit(size + (event.key === 'ArrowLeft' ? amount : -amount));
   };
 
   return (
     <div
       ref={root}
       className={`lm-rm-split${resizing ? ' is-resizing' : ''}${className ? ` ${className}` : ''}`}
-      data-side-open="true"
+      data-side-open={secondary ? 'true' : undefined}
     >
       <div className="lm-rm-split__main">{primary}</div>
-      <div
+      {secondary && <><div
         className="lm-rm-split__handle"
         role="separator"
         aria-orientation="vertical"
@@ -102,7 +102,7 @@ export default function SplitPane({
       </div>
       <div className="lm-rm-split__side" style={{ width: `${size}%` }} aria-label={sideLabel}>
         {secondary}
-      </div>
+      </div></>}
     </div>
   );
 }

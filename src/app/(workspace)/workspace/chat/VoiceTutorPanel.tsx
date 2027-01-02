@@ -41,6 +41,7 @@ export default function VoiceTutorPanel({
   activeTutorName,
   onSessionEstablished,
   onClose,
+  presentation,
 }: {
   sessionKey: string;
   establishedChatId?: string;
@@ -50,6 +51,7 @@ export default function VoiceTutorPanel({
   activeTutorName?: string;
   onSessionEstablished: (chatId: string) => void;
   onClose: () => void;
+  presentation?: 'session';
 }) {
   const { chat, toast, prefs } = useWorkspace();
 
@@ -497,7 +499,7 @@ export default function VoiceTutorPanel({
   }
 
   return (
-    <section className="chat-voice-panel pagelm-orbui" aria-label="Real-time Voice Tutor">
+    <section className={`chat-voice-panel pagelm-orbui${presentation ? ' chat-voice-stage' : ''}`} aria-label="Real-time Voice Tutor">
       <div className="chat-voice-header">
         <div className="chat-voice-identity">
           <span className={`lm-rm-voice-orb is-${phase}`}>
@@ -510,7 +512,7 @@ export default function VoiceTutorPanel({
                 speaking: 'speaking',
               } as Record<VoicePhase, OrbDitherState>)[phase]}
               level={phase === 'listening' ? (muted ? 0 : micLevel) : phase === 'speaking' ? (muted ? 0 : playbackLevel) : 0}
-              size={72}
+              size={presentation ? 156 : 72}
               reduced={!prefs.motion}
               lowResource={prefs.performance === 'lite'}
               active
@@ -638,7 +640,7 @@ export default function VoiceTutorPanel({
           type="text"
           maxLength={1000}
           value={manualInput}
-          placeholder="Or type a quick spoken turn to test Voice Tutor loop…"
+          placeholder={presentation ? 'Type instead of speaking…' : 'Or type a quick spoken turn to test Voice Tutor loop…'}
           aria-label="Type a voice tutor turn"
           onChange={(e) => setManualInput(e.target.value)}
         />

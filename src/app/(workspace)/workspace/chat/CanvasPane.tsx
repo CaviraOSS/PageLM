@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Icon } from '../../_components/Icon';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../_components/ui-kit/components/motion/tabs';
 import { apiRequest, jsonInit } from '../../_components/workspace-api';
 import type {
   CanvasDocumentDetail,
@@ -373,7 +374,8 @@ export default function CanvasPane({
   );
 
   return (
-    <aside className="chat-canvas-pane" aria-label="AI Canvas collaborative editor">
+    <aside className="chat-canvas-pane pagelm-ui" aria-label="AI Canvas collaborative editor">
+      <Tabs value={viewMode} onValueChange={setViewMode} variant="underline" className="chat-canvas-tabs">
       <header className="chat-canvas-header">
         <div className="chat-canvas-title-row">
           <span className="chat-canvas-kicker">AI Canvas</span>
@@ -406,14 +408,6 @@ export default function CanvasPane({
           <button
             type="button"
             className="chat-pill-toggle"
-            aria-pressed={viewMode === 'preview'}
-            onClick={() => setViewMode((m) => (m === 'edit' ? 'preview' : 'edit'))}
-          >
-            {viewMode === 'edit' ? 'Preview' : 'Edit'}
-          </button>
-          <button
-            type="button"
-            className="chat-pill-toggle"
             aria-pressed={historyOpen}
             onClick={() => setHistoryOpen((v) => !v)}
           >
@@ -430,6 +424,10 @@ export default function CanvasPane({
           </button>
         </div>
       </header>
+      <TabsList aria-label="Canvas view" className="chat-canvas-views">
+        <TabsTrigger value="edit">Write</TabsTrigger>
+        <TabsTrigger value="preview">Preview</TabsTrigger>
+      </TabsList>
 
       {loading || !activeDoc ? (
         <div className="chat-canvas-loading" role="status">Loading AI Canvas…</div>
@@ -531,7 +529,7 @@ export default function CanvasPane({
           )}
 
           <div className="chat-canvas-body">
-            {viewMode === 'edit' ? (
+            <TabsContent value="edit" className="chat-canvas-page">
               <textarea
                 ref={editorRef}
                 className="chat-canvas-textarea"
@@ -543,9 +541,10 @@ export default function CanvasPane({
                 onMouseUp={updateEditorSelection}
                 placeholder="Write or refine your long-form study document here. Highlight any passage to ask AI to refine, expand, or simplify…"
               />
-            ) : (
+            </TabsContent>
+            <TabsContent value="preview" className="chat-canvas-page">
               <div className="chat-canvas-preview">{previewElements}</div>
-            )}
+            </TabsContent>
           </div>
 
           {exportedLink && (
@@ -602,6 +601,7 @@ export default function CanvasPane({
           </footer>
         </>
       )}
+      </Tabs>
     </aside>
   );
 }

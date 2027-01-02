@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Icon } from '../../_components/Icon';
-import ToolPage from '../../_components/ToolPage';
+import Link from 'next/link';
+import { MotionConfig } from 'motion/react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../_components/ui-kit/components/motion/tabs';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import {
   ApiClientError,
@@ -12,6 +14,7 @@ import {
   type SourceEvidenceResponse,
 } from '../../_components/workspace-api';
 import EvidencePdfCanvas from './EvidencePdfCanvas';
+import './source-workspace.css';
 
 type AnnotationColor = 'yellow' | 'green' | 'blue' | 'pink' | 'purple';
 type SourceAnnotation = {
@@ -163,7 +166,7 @@ function HighlightedText({ text, span }: { text: string; span: { start: number; 
 export default function EvidenceReaderPage({ sourceId }: { sourceId: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { ready, navigate, toast } = useWorkspace();
+  const { ready, navigate, toast, prefs, lite } = useWorkspace();
 
   const chunkParam = searchParams.get('chunk') || '';
   const pageParam = searchParams.get('page') || '';
@@ -477,27 +480,27 @@ export default function EvidenceReaderPage({ sourceId }: { sourceId: string }) {
   ), [anchorPage, anchorSegment, color, endOffset, kind, note, quote, savingAnnotation, sourceId, startOffset]);
 
   return (
-    <ToolPage
-      accent="teal"
-      back={() => navigate('library')}
-      backTo={{ label: 'Sources', route: 'library' }}
-      title={evidence ? evidence.source.filename : unavailable ? 'Source unavailable' : 'Evidence reader'}
-      description={evidence ? anchorTitle : 'Inspect cited pages, annotate, review source credibility heuristics, and trace version history.'}
-      actions={evidence ? (
+    <MotionConfig reducedMotion={lite || !prefs.motion ? 'always' : 'user'}>
+    <section className="evidence-workspace pagelm-ui" aria-labelledby="evidence-title">
+      <nav aria-label="Source breadcrumb"><Link href="/workspace/sources">Sources</Link><span aria-hidden="true"> / </span><span aria-current="page">Reader</span></nav>
+      <header className="evidence-document-head">
+        <h1 id="evidence-title">{evidence ? evidence.source.filename : unavailable ? 'Source unavailable' : 'Evidence reader'}</h1>
+        {evidence && (
         <div className="evidence-head-actions">
-          <button type="button" className="sp-btn" onClick={() => void copyExcerpt()}>
+          <button type="button" className="evx-btn" onClick={() => void copyExcerpt()}>
             <Icon name="copy" size={14} /> Copy excerpt
           </button>
           {evidence.source.hasOriginal && (
-            <a className="sp-btn sp-btn-primary" href={"/api/v1/sources/" + encodeURIComponent(evidence.source.id) + "/content"} download>
+            <a className="evx-btn" href={"/api/v1/sources/" + encodeURIComponent(evidence.source.id) + "/content"} download>
               <Icon name="download" size={14} /> Download original
             </a>
           )}
         </div>
-      ) : undefined}
-    >
+        )}
+      </header>
       <style>{READER_CSS}</style>
       <div className="evidence-reader" data-evidence-reader="">
+        <div className="evidence-reading">
         {loading ? (
           <div className="evidence-state" role="status">
             <p>Loading evidence…</p>
@@ -508,8 +511,8 @@ export default function EvidenceReaderPage({ sourceId }: { sourceId: string }) {
             <h3>This source evidence is unavailable</h3>
             <p>The cited source or anchor may have been deleted, removed from your library, or belong to another session. No source text is disclosed.</p>
             <div className="evidence-state-actions">
-              <button type="button" className="sp-btn sp-btn-primary" onClick={() => navigate("library")}>Open Sources</button>
-              <button type="button" className="sp-btn" onClick={() => router.back()}>Go back</button>
+              <button type="button" className="evx-btn primary" onClick={() => navigate("library")}>Open Sources</button>
+              <button type="button" className="evx-btn" onClick={() => router.back()}>Go back</button>
             </div>
           </div>
         ) : error ? (
@@ -517,16 +520,16 @@ export default function EvidenceReaderPage({ sourceId }: { sourceId: string }) {
             <Icon name="info" size={22} />
             <h3>Could not load evidence</h3>
             <p>{error}</p>
-            <button type="button" className="sp-btn" onClick={() => setRetry(value => value + 1)}>Try again</button>
+            <button type="button" className="evx-btn" onClick={() => setRetry(value => value + 1)}>Try again</button>
           </div>
         ) : evidence ? (
           <>
             <div className="evidence-meta-bar">
-              <span className="sp-tag sp-tag-accent">{anchorTitle}</span>
-              <span className="sp-tag">{evidence.source.origin}</span>
-              {evidence.source.mime && <span className="sp-tag">{evidence.source.mime}</span>}
-              <span className="sp-tag">Revision {evidence.source.revision}</span>
-              {evidence.chunkId && <span className="sp-tag">Anchor verified</span>}
+              <strong>{anchorTitle}</strong>
+              <span>{evidence.source.origin}</span>
+              {evidence.source.mime && <span>{evidence.source.mime}</span>}
+              <span>Revision {evidence.source.revision}</span>
+              {evidence.chunkId && <span>Anchor verified</span>}
             </div>
 
             {isPdfPage && evidence.anchor.kind === 'page' && (
@@ -547,11 +550,18 @@ export default function EvidenceReaderPage({ sourceId }: { sourceId: string }) {
             </section>
           </>
         ) : null}
+        </div>
 
-        {featureError && <div className="evx-notice error" role="alert" style={{ marginTop: 12 }}>{featureError}</div>}
-
-        {!unavailable && (
-          <div className="evx-sections">
+        {evidence && !unavailable && (
+          <aside className="evx-inspector" aria-label="Source inspector">
+            {featureError && <div className="evx-notice error" role="alert">{featureError}</div>}
+            <Tabs defaultValue="annotations" variant="underline">
+              <TabsList aria-label="Source inspector views">
+                <TabsTrigger value="annotations">Annotations</TabsTrigger>
+                <TabsTrigger value="insights">Insights</TabsTrigger>
+                <TabsTrigger value="versions">Versions</TabsTrigger>
+              </TabsList>
+            <TabsContent value="annotations">
             <section className="evx-panel" aria-label="Highlights and annotations">
               <div className="evx-panel-head">
                 <div>
@@ -605,7 +615,8 @@ export default function EvidenceReaderPage({ sourceId }: { sourceId: string }) {
                 </div>
               </div>
             </section>
-
+            </TabsContent>
+            <TabsContent value="insights">
             <section className="evx-panel" aria-label="Source credibility, metadata and tags">
               <div className="evx-panel-head">
                 <div>
@@ -694,7 +705,8 @@ export default function EvidenceReaderPage({ sourceId }: { sourceId: string }) {
                 </div>
               )}
             </section>
-
+            </TabsContent>
+            <TabsContent value="versions">
             <section className="evx-panel" aria-label="Source version history">
               <div className="evx-panel-head">
                 <div>
@@ -747,9 +759,12 @@ export default function EvidenceReaderPage({ sourceId }: { sourceId: string }) {
                 </ul>
               )}
             </section>
-          </div>
+            </TabsContent>
+            </Tabs>
+          </aside>
         )}
       </div>
-    </ToolPage>
+    </section>
+    </MotionConfig>
   );
 }

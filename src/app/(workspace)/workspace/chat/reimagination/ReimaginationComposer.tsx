@@ -382,7 +382,7 @@ export default function ReimaginationComposer({
         addFiles(event.dataTransfer.files);
       }}
     >
-      <GlowingBorder active={session.pending || session.uploading || dragging} radius={variant === 'home' ? 18 : 16} />
+      {variant === 'home' && <GlowingBorder active={session.pending || session.uploading || dragging} radius={18} />}
 
       {drawer && (
         <div className="lm-rm-drawer">
@@ -417,6 +417,9 @@ export default function ReimaginationComposer({
       )}
 
       <div className="lm-rm-composer">
+        {variant === 'session' && dragging && (
+          <div className="chat-study-drop" role="status"><Paperclip size={16} aria-hidden="true" /> Drop files to attach</div>
+        )}
         {(session.files.length > 0 || session.quotes.length > 0) && (
           <div className="lm-rm-composer__chips">
             {session.files.map((file, index) => (

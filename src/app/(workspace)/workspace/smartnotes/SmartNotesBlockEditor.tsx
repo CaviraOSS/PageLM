@@ -41,7 +41,8 @@ import { AiButton } from '@/components/pagelm/ai-button';
 import { FormatBar, type BlockAlignKey, type InlineFormatKey } from '@/components/pagelm/format-bar';
 import { LineSidebar } from '@/components/pagelm/line-sidebar';
 import { SelectionActions, type SelectionActionKind } from '@/components/pagelm/selection-actions';
-import { ButtonGroup, ButtonGroupItem } from '@/components/pagelm/button-group';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../_components/ui-kit/components/motion/tabs';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { serializeDocumentToPlainNotes } from '../../../../modules/study/smartnotes-blocks.ts';
 import type { Appearance, Guide } from './notes-settings';
 import { sn } from './styles';
@@ -123,6 +124,8 @@ export default function SmartNotesBlockEditor({
   onOpenFlashcards: () => void;
 }) {
   const [viewMode, setViewMode] = useState<ViewMode>('edit');
+  const [actionTray, setActionTray] = useState<'study' | 'export' | null>(null);
+  const reduceMotion = useReducedMotion();
   const [drawer, setDrawer] = useState<DrawerKind>(null);
   const [activeTocId, setActiveTocId] = useState<string>('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -1964,15 +1967,11 @@ export default function SmartNotesBlockEditor({
   );
 
   return (
-    <section className="sn-fleck-studio" aria-labelledby="snBlockStudioHeading" data-smartnotes-editor="">
+    <section className="sn-fleck-studio" aria-label="SmartNotes document editor" data-smartnotes-editor="">
+      <Tabs value={viewMode} onValueChange={setViewMode} variant="segment" className="sn-workbench-editor">
       <div className="sn-fleck-topbar">
         <div className={sn.rowWrap}>
-          <span className="sn-fleck-status" aria-live="polite">
-            <span className="sn-fleck-dot" aria-hidden="true" />
-            <span id="snBlockStudioHeading">{savedStamp}</span>
-          </span>
-
-          <ButtonGroup label="Editor and reader view mode">
+          <TabsList aria-label="Editor and reader view mode">
             {(
               [
                 ['edit', 'Write'],
@@ -1980,11 +1979,11 @@ export default function SmartNotesBlockEditor({
                 ['split', 'Split'],
               ] as const
             ).map(([id, label]) => (
-              <ButtonGroupItem key={id} active={viewMode === id} onClick={() => setViewMode(id)}>
+              <TabsTrigger key={id} value={id}>
                 {label}
-              </ButtonGroupItem>
+              </TabsTrigger>
             ))}
-          </ButtonGroup>
+          </TabsList>
 
           <button
             type="button"
@@ -1997,6 +1996,7 @@ export default function SmartNotesBlockEditor({
         </div>
 
         <div className={sn.rowWrap}>
+          <span className="sn-fleck-status" aria-live="polite">{savedStamp}</span>
           <button
             type="button"
             className="sn-text-action"
@@ -2060,7 +2060,32 @@ export default function SmartNotesBlockEditor({
           onBlockMode={applyBlockMode}
         />
 
-        <div className={sn.rowWrap} role="group" aria-label="Document study actions and exports">
+        <div className="sn-action-tray" onKeyDown={event => {
+          if (event.key !== 'Escape' || !actionTray) return;
+          event.preventDefault();
+          event.currentTarget.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
+          setActionTray(null);
+        }}>
+          <div className="sn-action-tray-buttons" role="group" aria-label="Document action groups">
+            {(['study', 'export'] as const).map(id => (
+              <button key={id} type="button" className={sn.pillBtn}
+                aria-expanded={actionTray === id} aria-controls={actionTray === id ? 'sn-action-panel' : undefined}
+                onClick={() => setActionTray(current => current === id ? null : id)}>
+                <Icon name={id === 'study' ? 'card' : 'download'} size={14} /> {id === 'study' ? 'Study' : 'Export'}
+              </button>
+            ))}
+          </div>
+          <AnimatePresence initial={false}>
+          {actionTray && (
+          <motion.div id="sn-action-panel" className="sn-action-panel" role="group"
+            aria-label={actionTray === 'study' ? 'Study actions' : 'Export formats'}
+            layout={reduceMotion ? false : 'size'}
+            initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.9, y: reduceMotion ? 0 : -5 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: reduceMotion ? 1 : 0.94 }}
+            transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+            style={{ transformOrigin: actionTray === 'study' ? '70% 0%' : '100% 0%' }}>
+          {actionTray === 'study' ? <>
           <AiButton
             variant="soft"
             loadingLabel={['Scanning notes', 'Adding checks']}
@@ -2081,6 +2106,7 @@ export default function SmartNotesBlockEditor({
             <Icon name="card" size={13} />
             {selectedBlocksList.length ? selectedBlocksList.length + ' → Cards' : 'To Cards'}
           </button>
+          </> : <>
           <button
             type="button"
             className={pillAccent}
@@ -2113,6 +2139,10 @@ export default function SmartNotesBlockEditor({
           >
             {exportBusy === 'docx' ? 'DOCX…' : 'DOCX'}
           </button>
+          </>}
+          </motion.div>
+          )}
+          </AnimatePresence>
         </div>
       </div>
 
@@ -2303,14 +2333,14 @@ export default function SmartNotesBlockEditor({
         </aside>
 
         <div className={'sn-fleck-doc-column' + (viewMode === 'split' ? ' is-split' : '')}>
-          {viewMode === 'edit' && editorCanvas}
-          {viewMode === 'preview' && previewCanvas}
-          {viewMode === 'split' && (
+          <TabsContent value="edit" className="sn-workbench-canvas">{viewMode === 'edit' && editorCanvas}</TabsContent>
+          <TabsContent value="preview" className="sn-workbench-canvas">{viewMode === 'preview' && previewCanvas}</TabsContent>
+          <TabsContent value="split" className="sn-workbench-canvas">{viewMode === 'split' && (
             <div className={sn.splitGrid}>
               {editorCanvas}
               {previewCanvas}
             </div>
-          )}
+          )}</TabsContent>
 
           <SelectionActions
             selectedText={highlightedText?.text ?? ''}
@@ -2328,6 +2358,7 @@ export default function SmartNotesBlockEditor({
           />
         </div>
       </div>
+      </Tabs>
     </section>
   );
 }

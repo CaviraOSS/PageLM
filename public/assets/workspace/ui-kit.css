@@ -28,6 +28,7 @@
     --leading-relaxed: 1.625;
     --radius-md: 0.375rem;
     --radius-lg: 0.5rem;
+    --radius-xl: 0.75rem;
     --radius-2xl: 1rem;
     --ease-in: cubic-bezier(0.4, 0, 1, 1);
     --animate-spin: spin 1s linear infinite;
@@ -406,6 +407,24 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
+:where(.pagelm-ui) .line-clamp-4 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+:where(.pagelm-ui) .line-clamp-5 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+:where(.pagelm-ui) .line-clamp-6 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
 :where(.pagelm-ui) .block {
   display: block;
 }
@@ -599,6 +618,9 @@
 :where(.pagelm-ui) .min-h-4 {
   min-height: calc(var(--spacing) * 4);
 }
+:where(.pagelm-ui) .min-h-5 {
+  min-height: calc(var(--spacing) * 5);
+}
 :where(.pagelm-ui) .min-h-9 {
   min-height: calc(var(--spacing) * 9);
 }
@@ -731,8 +753,14 @@
 :where(.pagelm-ui) .max-w-\[22rem\] {
   max-width: 22rem;
 }
+:where(.pagelm-ui) .max-w-\[82\%\] {
+  max-width: 82%;
+}
 :where(.pagelm-ui) .max-w-\[85vw\] {
   max-width: 85vw;
+}
+:where(.pagelm-ui) .max-w-\[88\%\] {
+  max-width: 88%;
 }
 :where(.pagelm-ui) .max-w-\[min\(20rem\,calc\(100vw-16px\)\)\] {
   max-width: min(20rem, calc(100vw - 16px));
@@ -742,6 +770,9 @@
 }
 :where(.pagelm-ui) .max-w-full {
   max-width: 100%;
+}
+:where(.pagelm-ui) .max-w-none {
+  max-width: none;
 }
 :where(.pagelm-ui) .max-w-sm {
   max-width: var(--container-sm);
@@ -760,6 +791,9 @@
 }
 :where(.pagelm-ui) .min-w-8 {
   min-width: calc(var(--spacing) * 8);
+}
+:where(.pagelm-ui) .min-w-9 {
+  min-width: calc(var(--spacing) * 9);
 }
 :where(.pagelm-ui) .min-w-48 {
   min-width: calc(var(--spacing) * 48);
@@ -799,6 +833,12 @@
 }
 :where(.pagelm-ui) .origin-bottom {
   transform-origin: bottom;
+}
+:where(.pagelm-ui) .origin-bottom-left {
+  transform-origin: 0 100%;
+}
+:where(.pagelm-ui) .origin-bottom-right {
+  transform-origin: 100% 100%;
 }
 :where(.pagelm-ui) .origin-center {
   transform-origin: center;
@@ -929,6 +969,9 @@
 }
 :where(.pagelm-ui) .flex-row {
   flex-direction: row;
+}
+:where(.pagelm-ui) .flex-row-reverse {
+  flex-direction: row-reverse;
 }
 :where(.pagelm-ui) .flex-wrap {
   flex-wrap: wrap;
@@ -1064,6 +1107,9 @@
 :where(.pagelm-ui) .rounded-\[10px\] {
   border-radius: 10px;
 }
+:where(.pagelm-ui) .rounded-\[12px\] {
+  border-radius: 12px;
+}
 :where(.pagelm-ui) .rounded-\[13px\] {
   border-radius: 13px;
 }
@@ -1105,6 +1151,15 @@
 }
 :where(.pagelm-ui) .rounded-md {
   border-radius: var(--radius-md);
+}
+:where(.pagelm-ui) .rounded-none {
+  border-radius: 0;
+}
+:where(.pagelm-ui) .rounded-ee-md {
+  border-end-end-radius: var(--radius-md);
+}
+:where(.pagelm-ui) .rounded-es-md {
+  border-end-start-radius: var(--radius-md);
 }
 :where(.pagelm-ui) .rounded-t-2xl {
   border-top-left-radius: var(--radius-2xl);
@@ -1259,6 +1314,12 @@
 }
 :where(.pagelm-ui) .border-border-strong {
   border-color: var(--border-strong);
+}
+:where(.pagelm-ui) .border-border\/70 {
+  border-color: var(--border);
+  @supports (color: color-mix(in lab, red, red)) {
+    border-color: color-mix(in oklab, var(--border) 70%, transparent);
+  }
 }
 :where(.pagelm-ui) .border-brand {
   border-color: rgb(var(--optical-rgb, 87, 131, 255));
@@ -1572,6 +1633,12 @@
     background-color: color-mix(in oklab, var(--muted) 60%, transparent);
   }
 }
+:where(.pagelm-ui) .bg-muted\/70 {
+  background-color: var(--muted);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--muted) 70%, transparent);
+  }
+}
 :where(.pagelm-ui) .bg-muted\/80 {
   background-color: var(--muted);
   @supports (color: color-mix(in lab, red, red)) {
@@ -1744,6 +1811,9 @@
 }
 :where(.pagelm-ui) .px-6 {
   padding-inline: calc(var(--spacing) * 6);
+}
+:where(.pagelm-ui) .py-0 {
+  padding-block: 0px;
 }
 :where(.pagelm-ui) .py-0\.5 {
   padding-block: calc(var(--spacing) * 0.5);
@@ -2390,6 +2460,11 @@
   transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
   transition-duration: var(--tw-duration, var(--default-transition-duration));
 }
+:where(.pagelm-ui) .transition-\[background-color\,color\,transform\] {
+  transition-property: background-color,color,transform;
+  transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+  transition-duration: var(--tw-duration, var(--default-transition-duration));
+}
 :where(.pagelm-ui) .transition-\[background-color\,color\] {
   transition-property: background-color,color;
   transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
@@ -2817,6 +2892,9 @@
       background-color: color-mix(in oklab, var(--foreground) 6%, transparent);
     }
   }
+  :where(.pagelm-ui) .hover\:bg-muted:hover {
+    background-color: var(--muted);
+  }
   :where(.pagelm-ui) .hover\:bg-muted\/60:hover {
     background-color: var(--muted);
   }
@@ -2880,6 +2958,10 @@
   }
   :where(.pagelm-ui) .hover\:opacity-70:hover {
     opacity: 70%;
+  }
+  :where(.pagelm-ui) .hover\:brightness-\[0\.98\]:hover {
+    --tw-brightness: brightness(0.98);
+    filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
   }
   :where(.pagelm-ui) .hover\:\[--search-trigger-stroke\:var\(--color-border-strong\)\]:hover {
     --search-trigger-stroke: var(--color-border-strong);
@@ -3020,6 +3102,9 @@
 :where(.pagelm-ui) .active\:translate-y-px:active {
   --tw-translate-y: 1px;
   translate: var(--tw-translate-x) var(--tw-translate-y);
+}
+:where(.pagelm-ui) .active\:scale-\[0\.99\]:active {
+  scale: 0.99;
 }
 :where(.pagelm-ui) .active\:cursor-grabbing:active {
   cursor: grabbing;
@@ -3298,6 +3383,16 @@
   border-bottom-style: var(--tw-border-style);
   border-bottom-width: 0px;
 }
+:where(.pagelm-ui) .\[\&_a\]\:font-medium a {
+  --tw-font-weight: var(--font-weight-medium);
+  font-weight: var(--font-weight-medium);
+}
+:where(.pagelm-ui) .\[\&_a\]\:underline a {
+  text-decoration-line: underline;
+}
+:where(.pagelm-ui) .\[\&_a\]\:underline-offset-4 a {
+  text-underline-offset: 4px;
+}
 :where(.pagelm-ui) .\[\&_button\]\:grid button {
   display: grid;
 }
@@ -3307,6 +3402,76 @@
 }
 :where(.pagelm-ui) .\[\&_button\]\:place-items-center button {
   place-items: center;
+}
+:where(.pagelm-ui) .\[\&_code\]\:rounded code {
+  border-radius: 0.25rem;
+}
+:where(.pagelm-ui) .\[\&_code\]\:bg-background\/60 code {
+  background-color: var(--background);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--background) 60%, transparent);
+  }
+}
+:where(.pagelm-ui) .\[\&_code\]\:bg-primary-foreground\/15 code {
+  background-color: var(--primary-foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--primary-foreground) 15%, transparent);
+  }
+}
+:where(.pagelm-ui) .\[\&_code\]\:px-1 code {
+  padding-inline: var(--spacing);
+}
+:where(.pagelm-ui) .\[\&_code\]\:py-0\.5 code {
+  padding-block: calc(var(--spacing) * 0.5);
+}
+:where(.pagelm-ui) .\[\&_code\]\:font-mono code {
+  font-family: var(--font-mono);
+}
+:where(.pagelm-ui) .\[\&_code\]\:text-\[0\.9em\] code {
+  font-size: 0.9em;
+}
+:where(.pagelm-ui) .\[\&_img\]\:size-full img {
+  width: 100%;
+  height: 100%;
+}
+:where(.pagelm-ui) .\[\&_img\]\:object-cover img {
+  object-fit: cover;
+}
+:where(.pagelm-ui) .\[\&_ol\]\:my-2 ol {
+  margin-block: calc(var(--spacing) * 2);
+}
+:where(.pagelm-ui) .\[\&_ol\]\:list-decimal ol {
+  list-style-type: decimal;
+}
+:where(.pagelm-ui) .\[\&_ol\]\:pl-5 ol {
+  padding-left: calc(var(--spacing) * 5);
+}
+:where(.pagelm-ui) .\[\&_p\+p\]\:mt-2 p + p {
+  margin-top: calc(var(--spacing) * 2);
+}
+:where(.pagelm-ui) .\[\&_pre\]\:my-2 pre {
+  margin-block: calc(var(--spacing) * 2);
+}
+:where(.pagelm-ui) .\[\&_pre\]\:overflow-x-auto pre {
+  overflow-x: auto;
+}
+:where(.pagelm-ui) .\[\&_pre\]\:rounded-xl pre {
+  border-radius: var(--radius-xl);
+}
+:where(.pagelm-ui) .\[\&_pre\]\:bg-background\/60 pre {
+  background-color: var(--background);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--background) 60%, transparent);
+  }
+}
+:where(.pagelm-ui) .\[\&_pre\]\:bg-primary-foreground\/15 pre {
+  background-color: var(--primary-foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--primary-foreground) 15%, transparent);
+  }
+}
+:where(.pagelm-ui) .\[\&_pre\]\:p-3 pre {
+  padding: calc(var(--spacing) * 3);
 }
 :where(.pagelm-ui) .\[\&_svg\]\:pointer-events-none svg {
   pointer-events: none;
@@ -3350,8 +3515,29 @@
   width: calc(var(--spacing) * 4);
   height: calc(var(--spacing) * 4);
 }
+:where(.pagelm-ui) .\[\&_ul\]\:my-2 ul {
+  margin-block: calc(var(--spacing) * 2);
+}
+:where(.pagelm-ui) .\[\&_ul\]\:list-disc ul {
+  list-style-type: disc;
+}
+:where(.pagelm-ui) .\[\&_ul\]\:pl-5 ul {
+  padding-left: calc(var(--spacing) * 5);
+}
 :where(.pagelm-ui) .\[\&\:\:-webkit-scrollbar\]\:hidden::-webkit-scrollbar {
   display: none;
+}
+:where(.pagelm-ui) .\[\&\>\[data-align\=end\]\+\[data-align\=end\]_\[data-slot\=message-bubble-content\]\]\:rounded-se-md > [data-align=end] + [data-align=end] [data-slot=message-bubble-content] {
+  border-start-end-radius: var(--radius-md);
+}
+:where(.pagelm-ui) .\[\&\>\[data-align\=start\]\+\[data-align\=start\]_\[data-slot\=message-bubble-content\]\]\:rounded-ss-md > [data-align=start] + [data-align=start] [data-slot=message-bubble-content] {
+  border-start-start-radius: var(--radius-md);
+}
+:where(.pagelm-ui) .\[\&\>\[data-from\=assistant\]\+\[data-from\=assistant\]_\[data-slot\=message-bubble-content\]\]\:rounded-ss-md > [data-from=assistant] + [data-from=assistant] [data-slot=message-bubble-content] {
+  border-start-start-radius: var(--radius-md);
+}
+:where(.pagelm-ui) .\[\&\>\[data-from\=user\]\+\[data-from\=user\]_\[data-slot\=message-bubble-content\]\]\:rounded-se-md > [data-from=user] + [data-from=user] [data-slot=message-bubble-content] {
+  border-start-end-radius: var(--radius-md);
 }
 :where(.pagelm-ui) .\[\&\>\[data-slot\=switch\]\]\:border-b > [data-slot=switch] {
   border-bottom-style: var(--tw-border-style);

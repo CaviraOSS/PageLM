@@ -10,20 +10,21 @@ import { useTasks } from '../planner/useTasks';
 import { SourceFileIcon, SourceMeta, SourceTaskLine } from './SourceReader';
 import UploadQueue, { type UploadPicker } from './UploadQueue';
 import { Tabs, TabsList, TabsTrigger } from '../chat/_beui/components/motion/tabs';
-import { ButtonGroup, ButtonGroupItem } from '@/components/pagelm/button-group';
 import { AnimatedNumber } from '../chat/_orbui/components/animated-number';
-import { AgentStateOrb } from '../chat/_orbui/components/agent-state-orb';
 import { StatusPill } from '../chat/_orbui/components/status-pill';
 import { ThinkingSphere } from '../chat/_orbui/components/thinking-sphere';
 import '../chat/orbui.css';
-import { PageFrame, PageHeader } from '@/components/pagelm/page-kit';
+import { Tabs as WorkspaceTabs, TabsList as WorkspaceTabsList, TabsTrigger as WorkspaceTabsTrigger, TabsContent } from '../../_components/ui-kit/components/motion/tabs';
+import { MotionConfig } from 'motion/react';
+import { useWorkspace } from '../../_components/WorkspaceProvider';
 import './sources.css';
+import './source-workspace.css';
 
 const SourceReader = dynamic(() => import('./SourceReader'), { ssr: false });
 const LibraryWorkspace = dynamic(() => import('./LibraryWorkspace'), {
   loading: () => <WorkspaceRouteSkeleton title="Loading Source Library & PDF Reader…" />,
 });
-import { confirmSourceRemoval, sourceActions, sourceBytes, sourceDate, sourceGroup, sourcePath, sourceQuota, sourceRemoval, sourceSnippet, sourcesByTask, sourceTopic, sourceTypes, taskSources, taskStatuses, visibleSources, type Source, type SourceAction, type SourceFilter, type SourcePreview, type SourceSort, type SourceStudy } from './source-data';
+import { confirmSourceRemoval, sourceActions, sourceBytes, sourceDate, sourcePath, sourceQuota, sourceRemoval, sourceSnippet, sourcesByTask, sourceTopic, sourceTypes, taskSources, taskStatuses, visibleSources, type Source, type SourceAction, type SourceFilter, type SourcePreview, type SourceSort, type SourceStudy } from './source-data';
 
 export type SourcesPageProps = {
   ready: boolean;
@@ -75,7 +76,8 @@ export function SourceCard({ source, preview, selected, busy, onOpen, onSelect, 
   );
 }
 
-export default function SourcesPage({ ready, layout, toast, onStudy, query }: SourcesPageProps) {
+export default function SourcesPage({ ready, toast, onStudy, query }: SourcesPageProps) {
+  const { prefs, lite } = useWorkspace();
   const { tasks, quota, loading, error, busy, mutate, reload } = useTasks(ready);
   const [mode, setMode] = useState<'tasks' | 'library'>('library');
   const [clip, setClip] = useState<ClipPayload | null>(null);
@@ -120,18 +122,12 @@ export default function SourcesPage({ ready, layout, toast, onStudy, query }: So
       window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
     } catch { /* ignore */ }
   }, []);
-  const openAddFiles = () => {
-    if (mode === 'library') document.getElementById('libraryFileInput')?.click();
-    else picker.current?.choose();
-  };
   const sources = useMemo(() => taskSources(tasks), [tasks]);
   const uploadTask = tasks.find(task => task.id === filters.attachTo);
   const filterTask = tasks.find(task => task.id === filters.taskId);
   const visible = visibleSources(sources, { ...filters, taskId: filterTask?.id ?? 'all' });
   const selected = sources.filter(source => selection.has(sourcePath(source)));
-  const pdfs = sources.filter(source => sourceGroup(source) === 'pdf').length;
   const total = sources.length;
-  const taskCount = new Set(sources.map(source => source.task.id)).size;
   const storage = sourceQuota(sources, quota);
   const groups = filters.grouped ? sourcesByTask(visible) : null;
 
@@ -186,42 +182,20 @@ export default function SourcesPage({ ready, layout, toast, onStudy, query }: So
   };
 
   return (
-    <PageFrame accent="teal" className="sources-amoled">
-      <div data-react-sources="">
-        <PageHeader
-          kicker="Workspace · Sources"
-          title={layout === 'workspace' ? 'Sources' : 'Library'}
-          lede={mode === 'library'
-            ? 'Import, read, annotate and compare your owner-scoped source library.'
-            : total
-              ? `${total} study material${total === 1 ? '' : 's'} ready for active recall.`
-              : 'No study materials yet. Attach a source to a planner task to start.'}
-          icon={<Icon name="folder" size={20} />}
-          actions={
-            <>
-              <ButtonGroup label="Sources view" className="pl-bgroup--accent src-viewgroup">
-                <ButtonGroupItem active={mode === 'library'} onClick={() => setMode('library')}>Library</ButtonGroupItem>
-                <ButtonGroupItem active={mode === 'tasks'} onClick={() => setMode('tasks')}>Task shelf</ButtonGroupItem>
-              </ButtonGroup>
-              {mode !== 'library' && (
-                <button className="pl-btn pl-btn--solid" type="button" disabled={busy} onClick={openAddFiles}><Icon name="plus" size={16} /> Add files</button>
-              )}
-            </>
-          }
-        />
-        {mode === 'library' ? <LibraryWorkspace toast={toast} clip={clip} onClipConsumed={consumeClip} /> : (
+    <MotionConfig reducedMotion={lite || !prefs.motion ? 'always' : 'user'}>
+    <section className="source-workspace sources-amoled pagelm-ui" aria-labelledby="sourceHeading" data-react-sources="">
+      <h1 id="sourceHeading">Sources</h1>
+      <WorkspaceTabs value={mode} onValueChange={setMode} variant="underline">
+        <WorkspaceTabsList aria-label="Sources view">
+          <WorkspaceTabsTrigger value="library">Library</WorkspaceTabsTrigger>
+          <WorkspaceTabsTrigger value="tasks">Task shelf</WorkspaceTabsTrigger>
+        </WorkspaceTabsList>
+        <TabsContent value="library">{mode === 'library' && <LibraryWorkspace toast={toast} clip={clip} onClipConsumed={consumeClip} />}</TabsContent>
+        <TabsContent value="tasks">{mode === 'tasks' && (
         <div className="sources-shell">
-          <div className="sources-stats" aria-label="Source summary">
-            <div className="source-stat"><span>Materials</span><strong>{total}</strong><small>{pdfs} PDF{pdfs === 1 ? '' : 's'} · {total - pdfs} other</small></div>
-            <div className="source-stat"><span>Planner tasks</span><strong>{taskCount}</strong><small>{taskCount ? 'Sources linked to your week' : 'Attach a source to a task'}</small></div>
-            <div className="source-stat source-stat-storage"><span>Stored</span><strong>{sourceBytes(storage.used)}</strong>
-              {quota && <span className="source-quota" role="progressbar" aria-label="Source storage used" aria-valuemin={0} aria-valuemax={100}
-                aria-valuenow={Math.round(storage.percent)}><span style={{ width: `${storage.percent}%` }} /></span>}
-              <small>{quota ? `${Math.round(storage.percent)}% of ${sourceBytes(storage.limit)} used · ${sourceBytes(storage.remaining)} remaining` : 'Up to 4 files per upload'}</small>
-            </div>
-          </div>
-          <section className="source-intake glass-panel" aria-label="Add study material">
-            <div className="source-intake-head"><div><strong>Add study material</strong><small>PDF, DOCX, TXT or Markdown · up to 1 MB each</small></div><Icon name="plus" size={18} /></div>
+          <details className="source-intake source-disclosure">
+            <summary><Icon name="plus" size={16} /> Attach files to a task</summary>
+            <p className="source-footnote">PDF, DOCX, TXT or Markdown · up to 1 MB each</p>
             <label className="live-source-task"><span>Attach to planner task</span>
               <select id="sourceTask" disabled={busy} value={uploadTask?.id ?? ''} onChange={event => setView({ attachTo: event.currentTarget.value })}>
                 <option value="">Choose a task</option>
@@ -230,7 +204,7 @@ export default function SourcesPage({ ready, layout, toast, onStudy, query }: So
             </label>
             {error && <p role="alert">{error}</p>}
             <UploadQueue ref={picker} taskId={uploadTask?.id ?? ''} taskName={uploadTask?.title} disabled={busy} toast={toast} reload={reload} />
-          </section>
+          </details>
           <div className="sources-toolbar">
             <label className="search-field source-search"><Icon name="search" size={18} />
               <input ref={search} type="search" id="librarySearch" aria-label="Search your materials" placeholder="Search your materials"
@@ -285,7 +259,7 @@ export default function SourcesPage({ ready, layout, toast, onStudy, query }: So
             {loading ? <div className="pagelm-orbui source-loading" role="status"><StatusPill size="sm" icon={<ThinkingSphere size={24} />} label="Loading sources" active /></div> : !total && error
               ? <button className="action secondary" type="button" onClick={() => void reload()}>Try again</button>
               : !visible.length ? <div className="source-empty pagelm-orbui">
-                <span className="source-empty-mark"><AgentStateOrb action={total ? 'searching' : 'working'} size={46} /></span>
+                <span className="source-empty-mark"><Icon name={total ? 'search' : 'folder'} size={23} /></span>
                 <strong>{total ? 'No matching materials' : 'Your source shelf is empty'}</strong>
                 <p>{total ? 'Try a different search or clear the filter.' : 'Attach a PDF, DOCX, TXT or Markdown file to a planner task, then turn it into quizzes, flashcards or SmartNotes.'}</p>
                 {chips.length > 0 && <button className="action secondary" type="button" onClick={clearFilters}>Clear filters</button>}
@@ -306,13 +280,14 @@ export default function SourcesPage({ ready, layout, toast, onStudy, query }: So
                 />
               )}
           </div>
-          <p className="source-footnote">Attach files to a planner task to use them in chat, quizzes, flashcards and SmartNotes.</p>
+          {quota && <p className="source-footnote">{sourceBytes(storage.used)} of {sourceBytes(storage.limit)} used · {sourceBytes(storage.remaining)} remaining</p>}
         </div>
-        )}
-      </div>
+        )}</TabsContent>
+      </WorkspaceTabs>
       {reader && <SourceReader key={reader.path} source={sources.find(source => sourcePath(source) === reader.path)} trigger={reader.trigger}
         fallback={focusSearch} preview={previews[reader.path]} cachePreview={cachePreview} busy={busy || creating}
         onClose={() => setReader(null)} onStudy={(action, source) => void study(action, source)} toast={toast} />}
-    </PageFrame>
+    </section>
+    </MotionConfig>
   );
 }

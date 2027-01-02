@@ -7,6 +7,8 @@ import { StatusPill } from '../chat/_orbui/components/status-pill';
 import { ThinkingSphere } from '../chat/_orbui/components/thinking-sphere';
 import { FileUploader } from '@/components/pagelm/file-uploader';
 import { ButtonGroup, ButtonGroupItem } from '@/components/pagelm/button-group';
+import WorkspaceDrawer from '../../_components/WorkspaceDrawer';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../_components/ui-kit/components/motion/tabs';
 import '../chat/orbui.css';
 
 type LibrarySource = {
@@ -311,21 +313,6 @@ const LIBRARY_CSS = `
   .libws-row { flex-wrap: wrap; }
   .libws-row-actions { width: 100%; padding-left: 26px; }
 }
-.libws-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-.libws-page .pl-page__inner { width: min(1180px, 100%); }
-.libws-page .libws { gap: 14px; }
-.libws-btn.primary { background: var(--pl-accent, #2dd4bf); border-color: transparent; color: #06110f; font-weight: 620; }
-.libws-btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--pl-accent, #2dd4bf) 84%, #ffffff); border-color: transparent; color: #06110f; }
-.libws-btn { border-color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 22%, #252525); }
-.libws-btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 52%, #2a2a2a); background: color-mix(in srgb, var(--pl-accent, #2dd4bf) 8%, #08080a); }
-.libws-search { border-color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 26%, #252525); background: color-mix(in srgb, var(--pl-accent, #2dd4bf) 5%, #08080a); }
-.libws-search:focus-within { border-color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 60%, #2a2a2a); }
-.libws-badge.accent { border-color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 42%, #1c1c1c); color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 82%, #ffffff); background: color-mix(in srgb, var(--pl-accent, #2dd4bf) 12%, transparent); }
-.libws-row, .libws-result, .libws-card, .libws-import { border-color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 18%, #1c1c1c); }
-.libws-row:hover { border-color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 48%, #262626); background: color-mix(in srgb, var(--pl-accent, #2dd4bf) 7%, #08080a); }
-.libws-tagrow .libws-chip[aria-pressed='true'], .libws-chip.active { background: var(--pl-accent, #2dd4bf); color: #06110f; border-color: transparent; }
-.libws-import-tab[aria-selected='true'] { color: var(--pl-accent, #2dd4bf); border-color: color-mix(in srgb, var(--pl-accent, #2dd4bf) 46%, #252525); }
-
 `;
 
 export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
@@ -413,6 +400,7 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
     if (!clip) return;
     setClipDraft(clip);
     setImportTab('clip');
+    setImportOpen(true);
   }, [clip]);
 
   const refresh = useCallback(async () => {
@@ -429,13 +417,6 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
       return true;
     });
   }, [sources, insightById, category, tagFilter, filterText]);
-
-  const summary = useMemo(() => {
-    const ready = sources.filter(source => source.state === 'ready').length;
-    const duplicates = sources.filter(source => (insightById.get(source.id)?.duplicateWarnings.length ?? 0) > 0).length;
-    const annotations = (intel?.items ?? []).reduce((sum, item) => sum + item.annotations, 0);
-    return { ready, duplicates, annotations };
-  }, [sources, insightById, intel]);
 
   const toggleCompare = (sourceId: string, checked: boolean) => {
     setCompareSelection(current => {
@@ -709,7 +690,6 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
 
   const ocr = intel?.ocrCapabilities;
   const ocrUnavailable = ocr && !ocr.local.available && !ocr.vision.configured;
-  const showImport = importOpen || (!loading && sources.length === 0);
   const allTags = intel?.tags ?? [];
 
   const uploadSource = (file: File, onProgress: (percent: number) => void) =>
@@ -769,11 +749,11 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
           <input type="checkbox" checked={selected} disabled={!ready} aria-label={'Select ' + source.filename + ' for comparison'}
             onChange={event => toggleCompare(source.id, event.currentTarget.checked)} />
         </label>
-        <span className="libws-glyph" aria-hidden="true">{ext}</span>
+        <span className="libws-glyph" aria-hidden="true"><Icon name="file" size={18} /></span>
         <div className="libws-row-main">
           <div className="libws-row-title">
             <a href={'/workspace/sources/' + encodeURIComponent(source.id)}>{source.filename}</a>
-            <span className="libws-badge">{type_badge(source, insight)}</span>
+            <span className="libws-filetype">{type_badge(source, insight) || ext}</span>
             {source.state !== 'ready' && <span className="libws-badge warn">{source.state}</span>}
             {insight?.ocr && insight.ocr.status !== 'not_needed' && (
               <span className={'libws-badge ' + (insight.ocr.status === 'applied' ? 'good' : insight.ocr.status === 'unavailable' || insight.ocr.status === 'failed' ? 'warn' : 'accent')} title={insight.ocr.detail}>
@@ -799,6 +779,8 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
             {source.updatedAt ? <span>Updated {formatShortDate(source.updatedAt)}</span> : null}
             {insight && insight.annotations > 0 ? <span>{insight.annotations} annotation{insight.annotations === 1 ? '' : 's'}</span> : null}
           </div>
+          <details className="libws-details">
+          <summary>Details &amp; tags</summary>
           <div className="libws-tags">
             {(insight?.tags ?? []).slice(viewMode === 'grid' ? 3 : 6).map(tag => (
               <span key={tag.kind + '-' + tag.tag} className={'libws-tag ' + tag.kind} title={tag.kind === 'auto' ? 'Auto-generated tag' : 'Your tag'}>
@@ -817,8 +799,7 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
             />
           </div>
           {(credibility || duplicate) && (
-            <details className="libws-details">
-              <summary>Insight details{duplicate ? ', duplicate signals' : ''}</summary>
+            <div className="libws-insights">
               {duplicate && (
                 <div className="libws-notice warn">
                   Possible duplicate of <a href={'/workspace/sources/' + encodeURIComponent(duplicate.sourceId)} style={{ color: '#f5f5f5' }}>{duplicate.filename}</a> ({duplicate.kind === 'exact' ? 'identical content hash' : Math.round(duplicate.similarity * 100) + '% near-duplicate similarity'}).
@@ -835,12 +816,13 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
                   ))}
                 </>
               )}
-            </details>
+            </div>
           )}
+          </details>
         </div>
         <div className="libws-row-actions">
-          <a className="libws-btn small" href={'/workspace/sources/' + encodeURIComponent(source.id)}>Read</a>
-          {source.hasOriginal && <a className="libws-btn small" href={'/api/v1/sources/' + encodeURIComponent(source.id) + '/content'} download>{'Original'}</a>}
+          <a className="libws-btn small" href={'/workspace/sources/' + encodeURIComponent(source.id)}>Read <Icon name="right" size={12} /></a>
+          {source.hasOriginal && <a className="libws-btn small" aria-label={`Download original ${source.filename}`} title="Download original" href={'/api/v1/sources/' + encodeURIComponent(source.id) + '/content'} download><Icon name="download" size={15} /></a>}
         </div>
       </>
     );
@@ -861,27 +843,13 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
         </div>
       )}
 
-      <header className="libws-head">
-        <div className="libws-head-meta">
-          <span className="libws-count">
-            {sources.length} source{sources.length === 1 ? '' : 's'} · {summary.ready} ready
-            {summary.duplicates > 0 ? ' · ' + summary.duplicates + ' duplicate flag' + (summary.duplicates === 1 ? '' : 's') : ''}
-            {summary.annotations > 0 ? ' · ' + summary.annotations + ' annotation' + (summary.annotations === 1 ? '' : 's') : ''}
-          </span>
-          <h2 className="libws-head-title">Your library</h2>
-        </div>
-        <div className="libws-actions">
-          <button type="button" className="libws-btn primary" aria-expanded={showImport} onClick={() => setImportOpen(value => !value)}>
-            <Icon name="plus" size={14} /> Add sources
-          </button>
-          <button type="button" className="libws-btn" disabled={compareBusy} onClick={() => void runComparison()}>
-            {compareBusy ? 'Comparing…' : 'Compare' + (compareSelection.length ? ' (' + compareSelection.length + ')' : '')}
-          </button>
-        </div>
-      </header>
-
-      {showImport && (
-        <section className="libws-import" aria-label="Import sources">
+      <WorkspaceDrawer scope="source-workspace" open={importOpen} onOpenChange={setImportOpen} ariaLabel="Add sources"
+        labels={{ close: 'Dismiss import' }} className="library-import-drawer" backdropClassName="library-import-scrim">
+        <section className="libws-import" aria-labelledby="libraryImportHeading">
+          <header className="library-import-head">
+            <h2 id="libraryImportHeading">Add sources</h2>
+            <button type="button" className="libws-btn small" aria-label="Close import" onClick={() => setImportOpen(false)}><Icon name="close" size={16} /></button>
+          </header>
           <div className="libws-import-meta">
             <label className="libws-field">Add imported sources to notebook
               <select value={targetNotebookId} onChange={event => setTargetNotebookId(event.currentTarget.value)}>
@@ -889,15 +857,11 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
                 {notebooks.map(notebook => <option key={notebook.id} value={notebook.id}>{notebook.title}</option>)}
               </select>
             </label>
-            <div className="libws-field">OCR pipeline
+            {ocr && <div className="libws-field">OCR pipeline
               <span className={'libws-badge ' + (ocrUnavailable ? 'warn' : 'good')} title={ocrUnavailable ? 'Scanned PDFs and images will report an explicit capability error instead of fabricating text.' : 'OCR engine detected.'}>
                 {ocrUnavailable ? 'Tesseract / vision OCR not configured' : ocr?.local.available ? 'Local tesseract' + (ocr.local.version ? ' · ' + ocr.local.version.slice(0, 28) : '') : 'Vision OCR configured'}
               </span>
-            </div>
-            <label className="libws-check">
-              <input type="checkbox" checked={synthesize} onChange={event => setSynthesize(event.currentTarget.checked)} />
-              Optional AI synthesis when comparing
-            </label>
+            </div>}
           </div>
           {ocr && (
             <p className="libws-muted">
@@ -905,7 +869,8 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
             </p>
           )}
 
-          <div className="libws-import-tabs" role="tablist" aria-label="Import source type">
+          <Tabs value={importTab} onValueChange={setImportTab} variant="underline">
+          <TabsList aria-label="Import source type">
             {([
               ['files', 'Files'],
               ['youtube', 'YouTube transcript'],
@@ -913,11 +878,10 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
               ['zotero', 'Zotero'],
               ['clip', 'Web clip'],
             ] as const).map(([id, label]) => (
-              <button key={id} type="button" role="tab" aria-selected={importTab === id} className="libws-import-tab" onClick={() => setImportTab(id)}>{label}</button>
+              <TabsTrigger key={id} value={id}>{label}</TabsTrigger>
             ))}
-          </div>
-
-          {importTab === 'files' && (
+          </TabsList>
+          <TabsContent value="files">{importTab === 'files' && (
             <FileUploader
               inputId="libraryFileInput"
               accept=".pdf,.docx,.txt,.md,.markdown,.csv,.epub,.pptx,.xlsx,.bib,.ris,.png,.jpg,.jpeg,.webp,.gif,.tif,.tiff"
@@ -930,9 +894,9 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
               onReject={message => { setError(message); toast(message); }}
               onUpload={uploadSource}
             />
-          )}
+          )}</TabsContent>
 
-          {importTab === 'youtube' && (
+          <TabsContent value="youtube">{importTab === 'youtube' && (
             <div className="libws-form">
               <label className="libws-field">YouTube video URL or 11-character ID
                 <input type="url" value={youtubeUrl} placeholder="https://www.youtube.com/watch?v=..." onChange={event => setYoutubeUrl(event.currentTarget.value)} />
@@ -941,9 +905,9 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
                 {importBusy === 'youtube' ? 'Fetching captions…' : 'Import transcript'}
               </button>
             </div>
-          )}
+          )}</TabsContent>
 
-          {importTab === 'url' && (
+          <TabsContent value="url">{importTab === 'url' && (
             <div className="libws-form">
               <label className="libws-field">Article or webpage URL (public http/https only)
                 <input type="url" value={articleUrl} placeholder="https://example.edu/article" onChange={event => setArticleUrl(event.currentTarget.value)} />
@@ -952,9 +916,9 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
                 {importBusy === 'url' ? 'Extracting article…' : 'Import article'}
               </button>
             </div>
-          )}
+          )}</TabsContent>
 
-          {importTab === 'zotero' && (
+          <TabsContent value="zotero">{importTab === 'zotero' && (
             <div style={{ display: 'grid', gap: 12 }}>
               <div className="libws-actions">
                 <input ref={zoteroFileInput} type="file" hidden accept=".bib,.bibtex,.ris,.json" onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) void importZoteroFile(file); }} />
@@ -993,9 +957,9 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
                 {zoteroStatus?.connected && <button type="button" className="libws-btn danger" disabled={zoteroBusy} onClick={() => void disconnectZotero()}>Disconnect</button>}
               </div>
             </div>
-          )}
+          )}</TabsContent>
 
-          {importTab === 'clip' && (
+          <TabsContent value="clip">{importTab === 'clip' && (
             <div style={{ display: 'grid', gap: 10 }}>
               {clipDraft ? (
                 <div className="libws-clip-preview">
@@ -1025,9 +989,10 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
                 <button type="button" className="libws-btn small" onClick={() => void copyBookmarklet()}>Copy bookmarklet</button>
               </div>
             </div>
-          )}
+          )}</TabsContent>
+          </Tabs>
         </section>
-      )}
+      </WorkspaceDrawer>
 
       <div className="libws-bar">
         <label className="libws-search">
@@ -1042,6 +1007,9 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
             <ButtonGroupItem active={viewMode === 'list'} onClick={() => setViewMode('list')}>List</ButtonGroupItem>
             <ButtonGroupItem active={viewMode === 'grid'} onClick={() => setViewMode('grid')}>Grid</ButtonGroupItem>
           </ButtonGroup>
+          <button type="button" className="libws-btn primary" aria-haspopup="dialog" aria-expanded={importOpen} onClick={() => setImportOpen(true)}>
+            <Icon name="plus" size={14} /> Add sources
+          </button>
         </div>
       </div>
 
@@ -1055,6 +1023,17 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
           ))}
         </div>
       )}
+
+      {sources.length > 0 && <div className="libws-selection-bar" aria-label="Compare library sources">
+        <span role="status">{compareSelection.length ? `${compareSelection.length} selected` : `${visible.length} ${visible.length === 1 ? 'source' : 'sources'}`}</span>
+        <label className="libws-check">
+          <input type="checkbox" checked={synthesize} onChange={event => setSynthesize(event.currentTarget.checked)} />
+          Include AI synthesis
+        </label>
+        <button type="button" className="libws-btn small" disabled={compareBusy || compareSelection.length < 2} onClick={() => void runComparison()}>
+          {compareBusy ? 'Comparing…' : 'Compare sources'}
+        </button>
+      </div>}
 
       {compareError && <div className="libws-notice error" role="alert">{compareError}</div>}
       {compareBusy && <div className="libws-notice" role="status">Computing deterministic lexical comparison…</div>}
@@ -1143,8 +1122,10 @@ export default function LibraryWorkspace({ toast, clip, onClipConsumed }: {
         </div>
       ) : sources.length === 0 ? (
         <div className="libws-empty">
+          <span className="library-empty-mark"><Icon name="folder" size={22} /></span>
           <strong>Your library is empty</strong>
-          Drop a PDF, textbook, slide deck, article or transcript above to add your first source.
+          <span>Add a PDF, article or transcript to start reading and annotating.</span>
+          <button type="button" className="libws-btn primary" onClick={() => setImportOpen(true)}><Icon name="plus" size={14} /> Add your first source</button>
         </div>
       ) : visible.length === 0 ? (
         <div className="libws-empty">

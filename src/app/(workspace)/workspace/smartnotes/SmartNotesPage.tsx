@@ -22,10 +22,12 @@ import { clearNotesResult, isFileId, notesJob, pdfPath, resumeNotesJob, startNot
 import { accentHex, appearanceKey, defaultAppearance, defaultGuides, designs, details, guideHint, guideKey, lengths, noteInput, palettes, papers, previewAccent, readAppearance, readGuides, saveSetting, swatches, type Appearance, type Guide } from './notes-settings';
 import { sn } from './styles';
 import { AiButton } from '@/components/pagelm/ai-button';
-import { IconTile, PageFrame, PageHeader } from '@/components/pagelm/page-kit';
+import WorkspaceDrawer from '../../_components/WorkspaceDrawer';
+import { MotionConfig } from 'motion/react';
 import { GenStatus } from '../_studio/gen-status';
 import './smartnotes-v2.css';
 import './smartnotes-fleck.css';
+import './smartnotes-workbench.css';
 
 const notesKey = 'pagelm-access-notes';
 const blockDocKey = 'pagelm.smartnotes.blockdoc.v1';
@@ -195,7 +197,7 @@ type Task = { id: string; title: string; files?: { id: string; originalName: str
 type Attachment = { path: string; label: string };
 
 export default function SmartNotesPage() {
-  const { ready, navigate, toast } = useWorkspace();
+  const { ready, navigate, toast, prefs, lite } = useWorkspace();
   const { scope, picker } = useSourceScope();
   const job = useSyncExternalStore(notesJob.subscribe, notesJob.getSnapshot, notesJob.getServerSnapshot);
   const [input, setInput] = useState(draft);
@@ -206,6 +208,7 @@ export default function SmartNotesPage() {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [attachmentStatus, setAttachmentStatus] = useState('Loading planner attachments…');
   const [attachmentRetry, setAttachmentRetry] = useState(0);
+  const [generationOpen, setGenerationOpen] = useState(false);
   const catalog = useNotesCatalog(ready, input.style);
   const guideKind = input.mode === 'topic' ? 'topic' : 'source';
   const guide = guides[guideKind];
@@ -378,21 +381,20 @@ export default function SmartNotesPage() {
   );
 
   return (
-    <PageFrame accent="fuchsia" className="sn-fleck-page">
-      <section className={'smartnotes-shell ' + sn.shellWide} aria-labelledby="smartnotesTitle">
-        <PageHeader
-          kicker="Workspace · SmartNotes"
-          title={<span id="smartnotesTitle">SmartNotes</span>}
-          lede="Focused study document editor with LaTeX equations, source diffs, and PDF/MD/HTML/DOCX export."
-          icon={<Icon name="notes" size={20} />}
-          actions={
-            <>
+    <MotionConfig reducedMotion={lite || !prefs.motion ? 'always' : 'user'}>
+    <div className="sn-fleck-page sn-workbench pagelm-ui">
+      <section className="smartnotes-shell sn-workbench-inner" aria-labelledby="smartnotesTitle">
+        <header className="sn-workbench-head">
+          <h1 id="smartnotesTitle">SmartNotes</h1>
+          <div className="sn-row-wrap">
               <SourceUpdatesButton doc={blockDoc} onApplied={updateBlockDoc} />
-              <button type="button" className="pl-btn" onClick={exportText}><Icon name="download" size={15} /> Export text</button>
+              <button type="button" className={sn.pillBtn} onClick={exportText}><Icon name="download" size={15} /> Export text</button>
+              <button type="button" className={`${sn.pillBtn} sn-workbench-generate`} aria-haspopup="dialog" aria-expanded={generationOpen} onClick={() => setGenerationOpen(true)}>
+                <Icon name="notes" size={15} /> {job.busy ? 'Generating…' : job.file ? 'Generator & saved PDF' : 'Generate study guide'}
+              </button>
               <a ref={exportRef} download="pagelm-notes.txt" hidden />
-            </>
-          }
-        />
+          </div>
+        </header>
 
         {/* Interactive Block-Based Notes Editor, Live TOC, Specialized Formats & Multi-Format Exports */}
         <SmartNotesBlockEditor
@@ -409,11 +411,12 @@ export default function SmartNotesPage() {
           onOpenFlashcards={() => navigate('flashcards')}
         />
 
-        <details className="sn-fleck-gen-details">
-          <summary className="sn-fleck-gen-summary">
-            <span>AI Study Guide &amp; PDF Generator</span>
-            <small>Generate from a topic, your notes, or a planner attachment · styles, chapter visuals &amp; paper themes</small>
-          </summary>
+        <WorkspaceDrawer scope="sn-fleck-page sn-workbench" open={generationOpen} onOpenChange={setGenerationOpen} ariaLabel="Study guide generator"
+          labels={{ close: 'Dismiss generator' }} className="sn-workbench-drawer" backdropClassName="sn-workbench-scrim">
+          <header className="sn-workbench-head">
+            <h2>Study guide generator</h2>
+            <button type="button" className={sn.iconBtn} aria-label="Close generator" onClick={() => setGenerationOpen(false)}><Icon name="close" size={17} /></button>
+          </header>
           <form className="sn-form" style={{ marginTop: '14px' }} onSubmit={generate}>
           <section className="sn-panel" aria-labelledby="notesSourceHeading">
             <h2 id="notesSourceHeading">Source material</h2>
@@ -521,10 +524,11 @@ export default function SmartNotesPage() {
             </div>
           )}
         </form>
-        </details>
         {input.mode !== 'notes' && <section className="sn-panel">{editor}</section>}
         <SavedPdfs file={job.file} ready={ready} onOpenInEditor={id => void loadSavedDocumentIntoEditor(id, true)} />
+        </WorkspaceDrawer>
       </section>
-    </PageFrame>
+    </div>
+    </MotionConfig>
   );
 }

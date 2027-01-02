@@ -35,6 +35,9 @@ import {
 } from 'lucide-react';
 import AiAgentTrace, { type AgentTraceStep } from './ai-agent-ui';
 import GlowingBorder from './glowing-border';
+import {
+  Message, MessageAvatar, MessageBubble, MessageBubbleContent, MessageContent, MessageFooter,
+} from '@/app/(workspace)/_components/ui-kit/components/agents/message';
 import './ai-chat-interface.css';
 
 export type AiChatRole = 'user' | 'assistant';
@@ -890,7 +893,10 @@ export default function AiChat({
             {messages.map((message, index) => {
               if (message.role === 'user') {
                 return (
-                  <li className="pg-chat__turn pg-chat__turn--user" key={message.id}>
+                  <li key={message.id}>
+                    <Message from="user" animateIn={pending && index === messages.length - 1} className="pg-chat__user-message">
+                    <MessageAvatar aria-hidden="true" className="pg-chat__avatar">Y</MessageAvatar>
+                    <MessageContent>
                     {message.files && message.files.length > 0 && (
                       <div className="pg-chat__user-files">
                         {message.files.map((file, idx) => (
@@ -901,8 +907,12 @@ export default function AiChat({
                         ))}
                       </div>
                     )}
-                    <div className="pg-chat__bubble">{message.content}</div>
-                    {renderUserExtras?.(message, index)}
+                    <MessageBubble variant="solid">
+                      <MessageBubbleContent className="pg-chat__question">{message.content}</MessageBubbleContent>
+                    </MessageBubble>
+                    {renderUserExtras && <MessageFooter>{renderUserExtras(message, index)}</MessageFooter>}
+                    </MessageContent>
+                    </Message>
                   </li>
                 );
               }
@@ -912,7 +922,10 @@ export default function AiChat({
               const hasBuiltInSteps = Boolean(message.steps?.length);
 
               return (
-                <li className="pg-chat__turn pg-chat__turn--assistant" key={message.id}>
+                <li key={message.id}>
+                  <Message from="assistant">
+                  <MessageAvatar aria-hidden="true" className="pg-chat__avatar"><Sparkles size={14} /></MessageAvatar>
+                  <MessageContent className="pg-chat__response">
                   {renderAssistantHeader?.(message, index)}
                   {hasBuiltInSteps && (
                     <AiAgentTrace
@@ -930,7 +943,7 @@ export default function AiChat({
                     ? renderMessageExtras(message, index)
                     : message.sources && message.sources.length > 0 && <SourcesDisclosure sources={message.sources} />}
                   {renderMessageActions ? (
-                    renderMessageActions(message, index)
+                    <MessageFooter>{renderMessageActions(message, index)}</MessageFooter>
                   ) : (
                     <div className="pg-chat__actions">
                       <button
@@ -991,13 +1004,17 @@ export default function AiChat({
                       )}
                     </div>
                   )}
+                  </MessageContent>
+                  </Message>
                 </li>
               );
             })}
           </ol>
 
           {streaming && (
-            <article className="pg-chat__turn pg-chat__turn--assistant is-streaming" aria-live="polite">
+            <Message from="assistant" className="is-streaming" aria-live="polite">
+              <MessageAvatar aria-hidden="true" className="pg-chat__avatar"><Sparkles size={14} /></MessageAvatar>
+              <MessageContent className="pg-chat__response">
               <AiAgentTrace
                 steps={streaming.steps ?? []}
                 live
@@ -1012,7 +1029,8 @@ export default function AiChat({
                     : <StreamedProse text={streaming.text} streaming />}
                 </div>
               )}
-            </article>
+              </MessageContent>
+            </Message>
           )}
 
           {afterThread}

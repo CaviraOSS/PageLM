@@ -5,13 +5,15 @@ import {
 } from 'react';
 import dynamic from 'next/dynamic';
 import {
-  Copy, FileText, Layers, Mic, PanelRight, Quote,
+  Copy, FileText, Layers, MessageSquare, Mic, PanelRight, Quote,
   RefreshCw, RotateCcw, Sparkles, ThumbsDown, ThumbsUp, Trash2, Volume2, VolumeX, X,
 } from 'lucide-react';
 import AiChat, { type AiChatMessage, type AiChatStreamingState } from '@/components/pagelm/ai-chat-interface';
 import type { AgentTraceStep } from '@/components/pagelm/ai-agent-ui';
 import { useWorkspace } from '../../../_components/WorkspaceProvider';
 import { apiRequest } from '../../../_components/workspace-api';
+import WorkspaceDrawer from '../../../_components/WorkspaceDrawer';
+import { MotionConfig } from 'motion/react';
 import LessonView, { lessonHeading } from '../LessonView';
 import ChatArtifact from '../ChatArtifact';
 import { lessonText } from '../lesson-text';
@@ -31,6 +33,7 @@ import VoiceTutorPanel from '../VoiceTutorPanel';
 import '../chat-upgrades.css';
 import '../orbui.css';
 import './reimagination.css';
+import './session-workspace.css';
 
 const CanvasPane = dynamic(() => import('../CanvasPane'), { ssr: false });
 
@@ -290,7 +293,7 @@ function mapTraceToSteps(message: ChatMessage): AgentTraceStep[] | undefined {
 }
 
 export default function ReimaginationSession({ sessionId }: { sessionId: string }) {
-  const { chat, contextOpen, setContextOpen, destination, navigate, openDialog, ready, toast, activeNotebookId } = useWorkspace();
+  const { chat, contextOpen, setContextOpen, destination, navigate, openDialog, ready, toast, activeNotebookId, prefs, lite } = useWorkspace();
   const draftKey = useSyncExternalStore(chat.subscribe, chat.getDraftKey, chat.getServerDraftKey);
   const key = sessionId || draftKey;
   const session = useSyncExternalStore(chat.subscribe, () => chat.read(key), chat.getServerSession);
@@ -306,7 +309,6 @@ export default function ReimaginationSession({ sessionId }: { sessionId: string 
   const [selection, setSelection] = useState<SelectionAnchor | null>(null);
   const [inlineOpen, setInlineOpen] = useState(false);
   const [inlinePrompt, setInlinePrompt] = useState('');
-  const [canvasOpen, setCanvasOpen] = useState(false);
   const [canvasSeed, setCanvasSeed] = useState<{ nonce: number; title: string; lessonRaw: string } | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [activeTutor, setActiveTutor] = useState<CustomTutorPersona | null>(null);
@@ -494,7 +496,6 @@ export default function ReimaginationSession({ sessionId }: { sessionId: string 
       title: title || (lessonHeading(lessonRaw) || 'AI Canvas Document').slice(0, 120),
       lessonRaw,
     });
-    setCanvasOpen(true);
     setPanel('canvas');
     setContextOpen(false);
   }
@@ -705,6 +706,13 @@ export default function ReimaginationSession({ sessionId }: { sessionId: string 
       messages={aiMessages}
       streaming={streamingState}
       pending={session.pending}
+      emptyState={session.loaded && !session.error ? (
+        <div className="chat-study-empty">
+          <MessageSquare aria-hidden="true" size={22} />
+          <h2>Start the conversation</h2>
+          <p>Ask a question or attach a source to study.</p>
+        </div>
+      ) : undefined}
       handoff={handoff}
       scrollRef={scroll}
       onStop={() => chat.pause(key)}
@@ -807,14 +815,13 @@ export default function ReimaginationSession({ sessionId }: { sessionId: string 
           variant="session"
           established={established}
           title={session.title}
-          canvasOpen={canvasOpen}
+          canvasOpen={panel === 'canvas'}
           voiceOpen={voiceOpen}
           activeTutor={activeTutor}
           onTutorChanged={setActiveTutor}
           onToggleCanvas={() => {
-            setCanvasOpen(value => !value);
-            if (!canvasOpen) { setPanel('canvas'); setContextOpen(false); }
-            else if (panel === 'canvas') setPanel(null);
+            setPanel(current => current === 'canvas' ? null : 'canvas');
+            setContextOpen(false);
           }}
           onToggleVoice={() => setVoiceOpen(value => !value)}
           onExitTemporary={() => void exitTemporary()}
@@ -837,24 +844,26 @@ export default function ReimaginationSession({ sessionId }: { sessionId: string 
             notebookId={notebookId || undefined}
             sourceIds={sourceIds}
             seed={canvasSeed}
-            onClose={() => { setCanvasOpen(false); setCanvasSeed(null); setPanel(null); }}
+            onClose={() => { setCanvasSeed(null); setPanel(null); }}
           />
         </div>
       : null;
 
   return (
-    <section className="lm-rm-session" aria-label="Conversation">
+    <MotionConfig reducedMotion={lite || !prefs.motion ? 'always' : 'user'}>
+    <section className="lm-rm-session chat-study pagelm-ui" aria-label="Conversation">
       <header className="lm-rm-session__bar">
         <div className="lm-rm-session__bar-left">
           <ContextMeter measured={measured} />
         </div>
         <div className="lm-rm-session__bar-right">
-          <button type="button" className="lm-rm-barbtn" aria-pressed={voiceOpen} onClick={() => setVoiceOpen(value => !value)} title="Voice Tutor">
+          <button type="button" className="lm-rm-barbtn" aria-label="Voice" aria-haspopup="dialog" aria-pressed={voiceOpen} onClick={() => setVoiceOpen(value => !value)} title="Voice Tutor">
             <Mic size={14} strokeWidth={1.7} aria-hidden="true" /><span>Voice</span>
           </button>
           <button
             type="button"
             className="lm-rm-barbtn"
+            aria-label="Sources"
             aria-pressed={panel === 'context'}
             onClick={() => {
               if (panel === 'context') { setPanel(null); setContextOpen(false); }
@@ -867,10 +876,11 @@ export default function ReimaginationSession({ sessionId }: { sessionId: string 
           <button
             type="button"
             className="lm-rm-barbtn"
+            aria-label="Canvas"
             aria-pressed={panel === 'canvas'}
             onClick={() => {
-              if (panel === 'canvas') { setPanel(null); setCanvasOpen(false); }
-              else { setCanvasOpen(true); setPanel('canvas'); setContextOpen(false); }
+              if (panel === 'canvas') setPanel(null);
+              else { setPanel('canvas'); setContextOpen(false); }
             }}
             title="AI Canvas"
           >
@@ -880,14 +890,12 @@ export default function ReimaginationSession({ sessionId }: { sessionId: string 
       </header>
 
       <div className="lm-rm-session__body">
-        {panel ? (
-          <SplitPane
+        <SplitPane
             storageKey="lm-rm-session-panel"
             sideLabel={panel === 'context' ? 'Session materials' : 'AI Canvas'}
             primary={chatSurface}
             secondary={side}
-          />
-        ) : chatSurface}
+        />
       </div>
 
       {established && selection && (
@@ -931,8 +939,11 @@ export default function ReimaginationSession({ sessionId }: { sessionId: string 
         </div>
       )}
 
-      {voiceOpen && (
+      <WorkspaceDrawer scope="chat-study" open={voiceOpen} onOpenChange={setVoiceOpen} ariaLabel="Voice Tutor"
+        labels={{ close: 'Dismiss Voice Tutor' }} className="chat-voice-drawer" backdropClassName="chat-study-scrim">
+        {voiceOpen && (
         <VoiceTutorPanel
+          presentation="session"
           sessionKey={key}
           establishedChatId={sessionId || undefined}
           notebookId={notebookId}
@@ -945,7 +956,9 @@ export default function ReimaginationSession({ sessionId }: { sessionId: string 
           }}
           onClose={() => setVoiceOpen(false)}
         />
-      )}
+        )}
+      </WorkspaceDrawer>
     </section>
+    </MotionConfig>
   );
 }
