@@ -39,8 +39,7 @@ import {
   IconUsersGroup,
   IconWriting,
 } from '@tabler/icons-react';
-import type { ComponentType, CSSProperties } from 'react';
-import { BlobAnimation } from './wensity/blob-animation';
+import type { ComponentType } from 'react';
 
 export type ToolGlyphIcon = ComponentType<{ size?: number | string; stroke?: number | string; 'aria-hidden'?: boolean }>;
 
@@ -89,22 +88,13 @@ export function toolGlyph(route: string, fallback = 'notes'): ToolGlyphIcon {
   return toolGlyphs[route] ?? toolGlyphs[fallback] ?? IconNotebook;
 }
 
-/** Tabler glyph in a layered AMOLED chip over a Wensity soft blob. */
-export function StudyGlyph({ route, accent = '#9daeea' }: { route: string; accent?: string }) {
+/** Tabler glyph in a quiet hairline tile (no artwork behind it). */
+export function StudyGlyph({ route }: { route: string; accent?: string }) {
   const Glyph = toolGlyph(route);
   return (
-    <span className="st-empty-glyph" style={{ '--glyph-accent': accent } as CSSProperties} aria-hidden="true">
-      <BlobAnimation
-        variant="soft"
-        colors={[accent, '#33344a', '#0d0d14']}
-        size={78}
-        duration={14}
-        wobble={0.5}
-        className="st-empty-blob"
-        aria-hidden
-      />
+    <span className="st-empty-glyph" aria-hidden="true">
       <span className="st-empty-icon">
-        <Glyph size={24} stroke={1.7} aria-hidden />
+        <Glyph size={22} stroke={1.6} aria-hidden />
       </span>
     </span>
   );

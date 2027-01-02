@@ -11,9 +11,6 @@
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[margin\:0\]:where(*, #tw-sheet-style) {
     margin: 0;
   }
-  .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[margin\:0_0_18px\]:where(*, #tw-sheet-style) {
-    margin: 0 0 18px;
-  }
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[margin\:0_auto\]:where(*, #tw-sheet-style) {
     margin: 0 auto;
   }
@@ -28,9 +25,6 @@
   }
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[margin\:15px_0\]:where(*, #tw-sheet-style) {
     margin: 15px 0;
-  }
-  .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[margin\:16px_0\]:where(*, #tw-sheet-style) {
-    margin: 16px 0;
   }
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[margin\:16px_0_30px\]:where(*, #tw-sheet-style) {
     margin: 16px 0 30px;
@@ -233,9 +227,6 @@
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[align-items\:center\]:where(*, #tw-sheet-style) {
     align-items: center;
   }
-  .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[align-items\:flex-start\]:where(*, #tw-sheet-style) {
-    align-items: flex-start;
-  }
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[align-items\:flex-start\]\!:where(*, #tw-sheet-style) {
     align-items: flex-start !important;
   }
@@ -278,9 +269,6 @@
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[gap\:14px\]:where(*, #tw-sheet-style) {
     gap: 14px;
   }
-  .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[gap\:16px\]:where(*, #tw-sheet-style) {
-    gap: 16px;
-  }
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[gap\:18px\]:where(*, #tw-sheet-style) {
     gap: 18px;
   }
@@ -298,9 +286,6 @@
   }
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[overscroll-behavior\:contain\]:where(*, #tw-sheet-style) {
     overscroll-behavior: contain;
-  }
-  .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[border-radius\:0_7px_7px_0\]:where(*, #tw-sheet-style) {
-    border-radius: 0 7px 7px 0;
   }
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[border-radius\:8px\]:where(*, #tw-sheet-style) {
     border-radius: 8px;
@@ -383,14 +368,8 @@
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[padding\:12px_16px\]:where(*, #tw-sheet-style) {
     padding: 12px 16px;
   }
-  .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[padding\:13px_15px\]:where(*, #tw-sheet-style) {
-    padding: 13px 15px;
-  }
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[padding\:13px_16px\]:where(*, #tw-sheet-style) {
     padding: 13px 16px;
-  }
-  .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[padding\:16px_18px\]:where(*, #tw-sheet-style) {
-    padding: 16px 18px;
   }
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[padding\:17px_9px\]:where(*, #tw-sheet-style) {
     padding: 17px 9px;
@@ -512,9 +491,6 @@
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[color\:\#cecece\]:where(*, #tw-sheet-style) {
     color: #cecece;
   }
-  .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[color\:\#d4d4d4\]:where(*, #tw-sheet-style) {
-    color: #d4d4d4;
-  }
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[color\:\#d7d7d7\]:where(*, #tw-sheet-style) {
     color: #d7d7d7;
   }
@@ -602,9 +578,6 @@
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[background\:\#ffffff04\]:where(*, #tw-sheet-style) {
     background: #ffffff04;
   }
-  .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[background\:\#ffffff06\]:where(*, #tw-sheet-style) {
-    background: #ffffff06;
-  }
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[background\:transparent\]:where(*, #tw-sheet-style) {
     background: transparent;
   }
@@ -616,9 +589,6 @@
   }
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[border-bottom\:1px_solid_var\(--line\)\]:where(*, #tw-sheet-style) {
     border-bottom: 1px solid var(--line);
-  }
-  .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[border-left\:2px_solid_\#bfbfbc\]:where(*, #tw-sheet-style) {
-    border-left: 2px solid #bfbfbc;
   }
   .\[\&\:where\(\*\,\#tw-sheet-style\)\]\:\[border-top\:1px_solid_var\(--strong\)\]:where(*, #tw-sheet-style) {
     border-top: 1px solid var(--strong);
@@ -833,9 +803,6 @@
   .\[\&\:where\(\*\,\#tw-sheet-style\)_h2\]\:\[margin\:8px_0_12px\]:where(*, #tw-sheet-style) h2 {
     margin: 8px 0 12px;
   }
-  .\[\&\:where\(\*\,\#tw-sheet-style\)_h2\]\:\[margin-top\:0px\]:where(*, #tw-sheet-style) h2 {
-    margin-top: 0px;
-  }
   .\[\&\:where\(\*\,\#tw-sheet-style\)_h2\]\:\[font-size\:26px\]:where(*, #tw-sheet-style) h2 {
     font-size: 26px;
   }
@@ -995,26 +962,17 @@
   .\[\&\:where\(\*\,\#tw-sheet-style\)_p\]\:\[margin\:9px_0_0\]:where(*, #tw-sheet-style) p {
     margin: 9px 0 0;
   }
-  .\[\&\:where\(\*\,\#tw-sheet-style\)_p\]\:\[margin-bottom\:0px\]:where(*, #tw-sheet-style) p {
-    margin-bottom: 0px;
-  }
   .\[\&\:where\(\*\,\#tw-sheet-style\)_p\]\:\[max-width\:70ch\]:where(*, #tw-sheet-style) p {
     max-width: 70ch;
   }
   .\[\&\:where\(\*\,\#tw-sheet-style\)_p\]\:\[font-size\:12px\]:where(*, #tw-sheet-style) p {
     font-size: 12px;
   }
-  .\[\&\:where\(\*\,\#tw-sheet-style\)_p\]\:\[font-size\:13px\]:where(*, #tw-sheet-style) p {
-    font-size: 13px;
-  }
   .\[\&\:where\(\*\,\#tw-sheet-style\)_p\]\:\[line-height\:1\.4\]:where(*, #tw-sheet-style) p {
     line-height: 1.4;
   }
   .\[\&\:where\(\*\,\#tw-sheet-style\)_p\]\:\[line-height\:1\.5\]:where(*, #tw-sheet-style) p {
     line-height: 1.5;
-  }
-  .\[\&\:where\(\*\,\#tw-sheet-style\)_p\]\:\[line-height\:1\.58\]:where(*, #tw-sheet-style) p {
-    line-height: 1.58;
   }
   .\[\&\:where\(\*\,\#tw-sheet-style\)_p\]\:\[color\:\#9d9d9d\]:where(*, #tw-sheet-style) p {
     color: #9d9d9d;
@@ -1078,9 +1036,6 @@
   }
   .\[\&\:where\(\*\,\#tw-sheet-style\)_strong\]\:\[color\:\#f3f3f2\]:where(*, #tw-sheet-style) strong {
     color: #f3f3f2;
-  }
-  .\[\&\:where\(\*\,\#tw-sheet-style\)_svg\]\:\[margin-top\:3px\]:where(*, #tw-sheet-style) svg {
-    margin-top: 3px;
   }
   .\[\&\:where\(\*\,\#tw-sheet-style\)_table\]\:\[max-width\:100\%\]:where(*, #tw-sheet-style) table {
     max-width: 100%;
@@ -1456,9 +1411,6 @@
   }
   .\[\&\:where\(\*\,\#tw-sheet-style\)\>div\]\:\[min-width\:0px\]:where(*, #tw-sheet-style) > div {
     min-width: 0px;
-  }
-  .\[\&\:where\(\*\,\#tw-sheet-style\)\>div\]\:\[flex\:1\]:where(*, #tw-sheet-style) > div {
-    flex: 1;
   }
   .\[\&\:where\(\*\,\#tw-sheet-style\)\>svg\]\:\[color\:\#999\]:where(*, #tw-sheet-style) > svg {
     color: #999;

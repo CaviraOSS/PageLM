@@ -31,7 +31,7 @@
   --primary: #ffffff;
   --primary-foreground: #000000;
   --danger: oklch(64% 0.22 25);
-  --accent: #b8c7ff;
+  --accent: #f5f5f5;
   color: var(--foreground);
   color-scheme: dark;
 }
@@ -65,7 +65,7 @@
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 0 0 1px rgb(255 255 255 / 0.1), 0 0 0 4px rgb(184 199 255 / 0.08), 0 24px 48px -28px rgb(0 0 0 / 0.95);
 }
 .pagelm-beui .react-composer.dragging {
-  border-color: #b8c7ff;
+  border-color: #f5f5f5;
   transform: translateY(-1px);
   box-shadow: 0 0 0 4px rgb(184 199 255 / 0.16), 0 24px 48px -28px rgb(0 0 0 / 0.95);
 }
@@ -81,7 +81,7 @@
   font-size: 15px;
   line-height: 24px;
   color: #f5f5f6;
-  caret-color: #b8c7ff;
+  caret-color: #f5f5f5;
 }
 .pagelm-beui .react-composer #prompt::placeholder { color: rgb(255 255 255 / 0.42); opacity: 1; }
 
@@ -98,7 +98,7 @@
   background: rgb(255 255 255 / 0.08);
   color: #ffffff;
 }
-.pagelm-beui .react-composer [data-prompt-dictate][aria-pressed="true"] { color: #b8c7ff; }
+.pagelm-beui .react-composer [data-prompt-dictate][aria-pressed="true"] { color: #f5f5f5; }
 .pagelm-beui .react-composer [data-prompt-send] {
   border: 0;
   background: #ffffff;

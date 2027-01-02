@@ -5,7 +5,7 @@
     --tool-muted: #a0a0a7;
     --tool-line: #25252b;
     --tool-surface: #080809;
-    --tool-accent: #a8b6eb;
+    --tool-accent: #f5f5f5;
   }
 
   .react-study-tool h2,
@@ -26,23 +26,24 @@
   .react-study-actions .action,
   .studio-reveal .action {
     display: inline-flex;
-    min-height: 38px;
+    min-height: 34px;
     align-items: center;
     justify-content: center;
     gap: 7px;
-    padding: 7px 12px;
-    border: 1px solid #2b2b31;
-    border-radius: 10px;
-    background: #0c0c0e;
-    color: #eeeeef;
-    font-size: 12px;
-    font-weight: 600;
+    padding: 0 12px;
+    border: 1px solid #252525;
+    border-radius: 9px;
+    background: transparent;
+    color: #f5f5f5;
+    font-size: 12.5px;
+    font-weight: 500;
     cursor: pointer;
   }
 
   .react-study-tool .action.primary {
-    background: #202025;
-    border-color: #34343b;
+    background: #f5f5f5;
+    border-color: #f5f5f5;
+    color: #050506;
   }
 
   .react-study-tool .action.danger {
@@ -64,7 +65,7 @@
   .react-study-tool :is(button, input, select, textarea, summary):focus-visible,
   .react-study-actions button:focus-visible,
   .studio-reveal button:focus-visible {
-    outline: 2px solid var(--focus-ring, #a8b6eb);
+    outline: 2px solid var(--focus-ring, #f5f5f5);
     outline-offset: 2px;
   }
 
@@ -98,15 +99,15 @@
   .react-study-tool .live-card-form :is(input:not([type=checkbox]), select, textarea) {
     box-sizing: border-box;
     width: 100%;
-    min-height: 39px;
+    min-height: 36px;
     min-width: 0;
-    padding: 9px 11px;
-    border: 1px solid #2b2b31;
+    padding: 8px 11px;
+    border: 1px solid #252525;
     border-radius: 9px;
-    background: #060607;
-    color: #eee;
+    background: #050506;
+    color: #f5f5f5;
     font: inherit;
-    font-size: 14px;
+    font-size: 13px;
   }
 
   .react-study-tool .live-card-form textarea {
@@ -165,14 +166,15 @@
 
   .react-study-tool .studio-saved-row {
     flex-wrap: wrap;
-    padding: 11px 12px;
-    border: 1px solid var(--tool-line);
-    border-radius: 11px;
-    background: var(--tool-surface);
+    padding: 11px 2px;
+    border: 0;
+    border-bottom: 1px solid var(--tool-line);
+    border-radius: 0;
+    background: transparent;
   }
 
   .react-study-tool .studio-saved-row.selected {
-    border-color: #60647b;
+    background: var(--tool-surface);
   }
 
   .react-study-tool :is(.studio-saved-copy, .learning-event-copy) {
@@ -188,13 +190,14 @@
 
   .react-study-tool :is(.report-sheet, .report-empty, .learning-section, .learning-panel, .video-stage) {
     min-width: 0;
-    border: 1px solid var(--tool-line);
-    border-radius: 14px;
-    background: var(--tool-surface);
+    border: 0;
+    border-top: 1px solid var(--tool-line);
+    border-radius: 0;
+    background: transparent;
   }
 
   .react-study-tool :is(.report-empty, .learning-section, .learning-panel) {
-    padding: 18px;
+    padding: 16px 0 0;
   }
 
   .react-study-tool .report-empty h2 {
@@ -599,7 +602,7 @@
     max-width: none;
     background: #000;
     color: #efefef;
-    --r-link-color: #a8b6eb;
+    --r-link-color: #f5f5f5;
     --r-main-color: #efefef;
     --r-background-color: #000;
   }
@@ -613,7 +616,7 @@
   }
 
   .studio-reveal .studio-reveal-deck .controls button:focus-visible {
-    outline: 2px solid #a8b6eb;
+    outline: 2px solid #f5f5f5;
     outline-offset: 2px;
   }
 
@@ -635,7 +638,7 @@
   }
 
   .studio-reveal-kicker {
-    color: #a8b6eb;
+    color: #f5f5f5;
   }
 
   .studio-reveal-narration {

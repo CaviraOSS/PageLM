@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Search, Users, X } from 'lucide-react';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import ToolGlyph, { type GlyphKind } from '../../_design/ToolGlyph';
+import { ButtonGroup, ButtonGroupItem } from '@/components/pagelm/button-group';
+import { Heading, Text } from '@/components/pagelm/typography';
+import { Separator } from '@/components/pagelm/separator';
 import './studio-hub.css';
 
 type StudioCategory = 'Creative' | 'Study' | 'STEM' | 'Assessment' | 'Planning';
@@ -307,66 +310,63 @@ export default function StudioHub() {
   const showOverviewBands = category === 'All' && !query.trim();
 
   return (
-    <div className="wp" aria-label="Studio">
-      <div className="wp-inner">
-        <header className="wp-head">
-          <div className="wp-head__copy">
-            <h1 className="wp-title">Studio</h1>
-            <p className="wp-sub">Create study material, practise active recall, and organise your work.</p>
+    <section className="wp sh-page" aria-label="Studio">
+      <div className="wp-inner sh-inner">
+        <header className="sh-head">
+          <div className="sh-head__copy">
+            <Heading level={1}>Studio</Heading>
+            <Text role="body">Create study material, practise active recall, and organise your work.</Text>
           </div>
-          <div className="wp-actions">
-            <label className="wp-search">
-              <Search size={14} strokeWidth={1.7} aria-hidden="true" />
-              <input
-                ref={searchInputRef}
-                value={query}
-                onChange={e => setQuery(e.target.value)}
-                placeholder="Find a tool…"
-                aria-label="Find a Studio tool"
-                spellCheck={false}
-              />
-              {query && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => {
-                    setQuery('');
-                    searchInputRef.current?.focus();
-                  }}
-                >
-                  <X size={13} strokeWidth={1.8} />
-                </button>
-              )}
-            </label>
-          </div>
+          <label className="sh-search">
+            <Search size={14} strokeWidth={1.7} aria-hidden="true" />
+            <input
+              ref={searchInputRef}
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              placeholder="Find a tool…"
+              aria-label="Find a Studio tool"
+              spellCheck={false}
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setQuery('');
+                  searchInputRef.current?.focus();
+                }}
+              >
+                <X size={13} strokeWidth={1.8} />
+              </button>
+            )}
+          </label>
         </header>
 
-        <div className="wp-segmented sh-cats" role="group" aria-label="Tool categories">
+        <ButtonGroup label="Tool categories" className="sh-cats">
           {CATEGORIES.map(item => (
-            <button
+            <ButtonGroupItem
               key={item}
-              type="button"
-              aria-pressed={category === item}
+              active={category === item}
               onClick={() => setCategory(item)}
             >
               {item}
               <small>{counts[item] ?? 0}</small>
-            </button>
+            </ButtonGroupItem>
           ))}
-        </div>
+        </ButtonGroup>
 
         {showOverviewBands && (
-          <section className="sh-overview" aria-label="Overview">
-            <div className="sh-panel">
-              <header className="sh-panel__head">
-                <h2>Frequently used</h2>
-                <span>Quick launch</span>
+          <div className="sh-overview" aria-label="Overview">
+            <section className="sh-band">
+              <header className="sh-band__head">
+                <Text role="kicker" as="h2">Frequently used</Text>
+                <Text role="caption">Quick launch</Text>
               </header>
               <ul className="sh-quick">
                 {frequentTools.map(tool => (
                   <li key={tool.route}>
                     <button type="button" data-route={tool.route} onClick={() => openTool(tool.route)}>
-                      <span className="sh-glyph" aria-hidden="true">{tool.glyph === 'collab' ? <Users size={16} strokeWidth={1.6} /> : <ToolGlyph kind={tool.glyph} />}</span>
+                      <span className="sh-glyph" aria-hidden="true">{tool.glyph === 'collab' ? <Users size={15} strokeWidth={1.6} /> : <ToolGlyph kind={tool.glyph} />}</span>
                       <span className="sh-quick__copy">
                         <strong>{tool.label}</strong>
                         <span>{tool.category}</span>
@@ -376,12 +376,14 @@ export default function StudioHub() {
                   </li>
                 ))}
               </ul>
-            </div>
+            </section>
 
-            <div className="sh-panel">
-              <header className="sh-panel__head">
-                <h2>Recent</h2>
-                <button type="button" className="wp-btn wp-btn--ghost wp-btn--sm" onClick={() => openTool('cards')}>
+            <Separator orientation="vertical" className="sh-overview__rule" />
+
+            <section className="sh-band">
+              <header className="sh-band__head">
+                <Text role="kicker" as="h2">Recent</Text>
+                <button type="button" className="sh-link" onClick={() => openTool('cards')}>
                   Open flashcards
                 </button>
               </header>
@@ -398,30 +400,30 @@ export default function StudioHub() {
                   ))}
                 </ul>
               ) : (
-                <p className="sh-panel__note">
+                <Text role="small" as="p" className="sh-band__note">
                   {recentLoaded
                     ? 'Nothing created yet. Generate SmartNotes, slide decks, infographics or quizzes from any tool below.'
                     : 'Loading recent creations…'}
-                </p>
+                </Text>
               )}
               {flashcards.length > 0 && (
-                <p className="sh-panel__note">
+                <Text role="small" as="p" className="sh-band__note">
                   {flashcards.length} flashcard{flashcards.length === 1 ? '' : 's'} ready to review —{' '}
-                  <button type="button" className="sp-link" onClick={() => openTool('cards')}>review deck</button>
-                </p>
+                  <button type="button" className="sh-link" onClick={() => openTool('cards')}>review deck</button>
+                </Text>
               )}
-            </div>
-          </section>
+            </section>
+          </div>
         )}
 
         <div className="sh-groups">
           {groupedVisible.map(group => (
             <section key={group.category} className="sh-group" aria-label={`${group.category} tools`}>
               <header className="sh-group__head">
-                <h2>{group.category}</h2>
-                <p>{CATEGORY_NOTES[group.category]}</p>
+                <Heading level={4} as="h2">{group.category}</Heading>
+                <Text role="small">{CATEGORY_NOTES[group.category]}</Text>
               </header>
-              <ul className="sh-grid">
+              <ul className="sh-list">
                 {group.tools.map(tool => (
                   <li key={tool.route}>
                     <button
@@ -430,7 +432,7 @@ export default function StudioHub() {
                       data-route={tool.route}
                       onClick={() => openTool(tool.route)}
                     >
-                      <span className="sh-glyph" aria-hidden="true">{tool.glyph === 'collab' ? <Users size={16} strokeWidth={1.6} /> : <ToolGlyph kind={tool.glyph} />}</span>
+                      <span className="sh-glyph" aria-hidden="true">{tool.glyph === 'collab' ? <Users size={15} strokeWidth={1.6} /> : <ToolGlyph kind={tool.glyph} />}</span>
                       <span className="sh-tool__copy">
                         <strong>{tool.label}</strong>
                         <span>{tool.description}</span>
@@ -444,18 +446,16 @@ export default function StudioHub() {
           ))}
 
           {groupedVisible.length === 0 && (
-            <div className="wp-empty" role="status">
-              <h3>No Studio tool matches “{query}”</h3>
-              <p>Try another word, or show every tool.</p>
-              <div className="wp-empty__actions">
-                <button type="button" className="wp-btn" onClick={() => { setQuery(''); setCategory('All'); }}>
-                  Show all {STUDIO_TOOLS.length} tools
-                </button>
-              </div>
+            <div className="sh-empty" role="status">
+              <Heading level={3} as="h2">No Studio tool matches “{query}”</Heading>
+              <Text role="small" as="p">Try another word, or show every tool.</Text>
+              <button type="button" className="sh-btn" onClick={() => { setQuery(''); setCategory('All'); }}>
+                Show all {STUDIO_TOOLS.length} tools
+              </button>
             </div>
           )}
         </div>
       </div>
-    </div>
+    </section>
   );
 }

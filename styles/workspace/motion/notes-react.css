@@ -9,12 +9,12 @@
   }
 
   .study-page {
-    --study-muted: #aaaab3;
-    --study-border: #28282e;
-    --study-surface: #09090c;
-    --study-raised: #101015;
-    --study-accent: #a6b7f6;
-    --study-choice: #171c2b;
+    --study-muted: #858585;
+    --study-border: #252525;
+    --study-surface: #050506;
+    --study-raised: #080809;
+    --study-accent: #f5f5f5;
+    --study-choice: #17171a;
     box-sizing: border-box;
     display: grid;
     gap: 18px;
@@ -99,18 +99,20 @@
     font-weight: 600;
     line-height: 1.2;
   }
-  .study-page .action.primary { background: #222434; border-color: #3e425b; color: #f5f6ff; }
-  .study-page .action:hover:not(:disabled) { border-color: #62647a; }
-  .study-page .action[aria-pressed="true"] { border-color: #586999; background: var(--study-choice); color: #d8e0ff; }
+  .study-page .action.primary { background: #f5f5f5; border-color: #f5f5f5; color: #050506; font-weight: 600; }
+  .study-page .action.primary:hover:not(:disabled) { background: #ffffff; border-color: #ffffff; }
+  .study-page .action:hover:not(:disabled) { border-color: #363636; }
+  .study-page .action[aria-pressed="true"] { border-color: #363636; background: var(--study-choice); color: #ffffff; }
   .study-page .action svg { flex: none; }
 
   .sn-panel, .study-page .notes-result {
     display: grid;
     gap: 14px;
-    padding: clamp(14px, 3cqi, 24px);
-    border: 1px solid var(--study-border);
-    border-radius: 14px;
-    background: var(--study-surface);
+    padding: 16px 0 0;
+    border: 0;
+    border-top: 1px solid var(--study-border);
+    border-radius: 0;
+    background: transparent;
   }
   .sn-form, .study-review { display: grid; gap: 14px; justify-items: stretch; }
   .sn-form > .action, .study-review > .action, .deck-done > .action { justify-self: start; }
@@ -154,7 +156,7 @@
   cursor: pointer;
   text-align: center;
 }
-  .sn-segment input:checked + span { border-color: #586999; background: var(--study-choice); color: #e5ebff; }
+  .sn-segment input:checked + span { border-color: #363636; background: var(--study-choice); color: #f5f5f5; }
   .sn-segment input:focus-visible + span, .notes-style-option input:focus-visible + span { outline: 2px solid var(--study-accent); outline-offset: 3px; }
   .sn-check { display: flex; align-items: flex-start; gap: 8px; }
   .study-page .sn-check input { appearance: auto; width: 16px; height: 16px; margin: 3px 0 0; padding: 0; }
@@ -247,7 +249,7 @@
   .notes-style-group { display: grid; gap: 7px; }
   .notes-style-card { display: grid; gap: 6px; height: 100%; box-sizing: border-box; align-content: start; padding: 8px; border: 1px solid var(--study-border); border-radius: 8px; background: #0c0c10; cursor: pointer; }
   .notes-style-card-top svg { visibility: hidden; }
-  .notes-style-option input:checked + .notes-style-card { border-color: #7a8bcc; background: var(--study-choice); }
+  .notes-style-option input:checked + .notes-style-card { border-color: #f5f5f5; background: var(--study-choice); }
   .notes-style-option input:checked + .notes-style-card svg { visibility: visible; color: var(--study-accent); }
   .notes-style-clear { color: #c4d2ff; background: none; border: 0; text-decoration: underline; font: inherit; }
 
@@ -269,13 +271,13 @@
     width: 100%;
     min-height: clamp(190px, 39cqi, 305px);
     padding: clamp(14px, 3cqi, 25px);
-    border: 1px solid #343746;
-    border-radius: 16px;
-    color: #f4f4fb;
+    border: 1px solid #252525;
+    border-radius: 12px;
+    color: #f5f5f5;
     text-align: center;
-    background: radial-gradient(ellipse at 10% 0%, #171b2a, transparent 75%), #0c0d13;
+    background: #050506;
   }
-  .study-page .study-recall.is-revealed { background: radial-gradient(ellipse at 94% 0%, #14251f, transparent 75%), #0b1110; border-color: #314c43; }
+  .study-page .study-recall.is-revealed { background: #080809; border-color: #363636; }
 .study-recall strong { align-self: center; font-size: clamp(1.16rem, 4cqi, 1.85rem); line-height: 1.27; white-space: pre-wrap; }
 .study-recall.is-revealed strong { animation: study-reveal .18s ease-out both; }
 .study-recall .recall-top { display: flex; align-items: start; justify-content: space-between; gap: 8px; text-align: left; color: #b5bbcf; font: 600 .71rem/1.35 var(--mono, monospace); }

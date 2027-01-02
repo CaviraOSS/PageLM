@@ -205,13 +205,15 @@ function ProfileContent({ ready, navigate, toast }: StudioWorkspace) {
       <style>{`
         .lp-amoled-root .learning-section,
         .lp-amoled-root .learning-panel {
-          background: #080809 !important;
-          border: 1px solid #222225 !important;
-          border-radius: 14px !important;
+          background: transparent !important;
+          border: 0 !important;
+          border-top: 1px solid #252525 !important;
+          border-radius: 0 !important;
+          padding: 16px 0 0 !important;
         }
         .lp-amoled-root .learning-section .pg-dc {
           background: #050506;
-          border-color: #1e1e22;
+          border-color: #252525;
         }
         .lp-amoled-root .mastery-track > i {
           background: #f5f5f5 !important;

@@ -321,7 +321,7 @@
   }
   :is(.sp-btn, .sp-pill, .nb-tab, .source-picker-toggle, .citation-chip) svg { flex: none; }
   :is(.sp-btn, .sp-pill, .nb-tab, .source-picker-toggle, .citation-chip):not(:disabled):hover { background: #18181e; border-color: #494954; }
-  .citation-chip-anchor { color: #c1d0ff; font-weight: 600; }
+  .citation-chip-anchor { color: #f5f5f5; font-weight: 600; }
   .citation-chip-unavailable .citation-chip-anchor { color: #f0c593; }
   :is(.sp-btn, .sp-pill, .nb-tab):disabled { opacity: .55; }
   .sp-btn-primary { background: #192136; border-color: #3d4a6c; color: #dce5ff; }
@@ -329,7 +329,7 @@
   .sp-pill, .sp-tag { border-radius: 999px; }
   .sp-pill { padding: 6px 10px; }
   .sp-tag { padding: 2px 7px; color: #b8b8c3; font-size: 11px; }
-  :is(.sp-pill, .nb-tab, .sp-btn).active, .sp-tag-accent { background: #171d2c; border-color: #3b4662; color: #c1d0ff; }
+  :is(.sp-pill, .nb-tab, .sp-btn).active, .sp-tag-accent { background: #17171a; border-color: #363636; color: #f5f5f5; }
   @media (pointer: coarse) {
     :is(.sp-btn, .sp-pill, .nb-tab, .source-picker-toggle, .citation-chip) { min-height: 44px; }
   }
@@ -337,11 +337,11 @@
   .sp-tag-warn { color: #f0c593; }
   .notebook-bar-pill {
     display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 150px;
-    padding: 7px; border: 1px solid #29292f; border-radius: 8px; background: #0a0a0d; color: #c1d0ff;
+    padding: 7px; border: 1px solid #29292f; border-radius: 8px; background: #0a0a0d; color: #f5f5f5;
   }
   .notebook-bar-pill svg { flex: none; }
   .notebook-bar-pill span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  :is(.sp-link, .nb-title-btn, .nb-source-link) { background: none; border: 0; padding: 0; color: #c1d0ff; text-align: start; }
+  :is(.sp-link, .nb-title-btn, .nb-source-link) { background: none; border: 0; padding: 0; color: #f5f5f5; text-align: start; }
   .artifact-muted, .artifact-row-date, .citation-target-tag, .source-picker-empty { color: #a5a5ae; font-size: 13px; line-height: 1.5; }
   :is(.nb-head-actions, .nb-form-actions, .nb-card-top, .nb-card-actions, .nb-badges, .nb-tabs, .nb-sources-toolbar, .nb-studio-head, .nb-studio-title-row, .nb-studio-actions, .nb-source-title-row, .nb-move-controls, .nb-row-actions,
       .artifacts-head, .artifacts-filters, .artifact-row-top, .artifact-row-meta, .artifact-detail-head, .artifact-detail-actions,
@@ -399,7 +399,7 @@
     font-size: 11px; line-height: 1.4; color: #b8b8c3; white-space: nowrap;
   }
   .nb-evidence-band-sparse { color: #f0c593; border-color: #54452f; background: #1c1710; }
-  .nb-evidence-band-moderate { color: #c1d0ff; border-color: #3b4662; background: #121824; }
+  .nb-evidence-band-moderate { color: #f5f5f5; border-color: #363636; background: #0b0b0b; }
   .nb-evidence-band-stronger { color: #a5d5bb; border-color: #2f4a3d; background: #0e1814; }
   .nb-concept-caption { color: #a5a5ae; font-size: 12px; line-height: 1.45; }
   .nb-concept-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 7px 10px; margin: 0; }
@@ -408,7 +408,7 @@
   .nb-concept-stats dd { margin: 0; font-size: 13px; color: #e2e2e7; line-height: 1.4; overflow-wrap: anywhere; }
   .nb-concept-repeat { color: #f0c593; font-size: 12px; line-height: 1.45; }
   .nb-concept-items { min-width: 0; border-top: 1px solid #222227; padding-top: 8px; }
-  .nb-concept-items summary { cursor: pointer; color: #c1d0ff; font-size: 13px; min-height: 32px; display: flex; align-items: center; }
+  .nb-concept-items summary { cursor: pointer; color: #f5f5f5; font-size: 13px; min-height: 32px; display: flex; align-items: center; }
   .nb-concept-items ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 0; min-width: 0; }
   .nb-concept-items li { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid #1d1d23; min-width: 0; }
   .nb-concept-items li:first-child { border-top: 0; padding-top: 2px; }
@@ -416,7 +416,7 @@
   .nb-concept-item-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; color: #9a9aa5; font-size: 12px; line-height: 1.4; }
   .nb-verdict { padding: 1px 6px; border-radius: 999px; border: 1px solid #35353e; font-size: 11px; }
   .nb-verdict-correct { color: #a5d5bb; border-color: #2f4a3d; }
-  .nb-verdict-partial { color: #c1d0ff; border-color: #3b4662; }
+  .nb-verdict-partial { color: #f5f5f5; border-color: #363636; }
   .nb-verdict-incorrect, .nb-verdict-unanswered { color: #f0c593; border-color: #54452f; }
   .nb-concept-empty {
     display: grid; gap: 8px; justify-items: start; padding: 14px; border: 1px dashed #33333c; border-radius: 10px;
@@ -460,7 +460,7 @@
   }
   .source-picker-review-note {
     margin: 0; padding: 7px 10px; border: 1px solid #2e3954; border-radius: 8px;
-    background: #0e1320; color: #c1d0ff; font-size: 12.5px; line-height: 1.45;
+    background: #080809; color: #f5f5f5; font-size: 12.5px; line-height: 1.45;
   }
   .react-composer .source-picker-panel { max-height: min(47vh, 360px); overflow: auto; }
   :is(.source-picker-nb, .source-picker-filename, .source-picker-chip-name) { min-width: 0; overflow-wrap: anywhere; }
@@ -634,7 +634,7 @@
   .nb-loop-concepts { display: flex; flex-wrap: wrap; gap: 6px; }
   .nb-loop-concept-pill {
     padding: 3px 9px; border-radius: 999px; font-size: 11.5px;
-    background: #0e1320; border: 1px solid #26314c; color: #c7d5fa;
+    background: #080809; border: 1px solid #26314c; color: #c7d5fa;
   }
   .nb-loop-concept-pill.status-weak { background: #19110c; border-color: #4d3322; color: #f5c39c; }
   .nb-loop-recommendation {
@@ -694,5 +694,5 @@
 :root {
   --rf-tick: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2016%2016%27%20fill=%27none%27%20stroke=%27%23fff%27%20stroke-width=%272.2%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpath%20d=%27m3.8%208.4%202.8%202.8%205.6-6%27/%3E%3C/svg%3E");
 }
-button.sp-link { color: #c1d0ff; font-size: 12.5px; text-decoration: underline; text-underline-offset: .2em; }
+button.sp-link { color: #f5f5f5; font-size: 12.5px; text-decoration: underline; text-underline-offset: .2em; }
 button.sp-link:hover { color: #dce5ff; }

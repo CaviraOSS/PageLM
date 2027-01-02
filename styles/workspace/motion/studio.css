@@ -101,7 +101,7 @@
   transition: color .16s ease;
 }
 .am-pill:hover, .am-pill:focus-visible { color: var(--ink, #f2f2f1); }
-.am-pill:focus-visible { outline: 2px solid var(--focus-ring, #5f70ad); outline-offset: 2px; }
+.am-pill:focus-visible { outline: 2px solid var(--focus-ring, #f5f5f5); outline-offset: 2px; }
 .am-pill.is-active { color: var(--ink, #f2f2f1); }
 .am-pill__layer { position: absolute; inset: 0; pointer-events: none; z-index: -1; }
 .am-pill__hover, .am-pill__active { position: absolute; inset: 0; border-radius: 999px; pointer-events: none; z-index: -1; }
@@ -129,7 +129,7 @@
   transition: color .16s ease;
 }
 .am-segment.is-active { color: var(--ink, #f2f2f1); }
-.am-segment:focus-visible { outline: 2px solid var(--focus-ring, #5f70ad); outline-offset: 2px; }
+.am-segment:focus-visible { outline: 2px solid var(--focus-ring, #f5f5f5); outline-offset: 2px; }
 .am-segment__bg { position: absolute; inset: 0; border-radius: 9px; background: #ffffff12; box-shadow: inset 0 0 0 1px #ffffff18; z-index: -1; }
 .am-segment__label, .am-segment__count { position: relative; z-index: 1; }
 .am-segment__count { font-size: 11px; color: var(--ink-dim, #74777f); }
@@ -202,7 +202,7 @@
 .am-deck__btn.is-left:hover:not(:disabled) { color: #f19a9a; }
 .am-deck__btn.is-right:hover:not(:disabled) { color: #7ee2b8; }
 .am-deck__btn:disabled { opacity: .35; cursor: default; }
-.am-deck__btn:focus-visible { outline: 2px solid var(--focus-ring, #5f70ad); outline-offset: 2px; }
+.am-deck__btn:focus-visible { outline: 2px solid var(--focus-ring, #f5f5f5); outline-offset: 2px; }
 .am-deck__icon { width: 17px; height: 17px; }
 
 /* Heat calendar (beUI HeatCalendar) */
@@ -221,7 +221,7 @@
   cursor: pointer;
   outline: none;
 }
-.am-heat__hit:focus-visible { outline: 2px solid var(--focus-ring, #5f70ad); outline-offset: 1px; }
+.am-heat__hit:focus-visible { outline: 2px solid var(--focus-ring, #f5f5f5); outline-offset: 1px; }
 .am-heat__cell { position: absolute; inset: 2px; display: block; border-radius: 4px; pointer-events: none; }
 .am-heat__ring { position: absolute; inset: 0; display: block; border: 1.5px solid color-mix(in srgb, var(--ink, #f2f2f1) 55%, transparent); border-radius: inherit; pointer-events: none; }
 .am-heat__tip {
@@ -257,7 +257,7 @@
   cursor: pointer;
   transition: transform .15s ease;
 }
-.am-heat__steps button:focus-visible { outline: 2px solid var(--focus-ring, #5f70ad); outline-offset: 1px; }
+.am-heat__steps button:focus-visible { outline: 2px solid var(--focus-ring, #f5f5f5); outline-offset: 1px; }
 .am-heat.is-compact .am-heat__month { font-size: 9px; }
 
 /* Donut chart (beUI DonutChart) */
@@ -278,7 +278,7 @@
 .am-donut__legend { list-style: none; display: grid; gap: 4px; margin: 0; padding: 0; }
 .am-donut__row { display: block; width: 100%; padding: 9px 11px; border: 0; border-radius: 11px; background: transparent; text-align: left; cursor: default; transition: background .15s ease; }
 .am-donut__row.is-active { background: #ffffff0a; }
-.am-donut__row:focus-visible { outline: 2px solid var(--focus-ring, #5f70ad); outline-offset: 1px; }
+.am-donut__row:focus-visible { outline: 2px solid var(--focus-ring, #f5f5f5); outline-offset: 1px; }
 .am-donut__row-top { display: flex; align-items: center; gap: 10px; }
 .am-donut__dot { width: 9px; height: 9px; border-radius: 999px; flex: none; }
 .am-donut__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; color: var(--ink, #f2f2f1); }
@@ -339,7 +339,7 @@
   overflow: hidden;
 }
 .st-practice-tile:hover { border-color: color-mix(in srgb, var(--st-accent, #e8e8e5) 34%, #ffffff14); }
-.st-practice-tile:focus-visible { outline: 2px solid var(--focus-ring, #5f70ad); outline-offset: 2px; }
+.st-practice-tile:focus-visible { outline: 2px solid var(--focus-ring, #f5f5f5); outline-offset: 2px; }
 .st-practice-top { display: flex; align-items: center; gap: 12px; }
 .st-practice-icon {
   display: grid;
@@ -379,7 +379,7 @@
   transition: border-color .18s ease, color .18s ease, background .18s ease;
 }
 .st-tour:hover { border-color: #ffffff26; color: #fff; background: var(--st-raised); }
-.st-tour:focus-visible { outline: 2px solid var(--focus-ring, #5f70ad); outline-offset: 2px; }
+.st-tour:focus-visible { outline: 2px solid var(--focus-ring, #f5f5f5); outline-offset: 2px; }
 .st-search {
   display: flex;
   align-items: center;
@@ -393,7 +393,7 @@
   color: #7c7f87;
   transition: border-color .18s ease, box-shadow .18s ease;
 }
-.st-search:focus-within { border-color: #3c4666; box-shadow: 0 0 0 3px #5f70ad22; }
+.st-search:focus-within { border-color: #3c4666; box-shadow: 0 0 0 3px #f5f5f522; }
 .st-search input {
   flex: 1;
   min-width: 0;
@@ -433,7 +433,7 @@
   transition: border-color .2s ease, background .2s ease;
 }
 .st-tool:hover { border-color: #ffffff24; background: var(--st-raised); }
-.st-tool:focus-visible { outline: 2px solid var(--focus-ring, #5f70ad); outline-offset: 2px; }
+.st-tool:focus-visible { outline: 2px solid var(--focus-ring, #f5f5f5); outline-offset: 2px; }
 .st-tool-icon {
   display: grid;
   place-items: center;
@@ -480,7 +480,7 @@
   cursor: pointer;
 }
 .fc-deck .study-recall.is-revealed { background: radial-gradient(ellipse at 94% 0%, #0f1d19, transparent 72%), #050807; }
-.fc-deck .study-recall:focus-visible { outline: 2px solid var(--focus-ring, #5f70ad); outline-offset: -3px; }
+.fc-deck .study-recall:focus-visible { outline: 2px solid var(--focus-ring, #f5f5f5); outline-offset: -3px; }
 .am-deck__slot:not(.is-top) .study-recall > * { visibility: hidden; }
 .fc-loading { display: flex; align-items: center; gap: 10px; }
 
@@ -734,11 +734,16 @@
 .st-empty-icon {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   flex: none;
-  border-radius: 15px;
+  border-radius: 10px;
+  border: 1px solid #252525;
+  background: #050506;
+  color: #b5b5b5;
+  box-shadow: none;
 }
+.st-empty-icon::after { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .st-tool-icon::after,

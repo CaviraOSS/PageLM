@@ -129,14 +129,16 @@ export default function PlannerPage({ ready, layout, navigate, toast }: PlannerP
       .pln-amoled-root .live-task-form,
       .pln-amoled-root .task.live-task,
       .pln-amoled-root .planner-empty {
-        background: #080809 !important;
-        border: 1px solid #222225 !important;
-        border-radius: 13px !important;
+        background: transparent !important;
+        border: 0 !important;
+        border-top: 1px solid #252525 !important;
+        border-radius: 0 !important;
       }
+      .pln-amoled-root .task.live-task { border-top: 1px solid #252525 !important; padding: 11px 0 !important; }
       .pln-amoled-root .live-task-form input,
       .pln-amoled-root .live-task-form select {
         background: #050506 !important;
-        border: 1px solid #242428 !important;
+        border: 1px solid #252525 !important;
         color: #f5f5f5 !important;
         border-radius: 9px !important;
       }
@@ -146,9 +148,9 @@ export default function PlannerPage({ ready, layout, navigate, toast }: PlannerP
         color: #050506 !important;
       }
       .pln-amoled-root .action.secondary {
-        background: #101012 !important;
-        border: 1px solid #252529 !important;
-        color: #ececf0 !important;
+        background: transparent !important;
+        border: 1px solid #252525 !important;
+        color: #f5f5f5 !important;
       }
     `}</style>
     <div className="page">
